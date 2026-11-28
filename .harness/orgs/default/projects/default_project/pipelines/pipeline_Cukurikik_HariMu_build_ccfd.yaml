@@ -28,6 +28,12 @@ pipeline:
               wget -q https://services.gradle.org/distributions/gradle-9.3.1-bin.zip -O /tmp/gradle.zip
               sudo rm -rf /opt/gradle-9.3.1 && sudo unzip -q /tmp/gradle.zip -d /opt
               echo "Gradle installed to /opt/gradle-9.3.1"
+        - name: Generate Debug Keystore
+          id: generate_debug_keystore
+          run:
+            shell: bash
+            script: |-
+              keytool -genkeypair -v -keystore debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
         - name: Build Debug APK
           id: build_debug
           run:
