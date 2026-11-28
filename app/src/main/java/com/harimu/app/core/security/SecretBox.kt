@@ -29,6 +29,9 @@ object SecretBox {
     @Volatile
     private var jvmFallbackKey: SecretKey? = null
 
+    @Volatile
+    var keyProviderForTest: (() -> SecretKey)? = null
+
     fun isSealed(raw: String): Boolean = raw.startsWith(PREFIX)
 
     fun seal(plain: String): String {
@@ -68,6 +71,8 @@ object SecretBox {
     }
 
     private fun getOrCreateMasterKey(): SecretKey {
+        keyProviderForTest?.let { return it() }
+
         val ksKey = runCatching {
             val ks = KeyStore.getInstance(KEYSTORE_TYPE).apply { load(null) }
             val existing = ks.getKey(MASTER_ALIAS, null) as? SecretKey

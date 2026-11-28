@@ -96,7 +96,11 @@ fun VideoForgeScreen(
                 isEnglish = isEnglish,
                 isFavorite = false,
                 onToggleFavorite = {},
-                onBack = { selectedToolId = null }
+                onBack = { selectedToolId = null },
+                onOpenPdfStudio = { _, _ -> },
+                onOpenUniversalConverter = {},
+                onOpenJobCenter = {},
+                onOpenSettings = {}
             )
             return@VideoForgeScreen
         }

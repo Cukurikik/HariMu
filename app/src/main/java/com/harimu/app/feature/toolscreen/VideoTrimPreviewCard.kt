@@ -61,7 +61,9 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.ui.compose.ContentFrame
+import androidx.media3.ui.compose.PlayerSurface
+import androidx.media3.ui.compose.modifiers.resizeWithContentScale
+import androidx.media3.ui.compose.state.rememberPresentationState
 import com.harimu.app.R
 import com.harimu.app.core.design.EngineBadge
 import com.harimu.app.core.design.HariMuColors
@@ -219,10 +221,12 @@ fun VideoTrimPreviewCard(
                     .clip(RoundedCornerShape(12.dp))
                     .background(Color.Black)
             ) {
-                ContentFrame(
+                val presentationState = rememberPresentationState(exoPlayer)
+                PlayerSurface(
                     player = exoPlayer,
-                    modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Fit
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .resizeWithContentScale(ContentScale.Fit, presentationState.videoSizeDp)
                 )
                 if (playerError != null) {
                     Text(

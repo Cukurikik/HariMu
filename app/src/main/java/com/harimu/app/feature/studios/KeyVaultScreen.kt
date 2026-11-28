@@ -216,9 +216,9 @@ fun KeyVaultScreen(
                 runCatching {
                     val dir = File(context.cacheDir, "vault_out").apply { mkdirs() }
                     val generated = if (action == PendingVaultAction.ENCRYPT_FILE) {
-                        File(dir, "${source.name}.hmvlt").also { VaultCryptoEngine.encryptFile(entity, source, it) }
+                        File(dir, "${source.name}.hmvlt").also { VaultCryptoEngine.encryptFileWithKeystore(source, it, entity) }
                     } else {
-                        File(dir, source.name.removeSuffix(".hmvlt")).also { VaultCryptoEngine.decryptFile(entity, source, it) }
+                        File(dir, source.name.removeSuffix(".hmvlt")).also { VaultCryptoEngine.decryptFileWithKeystore(source, it, entity) }
                     }
                     output = generated
                     context.contentResolver.openOutputStream(uri)?.use { stream ->
@@ -445,8 +445,7 @@ fun KeyVaultScreen(
                                             VaultCryptoEngine.generateKey(
                                                 alias = requestedAlias,
                                                 algorithm = algorithm,
-                                                keySizeBits = keySize(algorithm),
-                                                keepInKeystore = keepInKeystore
+                                                keySizeBits = keySize(algorithm)
                                             )
                                         }
                                         created.onSuccess { container.workspace.saveVaultKey(it) }
@@ -693,7 +692,6 @@ fun KeyVaultScreen(
                         val target = entity
                         deleteConfirmEntity = null
                         scope.launch(Dispatchers.IO) {
-                            VaultCryptoEngine.deleteKeyStoreAlias(target)
                             container.workspace.deleteVaultKey(target.id)
                         }
                     },

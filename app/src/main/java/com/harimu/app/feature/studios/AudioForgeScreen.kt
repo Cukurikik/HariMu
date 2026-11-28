@@ -140,7 +140,11 @@ fun AudioForgeScreen(
                     isEnglish = isEnglish,
                     isFavorite = false,
                     onToggleFavorite = {},
-                    onBack = { fallbackScreen = null }
+                    onBack = { fallbackScreen = null },
+                    onOpenPdfStudio = { _, _ -> },
+                    onOpenUniversalConverter = {},
+                    onOpenJobCenter = {},
+                    onOpenSettings = {}
                 )
                 return
             }

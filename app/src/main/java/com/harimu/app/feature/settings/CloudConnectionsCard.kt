@@ -51,7 +51,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -83,7 +82,7 @@ private object PendingOAuth {
 @Composable
 fun CloudConnectionsCard(container: AppContainer, isEnglish: Boolean) {
     val context = LocalContext.current
-    val resources = LocalResources.current
+    val resources = LocalContext.current.resources
     val scope = rememberCoroutineScope()
     val semantic = HariMuThemeTokens.semantic
 

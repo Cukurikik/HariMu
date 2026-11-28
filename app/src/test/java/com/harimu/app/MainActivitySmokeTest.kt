@@ -10,7 +10,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalResources
 import com.harimu.app.core.data.AppSettings
 import com.harimu.app.feature.settings.SettingsScreen
 import org.junit.Assert.assertNotNull
@@ -55,7 +54,6 @@ class MainActivitySmokeTest {
                 CompositionLocalProvider(
                     LocalConfiguration provides localizedConfig,
                     LocalContext provides localizedContext,
-                    LocalResources provides localizedResources,
                     LocalActivityResultRegistryOwner provides activity,
                     LocalOnBackPressedDispatcherOwner provides activity
                 ) {

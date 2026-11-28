@@ -16,7 +16,6 @@ import androidx.compose.ui.node.RootForTest
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getAllSemanticsNodes
@@ -162,7 +161,6 @@ class B15CrossScreenConsistencyTest {
             CompositionLocalProvider(
                 LocalConfiguration provides localizedConfig,
                 LocalContext provides localizedContext,
-                LocalResources provides localizedResources,
                 LocalDensity provides Density(baseDensity.density, baseDensity.fontScale),
                 LocalActivityResultRegistryOwner provides activity,
                 LocalOnBackPressedDispatcherOwner provides activity

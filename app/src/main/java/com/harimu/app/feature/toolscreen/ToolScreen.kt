@@ -26,10 +26,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Cloud
+import androidx.compose.material.icons.filled.Help
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.StarOutline
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -76,6 +78,7 @@ import com.harimu.app.core.design.ResultActions
 import com.harimu.app.core.design.StatusTone
 import com.harimu.app.core.design.ToolFileSelector
 import com.harimu.app.core.design.ToolIdBadge
+import com.harimu.app.core.design.ToolInputPreview
 import com.harimu.app.core.design.ToolMultiResultCard
 import com.harimu.app.core.design.ToolParameterPanel
 import com.harimu.app.core.design.ToolProgressState
@@ -107,7 +110,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun ToolScreen(
     toolId: String,
@@ -116,11 +119,11 @@ fun ToolScreen(
     isFavorite: Boolean,
     onToggleFavorite: () -> Unit,
     onBack: () -> Unit,
-    onOpenPdfStudio: (String, String) -> Unit,
-    onOpenUniversalConverter: (String) -> Unit,
+    onOpenPdfStudio: (String, String) -> Unit = { _, _ -> },
+    onOpenUniversalConverter: (String) -> Unit = {},
     initialJobId: String? = null,
-    onOpenJobCenter: () -> Unit,
-    onOpenSettings: () -> Unit
+    onOpenJobCenter: () -> Unit = {},
+    onOpenSettings: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -145,14 +148,14 @@ fun ToolScreen(
                 contentAlignment = Alignment.Center
             ) {
                 EmptyStateCard(
+                    icon = Icons.Filled.Help,
                     title = if (isEnglish) "Tool not found" else "Tool tidak ditemukan",
-                    description = if (isEnglish) {
+                    subtitle = if (isEnglish) {
                         "No tool matches ID $toolId."
                     } else {
                         "Tidak ada tool dengan ID $toolId."
                     },
-                    actionLabel = stringResource(R.string.cd_back),
-                    onAction = onBack
+                    modifier = Modifier
                 )
             }
         }

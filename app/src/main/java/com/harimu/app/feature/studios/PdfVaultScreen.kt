@@ -157,7 +157,10 @@ fun PdfVaultScreen(
                 onBack = { fallbackScreen = null },
                 onOpenPdfStudio = { tab, id ->
                     fallbackScreen = "STUDIO" to runCatching { PdfStudioTab.valueOf(tab) }.getOrNull()
-                }
+                },
+                onOpenUniversalConverter = {},
+                onOpenJobCenter = {},
+                onOpenSettings = {}
             )
             return
         }

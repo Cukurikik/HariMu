@@ -101,7 +101,7 @@ fun VoiceRecorderScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val state by VoiceRecordingController.state.collectAsStateWithLifecycle()
-    val spectrum by VoiceRecordingController.spectrum.collectAsStateWithLifecycle()
+    val spectrum = state.spectrum
 
     var hasPermission by remember {
         mutableStateOf(
@@ -109,10 +109,10 @@ fun VoiceRecorderScreen(
                 PackageManager.PERMISSION_GRANTED
         )
     }
-    var formatName by rememberSaveable { mutableStateOf(VoiceRecorderEngine.OutputFormat.WAV.name) }
+    var formatName by rememberSaveable { mutableStateOf(VoiceRecorderEngine.Format.WAV.name) }
     val format = remember(formatName) {
-        VoiceRecorderEngine.OutputFormat.entries.firstOrNull { it.name == formatName }
-            ?: VoiceRecorderEngine.OutputFormat.WAV
+        VoiceRecorderEngine.Format.entries.firstOrNull { it.name == formatName }
+            ?: VoiceRecorderEngine.Format.WAV
     }
     var sampleRate by rememberSaveable { mutableIntStateOf(44_100) }
     var isPlaying by remember { mutableStateOf(false) }
@@ -171,7 +171,7 @@ fun VoiceRecorderScreen(
         VoiceRecordingController.reset()
         ContextCompat.startForegroundService(
             context,
-            VoiceRecordingService.intent(context, VoiceRecorderEngine.Options(sampleRate, format))
+            VoiceRecordingService.intent(context, VoiceRecorderEngine.Config(sampleRate = sampleRate, format = format))
         )
     }
 
@@ -242,7 +242,7 @@ fun VoiceRecorderScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            VoiceRecorderEngine.OutputFormat.entries.forEach { option ->
+                            VoiceRecorderEngine.Format.entries.forEach { option ->
                                 FilterChip(
                                     selected = format == option,
                                     enabled = !state.running,
@@ -251,9 +251,10 @@ fun VoiceRecorderScreen(
                                     label = {
                                         Text(
                                             when (option) {
-                                                VoiceRecorderEngine.OutputFormat.WAV -> "WAV/PCM"
-                                                VoiceRecorderEngine.OutputFormat.AAC -> "AAC (M4A)"
-                                                VoiceRecorderEngine.OutputFormat.OPUS_WEBM -> "Opus (WebM)"
+                                                VoiceRecorderEngine.Format.WAV -> "WAV/PCM"
+                                                VoiceRecorderEngine.Format.AAC -> "AAC (M4A)"
+                                                VoiceRecorderEngine.Format.OPUS -> "Opus (WebM)"
+                                                else -> "Desconhecido"
                                             }
                                         )
                                     }

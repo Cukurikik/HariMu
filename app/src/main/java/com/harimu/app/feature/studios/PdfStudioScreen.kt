@@ -438,6 +438,7 @@ fun PdfStudioScreen(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun StudioTabBar(
     activeTab: PdfStudioTab,
