@@ -552,11 +552,34 @@ class JobCenterAndMigrationTest {
     ): List<SemanticsNode> {
         repeat(50) {
             flushMainUi(activity, frames = 2)
-            val nodes = collectSemanticsNodes(activity.window.decorView)
+            val nodes = collectAllWindowSemanticsNodes(activity)
             if (predicate(nodes)) return nodes
             Thread.sleep(20)
         }
-        return collectSemanticsNodes(activity.window.decorView)
+        return collectAllWindowSemanticsNodes(activity)
+    }
+
+    private fun collectAllWindowSemanticsNodes(
+        activity: MainActivity,
+        mergingEnabled: Boolean = false
+    ): List<SemanticsNode> {
+        val dm = activity.resources.displayMetrics
+        val globalViews = runCatching {
+            android.view.inspector.WindowInspector.getGlobalWindowViews()
+        }.getOrNull().orEmpty()
+        val shownDialogs = org.robolectric.shadows.ShadowDialog.getShownDialogs() +
+            listOfNotNull(org.robolectric.shadows.ShadowDialog.getLatestDialog())
+        val dialogViews = shownDialogs.mapNotNull { it.window?.decorView }
+        val windowRoots = (dialogViews + globalViews + listOfNotNull(activity.window?.decorView)).distinct()
+        windowRoots.forEach { decor ->
+            decor.measure(
+                View.MeasureSpec.makeMeasureSpec(dm.widthPixels, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(dm.heightPixels, View.MeasureSpec.EXACTLY)
+            )
+            decor.layout(0, 0, dm.widthPixels, dm.heightPixels)
+            decor.viewTreeObserver.dispatchOnPreDraw()
+        }
+        return windowRoots.flatMap { view -> collectSemanticsNodes(view, mergingEnabled) }
     }
 
     private fun collectSemanticsNodes(rootView: View, mergingEnabled: Boolean = false): List<SemanticsNode> {

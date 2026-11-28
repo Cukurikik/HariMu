@@ -256,6 +256,7 @@ private fun ValidatedSliderParam(
                 onValueChange(snapped)
             },
             valueRange = param.min..param.max,
+            modifier = Modifier.testTag("ParamSlider_${param.key}"),
             colors = SliderDefaults.colors(
                 thumbColor = if (!validation.isValid) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
                 activeTrackColor = if (!validation.isValid) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,

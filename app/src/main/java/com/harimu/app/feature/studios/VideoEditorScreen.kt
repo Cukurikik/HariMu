@@ -435,10 +435,12 @@ private fun PortraitLayout(
                     .height(280.dp)
                     .testTag("editor_preview"),
                 clipUriString = state.selectedClip!!.uriString,
+                clipId = state.selectedClip!!.id,
                 trimStartMs = state.selectedClip!!.trimStartMs,
                 trimEndMs = state.selectedClip!!.trimEndMs,
                 speed = state.selectedClip!!.speed,
                 rotationDeg = state.selectedClip!!.rotationDeg,
+                muteAudio = state.selectedClip!!.muteAudio,
                 durationMs = state.selectedClip!!.durationMs,
                 onPositionChanged = { pos -> activePlayheadMs = pos },
                 showTrimHandles = true
@@ -527,10 +529,12 @@ private fun LandscapeLayout(
                             .weight(1f)
                             .testTag("editor_preview_landscape"),
                         clipUriString = state.selectedClip!!.uriString,
+                        clipId = state.selectedClip!!.id,
                         trimStartMs = state.selectedClip!!.trimStartMs,
                         trimEndMs = state.selectedClip!!.trimEndMs,
                         speed = state.selectedClip!!.speed,
                         rotationDeg = state.selectedClip!!.rotationDeg,
+                        muteAudio = state.selectedClip!!.muteAudio,
                         durationMs = state.selectedClip!!.durationMs,
                         onPositionChanged = { pos -> activePlayheadMs = pos },
                         showTrimHandles = true

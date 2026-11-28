@@ -310,12 +310,21 @@ fun ToolInputPreview(
 ) {
     when (inputSpec) {
         InputSpec.SingleImage,
-        InputSpec.MultipleImages,
-        InputSpec.VideoAndImage,
-        InputSpec.AudioAndImage -> {
+        InputSpec.MultipleImages -> {
             selectedUris.firstOrNull()?.let { uri ->
                 ImagePreviewCard(uri = uri, storage = storage, modifier = modifier)
             }
+            secondaryUri?.let { uri ->
+                ImagePreviewCard(
+                    uri = uri,
+                    storage = storage,
+                    modifier = modifier,
+                    title = stringResource(R.string.preview_secondary_image)
+                )
+            }
+        }
+        InputSpec.VideoAndImage,
+        InputSpec.AudioAndImage -> {
             secondaryUri?.let { uri ->
                 ImagePreviewCard(
                     uri = uri,
@@ -353,15 +362,15 @@ fun ToolInputPreview(
                 )
             }
         }
-        InputSpec.SingleVideo,
-        InputSpec.MultipleVideos,
-        InputSpec.VideoAndAudio,
-        InputSpec.VideoAndSubtitle,
-        InputSpec.VideoAndMedia -> {
+        InputSpec.MultipleVideos -> {
             selectedUris.firstOrNull()?.let { uri ->
                 VideoPreviewCard(uri = uri, modifier = modifier)
             }
         }
+        InputSpec.SingleVideo,
+        InputSpec.VideoAndAudio,
+        InputSpec.VideoAndSubtitle,
+        InputSpec.VideoAndMedia -> Unit
         InputSpec.SingleAudio,
         InputSpec.MultipleAudios,
         InputSpec.AudioAndWatermarkAudio -> {

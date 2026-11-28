@@ -52,6 +52,10 @@ object FaceBlurDetector {
             val frame = extractScaledFrame(mmr, timeMs * 1000L, maxDimension) ?: return null
             val faces = detectOnBitmap(detector, frame)
             FacePreviewSample(bitmap = frame, faces = faces, timeMs = timeMs)
+        } catch (ce: kotlinx.coroutines.CancellationException) {
+            throw ce
+        } catch (_: Throwable) {
+            null
         } finally {
             runCatching { mmr.release() }
             runCatching { detector.close() }

@@ -180,10 +180,10 @@ class ToolScreenIntegrationTest {
         withMainActivity { activity ->
             val container = (activity.application as HariMuApp).container
 
-            // Test with compound input tool (VID-13 Add Music/Audio - VideoAndAudio)
+            // Test with compound input tool (VID-16 Add Music/Audio - VideoAndAudio)
             setTestContent(activity, isEnglish = true) {
                 ToolScreen(
-                    toolId = "VID-13",
+                    toolId = "VID-16",
                     container = container,
                     isEnglish = true,
                     isFavorite = false,
@@ -199,7 +199,7 @@ class ToolScreenIntegrationTest {
                 it.config.getOrNull(SemanticsProperties.Text)?.joinToString(" ")?.contains("Background Audio") == true ||
                     it.config.getOrNull(SemanticsProperties.Text)?.joinToString(" ")?.contains("Audio Latar") == true
             }
-            assertNotNull("Expected secondary audio picker for VID-13", secondaryAudioBtn)
+            assertNotNull("Expected secondary audio picker for VID-16", secondaryAudioBtn)
         }
     }
 
@@ -303,7 +303,7 @@ class ToolScreenIntegrationTest {
     fun workspaceValidatorCoversAllRealStages() {
         withMainActivity { activity ->
             val pdfMerge = ToolRegistry.findById("PDF-01")!!
-            val vidMergeAudio = ToolRegistry.findById("VID-13")!!
+            val vidMergeAudio = ToolRegistry.findById("VID-16")!!
             val vidTrim = ToolRegistry.findById("VID-01")!!
             val cnvJsonXml = ToolRegistry.findById("CNV-23")!!
             val pdfWm = ToolRegistry.findById("PDF-11")

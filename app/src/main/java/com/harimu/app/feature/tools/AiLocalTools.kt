@@ -23,6 +23,7 @@ import com.harimu.app.core.media.Media3Request
 import com.harimu.app.core.media.Media3TransformerEngine
 import com.harimu.app.core.media.MediaJob
 import com.harimu.app.core.media.MediaProbe
+import com.harimu.app.core.media.VideoToolMath
 import com.harimu.app.core.toolapi.InputSpec
 import com.harimu.app.core.toolapi.Tool
 import com.harimu.app.core.toolapi.ToolContext
@@ -319,31 +320,71 @@ private fun videoUpscaleTool(
     }
 
     override suspend fun run(ctx: ToolContext, input: ToolInput): Flow<ToolProgress> = flow {
-        val uri = input.uris.firstOrNull() ?: error(if (ctx.isEnglish) "Select 1 video" else "Pilih 1 video")
-        val probe = withContext(Dispatchers.IO) { MediaProbe.probe(ctx.appContext, uri) }
-        val durationMs = probe.durationMs.takeIf { it > 0L } ?: VideoEngine.getVideoDurationMs(ctx.appContext, uri)
-        require(durationMs in 1..60_000L) {
-            if (ctx.isEnglish) {
-                "Duration ${durationMs / 1000}s is outside the 1–60s limit. Trim the clip first."
-            } else {
-                "Durasi ${durationMs / 1000}s di luar batas 1–60 detik. Potong dulu dengan tool trim video."
-            }
+        val uri = input.uris.firstOrNull()
+        if (uri == null) {
+            emit(ToolProgress.Failed(if (ctx.isEnglish) "Select 1 video" else "Pilih 1 video"))
+            return@flow
+        }
+        val validation = withContext(Dispatchers.IO) {
+            VideoToolMath.validateVideoInputs(
+                context = ctx.appContext,
+                storage = ctx.storage,
+                uris = listOf(uri),
+                minCount = 1,
+                requireVideo = true,
+                isEnglish = ctx.isEnglish
+            )
+        }
+        if (!validation.valid) {
+            emit(
+                ToolProgress.Failed(
+                    validation.errorMessage
+                        ?: if (ctx.isEnglish) "Invalid video input." else "Input video tidak valid."
+                )
+            )
+            return@flow
+        }
+        val probe = validation.probes.firstOrNull()
+            ?: withContext(Dispatchers.IO) { MediaProbe.probe(ctx.appContext, uri) }
+        val durationMs = probe.durationMs.takeIf { it > 0L }
+            ?: withContext(Dispatchers.IO) { VideoEngine.getVideoDurationMs(ctx.appContext, uri) }
+        if (durationMs !in 1..60_000L) {
+            emit(
+                ToolProgress.Failed(
+                    if (ctx.isEnglish) {
+                        "Duration ${durationMs / 1000}s is outside the 1–60s limit. Trim the clip first."
+                    } else {
+                        "Durasi ${durationMs / 1000}s di luar batas 1–60 detik. Potong dulu dengan tool trim video."
+                    }
+                )
+            )
+            return@flow
         }
         val srcW = probe.orientedWidth
         val srcH = probe.orientedHeight
         val shortSide = minOf(srcW, srcH)
-        require(shortSide in 1..1080 && maxOf(srcW, srcH) <= 1920) {
-            if (ctx.isEnglish) {
-                "Video resolution (${srcW}×${srcH}) exceeds 1080p limit. Downscale it first."
-            } else {
-                "Resolusi video (${srcW}×${srcH}) melebihi batas 1080p. Turunkan resolusinya dulu."
-            }
+        if (shortSide !in 1..1080 || maxOf(srcW, srcH) > 1920) {
+            emit(
+                ToolProgress.Failed(
+                    if (ctx.isEnglish) {
+                        "Video resolution (${srcW}×${srcH}) exceeds 1080p limit. Downscale it first."
+                    } else {
+                        "Resolusi video (${srcW}×${srcH}) melebihi batas 1080p. Turunkan resolusinya dulu."
+                    }
+                )
+            )
+            return@flow
         }
         val factor = input.getString("factor", "1.5x").removeSuffix("x").toFloatOrNull() ?: 1.5f
         val targetShort = (shortSide * factor).roundToInt()
-        require(targetShort <= 2160) {
-            if (ctx.isEnglish) "Output short side ${targetShort}px exceeds 2160p."
-            else "Hasil sisi pendek ${targetShort}px melebihi 2160p."
+        if (targetShort > 2160) {
+            emit(
+                ToolProgress.Failed(
+                    if (ctx.isEnglish) "Output short side ${targetShort}px exceeds 2160p."
+                    else "Hasil sisi pendek ${targetShort}px melebihi 2160p."
+                )
+            )
+            return@flow
         }
 
         // Encoder H.264 membutuhkan dimensi genap.

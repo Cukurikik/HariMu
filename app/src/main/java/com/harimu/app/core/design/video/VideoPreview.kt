@@ -82,10 +82,12 @@ import kotlin.math.roundToLong
 fun VideoPreview(
     modifier: Modifier = Modifier,
     clipUriString: String,
+    clipId: String = clipUriString,
     trimStartMs: Long = 0L,
     trimEndMs: Long = Long.MAX_VALUE,
     speed: Float = 1.0f,
     rotationDeg: Int = 0,
+    muteAudio: Boolean = false,
     durationMs: Long,
     onPositionChanged: ((Long) -> Unit)? = null,
     onPlaybackStateChanged: ((Boolean) -> Unit)? = null,
@@ -147,7 +149,7 @@ fun VideoPreview(
         }
     }
 
-    LaunchedEffect(exoPlayer, clipUriString) {
+    LaunchedEffect(exoPlayer, clipId, clipUriString) {
         playerError = null
         isBuffering = true
         exoPlayer.pause()
@@ -160,6 +162,10 @@ fun VideoPreview(
 
     LaunchedEffect(exoPlayer, speed) {
         exoPlayer.playbackParameters = PlaybackParameters(speed.coerceIn(0.25f, 4.0f))
+    }
+
+    LaunchedEffect(exoPlayer, muteAudio) {
+        exoPlayer.volume = if (muteAudio) 0f else 1f
     }
 
     LaunchedEffect(exoPlayer, effectiveStartMs, effectiveEndMs) {
