@@ -245,6 +245,7 @@ fun HomeScreen(
                             GroupGridCard(
                                 group = group,
                                 count = ToolRegistry.countByGroup(group),
+                                isEnglish = isEnglish,
                                 onClick = { onOpenGroup(group) },
                                 modifier = Modifier.weight(1f)
                             )
@@ -585,6 +586,7 @@ private fun HomeInlineStatusRow(
 private fun GroupGridCard(
     group: ToolGroup,
     count: Int,
+    isEnglish: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -643,7 +645,7 @@ private fun GroupGridCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = stringResource(group.subtitleRes),
+                    text = group.subtitle(isEnglish),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,

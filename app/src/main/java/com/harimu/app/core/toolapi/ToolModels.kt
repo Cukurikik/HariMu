@@ -10,43 +10,65 @@ import com.harimu.app.core.files.ModelManager
 import kotlinx.coroutines.flow.Flow
 import java.io.File
 
+/**
+ * Tool category shown on Home, Catalog and the studio hubs.
+ *
+ * [titleRes] is the localized display name; [titleId]/[titleEn] are the language-independent
+ * labels used by search. [subtitleId]/[subtitleEn] describe the group on the Home cards.
+ */
 enum class ToolGroup(
     val titleRes: Int,
+    val titleId: String,
+    val titleEn: String,
     val subtitleId: String,
     val subtitleEn: String
 ) {
     CORE(
         titleRes = R.string.group_core,
+        titleId = "Core",
+        titleEn = "Core",
         subtitleId = "Editor, perekam, keamanan Vault, AI Gateway & layanan publik",
         subtitleEn = "Editors, recorders, Vault security, AI Gateway & public tools"
     ),
     VIDEO(
         titleRes = R.string.group_video,
+        titleId = "Video Forge",
+        titleEn = "Video Forge",
         subtitleId = "Potong, gabung, konversi, stabilisasi & efek video",
         subtitleEn = "Trim, merge, transcode, stabilize & video effects"
     ),
     AUDIO(
         titleRes = R.string.group_audio,
+        titleId = "Audio Forge",
+        titleEn = "Audio Forge",
         subtitleId = "DAW multitrack, mastering, EQ, reduksi derau & konverter",
         subtitleEn = "Multitrack DAW, mastering, EQ, noise reduction & converters"
     ),
     IMAGE(
         titleRes = R.string.group_image,
+        titleId = "Image Forge",
+        titleEn = "Image Forge",
         subtitleId = "Kanvas berlapis, segmentasi AI, LUT, EXIF & pengoptimal gambar",
         subtitleEn = "Multi-layer canvas, AI segmentation, LUT, EXIF & optimizers"
     ),
     PDF(
         titleRes = R.string.group_pdf,
+        titleId = "PDF Vault",
+        titleEn = "PDF Vault",
         subtitleId = "Gabung, pisah, redaksi permanen, OCR 8 bahasa & formulir",
         subtitleEn = "Merge, split, permanent redaction, 8-lang OCR & forms"
     ),
     CONVERTER(
         titleRes = R.string.group_converter,
+        titleId = "Universal Converter",
+        titleEn = "Universal Converter",
         subtitleId = "28 konverter media, dokumen, arsip aman, font, data & 3D",
         subtitleEn = "28 converters for media, docs, secure archives, fonts, data & 3D"
     ),
     NUSANTARA(
         titleRes = R.string.group_nusantara,
+        titleId = "Nusantara",
+        titleEn = "Nusantara",
         subtitleId = "Gempa, cuaca BMKG, wilayah, Al-Qur'an, doa & data publik Indonesia",
         subtitleEn = "Quakes, BMKG weather, regions, Qur'an, prayers & public data"
     );
@@ -99,7 +121,11 @@ sealed interface InputSpec {
     data object AudioAndImage : InputSpec
     data object AudioAndWatermarkAudio : InputSpec
     data object PdfAndImage : InputSpec
-    data class TextInput(val hintId: String, val hintEn: String) : InputSpec
+    data class TextInput(
+        val hintId: String,
+        val hintEn: String,
+        val sample: String = ""
+    ) : InputSpec
 }
 
 sealed class ToolParam {
@@ -155,7 +181,9 @@ data class ToolContext(
     val appContext: Context,
     val storage: FileStorageManager,
     val isEnglish: Boolean,
+    /** Klien AI Gateway; null pada tes/lingkungan tanpa container (tool cloud akan memberi error jelas). */
     val ai: AiClient? = null,
+    /** Pengelola model on-device untuk unduh/checksum/hapus. */
     val models: ModelManager? = null
 )
 
@@ -193,7 +221,8 @@ data class ToolInput(
 data class ToolOutputFile(
     val file: File,
     val mimeType: String,
-    val displayName: String = file.name
+    val displayName: String = file.name,
+    val summary: String = ""
 )
 
 data class ToolResult(
@@ -221,8 +250,12 @@ interface Tool {
     val requiresModel: ModelSpec? get() = null
     val dedicatedRoute: DedicatedScreenRoute? get() = null
     val heavyBackground: Boolean get() = false
+    val plannedPhase: String get() = ""
+    val aliasOfId: String? get() = null
+    val titleRes: Int get() = 0
+    val descriptionRes: Int get() = 0
 
     fun title(isEnglish: Boolean): String
     fun description(isEnglish: Boolean): String
-    fun run(ctx: ToolContext, input: ToolInput): Flow<ToolProgress>
+    suspend fun run(ctx: ToolContext, input: ToolInput): Flow<ToolProgress>
 }

@@ -83,6 +83,7 @@ import com.harimu.app.core.design.video.VideoPreviewPlaceholder
 import com.harimu.app.core.media.VideoEditorMath
 import com.harimu.app.core.toolapi.ToolOutputFile
 import com.harimu.app.core.toolapi.ToolProgress
+import com.harimu.app.feature.toolscreen.ToolPrefillBus
 import com.harimu.app.feature.toolscreen.ToolPrefillData
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -144,7 +145,13 @@ fun VideoEditorScreen(
     // Handle "Open in Tool" from ClipInspector
     val openInToolHandler: (String, Map<String, Any>) -> Unit = { toolId, params ->
         state.selectedClip?.let {
-            ToolPrefillData.setPrefill(it.uriString.toUri(), params)
+            ToolPrefillBus.put(
+                ToolPrefillData(
+                    toolId = toolId,
+                    uris = listOf(it.uriString.toUri()),
+                    params = params
+                )
+            )
             onOpenTool(toolId)
         }
     }

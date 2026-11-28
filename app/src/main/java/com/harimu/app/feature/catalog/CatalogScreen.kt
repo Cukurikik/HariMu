@@ -310,7 +310,7 @@ fun CatalogScreen(
                             Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
                                 GroupHeader(
                                     title = stringResource(group.titleRes),
-                                    subtitle = stringResource(group.subtitleRes),
+                                    subtitle = group.subtitle(isEnglish),
                                     toolCount = ToolRegistry.countByGroup(group),
                                     icon = group.icon(),
                                     accent = group.accentColor()

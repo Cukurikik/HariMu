@@ -114,6 +114,7 @@ import com.harimu.app.core.design.audio.AudioTimelineMath
 import com.harimu.app.core.design.audio.AudioTimelineTrackRow
 import com.harimu.app.core.toolapi.ToolOutputFile
 import com.harimu.app.core.toolapi.ToolProgress
+import com.harimu.app.feature.toolscreen.ToolPrefillBus
 import com.harimu.app.feature.toolscreen.ToolPrefillData
 import com.harimu.app.feature.toolscreen.uploadToCloud
 import kotlinx.coroutines.Dispatchers
@@ -681,7 +682,13 @@ fun AudioStudioScreen(
                             onUpdateGain = vm::updateClipGain,
                             onDeleteClip = vm::deleteClip,
                             onOpenInTool = { toolId, clip, params ->
-                                ToolPrefillData.setPrefill(clip.uriString.toUri(), params)
+                                ToolPrefillBus.put(
+                                    ToolPrefillData(
+                                        toolId = toolId,
+                                        uris = listOf(clip.uriString.toUri()),
+                                        params = params
+                                    )
+                                )
                                 onOpenTool(toolId)
                             }
                         )
