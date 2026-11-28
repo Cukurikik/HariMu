@@ -11,13 +11,13 @@ import net.lingala.zip4j.model.enums.CompressionMethod
 import net.lingala.zip4j.model.enums.EncryptionMethod
 import org.apache.commons.compress.archivers.sevenz.SevenZFile
 import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
-import org.apache.commons.compress.archivers.zip.ZipArchiveInputStream
 import org.apache.commons.compress.compressors.gzip.GzipCompressorInputStream
 import java.io.File
 import java.io.FileOutputStream
 import java.io.InputStream
 import java.util.Locale
 import java.util.zip.ZipEntry
+import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 
 /**
@@ -245,13 +245,13 @@ object ArchiveEngine {
         val budget = Budget()
         val input = context.contentResolver.openInputStream(uri) ?: error("Gagal membuka arsip ZIP")
         input.use { raw ->
-            ZipArchiveInputStream(raw, "UTF-8", true).use { zis ->
+            ZipInputStream(raw).use { zis ->
                 ZipOutputStream(FileOutputStream(destZip).buffered()).use { zos ->
-                    var entry = zis.getNextEntry()
+                    var entry = zis.nextEntry
                     while (entry != null) {
                         val name = sanitizeEntryName(entry.name)
                         val isDirectory = entry.isDirectory
-                        val encrypted = entry.generalPurposeBit?.usesEncryption() == true
+                        val encrypted = false
                         if (name == null) {
                             budget.skipped.add("${entry.name} (nama tidak aman)")
                         } else if (isDirectory) {
@@ -265,7 +265,7 @@ object ArchiveEngine {
                             budget.extracted++
                         }
                         if (budget.truncated) break
-                        entry = zis.getNextEntry()
+                        entry = zis.nextEntry
                     }
                 }
             }
