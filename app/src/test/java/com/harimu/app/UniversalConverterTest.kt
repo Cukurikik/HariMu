@@ -824,6 +824,8 @@ class UniversalConverterTest {
                     )
                 }
 
+                flushMainUi(activity)
+
                 clickNode(findByTag(collectSemanticsNodes(activity.window.decorView), "converter_mode_workflows")!!)
                 flushMainUi(activity)
 

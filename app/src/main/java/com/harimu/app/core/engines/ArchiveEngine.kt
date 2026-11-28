@@ -245,7 +245,7 @@ object ArchiveEngine {
         val budget = Budget()
         val input = context.contentResolver.openInputStream(uri) ?: error("Gagal membuka arsip ZIP")
         input.use { raw ->
-            ZipArchiveInputStream(raw, "UTF-8", true, true).use { zis ->
+            ZipArchiveInputStream(raw, "UTF-8", true).use { zis ->
                 ZipOutputStream(FileOutputStream(destZip).buffered()).use { zos ->
                     var entry = zis.nextEntry
                     while (entry != null) {
