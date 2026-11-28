@@ -247,7 +247,7 @@ object ArchiveEngine {
         input.use { raw ->
             ZipArchiveInputStream(raw, "UTF-8", true).use { zis ->
                 ZipOutputStream(FileOutputStream(destZip).buffered()).use { zos ->
-                    var entry = zis.nextEntry
+                    var entry = zis.getNextEntry()
                     while (entry != null) {
                         val name = sanitizeEntryName(entry.name)
                         val isDirectory = entry.isDirectory
@@ -265,7 +265,7 @@ object ArchiveEngine {
                             budget.extracted++
                         }
                         if (budget.truncated) break
-                        entry = zis.nextEntry
+                        entry = zis.getNextEntry()
                     }
                 }
             }
