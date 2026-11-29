@@ -1059,12 +1059,7 @@ class UniversalConverterTest {
         activity: MainActivity,
         predicate: (List<SemanticsNode>) -> Boolean
     ): List<SemanticsNode> {
-        // Wall-time deadline (iter 13): the replacement composition lands on
-        // real time, so a fixed round budget covers ~1.1s on a fast host and
-        // much more on a slow one. On timeout return the last collected nodes
-        // so the original assertion still fails with its original message.
-        val deadline = System.currentTimeMillis() + 10_000
-        while (System.currentTimeMillis() < deadline) {
+        repeat(50) {
             flushMainUi(activity, frames = 2)
             val nodes = collectSemanticsNodes(activity.window.decorView)
             if (predicate(nodes)) return nodes
@@ -1074,9 +1069,7 @@ class UniversalConverterTest {
     }
 
     private fun scrollUntilTag(activity: MainActivity, tag: String): SemanticsNode? {
-        // Wall-time deadline (iter 13): see waitUntilNodes.
-        val deadline = System.currentTimeMillis() + 10_000
-        while (System.currentTimeMillis() < deadline) {
+        repeat(25) {
             flushMainUi(activity, frames = 2)
             val nodes = collectSemanticsNodes(activity.window.decorView)
             findByTag(nodes, tag)?.let { return it }

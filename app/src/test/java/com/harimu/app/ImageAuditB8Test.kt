@@ -369,11 +369,8 @@ class ImageAuditB8Test {
     // Bounded wait for the async addImage round trip (IO decode, then main-looper
     // state update). Returns as soon as the layer count matches; on timeout the
     // caller's original assertion still fails with its original message.
-    // Wall-time deadline (iter 13): the round trip lands on real time, so a
-    // fixed round budget is host-speed dependent.
-    private fun waitForLayers(vm: ImageMatrixViewModel, app: HariMuApp, expected: Int) {
-        val deadline = System.currentTimeMillis() + 10_000
-        while (System.currentTimeMillis() < deadline) {
+    private fun waitForLayers(vm: ImageMatrixViewModel, app: HariMuApp, expected: Int, rounds: Int = 60) {
+        repeat(rounds) {
             if (vm.state.value.layers.size == expected) return
             pumpUiLoops(app, rounds = 1)
             Thread.sleep(20)
