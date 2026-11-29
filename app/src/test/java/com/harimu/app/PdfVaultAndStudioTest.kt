@@ -911,30 +911,6 @@ class PdfVaultAndStudioTest {
                 }
             }
         }
-        // Condition-based settle: fixed-frame flushing races Compose's render under
-        // CPU load. Pump the main looper until the rendered semantics tree stops
-        // changing (stable across two consecutive pumps), bounded to avoid hangs.
-        if (activity != null) {
-            var previousCount = -1
-            var stableRounds = 0
-            for (i in 0 until 60) {
-                ShadowLooper.runUiThreadTasksIncludingDelayedTasks()
-                ShadowLooper.idleMainLooper(16, TimeUnit.MILLISECONDS)
-                ShadowLooper.runUiThreadTasksIncludingDelayedTasks()
-                val dm = activity.resources.displayMetrics
-                activity.window.decorView.let { decor ->
-                    layoutDecor(decor, dm.widthPixels, dm.heightPixels)
-                }
-                val count = collectSemanticsNodes(activity.window.decorView).size
-                if (count > 0 && count == previousCount) {
-                    stableRounds++
-                    if (stableRounds >= 2) break
-                } else {
-                    stableRounds = 0
-                }
-                previousCount = count
-            }
-        }
     }
 
     private fun scrollUntilTag(activity: MainActivity, tag: String): SemanticsNode? {
@@ -953,9 +929,9 @@ class PdfVaultAndStudioTest {
         return findByTag(collectSemanticsNodes(activity.window.decorView), tag)
     }
 
-    // Predicate-based wait: flushMainUi's count-stability settle can stop on the
-    // stale Home tree right after setTestContent (its node count is already stable),
-    // so first assertions must wait for the new screen's own tag, not just any tree.
+    // Predicate-based wait: right after setTestContent the stale Home tree is
+    // still collected, so first assertions must wait for the new screen's own
+    // tag, not just any tree.
     private fun waitUntilNodes(
         activity: MainActivity,
         predicate: (List<SemanticsNode>) -> Boolean

@@ -57,6 +57,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowLooper
 import org.robolectric.shadows.ShadowStatFs
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import com.harimu.app.core.engines.FontEngine
 import com.harimu.app.core.toolapi.ToolContext
 import com.harimu.app.core.toolapi.ToolInput
@@ -633,6 +634,7 @@ class UniversalConverterTest {
                 assertEquals("img_icons", vm.state.value.selectedTargetId)
 
                 // Switch to Text mode with blank text -> must NOT fall back to stale file sources
+                vm.setTextInput("")
                 vm.setTextMode(true)
                 assertFalse(vm.state.value.validate(isEnglish = true).isValid)
                 vm.setTextMode(false)
@@ -780,9 +782,15 @@ class UniversalConverterTest {
 
                     // CNV-09 PNG -> WEBP & PNG -> PDF, plus CNV-12 Encode & Decode Base64
                     val cnv09 = ToolRegistry.findById("CNV-09")!!
+                    // No RIFF magic-byte assert here: under Robolectric, ShadowBitmap.compress()
+                    // always writes PNG bytes whatever format was requested, so the engine's
+                    // WEBP_LOSSY output cannot be told apart by header bytes in this test.
+                    // The mime/extension come from the tool result and the file must decode.
                     val webpOut = cnv09.run(ctx, ToolInput(uris = listOf(Uri.fromFile(pngFile)), params = mapOf("format" to "WEBP", "quality" to 85f)))
-                        .toList().filterIsInstance<ToolProgress.Done>().single().result.outputs.single().file
-                    assertEquals("RIFF", webpOut.readBytes().copyOfRange(0, 4).toString(Charsets.US_ASCII))
+                        .toList().filterIsInstance<ToolProgress.Done>().single().result.outputs.single()
+                    assertEquals("image/webp", webpOut.mimeType)
+                    assertEquals("webp", webpOut.file.extension)
+                    assertNotNull(BitmapFactory.decodeFile(webpOut.file.absolutePath))
 
                     val pdfOut = cnv09.run(ctx, ToolInput(uris = listOf(Uri.fromFile(pngFile)), params = mapOf("format" to "PDF")))
                         .toList().filterIsInstance<ToolProgress.Done>().single().result.outputs.single().file
@@ -826,28 +834,40 @@ class UniversalConverterTest {
 
                 flushMainUi(activity)
 
-                clickNode(findByTag(collectSemanticsNodes(activity.window.decorView), "converter_mode_workflows")!!)
+                val modeNodes = waitUntilNodes(activity) { nodes ->
+                    findByTag(nodes, "converter_mode_workflows") != null
+                }
+                clickNode(findByTag(modeNodes, "converter_mode_workflows")!!)
                 flushMainUi(activity)
 
                 // Search by format keyword "kml" -> finds CNV-27
-                val searchNode = findByTag(collectSemanticsNodes(activity.window.decorView), "converter_search_input")!!
+                val searchNodes = waitUntilNodes(activity) { nodes ->
+                    findByTag(nodes, "converter_search_input") != null
+                }
+                val searchNode = findByTag(searchNodes, "converter_search_input")!!
                 searchNode.config.getOrNull(SemanticsActions.SetText)?.action?.invoke(androidx.compose.ui.text.AnnotatedString("kml"))
                 flushMainUi(activity, frames = 8)
 
-                val kmlNodes = collectSemanticsNodes(activity.window.decorView)
+                val kmlNodes = waitUntilNodes(activity) { nodes ->
+                    findByTag(nodes, "converter_tool_card_CNV-27") != null
+                }
                 assertNotNull(findByTag(kmlNodes, "converter_tool_card_CNV-27"))
                 assertNull(findByTag(kmlNodes, "converter_tool_card_CNV-01"))
 
                 // Clear search and search "woff" -> open in workbench -> focused banner visible & dismissible
                 searchNode.config.getOrNull(SemanticsActions.SetText)?.action?.invoke(androidx.compose.ui.text.AnnotatedString("woff"))
                 flushMainUi(activity, frames = 8)
-                val fontNodes = collectSemanticsNodes(activity.window.decorView)
+                val fontNodes = waitUntilNodes(activity) { nodes ->
+                    findByTag(nodes, "converter_tool_card_CNV-21") != null
+                }
                 assertNotNull(findByTag(fontNodes, "converter_tool_card_CNV-21"))
 
                 clickNode(findByTag(fontNodes, "converter_tool_workbench_CNV-21")!!)
                 flushMainUi(activity, frames = 8)
 
-                val wbNodes = collectSemanticsNodes(activity.window.decorView)
+                val wbNodes = waitUntilNodes(activity) { nodes ->
+                    findByTag(nodes, "converter_focused_tool_banner") != null
+                }
                 assertNotNull(findByTag(wbNodes, "converter_focused_tool_banner"))
                 clickNode(findByTag(wbNodes, "converter_focused_tool_dismiss")!!)
                 flushMainUi(activity, frames = 6)
@@ -1008,36 +1028,6 @@ class UniversalConverterTest {
                 )
                 decor.layout(0, 0, dm.widthPixels, dm.heightPixels)
                 decor.viewTreeObserver.dispatchOnPreDraw()
-            }
-        }
-        // Condition-based settle: fixed-frame flushing races Compose's render under
-        // CPU load. Pump the main looper until the rendered semantics tree stops
-        // changing (stable across two consecutive pumps), bounded to avoid hangs.
-        if (activity != null) {
-            var previousCount = -1
-            var stableRounds = 0
-            for (i in 0 until 60) {
-                ShadowLooper.runUiThreadTasksIncludingDelayedTasks()
-                ShadowLooper.idleMainLooper(16, TimeUnit.MILLISECONDS)
-                ShadowLooper.runUiThreadTasksIncludingDelayedTasks()
-                val dm = activity.resources.displayMetrics
-                activity.window.decorView.let { decor ->
-                    forceLayoutTree(decor)
-                    decor.measure(
-                        View.MeasureSpec.makeMeasureSpec(dm.widthPixels, View.MeasureSpec.EXACTLY),
-                        View.MeasureSpec.makeMeasureSpec(dm.heightPixels, View.MeasureSpec.EXACTLY)
-                    )
-                    decor.layout(0, 0, dm.widthPixels, dm.heightPixels)
-                    decor.viewTreeObserver.dispatchOnPreDraw()
-                }
-                val count = collectSemanticsNodes(activity.window.decorView).size
-                if (count > 0 && count == previousCount) {
-                    stableRounds++
-                    if (stableRounds >= 2) break
-                } else {
-                    stableRounds = 0
-                }
-                previousCount = count
             }
         }
     }

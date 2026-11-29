@@ -649,43 +649,13 @@ class ToolScreenIntegrationTest {
                 decor.viewTreeObserver.dispatchOnPreDraw()
             }
         }
-        // Condition-based settle: fixed-frame flushing races Compose's render under
-        // CPU load. Pump the main looper until the rendered semantics tree stops
-        // changing (stable across two consecutive pumps), bounded to avoid hangs.
-        if (activity != null) {
-            var previousCount = -1
-            var stableRounds = 0
-            for (i in 0 until 60) {
-                ShadowLooper.runUiThreadTasksIncludingDelayedTasks()
-                ShadowLooper.idleMainLooper(16, TimeUnit.MILLISECONDS)
-                ShadowLooper.runUiThreadTasksIncludingDelayedTasks()
-                val dm = activity.resources.displayMetrics
-                activity.window.decorView.let { decor ->
-                    forceLayoutTree(decor)
-                    decor.measure(
-                        View.MeasureSpec.makeMeasureSpec(dm.widthPixels, View.MeasureSpec.EXACTLY),
-                        View.MeasureSpec.makeMeasureSpec(dm.heightPixels, View.MeasureSpec.EXACTLY)
-                    )
-                    decor.layout(0, 0, dm.widthPixels, dm.heightPixels)
-                    decor.viewTreeObserver.dispatchOnPreDraw()
-                }
-                val count = collectSemanticsNodes(activity.window.decorView).size
-                if (count > 0 && count == previousCount) {
-                    stableRounds++
-                    if (stableRounds >= 2) break
-                } else {
-                    stableRounds = 0
-                }
-                previousCount = count
-            }
-        }
     }
 
-    // Predicate-based wait: unlike flushMainUi's count-stability settle, this
-    // waits until the specific node the test needs is actually present, so a
-    // stable-but-incomplete semantics tree cannot pass the wait and then fail
-    // the assertion. Bounded; on timeout it returns the last collected nodes
-    // so the original assertion still fails with its original message.
+    // Predicate-based wait: waits until the specific node the test needs is
+    // actually present, so a stable-but-incomplete semantics tree cannot pass
+    // the wait and then fail the assertion. Bounded; on timeout it returns
+    // the last collected nodes so the original assertion still fails with its
+    // original message.
     private fun waitUntilNodes(
         activity: MainActivity,
         mergingEnabled: Boolean = false,

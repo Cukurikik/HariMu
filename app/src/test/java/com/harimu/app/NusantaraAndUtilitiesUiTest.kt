@@ -270,13 +270,19 @@ class NusantaraAndUtilitiesUiTest {
             fakeApi.shouldFail = true
             clickNode(findByTag(loaded, "prayer_load_button")!!)
             val errored = waitUntilNodes(activity) { nodes ->
-                findByTag(nodes, "prayer_retry_button") != null &&
-                    hasTextContaining(nodes, "Showing the last successfully loaded data")
+                findByTag(nodes, "prayer_retry_button") != null
             }
             assertNotNull(findByTag(errored, "prayer_retry_button"))
             assertNotNull("A failed refresh must keep the last schedule", vm.state.value.schedule)
             assertTrue("A failed refresh must mark the kept schedule as stale", vm.state.value.isStale)
-            assertTrue(hasTextContaining(errored, "Showing the last successfully loaded data"))
+            // The stale banner sits below the error card in the same LazyColumn, so on
+            // h640dp it is below the fold and never composed until scrolled to. The
+            // retry-button assert above must keep using the pre-scroll nodes: once
+            // scrolled, the error card itself can leave the viewport.
+            val staleNodes = scrollUntilPredicate(activity) { nodes ->
+                hasTextContaining(nodes, "Showing the last successfully loaded data")
+            }
+            assertTrue(hasTextContaining(staleNodes, "Showing the last successfully loaded data"))
 
             fakeApi.shouldFail = false
             clickNode(findByTag(errored, "prayer_retry_button")!!)
@@ -320,13 +326,21 @@ class NusantaraAndUtilitiesUiTest {
 
             val typed = collectSemanticsNodes(activity.window.decorView)
             setText(findByTag(typed, "area_keyword_input")!!, "Bandung")
-            val changedQuery = waitUntilNodes(activity) { nodes ->
+            waitUntilNodes(activity) { nodes ->
                 hasTextContaining(nodes, "Results are still for")
+            }
+            // The query-changed banner pushes the first result card below the fold
+            // on h640dp, so it is not composed until scrolled to.
+            val staleResults = scrollUntilPredicate(activity) { nodes ->
+                findByTag(nodes, "area_copy_40915") != null
             }
             assertNotNull(
                 "Stale results must stay visible with their original keyword",
-                findByTag(changedQuery, "area_copy_40915")
+                findByTag(staleResults, "area_copy_40915")
             )
+            // Scroll back up: the next step clicks the search button in the form at
+            // the top of the same LazyColumn.
+            scrollToTop(activity)
 
             fakeApi.returnEmpty = true
             val beforeEmpty = collectSemanticsNodes(activity.window.decorView)
@@ -663,36 +677,6 @@ class NusantaraAndUtilitiesUiTest {
                 decor.viewTreeObserver.dispatchOnPreDraw()
             }
         }
-        // Condition-based settle: fixed-frame flushing races Compose's render under
-        // CPU load. Pump the main looper until the rendered semantics tree stops
-        // changing (stable across two consecutive pumps), bounded to avoid hangs.
-        if (activity != null) {
-            var previousCount = -1
-            var stableRounds = 0
-            for (i in 0 until 60) {
-                ShadowLooper.runUiThreadTasksIncludingDelayedTasks()
-                ShadowLooper.idleMainLooper(16, TimeUnit.MILLISECONDS)
-                ShadowLooper.runUiThreadTasksIncludingDelayedTasks()
-                val dm = activity.resources.displayMetrics
-                activity.window.decorView.let { decor ->
-                    forceLayoutTree(decor)
-                    decor.measure(
-                        View.MeasureSpec.makeMeasureSpec(dm.widthPixels, View.MeasureSpec.EXACTLY),
-                        View.MeasureSpec.makeMeasureSpec(dm.heightPixels, View.MeasureSpec.EXACTLY)
-                    )
-                    decor.layout(0, 0, dm.widthPixels, dm.heightPixels)
-                    decor.viewTreeObserver.dispatchOnPreDraw()
-                }
-                val count = collectSemanticsNodes(activity.window.decorView).size
-                if (count > 0 && count == previousCount) {
-                    stableRounds++
-                    if (stableRounds >= 2) break
-                } else {
-                    stableRounds = 0
-                }
-                previousCount = count
-            }
-        }
     }
 
     private fun waitUntilNodes(
@@ -730,6 +714,17 @@ class NusantaraAndUtilitiesUiTest {
             flushMainUi(activity, frames = 2)
         }
         return collectSemanticsNodes(activity.window.decorView)
+    }
+
+    private fun scrollToTop(activity: MainActivity) {
+        val nodes = collectSemanticsNodes(activity.window.decorView)
+        val scrollable = nodes.lastOrNull { node ->
+            node.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange) != null &&
+                node.config.getOrNull(SemanticsActions.ScrollBy) != null
+        } ?: nodes.lastOrNull { it.config.getOrNull(SemanticsActions.ScrollBy) != null }
+            ?: return
+        scrollable.config.getOrNull(SemanticsActions.ScrollBy)?.action?.invoke(0f, -10000f)
+        flushMainUi(activity, frames = 2)
     }
 
     private fun collectSemanticsNodes(rootView: View, mergingEnabled: Boolean = false): List<SemanticsNode> {

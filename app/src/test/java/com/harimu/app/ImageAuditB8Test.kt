@@ -456,30 +456,6 @@ class ImageAuditB8Test {
                 }
             }
         }
-        // Condition-based settle: fixed-frame flushing races Compose's render under
-        // CPU load. Pump the main looper until the rendered semantics tree stops
-        // changing (stable across two consecutive pumps), bounded to avoid hangs.
-        if (activity != null) {
-            var previousCount = -1
-            var stableRounds = 0
-            for (i in 0 until 60) {
-                ShadowLooper.runUiThreadTasksIncludingDelayedTasks()
-                ShadowLooper.idleMainLooper(16, TimeUnit.MILLISECONDS)
-                ShadowLooper.runUiThreadTasksIncludingDelayedTasks()
-                val dm = activity.resources.displayMetrics
-                activity.window.decorView.let { decor ->
-                    layoutDecor(decor, dm.widthPixels, dm.heightPixels)
-                }
-                val count = collectSemanticsNodes(activity.window.decorView).size
-                if (count > 0 && count == previousCount) {
-                    stableRounds++
-                    if (stableRounds >= 2) break
-                } else {
-                    stableRounds = 0
-                }
-                previousCount = count
-            }
-        }
     }
 
     private fun collectSemanticsNodes(rootView: View, mergingEnabled: Boolean = false): List<SemanticsNode> {
