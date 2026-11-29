@@ -365,7 +365,15 @@ object ToolWorkspaceValidator {
                 }
             }
             "PDF-12" -> {
-                if (input.getString("mode", "Teks") != "Gambar" && input.getString("text", "").isBlank()) {
+                // Text mode falls back to the tool's default watermark text
+                // ("RAHASIA"), matching ToolViewModel which hydrates param
+                // defaults into paramValues before validation. Without this,
+                // a text-mode call with no explicit "text" param was rejected
+                // even though the UI would run with the default value.
+                val textDefault = tool.params
+                    .filterIsInstance<ToolParam.TextParam>()
+                    .firstOrNull { it.key == "text" }?.defaultValue ?: ""
+                if (input.getString("mode", "Teks") != "Gambar" && input.getString("text", textDefault).isBlank()) {
                     return WorkspaceValidationResult(
                         isValid = false,
                         stage = WorkspaceStage.INVALID_INPUT,

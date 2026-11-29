@@ -82,7 +82,7 @@ class ToolScreenIntegrationTest {
                 )
             }
 
-            val nodes = collectSemanticsNodes(activity.window.decorView)
+            val nodes = waitUntilNodes(activity) { findByTag(it, "tool_card_IMG-02") != null }
 
             // Verify tool header
             assertNotNull(findByTag(nodes, "tool_card_IMG-02"))
@@ -126,7 +126,7 @@ class ToolScreenIntegrationTest {
                 )
             }
 
-            val nodes = collectSemanticsNodes(activity.window.decorView)
+            val nodes = waitUntilNodes(activity) { findByTag(it, "tool_text_input") != null }
 
             // Verify text input field is present
             val textInput = findByTag(nodes, "tool_text_input")
@@ -160,7 +160,7 @@ class ToolScreenIntegrationTest {
                 )
             }
 
-            val nodes = collectSemanticsNodes(activity.window.decorView)
+            val nodes = waitUntilNodes(activity) { findByTag(it, "pick_input_button") != null }
 
             // Verify file picker for video
             val pickButton = findByTag(nodes, "pick_input_button")
@@ -192,7 +192,12 @@ class ToolScreenIntegrationTest {
                 )
             }
 
-            val nodes = collectSemanticsNodes(activity.window.decorView)
+            val nodes = waitUntilNodes(activity) { current ->
+                current.firstOrNull {
+                    it.config.getOrNull(SemanticsProperties.Text)?.joinToString(" ")?.contains("Background Audio") == true ||
+                        it.config.getOrNull(SemanticsProperties.Text)?.joinToString(" ")?.contains("Audio Latar") == true
+                } != null
+            }
 
             // Verify secondary audio picker button
             val secondaryAudioBtn = nodes.firstOrNull {
@@ -221,7 +226,7 @@ class ToolScreenIntegrationTest {
                 )
             }
 
-            val nodes = collectSemanticsNodes(activity.window.decorView)
+            val nodes = waitUntilNodes(activity) { findByTag(it, "run_tool_button") != null }
 
             // Check for stub notice
             val stubNotice = findByTag(nodes, "stub_notice_card")
@@ -248,7 +253,7 @@ class ToolScreenIntegrationTest {
                 )
             }
 
-            val nodes = collectSemanticsNodes(activity.window.decorView, mergingEnabled = true)
+            val nodes = waitUntilNodes(activity, mergingEnabled = true) { findByTag(it, "tool_back_button") != null }
 
             // Check back button has content description
             val backButton = findByTag(nodes, "tool_back_button")
@@ -281,7 +286,9 @@ class ToolScreenIntegrationTest {
                 )
             }
 
-            val nodes = collectSemanticsNodes(activity.window.decorView)
+            val nodes = waitUntilNodes(activity) { current ->
+                current.firstOrNull { it.config.getOrNull(SemanticsProperties.Text)?.joinToString(" ")?.contains("Watermark Text") == true } != null
+            }
 
             // Verify parameter labels are present
             val textParam = nodes.firstOrNull { it.config.getOrNull(SemanticsProperties.Text)?.joinToString(" ")?.contains("Watermark Text") == true }
@@ -419,7 +426,11 @@ class ToolScreenIntegrationTest {
                     isEnglish = true
                 )
             }
-            val nodes = collectSemanticsNodes(activity.window.decorView)
+            val nodes = waitUntilNodes(activity) { current ->
+                current.firstOrNull {
+                    it.config.getOrNull(SemanticsProperties.ToggleableState) != null
+                } != null
+            }
             val switchNode = nodes.firstOrNull {
                 it.config.getOrNull(SemanticsProperties.ToggleableState) != null
             }
@@ -525,7 +536,7 @@ class ToolScreenIntegrationTest {
                     onBack = {}
                 )
             }
-            val nodes = collectSemanticsNodes(activity.window.decorView)
+            val nodes = waitUntilNodes(activity) { findByTag(it, "tool_two_pane_layout") != null }
             assertNotNull("Expected two-pane layout on tablet width", findByTag(nodes, "tool_two_pane_layout"))
             assertNotNull("Expected workspace readiness card", findByTag(nodes, "workspace_readiness_card"))
             assertNotNull("Expected run button", findByTag(nodes, "run_tool_button"))
@@ -552,7 +563,7 @@ class ToolScreenIntegrationTest {
                         onOpenSettings = {}
                     )
                 }
-                val nodes = collectSemanticsNodes(activity.window.decorView)
+                val nodes = waitUntilNodes(activity) { findByTag(it, "tool_card_$id") != null }
                 assertNotNull("Missing header card for $id", findByTag(nodes, "tool_card_$id"))
                 assertNotNull("Missing readiness card for $id", findByTag(nodes, "workspace_readiness_card"))
                 assertNotNull("Missing run button for $id", findByTag(nodes, "run_tool_button"))
@@ -664,6 +675,25 @@ class ToolScreenIntegrationTest {
                 previousCount = count
             }
         }
+    }
+
+    // Predicate-based wait: unlike flushMainUi's count-stability settle, this
+    // waits until the specific node the test needs is actually present, so a
+    // stable-but-incomplete semantics tree cannot pass the wait and then fail
+    // the assertion. Bounded; on timeout it returns the last collected nodes
+    // so the original assertion still fails with its original message.
+    private fun waitUntilNodes(
+        activity: MainActivity,
+        mergingEnabled: Boolean = false,
+        predicate: (List<SemanticsNode>) -> Boolean
+    ): List<SemanticsNode> {
+        repeat(50) {
+            flushMainUi(activity, frames = 2)
+            val nodes = collectSemanticsNodes(activity.window.decorView, mergingEnabled)
+            if (predicate(nodes)) return nodes
+            Thread.sleep(20)
+        }
+        return collectSemanticsNodes(activity.window.decorView, mergingEnabled)
     }
 
     private fun collectSemanticsNodes(rootView: View, mergingEnabled: Boolean = false): List<SemanticsNode> {
