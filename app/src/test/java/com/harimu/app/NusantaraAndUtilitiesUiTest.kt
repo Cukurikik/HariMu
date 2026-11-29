@@ -701,8 +701,8 @@ class NusantaraAndUtilitiesUiTest {
 
     private fun scrollUntilPredicate(
         activity: MainActivity,
-        predicate: (List<SemanticsNode>) -> Boolean,
-        stepPx: Float = 900f
+        stepPx: Float = 900f,
+        predicate: (List<SemanticsNode>) -> Boolean
     ): List<SemanticsNode> {
         repeat(20) {
             flushMainUi(activity, frames = 2)
