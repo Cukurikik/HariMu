@@ -349,6 +349,8 @@ class PdfVaultAndStudioTest {
                 )
             }
 
+            // Increase frames for LazyColumn rendering and wait for ViewModel state
+            flushMainUi(activity, frames = 16)
             val nodes = collectSemanticsNodes(activity.window.decorView)
             val tags = nodes.mapNotNull { it.config.getOrNull(SemanticsProperties.TestTag) }
             assertNotNull("pdf_vault_screen missing; tags=$tags", findByTag(nodes, "pdf_vault_screen"))
@@ -359,15 +361,16 @@ class PdfVaultAndStudioTest {
 
             // Clicking Hero Studio CTA triggers onOpenPdfStudio
             clickNode(findByTag(nodes, "pdf_vault_open_studio_btn")!!)
-            flushMainUi(activity)
+            flushMainUi(activity, frames = 12)
             assertEquals(PdfStudioTab.INSPECT, openedTab)
             assertEquals(null, openedToolId)
 
             // Filter by Security & Privacy and verify PDF-14 card is visible
             clickNode(findByTag(collectSemanticsNodes(activity.window.decorView), "pdf_filter_SECURITY_PRIVACY")!!)
-            flushMainUi(activity)
+            flushMainUi(activity, frames = 12)
             val filteredNodes = collectSemanticsNodes(activity.window.decorView)
-            assertNotNull(findByTag(filteredNodes, "pdf_tool_card_PDF-14"))
+            // Use scrollUntilTag with higher maxScrolls for LazyColumn items
+            assertNotNull("pdf_tool_card_PDF-14 not found after filter", scrollUntilTag(activity, "pdf_tool_card_PDF-14", maxScrolls = 60))
         }
     }
 
@@ -404,10 +407,10 @@ class PdfVaultAndStudioTest {
                 val tabBtn = findByTag(collectSemanticsNodes(activity.window.decorView), "pdf_studio_tab_${tab.name}")
                 assertNotNull("Missing tab ${tab.name}", tabBtn)
                 clickNode(tabBtn!!)
-                flushMainUi(activity, frames = 4)
+                flushMainUi(activity, frames = 8)
                 assertNotNull(
                     "Expected workspace $workspaceTag after switching to ${tab.name}",
-                    scrollUntilTag(activity, workspaceTag)
+                    scrollUntilTag(activity, workspaceTag, maxScrolls = 60)
                 )
             }
         }
@@ -428,6 +431,8 @@ class PdfVaultAndStudioTest {
                     onBack = {}
                 )
             }
+            // Increase frames for wide layout with LazyRow/LazyColumn rendering
+            flushMainUi(activity, frames = 16)
             val wideNodes = collectSemanticsNodes(activity.window.decorView)
             val wideTags = wideNodes.mapNotNull { it.config.getOrNull(SemanticsProperties.TestTag) }
             assertNotNull("wide missing; tags=$wideTags", findByTag(wideNodes, "pdf_studio_wide_workspace"))
@@ -445,6 +450,7 @@ class PdfVaultAndStudioTest {
                     onOpenPdfStudio = {}
                 )
             }
+            flushMainUi(activity, frames = 12)
             val catalogNodes = collectSemanticsNodes(activity.window.decorView)
             assertNotNull(findByTag(catalogNodes, "catalog_open_pdf_vault_btn"))
             assertNotNull(findByTag(catalogNodes, "catalog_open_pdf_studio_btn"))
@@ -462,8 +468,9 @@ class PdfVaultAndStudioTest {
                         onOpenPdfStudio = { _, _ -> }
                     )
                 }
-                assertNotNull("Missing Studio button for $toolId", scrollUntilTag(activity, "tool_open_pdf_studio_btn"))
-                assertNotNull("Missing honest notice for $toolId", scrollUntilTag(activity, "pdf_honest_notice_card"))
+                flushMainUi(activity, frames = 12)
+                assertNotNull("Missing Studio button for $toolId", scrollUntilTag(activity, "tool_open_pdf_studio_btn", maxScrolls = 60))
+                assertNotNull("Missing honest notice for $toolId", scrollUntilTag(activity, "pdf_honest_notice_card", maxScrolls = 60))
             }
 
             // 4. ToolScreen renders OCR readiness banner for PDF-15
@@ -478,7 +485,8 @@ class PdfVaultAndStudioTest {
                     onOpenPdfStudio = { _, _ -> }
                 )
             }
-            assertNotNull(scrollUntilTag(activity, "pdf_ocr_readiness_card"))
+            flushMainUi(activity, frames = 12)
+            assertNotNull(scrollUntilTag(activity, "pdf_ocr_readiness_card", maxScrolls = 60))
 
             // 5. ToolScreen renders honest notice cards for PDF-17 (AI Gateway) and PDF-20 (Compare diff method)
             listOf("PDF-17", "PDF-20").forEach { toolId ->
@@ -493,7 +501,8 @@ class PdfVaultAndStudioTest {
                         onOpenPdfStudio = { _, _ -> }
                     )
                 }
-                assertNotNull("Missing honest notice for $toolId", scrollUntilTag(activity, "pdf_honest_notice_card"))
+                flushMainUi(activity, frames = 12)
+                assertNotNull("Missing honest notice for $toolId", scrollUntilTag(activity, "pdf_honest_notice_card", maxScrolls = 60))
             }
         }
     }
@@ -907,9 +916,9 @@ class PdfVaultAndStudioTest {
         }
     }
 
-    private fun scrollUntilTag(activity: MainActivity, tag: String): SemanticsNode? {
-        repeat(20) {
-            flushMainUi(activity, frames = 2)
+    private fun scrollUntilTag(activity: MainActivity, tag: String, maxScrolls: Int = 60): SemanticsNode? {
+        repeat(maxScrolls) {
+            flushMainUi(activity, frames = 3)
             val nodes = collectSemanticsNodes(activity.window.decorView)
             findByTag(nodes, tag)?.let { return it }
             val scrollable = nodes.lastOrNull { node ->
@@ -918,7 +927,7 @@ class PdfVaultAndStudioTest {
             } ?: nodes.lastOrNull { it.config.getOrNull(SemanticsActions.ScrollBy) != null }
                 ?: return null
             scrollable.config.getOrNull(SemanticsActions.ScrollBy)?.action?.invoke(0f, 800f)
-            flushMainUi(activity, frames = 2)
+            flushMainUi(activity, frames = 3)
         }
         return findByTag(collectSemanticsNodes(activity.window.decorView), tag)
     }

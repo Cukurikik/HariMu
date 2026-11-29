@@ -1,11 +1,10 @@
 import java.util.Properties
 
-plugins {
-    alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.compose)
-    alias(libs.plugins.kotlin.serialization)
-    alias(libs.plugins.ksp)
-}
+apply(plugin = "com.android.application")
+apply(plugin = "org.jetbrains.kotlin.android")
+apply(plugin = "org.jetbrains.kotlin.plugin.compose")
+apply(plugin = "org.jetbrains.kotlin.plugin.serialization")
+apply(plugin = "com.google.devtools.ksp")
 
 android {
     namespace = "com.harimu.app"

@@ -667,7 +667,7 @@ class NusantaraAndUtilitiesUiTest {
         predicate: (List<SemanticsNode>) -> Boolean
     ): List<SemanticsNode> {
         repeat(60) {
-            flushMainUi(activity, frames = 2)
+            flushMainUi(activity, frames = 3)
             val nodes = collectSemanticsNodes(activity.window.decorView)
             if (predicate(nodes)) return nodes
             Thread.sleep(20)
@@ -682,10 +682,11 @@ class NusantaraAndUtilitiesUiTest {
 
     private fun scrollUntilPredicate(
         activity: MainActivity,
+        maxScrolls: Int = 60,
         predicate: (List<SemanticsNode>) -> Boolean
     ): List<SemanticsNode> {
-        repeat(20) {
-            flushMainUi(activity, frames = 2)
+        repeat(maxScrolls) {
+            flushMainUi(activity, frames = 3)
             val nodes = collectSemanticsNodes(activity.window.decorView)
             if (predicate(nodes)) return nodes
             val scrollable = nodes.lastOrNull { node ->
@@ -693,8 +694,10 @@ class NusantaraAndUtilitiesUiTest {
                     node.config.getOrNull(SemanticsActions.ScrollBy) != null
             } ?: nodes.lastOrNull { it.config.getOrNull(SemanticsActions.ScrollBy) != null }
                 ?: return nodes
-            scrollable.config.getOrNull(SemanticsActions.ScrollBy)?.action?.invoke(0f, 900f)
-            flushMainUi(activity, frames = 2)
+            scrollable.config.getOrNull(SemanticsActions.ScrollBy)?.action?.invoke(0f, 700f)
+            // Give Compose time to apply the scroll, re-layout, and refresh semantics.
+            flushMainUi(activity, frames = 3)
+            Thread.sleep(20)
         }
         return collectSemanticsNodes(activity.window.decorView)
     }

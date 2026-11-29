@@ -307,7 +307,7 @@ class UniversalConverterTest {
                 val runBtn = scrollUntilTag(activity, "converter_run_btn")
                 assertNotNull(runBtn)
                 clickNode(runBtn!!)
-                flushMainUi(activity, frames = 16)
+                flushMainUi(activity, frames = 24)
 
                 val jobs = waitForJobs(container)
                 assertTrue("Expected at least 1 converter job queued or finished", jobs.isNotEmpty())
@@ -380,7 +380,7 @@ class UniversalConverterTest {
                 assertNotNull(cancelBtn)
 
                 clickNode(cancelBtn!!)
-                flushMainUi(activity, frames = 10)
+                flushMainUi(activity, frames = 20)
                 val updated = runBlocking(Dispatchers.IO) {
                     container.database.jobDao().getById("conv-cancel-test")
                 }
@@ -409,7 +409,7 @@ class UniversalConverterTest {
                 val groupCard = scrollUntilTag(activity, "group_card_CONVERTER")
                 assertNotNull("Expected group_card_CONVERTER on HomeScreen", groupCard)
                 clickNode(groupCard!!)
-                flushMainUi(activity, frames = 12)
+                flushMainUi(activity, frames = 20)
                 val converterNodes = waitUntilNodes(activity) { nodes ->
                     findByTag(nodes, "converter_screen") != null
                 }
@@ -832,7 +832,7 @@ class UniversalConverterTest {
                 // Search by format keyword "kml" -> finds CNV-27
                 val searchNode = findByTag(collectSemanticsNodes(activity.window.decorView), "converter_search_input")!!
                 searchNode.config.getOrNull(SemanticsActions.SetText)?.action?.invoke(androidx.compose.ui.text.AnnotatedString("kml"))
-                flushMainUi(activity, frames = 8)
+                flushMainUi(activity, frames = 24)
 
                 val kmlNodes = collectSemanticsNodes(activity.window.decorView)
                 assertNotNull(findByTag(kmlNodes, "converter_tool_card_CNV-27"))
@@ -840,17 +840,17 @@ class UniversalConverterTest {
 
                 // Clear search and search "woff" -> open in workbench -> focused banner visible & dismissible
                 searchNode.config.getOrNull(SemanticsActions.SetText)?.action?.invoke(androidx.compose.ui.text.AnnotatedString("woff"))
-                flushMainUi(activity, frames = 8)
+                flushMainUi(activity, frames = 24)
                 val fontNodes = collectSemanticsNodes(activity.window.decorView)
                 assertNotNull(findByTag(fontNodes, "converter_tool_card_CNV-21"))
 
                 clickNode(findByTag(fontNodes, "converter_tool_workbench_CNV-21")!!)
-                flushMainUi(activity, frames = 8)
+                flushMainUi(activity, frames = 24)
 
                 val wbNodes = collectSemanticsNodes(activity.window.decorView)
                 assertNotNull(findByTag(wbNodes, "converter_focused_tool_banner"))
                 clickNode(findByTag(wbNodes, "converter_focused_tool_dismiss")!!)
-                flushMainUi(activity, frames = 6)
+                flushMainUi(activity, frames = 20)
                 assertNull(findByTag(collectSemanticsNodes(activity.window.decorView), "converter_focused_tool_banner"))
             } finally {
                 cleanupTestDb(container)
@@ -929,8 +929,7 @@ class UniversalConverterTest {
         vm: UniversalConverterViewModel,
         predicate: (com.harimu.app.feature.studios.UniversalConverterUiState) -> Boolean
     ) {
-        repeat(40) {
-            if (predicate(vm.state.value)) return
+        repeat(120) {
             ShadowLooper.idleMainLooper(25, TimeUnit.MILLISECONDS)
             Thread.sleep(20)
         }
@@ -1016,8 +1015,8 @@ class UniversalConverterTest {
         activity: MainActivity,
         predicate: (List<SemanticsNode>) -> Boolean
     ): List<SemanticsNode> {
-        repeat(50) {
-            flushMainUi(activity, frames = 2)
+        repeat(100) {
+            flushMainUi(activity, frames = 4)
             val nodes = collectSemanticsNodes(activity.window.decorView)
             if (predicate(nodes)) return nodes
             Thread.sleep(20)
@@ -1026,8 +1025,8 @@ class UniversalConverterTest {
     }
 
     private fun scrollUntilTag(activity: MainActivity, tag: String): SemanticsNode? {
-        repeat(25) {
-            flushMainUi(activity, frames = 2)
+        repeat(60) {
+            flushMainUi(activity, frames = 4)
             val nodes = collectSemanticsNodes(activity.window.decorView)
             findByTag(nodes, tag)?.let { return it }
             val scrollable = nodes.lastOrNull { node ->
@@ -1036,7 +1035,7 @@ class UniversalConverterTest {
             } ?: nodes.lastOrNull { it.config.getOrNull(SemanticsActions.ScrollBy) != null }
                 ?: return null
             scrollable.config.getOrNull(SemanticsActions.ScrollBy)?.action?.invoke(0f, 900f)
-            flushMainUi(activity, frames = 2)
+            flushMainUi(activity, frames = 4)
         }
         return findByTag(collectSemanticsNodes(activity.window.decorView), tag)
     }

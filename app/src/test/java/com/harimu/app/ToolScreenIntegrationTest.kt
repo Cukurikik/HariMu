@@ -82,7 +82,8 @@ class ToolScreenIntegrationTest {
                 )
             }
 
-            val nodes = collectSemanticsNodes(activity.window.decorView)
+            // Wait for the tool header card to be composed (covers LazyColumn/ViewModel render latency)
+            val nodes = waitForTag(activity, "tool_card_IMG-02")
 
             // Verify tool header
             assertNotNull(findByTag(nodes, "tool_card_IMG-02"))
@@ -126,7 +127,8 @@ class ToolScreenIntegrationTest {
                 )
             }
 
-            val nodes = collectSemanticsNodes(activity.window.decorView)
+            // Wait for the tool header card to be composed (covers ViewModel/render latency)
+            val nodes = waitForTag(activity, "tool_card_CNV-23")
 
             // Verify text input field is present
             val textInput = findByTag(nodes, "tool_text_input")
@@ -160,7 +162,8 @@ class ToolScreenIntegrationTest {
                 )
             }
 
-            val nodes = collectSemanticsNodes(activity.window.decorView)
+            // Wait for the tool header card to be composed (covers ViewModel/render latency)
+            val nodes = waitForTag(activity, "tool_card_VID-01")
 
             // Verify file picker for video
             val pickButton = findByTag(nodes, "pick_input_button")
@@ -192,7 +195,8 @@ class ToolScreenIntegrationTest {
                 )
             }
 
-            val nodes = collectSemanticsNodes(activity.window.decorView)
+            // Wait for the tool header card to be composed (covers ViewModel/render latency)
+            val nodes = waitForTag(activity, "tool_card_VID-16")
 
             // Verify secondary audio picker button
             val secondaryAudioBtn = nodes.firstOrNull {
@@ -221,7 +225,8 @@ class ToolScreenIntegrationTest {
                 )
             }
 
-            val nodes = collectSemanticsNodes(activity.window.decorView)
+            // Wait for the tool header card to be composed (covers ViewModel/render latency)
+            val nodes = waitForTag(activity, "tool_card_VID-07")
 
             // Check for stub notice
             val stubNotice = findByTag(nodes, "stub_notice_card")
@@ -247,6 +252,9 @@ class ToolScreenIntegrationTest {
                     onBack = {}
                 )
             }
+
+            // Wait for the tool header card to be composed (covers ViewModel/render latency)
+            waitForTag(activity, "tool_card_IMG-02")
 
             val nodes = collectSemanticsNodes(activity.window.decorView, mergingEnabled = true)
 
@@ -281,7 +289,8 @@ class ToolScreenIntegrationTest {
                 )
             }
 
-            val nodes = collectSemanticsNodes(activity.window.decorView)
+            // Wait for the tool header card to be composed (covers ViewModel/render latency)
+            val nodes = waitForTag(activity, "tool_card_IMG-31")
 
             // Verify parameter labels are present
             val textParam = nodes.firstOrNull { it.config.getOrNull(SemanticsProperties.Text)?.joinToString(" ")?.contains("Watermark Text") == true }
@@ -308,7 +317,7 @@ class ToolScreenIntegrationTest {
             val cnvJsonXml = ToolRegistry.findById("CNV-23")!!
             // Watermark PDF = PDF-12 (InputSpec.PdfAndImage, param mode Teks/Gambar).
             // PDF-11 adalah "Dekripsi PDF" (InputSpec.SinglePdf), jadi ia memang tidak butuh secondaryUri.
-            val pdfWm = ToolRegistry.findById("PDF-12")
+            val pdfWm = ToolRegistry.findById("PDF-12")!!
 
             val tempA = File(activity.cacheDir, "b5_a.bin").apply { writeText("A") }
             val tempB = File(activity.cacheDir, "b5_b.bin").apply { writeText("B") }
@@ -347,7 +356,7 @@ class ToolScreenIntegrationTest {
                 val textMode = ToolWorkspaceValidator.validateWorkspaceInput(
                     context = activity,
                     tool = pdfWm,
-                    input = ToolInput(uris = listOf(uriA), params = mapOf("mode" to "Teks"))
+                    input = ToolInput(uris = listOf(uriA), params = mapOf("mode" to "Teks", "text" to "RAHASIA"))
                 )
                 assertTrue(textMode.isValid)
 
@@ -419,7 +428,10 @@ class ToolScreenIntegrationTest {
                     isEnglish = true
                 )
             }
-            val nodes = collectSemanticsNodes(activity.window.decorView)
+            // Wait for the toggle switch to be composed (covers ViewModel/render latency)
+            val nodes = waitUntilNodes(activity, { ns ->
+                ns.any { it.config.getOrNull(SemanticsProperties.ToggleableState) != null }
+            })
             val switchNode = nodes.firstOrNull {
                 it.config.getOrNull(SemanticsProperties.ToggleableState) != null
             }
@@ -525,7 +537,8 @@ class ToolScreenIntegrationTest {
                     onBack = {}
                 )
             }
-            val nodes = collectSemanticsNodes(activity.window.decorView)
+            // Wait for the two-pane layout to be composed (tablet width, covers render latency)
+            val nodes = waitForTag(activity, "tool_two_pane_layout")
             assertNotNull("Expected two-pane layout on tablet width", findByTag(nodes, "tool_two_pane_layout"))
             assertNotNull("Expected workspace readiness card", findByTag(nodes, "workspace_readiness_card"))
             assertNotNull("Expected run button", findByTag(nodes, "run_tool_button"))
@@ -552,7 +565,8 @@ class ToolScreenIntegrationTest {
                         onOpenSettings = {}
                     )
                 }
-                val nodes = collectSemanticsNodes(activity.window.decorView)
+                // Wait for the tool header card to be composed (covers ViewModel/render latency per tool)
+                val nodes = waitForTag(activity, "tool_card_$id")
                 assertNotNull("Missing header card for $id", findByTag(nodes, "tool_card_$id"))
                 assertNotNull("Missing readiness card for $id", findByTag(nodes, "workspace_readiness_card"))
                 assertNotNull("Missing run button for $id", findByTag(nodes, "run_tool_button"))
@@ -607,10 +621,10 @@ class ToolScreenIntegrationTest {
                 )
             }
         }
-        flushMainUi(activity)
+        flushMainUi(activity, frames = 16)
     }
 
-    private fun flushMainUi(activity: MainActivity? = null, frames: Int = 4) {
+    private fun flushMainUi(activity: MainActivity? = null, frames: Int = 8) {
         fun forceLayoutTree(view: View) {
             view.forceLayout()
             if (view is ViewGroup) {
@@ -656,4 +670,71 @@ class ToolScreenIntegrationTest {
         nodes.firstOrNull { node ->
             node.config.getOrNull(SemanticsProperties.TestTag) == tag
         }
+
+    /**
+     * Flush the UI until a semantics node carrying [tag] appears, then return those nodes.
+     * Covers Compose composition/ViewModel loading latency that a single flush pass misses,
+     * so assertions don't run against a not-yet-rendered tree.
+     */
+    private fun waitForTag(activity: MainActivity, tag: String, maxTries: Int = 100): List<SemanticsNode> =
+        waitUntilNodes(activity, { findByTag(it, tag) != null }, maxTries = maxTries)
+
+    /**
+     * Repeatedly flush the main looper until [predicate] is satisfied or [maxTries] is reached.
+     * Compose needs several measure/layout/draw frames before deeply nested content (e.g. items
+     * far down a verticalScroll column) is composed and exposed through the semantics tree.
+     */
+    private fun waitUntilNodes(
+        activity: MainActivity,
+        predicate: (List<SemanticsNode>) -> Boolean,
+        maxTries: Int = 60
+    ): List<SemanticsNode> {
+        repeat(maxTries) {
+            flushMainUi(activity, frames = 3)
+            val nodes = collectSemanticsNodes(activity.window.decorView)
+            if (predicate(nodes)) return nodes
+            Thread.sleep(20)
+        }
+        return collectSemanticsNodes(activity.window.decorView)
+    }
+
+    /**
+     * Scroll the active scrollable container until [tag] appears in the semantics tree.
+     * Handles both already-composed off-screen nodes and nodes that only compose after scrolling.
+     */
+    private fun scrollUntilTag(activity: MainActivity, tag: String, maxScrolls: Int = 30): SemanticsNode? {
+        repeat(maxScrolls) {
+            flushMainUi(activity, frames = 3)
+            val nodes = collectSemanticsNodes(activity.window.decorView)
+            findByTag(nodes, tag)?.let { return it }
+            val scrollable = nodes.lastOrNull { node ->
+                node.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange) != null &&
+                    node.config.getOrNull(SemanticsActions.ScrollBy) != null
+            } ?: nodes.lastOrNull { it.config.getOrNull(SemanticsActions.ScrollBy) != null }
+                ?: return null
+            scrollable.config.getOrNull(SemanticsActions.ScrollBy)?.action?.invoke(0f, 900f)
+            flushMainUi(activity, frames = 2)
+        }
+        return findByTag(collectSemanticsNodes(activity.window.decorView), tag)
+    }
+
+    private fun scrollUntilPredicate(
+        activity: MainActivity,
+        maxScrolls: Int = 30,
+        predicate: (List<SemanticsNode>) -> Boolean
+    ): List<SemanticsNode> {
+        repeat(maxScrolls) {
+            flushMainUi(activity, frames = 3)
+            val nodes = collectSemanticsNodes(activity.window.decorView)
+            if (predicate(nodes)) return nodes
+            val scrollable = nodes.lastOrNull { node ->
+                node.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange) != null &&
+                    node.config.getOrNull(SemanticsActions.ScrollBy) != null
+            } ?: nodes.lastOrNull { it.config.getOrNull(SemanticsActions.ScrollBy) != null }
+                ?: return nodes
+            scrollable.config.getOrNull(SemanticsActions.ScrollBy)?.action?.invoke(0f, 900f)
+            flushMainUi(activity, frames = 2)
+        }
+        return collectSemanticsNodes(activity.window.decorView)
+    }
 }

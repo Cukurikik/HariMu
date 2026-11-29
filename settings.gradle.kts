@@ -1,6 +1,7 @@
 pluginManagement {
     repositories {
-        google {
+        maven {
+            url = uri("https://maven.google.com")
             content {
                 includeGroupByRegex("com\\.android.*")
                 includeGroupByRegex("com\\.google.*")
@@ -10,16 +11,11 @@ pluginManagement {
         mavenCentral()
         gradlePluginPortal()
     }
-}
-
-dependencyResolutionManagement {
-    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
-    repositories {
-        google()
-        mavenCentral()
-        maven { url = uri("https://jitpack.io") }
+    resolutionStrategy {
+        eachPlugin {
+            if (requested.id.id == "com.android.application" || requested.id.id == "com.android.library") {
+                useModule("com.android.tools.build:gradle:${requested.version}")
+            }
+        }
     }
 }
-
-rootProject.name = "HariMu"
-include(":app")

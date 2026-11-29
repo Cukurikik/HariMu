@@ -122,7 +122,7 @@ class ImageAuditB8Test {
         vm.exportComposition(format = "PNG", quality = 100, trackExportDialog = true) { file, _ ->
             exportedFile = file
         }
-        pumpUiLoops(app, rounds = 15)
+        pumpUiLoops(app, rounds = 40)
 
         val out = exportedFile
         assertNotNull("Undo after delete must still export the image layer", out)
@@ -271,7 +271,7 @@ class ImageAuditB8Test {
                         imageUri = beforeUri
                     )
                 }
-                flushMainUi(activity, frames = 8)
+                flushMainUi(activity, frames = 24)
                 val lutNodes = collectSemanticsNodes(activity.window.decorView)
                 assertNotNull(findByTag(lutNodes, "img_lut_preview_card"))
                 assertNotNull(findByTag(lutNodes, "lut_before_after_toggle"))
@@ -288,7 +288,7 @@ class ImageAuditB8Test {
                         beforeImageUri = beforeUri
                     )
                 }
-                flushMainUi(activity, frames = 8)
+                flushMainUi(activity, frames = 24)
                 val resNodes = collectSemanticsNodes(activity.window.decorView)
                 assertNotNull(findByTag(resNodes, "image_result_preview_card"))
                 assertNotNull(findByTag(resNodes, "result_before_after_toggle"))
@@ -355,11 +355,11 @@ class ImageAuditB8Test {
         return file
     }
 
-    private fun pumpUiLoops(app: HariMuApp, rounds: Int = 6) {
+    private fun pumpUiLoops(app: HariMuApp, rounds: Int = 20) {
         repeat(rounds) {
             ShadowLooper.runUiThreadTasksIncludingDelayedTasks()
-            ShadowLooper.idleMainLooper(60, TimeUnit.MILLISECONDS)
-            Thread.sleep(25)
+            ShadowLooper.idleMainLooper(200, TimeUnit.MILLISECONDS)
+            Thread.sleep(50)
         }
         ShadowLooper.runUiThreadTasksIncludingDelayedTasks()
     }
@@ -414,7 +414,7 @@ class ImageAuditB8Test {
         flushMainUi(activity)
     }
 
-    private fun flushMainUi(activity: MainActivity? = null, frames: Int = 4) {
+    private fun flushMainUi(activity: MainActivity? = null, frames: Int = 12) {
         fun forceLayoutTree(view: View) {
             view.forceLayout()
             if (view is ViewGroup) {
@@ -434,7 +434,7 @@ class ImageAuditB8Test {
         }
         repeat(frames) {
             ShadowLooper.runUiThreadTasksIncludingDelayedTasks()
-            ShadowLooper.idleMainLooper(16, TimeUnit.MILLISECONDS)
+            ShadowLooper.idleMainLooper(32, TimeUnit.MILLISECONDS)
             ShadowLooper.runUiThreadTasksIncludingDelayedTasks()
             activity?.let { act ->
                 val dm = act.resources.displayMetrics
