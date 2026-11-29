@@ -70,6 +70,27 @@ class ImageToolsInstrumentedTest {
         assertEquals("tinggi harus sama", sourceInfo.height, converted.height)
     }
 
+    /**
+     * PNG -> PDF (IMG-23, alias CNV-09). Dipindah dari `UniversalConverterTest`
+     * (Robolectric): `PdfDocument` tidak punya shadow di Robolectric, stub
+     * native-nya selalu melaporkan dokumen tertutup (`document is closed!`),
+     * jadi kasus ini hanya bisa lulus di perangkat/emulator.
+     */
+    @Test
+    fun formatConverterPngToPdfProducesPdfDocument() = runBlocking {
+        val result = support.runTool(
+            "IMG-23",
+            ToolInput(
+                uris = listOf(sourceImage),
+                params = mapOf("format" to "PDF", "quality" to 85f, "keepMeta" to false)
+            )
+        )
+        val out = support.singleOutput(result)
+        assertEquals("application/pdf", result.outputs.first().mimeType)
+        assertTrue("nama keluaran ${out.name}", out.name.endsWith(".pdf"))
+        assertEquals("%PDF-", out.readBytes().copyOfRange(0, 5).toString(Charsets.US_ASCII))
+    }
+
     @Test
     fun exifStripperRemovesMetadataWithoutChangingPixels() = runBlocking {
         val sourceInfo = ImageIO.readSourceInfo(support.context, sourceImage)

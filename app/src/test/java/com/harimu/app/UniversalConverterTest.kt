@@ -274,8 +274,9 @@ class UniversalConverterTest {
 
                 // Verify Workflows view groups by 6 meaningful workflows with >= 48dp touch targets
                 clickNode(findByTag(initialNodes, "converter_mode_workflows")!!)
-                flushMainUi(activity)
-                val workflowNodes = collectSemanticsNodes(activity.window.decorView)
+                val workflowNodes = waitUntilNodes(activity) { nodes ->
+                    findByTag(nodes, "converter_workflow_chip_ALL") != null
+                }
                 assertNotNull(findByTag(workflowNodes, "converter_workflow_chip_ALL"))
                 assertNotNull(findByTag(workflowNodes, "converter_workflow_chip_DATA_CODE"))
                 val firstCard = scrollUntilTag(activity, "converter_tool_card_CNV-01")
@@ -291,14 +292,22 @@ class UniversalConverterTest {
                 }
 
                 // Switch back to Workbench, load sample JSON, verify only valid JSON targets appear
-                clickNode(findByTag(collectSemanticsNodes(activity.window.decorView), "converter_mode_workbench")!!)
-                flushMainUi(activity)
-                clickNode(findByTag(collectSemanticsNodes(activity.window.decorView), "converter_source_mode_text")!!)
-                flushMainUi(activity)
-                clickNode(findByTag(collectSemanticsNodes(activity.window.decorView), "converter_sample_JSON")!!)
-                flushMainUi(activity)
+                val workbenchNodes = waitUntilNodes(activity) { nodes ->
+                    findByTag(nodes, "converter_mode_workbench") != null
+                }
+                clickNode(findByTag(workbenchNodes, "converter_mode_workbench")!!)
+                val textModeNodes = waitUntilNodes(activity) { nodes ->
+                    findByTag(nodes, "converter_source_mode_text") != null
+                }
+                clickNode(findByTag(textModeNodes, "converter_source_mode_text")!!)
+                val sampleNodes = waitUntilNodes(activity) { nodes ->
+                    findByTag(nodes, "converter_sample_JSON") != null
+                }
+                clickNode(findByTag(sampleNodes, "converter_sample_JSON")!!)
 
-                val jsonNodes = collectSemanticsNodes(activity.window.decorView)
+                val jsonNodes = waitUntilNodes(activity) { nodes ->
+                    findByTag(nodes, "converter_target_chip_json_xml") != null
+                }
                 assertNotNull(findByTag(jsonNodes, "converter_target_chip_json_xml"))
                 assertNotNull(findByTag(jsonNodes, "converter_target_chip_json_pretty"))
                 assertNull("XML->JSON must NOT be offered for JSON input", findByTag(jsonNodes, "converter_target_chip_xml_json"))
@@ -382,9 +391,9 @@ class UniversalConverterTest {
 
                 clickNode(cancelBtn!!)
                 flushMainUi(activity, frames = 10)
-                val updated = runBlocking(Dispatchers.IO) {
-                    container.database.jobDao().getById("conv-cancel-test")
-                }
+                // Cancel runs through viewModelScope.launch { jobManager.cancelJob }, so
+                // the DB read must poll until the async chain lands on CANCELLED.
+                val updated = waitForJobStatus(container, "conv-cancel-test", ToolJobWorker.STATUS_CANCELLED)
                 assertEquals(ToolJobWorker.STATUS_CANCELLED, updated?.status)
 
                 // Verify batch ViewModel state on two PNGs exposes common image targets & batch flag
@@ -780,7 +789,9 @@ class UniversalConverterTest {
                         .toList().filterIsInstance<ToolProgress.Done>().single().result.outputs.single().file
                     assertEquals("ttf", ttfBack.extension)
 
-                    // CNV-09 PNG -> WEBP & PNG -> PDF, plus CNV-12 Encode & Decode Base64
+                    // CNV-09 PNG -> WEBP, plus CNV-12 Encode & Decode Base64. The PNG -> PDF
+                    // case lives in ImageToolsInstrumentedTest: PdfDocument has no Robolectric
+                    // shadow, so its native stub always reports the document as closed.
                     val cnv09 = ToolRegistry.findById("CNV-09")!!
                     // No RIFF magic-byte assert here: under Robolectric, ShadowBitmap.compress()
                     // always writes PNG bytes whatever format was requested, so the engine's
@@ -791,10 +802,6 @@ class UniversalConverterTest {
                     assertEquals("image/webp", webpOut.mimeType)
                     assertEquals("webp", webpOut.file.extension)
                     assertNotNull(BitmapFactory.decodeFile(webpOut.file.absolutePath))
-
-                    val pdfOut = cnv09.run(ctx, ToolInput(uris = listOf(Uri.fromFile(pngFile)), params = mapOf("format" to "PDF")))
-                        .toList().filterIsInstance<ToolProgress.Done>().single().result.outputs.single().file
-                    assertEquals("%PDF-", pdfOut.readBytes().copyOfRange(0, 5).toString(Charsets.US_ASCII))
 
                     val cnv12 = ToolRegistry.findById("CNV-12")!!
                     val b64Res = cnv12.run(
@@ -943,6 +950,20 @@ class UniversalConverterTest {
             Thread.sleep(20)
         }
         return runBlocking(Dispatchers.IO) { container.database.jobDao().observeAll().first() }
+    }
+
+    private fun waitForJobStatus(
+        container: AppContainer,
+        jobId: String,
+        expectedStatus: String
+    ): JobEntity? {
+        repeat(40) {
+            val job = runBlocking(Dispatchers.IO) { container.database.jobDao().getById(jobId) }
+            if (job?.status == expectedStatus) return job
+            ShadowLooper.idleMainLooper(25, TimeUnit.MILLISECONDS)
+            Thread.sleep(20)
+        }
+        return runBlocking(Dispatchers.IO) { container.database.jobDao().getById(jobId) }
     }
 
     private fun waitUntilVmState(

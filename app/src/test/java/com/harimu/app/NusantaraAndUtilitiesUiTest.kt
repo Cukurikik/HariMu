@@ -278,8 +278,10 @@ class NusantaraAndUtilitiesUiTest {
             // The stale banner sits below the error card in the same LazyColumn, so on
             // h640dp it is below the fold and never composed until scrolled to. The
             // retry-button assert above must keep using the pre-scroll nodes: once
-            // scrolled, the error card itself can leave the viewport.
-            val staleNodes = scrollUntilPredicate(activity) { nodes ->
+            // scrolled, the error card itself can leave the viewport. Scroll in small
+            // 200px steps: a 900px jump can skip the short (~70dp) banner sitting
+            // right below the error card.
+            val staleNodes = scrollUntilPredicate(activity, stepPx = 200f) { nodes ->
                 hasTextContaining(nodes, "Showing the last successfully loaded data")
             }
             assertTrue(hasTextContaining(staleNodes, "Showing the last successfully loaded data"))
@@ -699,7 +701,8 @@ class NusantaraAndUtilitiesUiTest {
 
     private fun scrollUntilPredicate(
         activity: MainActivity,
-        predicate: (List<SemanticsNode>) -> Boolean
+        predicate: (List<SemanticsNode>) -> Boolean,
+        stepPx: Float = 900f
     ): List<SemanticsNode> {
         repeat(20) {
             flushMainUi(activity, frames = 2)
@@ -710,7 +713,7 @@ class NusantaraAndUtilitiesUiTest {
                     node.config.getOrNull(SemanticsActions.ScrollBy) != null
             } ?: nodes.lastOrNull { it.config.getOrNull(SemanticsActions.ScrollBy) != null }
                 ?: return nodes
-            scrollable.config.getOrNull(SemanticsActions.ScrollBy)?.action?.invoke(0f, 900f)
+            scrollable.config.getOrNull(SemanticsActions.ScrollBy)?.action?.invoke(0f, stepPx)
             flushMainUi(activity, frames = 2)
         }
         return collectSemanticsNodes(activity.window.decorView)
