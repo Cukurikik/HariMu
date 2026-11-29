@@ -349,7 +349,9 @@ class PdfVaultAndStudioTest {
                 )
             }
 
-            val nodes = collectSemanticsNodes(activity.window.decorView)
+            val nodes = waitUntilNodes(activity) { nodes ->
+                findByTag(nodes, "pdf_vault_screen") != null
+            }
             val tags = nodes.mapNotNull { it.config.getOrNull(SemanticsProperties.TestTag) }
             assertNotNull("pdf_vault_screen missing; tags=$tags", findByTag(nodes, "pdf_vault_screen"))
             assertNotNull("pdf_vault_open_studio_btn missing; tags=$tags", findByTag(nodes, "pdf_vault_open_studio_btn"))
@@ -428,7 +430,9 @@ class PdfVaultAndStudioTest {
                     onBack = {}
                 )
             }
-            val wideNodes = collectSemanticsNodes(activity.window.decorView)
+            val wideNodes = waitUntilNodes(activity) { nodes ->
+                findByTag(nodes, "pdf_studio_wide_workspace") != null
+            }
             val wideTags = wideNodes.mapNotNull { it.config.getOrNull(SemanticsProperties.TestTag) }
             assertNotNull("wide missing; tags=$wideTags", findByTag(wideNodes, "pdf_studio_wide_workspace"))
 
@@ -445,7 +449,9 @@ class PdfVaultAndStudioTest {
                     onOpenPdfStudio = {}
                 )
             }
-            val catalogNodes = collectSemanticsNodes(activity.window.decorView)
+            val catalogNodes = waitUntilNodes(activity) { nodes ->
+                findByTag(nodes, "catalog_open_pdf_vault_btn") != null
+            }
             assertNotNull(findByTag(catalogNodes, "catalog_open_pdf_vault_btn"))
             assertNotNull(findByTag(catalogNodes, "catalog_open_pdf_studio_btn"))
 
@@ -945,6 +951,22 @@ class PdfVaultAndStudioTest {
             flushMainUi(activity, frames = 2)
         }
         return findByTag(collectSemanticsNodes(activity.window.decorView), tag)
+    }
+
+    // Predicate-based wait: flushMainUi's count-stability settle can stop on the
+    // stale Home tree right after setTestContent (its node count is already stable),
+    // so first assertions must wait for the new screen's own tag, not just any tree.
+    private fun waitUntilNodes(
+        activity: MainActivity,
+        predicate: (List<SemanticsNode>) -> Boolean
+    ): List<SemanticsNode> {
+        repeat(60) {
+            flushMainUi(activity, frames = 2)
+            val nodes = collectSemanticsNodes(activity.window.decorView)
+            if (predicate(nodes)) return nodes
+            Thread.sleep(20)
+        }
+        return collectSemanticsNodes(activity.window.decorView)
     }
 
     private fun collectSemanticsNodes(rootView: View, mergingEnabled: Boolean = false): List<SemanticsNode> {

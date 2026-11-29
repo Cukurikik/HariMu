@@ -97,7 +97,9 @@ class ImageAuditB8Test {
         vm.setLanguage(true)
         vm.initialize()
         vm.addImage(uri)
-        pumpUiLoops(app)
+        // addImage decodes on Dispatchers.IO and posts the layer back on the main
+        // looper; a fixed 6-round pump can end before that round trip finishes.
+        waitForLayers(vm, app, expected = 1)
 
         assertEquals(1, vm.state.value.layers.size)
         val layerId = vm.state.value.layers.first().id
@@ -362,6 +364,17 @@ class ImageAuditB8Test {
             Thread.sleep(25)
         }
         ShadowLooper.runUiThreadTasksIncludingDelayedTasks()
+    }
+
+    // Bounded wait for the async addImage round trip (IO decode, then main-looper
+    // state update). Returns as soon as the layer count matches; on timeout the
+    // caller's original assertion still fails with its original message.
+    private fun waitForLayers(vm: ImageMatrixViewModel, app: HariMuApp, expected: Int, rounds: Int = 60) {
+        repeat(rounds) {
+            if (vm.state.value.layers.size == expected) return
+            pumpUiLoops(app, rounds = 1)
+            Thread.sleep(20)
+        }
     }
 
     private fun withMainActivity(block: (MainActivity) -> Unit) {

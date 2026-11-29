@@ -270,7 +270,8 @@ class NusantaraAndUtilitiesUiTest {
             fakeApi.shouldFail = true
             clickNode(findByTag(loaded, "prayer_load_button")!!)
             val errored = waitUntilNodes(activity) { nodes ->
-                findByTag(nodes, "prayer_retry_button") != null
+                findByTag(nodes, "prayer_retry_button") != null &&
+                    hasTextContaining(nodes, "Showing the last successfully loaded data")
             }
             assertNotNull(findByTag(errored, "prayer_retry_button"))
             assertNotNull("A failed refresh must keep the last schedule", vm.state.value.schedule)
@@ -301,7 +302,9 @@ class NusantaraAndUtilitiesUiTest {
                 AreaLookupScreen(container = container, isEnglish = true, onBack = {})
             }
 
-            val initial = collectSemanticsNodes(activity.window.decorView)
+            val initial = waitUntilNodes(activity) { nodes ->
+                hasTextContaining(nodes, "Search Indonesian addresses")
+            }
             val texts = initial.flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty().map { t -> t.text } }
             assertTrue("Missing prompt text; texts=$texts", hasTextContaining(initial, "Search Indonesian addresses"))
 
