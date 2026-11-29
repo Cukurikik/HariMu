@@ -62,7 +62,7 @@ pipeline:
               echo "ANDROID_HOME=$ANDROID_HOME ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT"
               pwd
               git log -1 --oneline
-              gradle testDebugUnitTest --tests "com.harimu.app.ToolScreenIntegrationTest" --no-daemon --stacktrace --console=plain
+              gradle testDebugUnitTest --no-daemon --stacktrace --console=plain
             report:
               type: junit
               paths:
