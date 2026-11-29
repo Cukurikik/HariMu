@@ -1285,6 +1285,20 @@ object ConverterFormatMatrix {
         val isDataTextTool = target.toolId in setOf("CNV-23", "CNV-24", "CNV-25", "CNV-26", "CNV-27")
         val isDecodeBase64 = target.toolId == "CNV-12" && target.fixedParams["mode"]?.toString()?.startsWith("Decode") == true
 
+        // Mode Teks hanya berlaku untuk target yang benar-benar menerima teks. Tanpa penjagaan ini,
+        // berkas dari mode Berkas yang masih tersimpan di state ikut divalidasi dan target gambar/
+        // arsip tampak valid walau kotak teks kosong.
+        if (isTextMode == true && !isDataTextTool && !isDecodeBase64) {
+            return ConversionValidationResult(
+                isValid = false,
+                blockingError = if (isEnglish) {
+                    "This target needs input files. Switch to Files mode to pick them."
+                } else {
+                    "Target ini memerlukan berkas masukan. Pindah ke mode Berkas untuk memilihnya."
+                }
+            )
+        }
+
         if (isDataTextTool || isDecodeBase64) {
             val useTextInput = when (isTextMode) {
                 true -> true
