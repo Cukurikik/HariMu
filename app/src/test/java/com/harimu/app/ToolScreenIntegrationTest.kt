@@ -194,8 +194,9 @@ class ToolScreenIntegrationTest {
 
             val nodes = waitUntilNodes(activity) { current ->
                 current.firstOrNull {
-                    it.config.getOrNull(SemanticsProperties.Text)?.joinToString(" ")?.contains("Background Audio") == true ||
-                        it.config.getOrNull(SemanticsProperties.Text)?.joinToString(" ")?.contains("Audio Latar") == true
+                    val text = it.config.getOrNull(SemanticsProperties.Text)?.joinToString(" ")
+                    text?.contains("Background Audio") == true ||
+                        text?.contains("Audio Latar") == true
                 } != null
             }
 
@@ -287,7 +288,10 @@ class ToolScreenIntegrationTest {
             }
 
             val nodes = waitUntilNodes(activity) { current ->
-                current.firstOrNull { it.config.getOrNull(SemanticsProperties.Text)?.joinToString(" ")?.contains("Watermark Text") == true } != null
+                current.firstOrNull {
+                    val text = it.config.getOrNull(SemanticsProperties.Text)?.joinToString(" ")
+                    text?.contains("Watermark Text") == true
+                } != null
             }
 
             // Verify parameter labels are present

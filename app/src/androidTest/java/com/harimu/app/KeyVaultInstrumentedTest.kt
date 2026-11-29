@@ -24,7 +24,10 @@ class KeyVaultInstrumentedTest {
 
         assertEquals(alias, key.alias)
         assertEquals("ECDSA-P-256", key.algorithm)
-        assertTrue("private key harus disegel, dapat: ${key.privateKeyPem.take(12)}", key.privateKeyPem.startsWith("vault:v1:"))
+        assertTrue(
+            "private key harus disegel, dapat: ${key.privateKeyPem.take(12)}",
+            key.privateKeyPem.startsWith("vault:v1:")
+        )
         assertTrue(key.fingerprintSha256.isNotBlank())
 
         val signature = VaultCryptoEngine.signBytes(key, payload)
