@@ -59,8 +59,11 @@ jobs:
                   for bad in list(case.findall("failure")) + list(case.findall("error")):
                       msg = (bad.get("message") or "").strip().splitlines()
                       lines.append(f"{case.get('classname')}#{case.get('name')} :: {msg[0] if msg else ''}")
+                      trace = (bad.text or "").strip().splitlines()
+                      for frame in [t for t in trace if t.strip().startswith("at ")][:6]:
+                          lines.append(f"    {frame.strip()}")
           print(f"TOTAL={total} FAILURES={fail} ERRORS={err} SKIPPED={skip}")
-          print(f"--- failing tests ({len(lines)}) ---")
+          print(f"--- failing tests and first stack frames ({len(lines)}) ---")
           for line in lines:
               print(line)
           PY
