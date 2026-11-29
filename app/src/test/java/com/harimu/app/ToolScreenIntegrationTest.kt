@@ -306,7 +306,9 @@ class ToolScreenIntegrationTest {
             val vidMergeAudio = ToolRegistry.findById("VID-16")!!
             val vidTrim = ToolRegistry.findById("VID-01")!!
             val cnvJsonXml = ToolRegistry.findById("CNV-23")!!
-            val pdfWm = ToolRegistry.findById("PDF-11")
+            // Watermark PDF = PDF-12 (InputSpec.PdfAndImage, param mode Teks/Gambar).
+            // PDF-11 adalah "Dekripsi PDF" (InputSpec.SinglePdf), jadi ia memang tidak butuh secondaryUri.
+            val pdfWm = ToolRegistry.findById("PDF-12")
 
             val tempA = File(activity.cacheDir, "b5_a.bin").apply { writeText("A") }
             val tempB = File(activity.cacheDir, "b5_b.bin").apply { writeText("B") }

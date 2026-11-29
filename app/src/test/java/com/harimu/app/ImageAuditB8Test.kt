@@ -97,7 +97,13 @@ class ImageAuditB8Test {
         vm.setLanguage(true)
         vm.initialize()
         vm.addImage(uri)
-        pumpUiLoops(app)
+        // addImage mendekode bitmap di Dispatchers.IO lalu kembali ke main; tunggu kondisinya
+        // secara terbatas (bukan sleep tetap) supaya tes tidak bergantung pada kecepatan mesin.
+        var rounds = 0
+        while (vm.state.value.layers.isEmpty() && rounds < 60) {
+            pumpUiLoops(app, rounds = 1)
+            rounds++
+        }
 
         assertEquals(1, vm.state.value.layers.size)
         val layerId = vm.state.value.layers.first().id
