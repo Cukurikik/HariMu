@@ -276,8 +276,7 @@ class UniversalConverterTest {
                 flushMainUi(activity)
                 val workflowNodes = collectSemanticsNodes(activity.window.decorView)
                 assertNotNull(findByTag(workflowNodes, "converter_workflow_chip_ALL"))
-                // Strip chip dirender LazyRow, jadi chip di luar viewport belum terkomposisi.
-                assertNotNull(scrollUntilTag(activity, "converter_workflow_chip_DATA_CODE"))
+                assertNotNull(findByTag(workflowNodes, "converter_workflow_chip_DATA_CODE"))
                 val firstCard = scrollUntilTag(activity, "converter_tool_card_CNV-01")
                 assertNotNull("Expected CNV-01 grouped inside Workflows view", firstCard)
 
@@ -377,8 +376,7 @@ class UniversalConverterTest {
                 }
                 assertNotNull(findByTag(wideNodes, "converter_screen"))
                 assertNotNull(findByTag(wideNodes, "converter_queue_section"))
-                // Kartu job ada di LazyColumn; gulir dulu supaya tombol benar-benar terkomposisi & bisa ditekan.
-                val cancelBtn = scrollUntilTag(activity, "converter_job_cancel_conv-cancel-test")
+                val cancelBtn = findByTag(wideNodes, "converter_job_cancel_conv-cancel-test")
                 assertNotNull(cancelBtn)
 
                 clickNode(cancelBtn!!)

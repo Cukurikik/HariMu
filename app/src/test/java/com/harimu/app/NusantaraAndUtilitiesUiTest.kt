@@ -275,11 +275,7 @@ class NusantaraAndUtilitiesUiTest {
             assertNotNull(findByTag(errored, "prayer_retry_button"))
             assertNotNull("A failed refresh must keep the last schedule", vm.state.value.schedule)
             assertTrue("A failed refresh must mark the kept schedule as stale", vm.state.value.isStale)
-            // Banner stale berada di bawah kartu error pada LazyColumn, jadi perlu digulir dulu.
-            val staleBanner = scrollUntilPredicate(activity) { nodes ->
-                hasTextContaining(nodes, "Showing the last successfully loaded data")
-            }
-            assertTrue(hasTextContaining(staleBanner, "Showing the last successfully loaded data"))
+            assertTrue(hasTextContaining(errored, "Showing the last successfully loaded data"))
 
             fakeApi.shouldFail = false
             clickNode(findByTag(errored, "prayer_retry_button")!!)
@@ -324,10 +320,9 @@ class NusantaraAndUtilitiesUiTest {
             val changedQuery = waitUntilNodes(activity) { nodes ->
                 hasTextContaining(nodes, "Results are still for")
             }
-            assertTrue(hasTextContaining(changedQuery, "Results are still for"))
             assertNotNull(
                 "Stale results must stay visible with their original keyword",
-                scrollUntilTag(activity, "area_copy_40915")
+                findByTag(changedQuery, "area_copy_40915")
             )
 
             fakeApi.returnEmpty = true
