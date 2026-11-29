@@ -24,6 +24,8 @@ import androidx.compose.ui.semantics.getAllSemanticsNodes
 import androidx.compose.ui.semantics.getOrNull
 import com.harimu.app.core.design.HariMuTheme
 import com.harimu.app.core.design.ThemeMode
+import com.harimu.app.feature.studios.PdfStudioTab
+import com.harimu.app.feature.studios.PdfVaultScreen
 import org.junit.Assert.fail
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -35,18 +37,22 @@ import org.robolectric.shadows.ShadowLooper
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 
-// DIAGNOSTIC TEMPORARY — iter 14, hapus setelah diagnosis.
+// DIAGNOSTIC TEMPORARY — iter 15, hapus setelah diagnosis.
 // Tes ini SENGAJA gagal: pesannya membawa trace per-ronde agar terlihat di log CI
-// (stdout tes yang lulus tidak tampil di log). Menjawab: apakah setTestContent
-// pengganti pernah di-apply (A mendarat?), dan apakah penggantian kedua pada
-// activity yang sama juga mendarat (B mendarat?) — membedakan "komposisi tidak
-// pernah di-apply" dari "penggantian setContent yang macet" (model wedge).
+// (stdout tes yang lulus tidak tampil di log). Tiga fase pada activity yang sama:
+// (1) kontrol trivial A, (2) layar NYATA PdfVaultScreen dengan pemanggilan
+// setTestContent yang SAMA PERSIS seperti tes pdfVaultScreenFilters yang gagal,
+// (3) kontrol trivial B. Membedakan: komposisi layar nyata yang gagal sendiri,
+// layar nyata yang MENGUNCI Recomposer untuk semua sesudahnya, atau wedge yang
+// terjadi belakangan di suite. Kelas Aaa berjalan PERTAMA di suite; kelas kembar
+// ZzzWedgeDiagnosticTest berjalan TERAKHIR dan membawa tes yang sama persis.
 // Helper di bawah disalin verbatim dari PdfVaultAndStudioTest.
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], application = HariMuApp::class)
 class AaaWedgeDiagnosticTest {
 
     @Test
+    @Config(qualifiers = "w840dp-h900dp")
     fun wedgeDiagnosticSetContentReplacementLands() {
         withMainActivity { activity ->
             val trace = StringBuilder()
@@ -54,15 +60,37 @@ class AaaWedgeDiagnosticTest {
                 Box(Modifier.testTag("diag_content_a")) { Text("A") }
             }
             val phaseA = recordRounds(activity, "diag_content_a", null, trace, "A")
+            val container = (activity.application as HariMuApp).container
+            var openedTab: PdfStudioTab? = null
+            var openedToolId: String? = "INIT"
+
+            setTestContent(activity, isEnglish = true) {
+                PdfVaultScreen(
+                    container = container,
+                    isEnglish = true,
+                    onOpenTool = {},
+                    onOpenPdfStudio = { tab, id ->
+                        openedTab = tab
+                        openedToolId = id
+                    },
+                    onBack = {}
+                )
+            }
+            val phasePdf = recordRounds(activity, "pdf_vault_screen", "diag_content_a", trace, "PDF")
+            trace.append("PDF openedTab=").append(openedTab)
+                .append(" openedToolId=").append(openedToolId).append('\n')
             setTestContent(activity, isEnglish = true) {
                 Box(Modifier.testTag("diag_content_b")) { Text("B") }
             }
-            val phaseB = recordRounds(activity, "diag_content_b", "diag_content_a", trace, "B")
+            val phaseB = recordRounds(activity, "diag_content_b", "pdf_vault_screen", trace, "B")
             val summary = "WEDGE-DIAGNOSTIC: A landed=${phaseA.landed} firstRound=${phaseA.firstRound} " +
-                "nodes=${phaseA.minNodes}..${phaseA.maxNodes} " +
+                "nodes=${phaseA.minNodes}..${phaseA.maxNodes} | " +
+                "PDF landed=${phasePdf.landed} firstRound=${phasePdf.firstRound} " +
+                "nodes=${phasePdf.minNodes}..${phasePdf.maxNodes} " +
+                "tagAStillPresentInPdf=${phasePdf.sawOtherTag} | " +
                 "B landed=${phaseB.landed} firstRound=${phaseB.firstRound} " +
                 "nodes=${phaseB.minNodes}..${phaseB.maxNodes} " +
-                "tagAStillPresentInB=${phaseB.sawOtherTag}"
+                "tagPdfStillPresentInB=${phaseB.sawOtherTag}"
             fail("$summary\n$trace")
         }
     }
@@ -86,6 +114,13 @@ class AaaWedgeDiagnosticTest {
         var minNodes = Int.MAX_VALUE
         var maxNodes = 0
         var sawOtherTag = false
+        val nodeSeries = StringBuilder()
+        val tagSeries = StringBuilder()
+        var firstTags: List<String> = emptyList()
+        var lastTags: List<String> = emptyList()
+        var firstDecor = ""
+        var lastDecor = ""
+        val tStart = System.currentTimeMillis()
         repeat(50) { round ->
             flushMainUi(activity, frames = 2)
             val nodes = collectSemanticsNodes(activity.window.decorView)
@@ -94,24 +129,28 @@ class AaaWedgeDiagnosticTest {
             if (otherTag != null && tags.contains(otherTag)) sawOtherTag = true
             if (nodes.size < minNodes) minNodes = nodes.size
             if (nodes.size > maxNodes) maxNodes = nodes.size
-            val decor = activity.window.decorView
-            val childClasses = StringBuilder()
-            if (decor is ViewGroup) {
-                for (i in 0 until decor.childCount) {
-                    if (i > 0) childClasses.append(",")
-                    childClasses.append(decor.getChildAt(i).javaClass.simpleName)
-                }
+            if (round == 0) {
+                firstTags = tags.take(12)
+                firstDecor = decorDescription(activity.window.decorView)
             }
-            trace.append(label).append(" round=").append(round)
-                .append(" t=").append(System.currentTimeMillis())
-                .append(" nodes=").append(nodes.size)
-                .append(" hasTag=").append(tags.contains(tag))
-                .append(" decorChildren=").append(if (decor is ViewGroup) decor.childCount else -1)
-                .append(" [").append(childClasses).append("]")
-                .append(" tags=").append(tags.take(25))
-                .append('\n')
+            lastTags = tags.take(12)
+            lastDecor = decorDescription(activity.window.decorView)
+            if (round > 0) {
+                nodeSeries.append(',')
+                tagSeries.append(',')
+            }
+            nodeSeries.append(nodes.size)
+            tagSeries.append(if (tags.contains(tag)) '1' else '0')
             Thread.sleep(20)
         }
+        val tEnd = System.currentTimeMillis()
+        trace.append(label).append(" nodes/round: ").append(nodeSeries)
+            .append(" tMs=").append(tStart).append("..").append(tEnd).append('\n')
+        trace.append(label).append(" hasTag/round: ").append(tagSeries).append('\n')
+        trace.append(label).append(" firstTags=").append(firstTags)
+            .append(" lastTags=").append(lastTags).append('\n')
+        trace.append(label).append(" decor first=").append(firstDecor)
+            .append(" last=").append(lastDecor).append('\n')
         return PhaseResult(
             landed = firstRound >= 0,
             firstRound = firstRound,
@@ -119,6 +158,16 @@ class AaaWedgeDiagnosticTest {
             maxNodes = maxNodes,
             sawOtherTag = sawOtherTag
         )
+    }
+
+    private fun decorDescription(decor: View): String {
+        if (decor !is ViewGroup) return "notViewGroup"
+        val classes = StringBuilder()
+        for (i in 0 until decor.childCount) {
+            if (i > 0) classes.append(",")
+            classes.append(decor.getChildAt(i).javaClass.simpleName)
+        }
+        return "children=${decor.childCount}[$classes]"
     }
 
     private fun withMainActivity(block: (MainActivity) -> Unit) {
