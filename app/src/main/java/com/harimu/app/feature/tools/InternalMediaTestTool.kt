@@ -36,12 +36,11 @@ object InternalMediaTestTool : Tool {
     override fun title(isEnglish: Boolean): String =
         if (isEnglish) "Internal Media Test: Remux MP4" else "Uji Internal Engine Media: Remux MP4"
 
-    override fun description(isEnglish: Boolean): String =
-        if (isEnglish) {
-            "Internal Fase 3 verification tool: probes streams, remuxes MP4 via Media3/FFmpeg with live progress & cancel."
-        } else {
-            "Alat uji internal Fase 3: membaca metadata (MediaProbe) dan remux MP4 via Media3/FFmpeg dengan progres & batal."
-        }
+    override fun description(isEnglish: Boolean): String = if (isEnglish) {
+        "Internal Fase 3 verification tool: probes streams, remuxes MP4 via Media3/FFmpeg with live progress & cancel."
+    } else {
+        "Alat uji internal Fase 3: membaca metadata (MediaProbe) dan remux MP4 via Media3/FFmpeg dengan progres & batal."
+    }
 
     override suspend fun run(ctx: ToolContext, input: ToolInput): Flow<ToolProgress> {
         val uri = input.uris.firstOrNull()
@@ -67,12 +66,14 @@ object InternalMediaTestTool : Tool {
             request = request,
             isEnglish = ctx.isEnglish
         ) { inputs, output ->
-            val _probeInfo = probe // ensure probe ran cleanly beforehand
             listOf(
                 "-y",
-                "-i", inputs.first().absolutePath,
-                "-c", "copy",
-                "-movflags", "+faststart",
+                "-i",
+                inputs.first().absolutePath,
+                "-c",
+                "copy",
+                "-movflags",
+                "+faststart",
                 output.absolutePath
             )
         }

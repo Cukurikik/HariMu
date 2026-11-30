@@ -149,5 +149,3 @@ interface AudioProjectDao {
     @Query("DELETE FROM audio_projects WHERE id = :id")
     suspend fun deleteById(id: String)
 }
-
-

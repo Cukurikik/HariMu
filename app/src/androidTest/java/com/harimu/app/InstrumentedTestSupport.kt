@@ -9,8 +9,8 @@ import com.harimu.app.core.toolapi.ToolInput
 import com.harimu.app.core.toolapi.ToolProgress
 import com.harimu.app.core.toolapi.ToolRegistry
 import com.harimu.app.core.toolapi.ToolResult
-import kotlinx.coroutines.flow.Flow
 import java.io.File
+import kotlinx.coroutines.flow.Flow
 
 /**
  * Utilitas bersama untuk instrumented test.
@@ -49,7 +49,10 @@ object InstrumentedTestSupport {
         storage.clearTempCache()
     }
 
-    fun toolFlow(toolId: String, input: ToolInput): Flow<ToolProgress> {
+    // suspend (iter 18): Tool.run adalah suspend fun (ToolModels.kt:252), jadi
+    // pemanggilan ini hanya legal dari coroutine; kedua pemanggil sudah berada
+    // di konteks suspend (runTool dan launch di runBlocking).
+    suspend fun toolFlow(toolId: String, input: ToolInput): Flow<ToolProgress> {
         val tool = ToolRegistry.findById(toolId) ?: error("Tool $toolId tidak terdaftar di ToolRegistry")
         return tool.run(newToolContext(), input)
     }

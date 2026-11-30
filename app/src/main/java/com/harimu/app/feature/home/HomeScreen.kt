@@ -261,11 +261,7 @@ fun HomeScreen(
 }
 
 @Composable
-private fun HomeDiscoveryHeader(
-    totalTools: Int,
-    totalGroups: Int,
-    onOpenCatalog: () -> Unit
-) {
+private fun HomeDiscoveryHeader(totalTools: Int, totalGroups: Int, onOpenCatalog: () -> Unit) {
     val spacing = HariMuThemeTokens.spacing
     Row(
         modifier = Modifier
@@ -664,11 +660,7 @@ private fun GroupGridCard(
 }
 
 @Composable
-private fun HomeJobCenterBanner(
-    activeCount: Int,
-    attentionCount: Int,
-    onClick: () -> Unit
-) {
+private fun HomeJobCenterBanner(activeCount: Int, attentionCount: Int, onClick: () -> Unit) {
     val semantic = HariMuThemeTokens.semantic
     val isAlert = attentionCount > 0 && activeCount == 0
     val container = if (isAlert) semantic.warningContainer else MaterialTheme.colorScheme.primaryContainer

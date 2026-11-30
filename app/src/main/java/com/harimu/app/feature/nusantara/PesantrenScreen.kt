@@ -49,11 +49,7 @@ import com.harimu.app.core.nusantara.Pesantren
 import com.harimu.app.core.nusantara.PesantrenRegion
 
 @Composable
-fun PesantrenScreen(
-    container: AppContainer,
-    isEnglish: Boolean,
-    onBack: () -> Unit
-) {
+fun PesantrenScreen(container: AppContainer, isEnglish: Boolean, onBack: () -> Unit) {
     val vm: PesantrenViewModel = viewModel(factory = PesantrenViewModel.Factory(container))
     val state by vm.state.collectAsStateWithLifecycle()
     val spacing = HariMuThemeTokens.spacing

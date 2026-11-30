@@ -28,9 +28,7 @@ data class DoasUiState(
     val visible: List<Doa> get() = doas.filterByQuery(query)
 }
 
-class DoasViewModel(
-    private val repository: DoaRepository
-) : ViewModel() {
+class DoasViewModel(private val repository: DoaRepository) : ViewModel() {
 
     private val _state = MutableStateFlow(DoasUiState())
     val state: StateFlow<DoasUiState> = _state.asStateFlow()
@@ -69,7 +67,6 @@ class DoasViewModel(
 
     class Factory(private val container: AppContainer) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
-        override fun <T : ViewModel> create(modelClass: Class<T>): T =
-            DoasViewModel(container.doas) as T
+        override fun <T : ViewModel> create(modelClass: Class<T>): T = DoasViewModel(container.doas) as T
     }
 }

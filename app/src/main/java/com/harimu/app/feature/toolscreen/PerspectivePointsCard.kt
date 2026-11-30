@@ -50,21 +50,17 @@ import com.harimu.app.R
 import com.harimu.app.core.design.HariMuColors
 import com.harimu.app.core.design.MonoTextStyle
 import com.harimu.app.core.engines.ImageIO
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * IMG-06 interactive preview: drag the four corners of the document on the photo.
  * Values are percentages of the displayed image, matching the tool's `tlX..blY` params.
  */
 @Composable
-fun PerspectivePointsCard(
-    imageUri: Uri,
-    points: List<Float>,
-    onPointChange: (index: Int, value: Float) -> Unit
-) {
+fun PerspectivePointsCard(imageUri: Uri, points: List<Float>, onPointChange: (index: Int, value: Float) -> Unit) {
     val context = LocalContext.current
     var aspectRatio by remember(imageUri) { mutableStateOf(1f) }
     LaunchedEffect(imageUri) {
@@ -73,7 +69,9 @@ fun PerspectivePointsCard(
                 val info = ImageIO.readSourceInfo(context, imageUri, null)
                 if (info.displayWidth > 0 && info.displayHeight > 0) {
                     info.displayWidth.toFloat() / info.displayHeight.toFloat()
-                } else null
+                } else {
+                    null
+                }
             }.getOrNull()
         }
         if (ratio != null && ratio.isFinite() && ratio > 0f) {
@@ -152,8 +150,11 @@ fun PerspectivePointsCard(
                         modifier = Modifier.fillMaxSize(),
                         onState = { state ->
                             val size = state.painter?.intrinsicSize
-                            if (size != null && size.width > 0f && size.height > 0f &&
-                                size.width.isFinite() && size.height.isFinite()
+                            if (size != null &&
+                                size.width > 0f &&
+                                size.height > 0f &&
+                                size.width.isFinite() &&
+                                size.height.isFinite()
                             ) {
                                 aspectRatio = size.width / size.height
                             }
@@ -185,10 +186,14 @@ fun PerspectivePointsCard(
                                         val pts = currentPoints
                                         val curX = pts.getOrNull(axisX) ?: 0f
                                         val curY = pts.getOrNull(axisY) ?: 0f
-                                        val newX = ((curX / 100f * width + dragAmount.x)
-                                            .coerceIn(0f, width) / width) * 100f
-                                        val newY = ((curY / 100f * height + dragAmount.y)
-                                            .coerceIn(0f, height) / height) * 100f
+                                        val newX = (
+                                            (curX / 100f * width + dragAmount.x)
+                                                .coerceIn(0f, width) / width
+                                            ) * 100f
+                                        val newY = (
+                                            (curY / 100f * height + dragAmount.y)
+                                                .coerceIn(0f, height) / height
+                                            ) * 100f
                                         localPoints = pts.toMutableList().also {
                                             if (axisX < it.size) it[axisX] = newX
                                             if (axisY < it.size) it[axisY] = newY
@@ -239,8 +244,10 @@ fun PerspectivePointsCard(
             Text(
                 text = stringResource(
                     R.string.perspective_coords_summary,
-                    safe(0).roundToInt(), safe(1).roundToInt(),
-                    safe(4).roundToInt(), safe(5).roundToInt()
+                    safe(0).roundToInt(),
+                    safe(1).roundToInt(),
+                    safe(4).roundToInt(),
+                    safe(5).roundToInt()
                 ),
                 style = MonoTextStyle,
                 color = MaterialTheme.colorScheme.onSurfaceVariant

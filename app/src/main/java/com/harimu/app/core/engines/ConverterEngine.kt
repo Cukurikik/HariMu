@@ -1,8 +1,15 @@
 package com.harimu.app.core.engines
 
-import android.content.Context
-import android.net.Uri
-import com.harimu.app.core.files.FileStorageManager
+import java.io.ByteArrayInputStream
+import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import javax.crypto.Cipher
+import javax.crypto.SecretKeyFactory
+import javax.crypto.spec.GCMParameterSpec
+import javax.crypto.spec.PBEKeySpec
+import javax.crypto.spec.SecretKeySpec
+import javax.xml.parsers.DocumentBuilderFactory
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -18,18 +25,6 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.w3c.dom.Element
 import org.w3c.dom.Node
-import java.io.ByteArrayInputStream
-import java.io.ByteArrayOutputStream
-import java.io.File
-import java.io.FileOutputStream
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
-import javax.crypto.Cipher
-import javax.crypto.SecretKeyFactory
-import javax.crypto.spec.GCMParameterSpec
-import javax.crypto.spec.PBEKeySpec
-import javax.crypto.spec.SecretKeySpec
-import javax.xml.parsers.DocumentBuilderFactory
 
 object ConverterEngine {
 
@@ -181,16 +176,39 @@ object ConverterEngine {
                 continue
             }
             when (ch) {
-                '"' -> { inQuotes = true; sawAny = true; i++ }
-                delimiter -> { row.add(cell.toString()); cell.clear(); sawAny = true; i++ }
+                '"' -> {
+                    inQuotes = true
+                    sawAny = true
+                    i++
+                }
+                delimiter -> {
+                    row.add(cell.toString())
+                    cell.clear()
+                    sawAny = true
+                    i++
+                }
                 '\r' -> {
                     if (i + 1 < text.length && text[i + 1] == '\n') i++
-                    row.add(cell.toString()); cell.clear(); rows.add(row.toList()); row.clear(); sawAny = false; i++
+                    row.add(cell.toString())
+                    cell.clear()
+                    rows.add(row.toList())
+                    row.clear()
+                    sawAny = false
+                    i++
                 }
                 '\n' -> {
-                    row.add(cell.toString()); cell.clear(); rows.add(row.toList()); row.clear(); sawAny = false; i++
+                    row.add(cell.toString())
+                    cell.clear()
+                    rows.add(row.toList())
+                    row.clear()
+                    sawAny = false
+                    i++
                 }
-                else -> { cell.append(ch); sawAny = true; i++ }
+                else -> {
+                    cell.append(ch)
+                    sawAny = true
+                    i++
+                }
             }
         }
         if (sawAny || cell.isNotEmpty() || row.isNotEmpty()) {
@@ -200,14 +218,17 @@ object ConverterEngine {
         return rows
     }
 
-    fun rowsToDelimited(rows: List<List<String>>, delimiter: Char): String =
-        rows.joinToString("\n") { row ->
-            row.joinToString(delimiter.toString()) { cell -> escapeDelimitedCell(cell, delimiter) }
-        }
+    fun rowsToDelimited(rows: List<List<String>>, delimiter: Char): String = rows.joinToString("\n") { row ->
+        row.joinToString(delimiter.toString()) { cell -> escapeDelimitedCell(cell, delimiter) }
+    }
 
     fun escapeDelimitedCell(cell: String, delimiter: Char): String {
-        val needsQuote = cell.contains(delimiter) || cell.contains('\t') || cell.contains('"') ||
-            cell.contains('\n') || cell.contains('\r') || cell.trim() != cell
+        val needsQuote = cell.contains(delimiter) ||
+            cell.contains('\t') ||
+            cell.contains('"') ||
+            cell.contains('\n') ||
+            cell.contains('\r') ||
+            cell.trim() != cell
         return if (needsQuote) "\"${cell.replace("\"", "\"\"")}\"" else cell
     }
 
@@ -222,11 +243,12 @@ object ConverterEngine {
                 val elem = Json.parseToJsonElement(t)
                 prettyJson.encodeToString(elem)
             }
-            "Pretty CSS" -> t
-                .replace(Regex("\\s*\\{\\s*"), " {\n  ")
-                .replace(Regex(";\\s*"), ";\n  ")
-                .replace(Regex("\\s*\\}\\s*"), "\n}\n\n")
-                .trim()
+            "Pretty CSS" ->
+                t
+                    .replace(Regex("\\s*\\{\\s*"), " {\n  ")
+                    .replace(Regex(";\\s*"), ";\n  ")
+                    .replace(Regex("\\s*\\}\\s*"), "\n}\n\n")
+                    .trim()
             else -> t.lines().joinToString("\n") { it.trimEnd() }
         }
     }
@@ -278,11 +300,19 @@ object ConverterEngine {
                     body.append("<hr/>\n")
                 }
                 unordered != null -> {
-                    if (listKind != "ul") { closeList(); body.append("<ul>\n"); listKind = "ul" }
+                    if (listKind != "ul") {
+                        closeList()
+                        body.append("<ul>\n")
+                        listKind = "ul"
+                    }
                     body.append("<li>${inlineMd(unordered.groupValues[1])}</li>\n")
                 }
                 ordered != null -> {
-                    if (listKind != "ol") { closeList(); body.append("<ol>\n"); listKind = "ol" }
+                    if (listKind != "ol") {
+                        closeList()
+                        body.append("<ol>\n")
+                        listKind = "ol"
+                    }
                     body.append("<li>${inlineMd(ordered.groupValues[1])}</li>\n")
                 }
                 t.startsWith("> ") -> {
@@ -358,9 +388,13 @@ object ConverterEngine {
         val lower = trimmed.lowercase()
         // Tolak skema berbahaya dan URL protocol-relative (`//evil`) yang lolos dari anchor.
         if (lower.startsWith("//")) return null
-        if (lower.startsWith("javascript:") || lower.startsWith("data:") ||
-            lower.startsWith("vbscript:") || lower.startsWith("file:")
-        ) return null
+        if (lower.startsWith("javascript:") ||
+            lower.startsWith("data:") ||
+            lower.startsWith("vbscript:") ||
+            lower.startsWith("file:")
+        ) {
+            return null
+        }
         val scheme = lower.substringBefore(':', missingDelimiterValue = "")
         val allowed = setOf("http", "https", "mailto", "tel", "")
         if (scheme.isNotEmpty() && scheme !in allowed) return null
@@ -457,11 +491,15 @@ object ConverterEngine {
         sb.append("$pad<Polygon>\n")
         val outer = coordinateLine(rings[0] as? JsonArray)
         if (outer != null) {
-            sb.append("$pad  <outerBoundaryIs><LinearRing><coordinates>$outer</coordinates></LinearRing></outerBoundaryIs>\n")
+            sb.append(
+                "$pad  <outerBoundaryIs><LinearRing><coordinates>$outer</coordinates></LinearRing></outerBoundaryIs>\n"
+            )
         }
         for (i in 1 until rings.size) {
             val inner = coordinateLine(rings[i] as? JsonArray) ?: continue
-            sb.append("$pad  <innerBoundaryIs><LinearRing><coordinates>$inner</coordinates></LinearRing></innerBoundaryIs>\n")
+            sb.append(
+                "$pad  <innerBoundaryIs><LinearRing><coordinates>$inner</coordinates></LinearRing></innerBoundaryIs>\n"
+            )
         }
         sb.append("$pad</Polygon>\n")
     }

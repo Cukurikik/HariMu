@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -52,11 +51,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.harimu.app.R
 import com.harimu.app.core.data.EditorClipSpec
 import com.harimu.app.core.design.EngineBadge
@@ -127,7 +124,10 @@ fun ClipInspector(
                 RangeSlider(
                     value = startSec..endSec,
                     onValueChange = { range ->
-                        val sMs = (range.start * 1000f).roundToLong().coerceIn(0L, (clip.durationMs - 200L).coerceAtLeast(0L))
+                        val sMs = (range.start * 1000f).roundToLong().coerceIn(
+                            0L,
+                            (clip.durationMs - 200L).coerceAtLeast(0L)
+                        )
                         val eMs = (range.endInclusive * 1000f).roundToLong().coerceIn(sMs + 200L, clip.durationMs)
                         onUpdate(clip.copy(trimStartMs = sMs, trimEndMs = eMs))
                     },
@@ -172,7 +172,9 @@ fun ClipInspector(
             }
 
             // Speed section
-            InspectorSection(title = stringResource(R.string.editor_clip_speed_label, String.format(Locale.US, "%.2f", clip.speed))) {
+            InspectorSection(
+                title = stringResource(R.string.editor_clip_speed_label, String.format(Locale.US, "%.2f", clip.speed))
+            ) {
                 Slider(
                     value = clip.speed.coerceIn(0.25f, 4.0f),
                     onValueChange = { spd ->
@@ -220,7 +222,7 @@ fun ClipInspector(
                         FilterChip(
                             selected = normalized == deg,
                             onClick = { onUpdate(clip.copy(rotationDeg = deg)) },
-                            label = { Text("${deg}°") },
+                            label = { Text("$deg°") },
                             modifier = Modifier.heightIn(min = 48.dp),
                             colors = FilterChipDefaults.filterChipColors(
                                 containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
@@ -271,18 +273,29 @@ fun ClipInspector(
                         ToolActionButton(
                             label = stringResource(R.string.editor_tool_trim_precise),
                             icon = Icons.Filled.ContentCut,
-                            onClick = { onOpenInTool("VID-01", mapOf(
-                                "startSec" to (clip.trimStartMs / 1000f),
-                                "endSec" to if (clip.trimEndMs >= clip.durationMs) 0f else (clip.trimEndMs / 1000f)
-                            )) }
+                            onClick = {
+                                onOpenInTool(
+                                    "VID-01",
+                                    mapOf(
+                                        "startSec" to (clip.trimStartMs / 1000f),
+                                        "endSec" to
+                                            if (clip.trimEndMs >= clip.durationMs) 0f else (clip.trimEndMs / 1000f)
+                                    )
+                                )
+                            }
                         )
                         ToolActionButton(
                             label = stringResource(R.string.editor_tool_speed),
                             icon = Icons.Filled.Speed,
-                            onClick = { onOpenInTool("VID-05", mapOf(
-                                "speed" to clip.speed,
-                                "includeAudio" to !clip.muteAudio
-                            )) }
+                            onClick = {
+                                onOpenInTool(
+                                    "VID-05",
+                                    mapOf(
+                                        "speed" to clip.speed,
+                                        "includeAudio" to !clip.muteAudio
+                                    )
+                                )
+                            }
                         )
                         ToolActionButton(
                             label = stringResource(R.string.editor_tool_rotate_flip),
@@ -307,25 +320,42 @@ fun ClipInspector(
                         ToolActionButton(
                             label = stringResource(R.string.editor_tool_color_grade),
                             icon = Icons.Filled.Palette,
-                            onClick = { onOpenInTool("VID-26", mapOf(
-                                "preset" to "Manual"
-                            )) }
+                            onClick = {
+                                onOpenInTool(
+                                    "VID-26",
+                                    mapOf(
+                                        "preset" to "Manual"
+                                    )
+                                )
+                            }
                         )
                         ToolActionButton(
                             label = stringResource(R.string.editor_tool_text_overlay),
                             icon = Icons.Filled.TextFields,
-                            onClick = { onOpenInTool("VID-15", mapOf(
-                                "startSec" to (clip.trimStartMs / 1000f),
-                                "endSec" to if (clip.trimEndMs >= clip.durationMs) 0f else (clip.trimEndMs / 1000f)
-                            )) }
+                            onClick = {
+                                onOpenInTool(
+                                    "VID-15",
+                                    mapOf(
+                                        "startSec" to (clip.trimStartMs / 1000f),
+                                        "endSec" to
+                                            if (clip.trimEndMs >= clip.durationMs) 0f else (clip.trimEndMs / 1000f)
+                                    )
+                                )
+                            }
                         )
                         ToolActionButton(
                             label = stringResource(R.string.editor_tool_image_overlay),
                             icon = Icons.Filled.Image,
-                            onClick = { onOpenInTool("VID-17", mapOf(
-                                "startSec" to (clip.trimStartMs / 1000f),
-                                "endSec" to if (clip.trimEndMs >= clip.durationMs) 0f else (clip.trimEndMs / 1000f)
-                            )) }
+                            onClick = {
+                                onOpenInTool(
+                                    "VID-17",
+                                    mapOf(
+                                        "startSec" to (clip.trimStartMs / 1000f),
+                                        "endSec" to
+                                            if (clip.trimEndMs >= clip.durationMs) 0f else (clip.trimEndMs / 1000f)
+                                    )
+                                )
+                            }
                         )
                     }
 
@@ -402,10 +432,7 @@ fun ClipInspector(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun InspectorSection(
-    title: String,
-    content: @Composable () -> Unit
-) {
+private fun InspectorSection(title: String, content: @Composable () -> Unit) {
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -417,11 +444,7 @@ private fun InspectorSection(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun QuickActionChip(
-    label: String,
-    onClick: () -> Unit,
-    icon: ImageVector? = null
-) {
+private fun QuickActionChip(label: String, onClick: () -> Unit, icon: ImageVector? = null) {
     AssistChip(
         onClick = onClick,
         leadingIcon = icon?.let {
@@ -439,12 +462,7 @@ private fun QuickActionChip(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun RowScope.ToolActionButton(
-    label: String,
-    icon: ImageVector,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
+fun RowScope.ToolActionButton(label: String, icon: ImageVector, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Card(
         modifier = modifier
             .weight(1f)

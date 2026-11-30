@@ -2,12 +2,8 @@ package com.harimu.app.feature.tools
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Backup
-import androidx.compose.material.icons.filled.CallSplit
-import androidx.compose.material.icons.filled.ContentCut
-import androidx.compose.material.icons.filled.BurstMode
 import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Map
-import androidx.compose.material.icons.filled.MergeType
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Mosque
 import androidx.compose.material.icons.filled.MovieCreation
@@ -91,17 +87,22 @@ fun coreTools(): List<Tool> = listOf(
                 listOf("1 · Alloy", "2 · Echo", "3 · Fable", "4 · Onyx", "5 · Nova"),
                 "1 · Alloy"
             ),
-            ToolParam.DropdownParam("lang", "Bahasa Suara", "Voice Language", listOf("Indonesia", "English (US)"), "Indonesia"),
+            ToolParam.DropdownParam(
+                "lang",
+                "Bahasa Suara",
+                "Voice Language",
+                listOf("Indonesia", "English (US)"),
+                "Indonesia"
+            ),
             ToolParam.SliderParam("rate", "Kecepatan Bicara", "Speech Rate", 0.5f, 2.0f, 1.0f, 0.1f, "x"),
             ToolParam.SliderParam("pitch", "Nada Suara", "Voice Pitch", 0.6f, 1.8f, 1.0f, 0.1f, "x")
         )
         override fun title(isEnglish: Boolean) = if (isEnglish) "Generate Speech (TTS)" else "Teks ke Suara (TTS)"
-        override fun description(isEnglish: Boolean) =
-            if (isEnglish) {
-                "Synthesize text to WAV with the offline Android engine, or via the AI gateway's 5 cloud voices."
-            } else {
-                "Ubah teks menjadi WAV dengan engine perangkat (offline) atau 5 suara cloud lewat AI Gateway."
-            }
+        override fun description(isEnglish: Boolean) = if (isEnglish) {
+            "Synthesize text to WAV with the offline Android engine, or via the AI gateway's 5 cloud voices."
+        } else {
+            "Ubah teks menjadi WAV dengan engine perangkat (offline) atau 5 suara cloud lewat AI Gateway."
+        }
 
         override suspend fun run(ctx: ToolContext, input: ToolInput): Flow<ToolProgress> = flow {
             val text = input.textInput.trim()
@@ -152,7 +153,9 @@ fun coreTools(): List<Tool> = listOf(
                         ToolResult(
                             outputs = listOf(ToolOutputFile(cloudDest, "audio/wav", cloudDest.name)),
                             summary = if (audio.mock) {
-                                "Suara MOCK (nada 440 Hz), bukan TTS model • ${ctx.storage.formatBytes(cloudDest.length())}"
+                                "Suara MOCK (nada 440 Hz), bukan TTS model • ${ctx.storage.formatBytes(
+                                    cloudDest.length()
+                                )}"
                             } else {
                                 "Voice $voice • ${ctx.storage.formatBytes(cloudDest.length())}"
                             }
@@ -243,11 +246,10 @@ fun coreTools(): List<Tool> = listOf(
     )
 )
 
-fun videoTools(): List<Tool> =
-    videoForgeBatch1CoreTools() +
-        videoForgeBatch1ExtraTools() +
-        videoForgeBatch2Tools() +
-        videoForgeBatch2ExtraTools()
+fun videoTools(): List<Tool> = videoForgeBatch1CoreTools() +
+    videoForgeBatch1ExtraTools() +
+    videoForgeBatch2Tools() +
+    videoForgeBatch2ExtraTools()
 
 class DedicatedTool(
     override val id: String,

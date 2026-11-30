@@ -43,11 +43,7 @@ import com.harimu.app.core.nusantara.Hero
 import com.harimu.app.core.nusantara.Volcano
 
 @Composable
-fun HeroesScreen(
-    container: AppContainer,
-    isEnglish: Boolean,
-    onBack: () -> Unit
-) {
+fun HeroesScreen(container: AppContainer, isEnglish: Boolean, onBack: () -> Unit) {
     val vm: HeroesViewModel = viewModel(factory = HeroesViewModel.Factory(container))
     val state by vm.state.collectAsStateWithLifecycle()
     val spacing = HariMuThemeTokens.spacing
@@ -146,11 +142,7 @@ fun HeroesScreen(
 }
 
 @Composable
-fun VolcanoesScreen(
-    container: AppContainer,
-    isEnglish: Boolean,
-    onBack: () -> Unit
-) {
+fun VolcanoesScreen(container: AppContainer, isEnglish: Boolean, onBack: () -> Unit) {
     val vm: VolcanoesViewModel = viewModel(factory = VolcanoesViewModel.Factory(container))
     val state by vm.state.collectAsStateWithLifecycle()
     val spacing = HariMuThemeTokens.spacing

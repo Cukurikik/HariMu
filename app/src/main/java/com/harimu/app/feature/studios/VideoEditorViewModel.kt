@@ -12,6 +12,7 @@ import com.harimu.app.core.media.MediaProbe
 import com.harimu.app.core.media.VideoEditorEngine
 import com.harimu.app.core.media.VideoEditorMath
 import com.harimu.app.core.toolapi.ToolProgress
+import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -24,7 +25,6 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.util.UUID
 
 data class VideoEditorUiState(
     val projectId: String = UUID.randomUUID().toString(),
@@ -270,7 +270,9 @@ class VideoEditorViewModel(
                                 success = true
                             )
                         }
-                        _state.update { it.copy(isExporting = false, progress = prog, lastSavedAt = System.currentTimeMillis()) }
+                        _state.update {
+                            it.copy(isExporting = false, progress = prog, lastSavedAt = System.currentTimeMillis())
+                        }
                     }
                     is ToolProgress.Failed -> _state.update { it.copy(isExporting = false, progress = prog) }
                     else -> _state.update { it.copy(progress = prog) }
@@ -318,7 +320,6 @@ class VideoEditorViewModel(
 
     class Factory(private val container: AppContainer) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
-        override fun <T : ViewModel> create(modelClass: Class<T>): T =
-            VideoEditorViewModel(container) as T
+        override fun <T : ViewModel> create(modelClass: Class<T>): T = VideoEditorViewModel(container) as T
     }
 }

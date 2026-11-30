@@ -37,9 +37,11 @@ class ImageForgeBatch2Test {
 
     @Test
     fun cubeHeaderAndTitleAreParsed() {
-        val lut = ImageLutEngine.parseCube(cube(2) { r, g, b ->
-            Triple(r.toFloat(), g.toFloat(), b.toFloat())
-        })
+        val lut = ImageLutEngine.parseCube(
+            cube(2) { r, g, b ->
+                Triple(r.toFloat(), g.toFloat(), b.toFloat())
+            }
+        )
         assertEquals(2, lut.size)
         assertEquals("Test LUT", lut.title)
         assertEquals(2 * 2 * 2 * 3, lut.data.size)
@@ -47,9 +49,11 @@ class ImageForgeBatch2Test {
 
     @Test
     fun identityCubeRoundTripsThroughTrilinearLookup() {
-        val lut = ImageLutEngine.parseCube(cube(2) { r, g, b ->
-            Triple(r.toFloat(), g.toFloat(), b.toFloat())
-        })
+        val lut = ImageLutEngine.parseCube(
+            cube(2) { r, g, b ->
+                Triple(r.toFloat(), g.toFloat(), b.toFloat())
+            }
+        )
         val corner = lut.lookupNormalized(1f, 0f, 1f)
         assertEquals(1f, corner[0], 1e-5f)
         assertEquals(0f, corner[1], 1e-5f)
@@ -73,9 +77,11 @@ class ImageForgeBatch2Test {
 
     @Test
     fun outOfRangeChannelsAreClamped() {
-        val lut = ImageLutEngine.parseCube(cube(2) { r, g, b ->
-            Triple(r.toFloat(), g.toFloat(), b.toFloat())
-        })
+        val lut = ImageLutEngine.parseCube(
+            cube(2) { r, g, b ->
+                Triple(r.toFloat(), g.toFloat(), b.toFloat())
+            }
+        )
         val probe = lut.lookupNormalized(-3f, 4f, 0.5f)
         assertEquals(0f, probe[0], 1e-5f)
         assertEquals(1f, probe[1], 1e-5f)
@@ -240,5 +246,4 @@ class ImageForgeBatch2Test {
         assertEquals("Teks", ImageLayerCompositor.defaultTextLayer("t", "").title())
         assertEquals("Gambar", ImageLayerCompositor.defaultImageLayer("i", "content://x").title())
     }
-
 }

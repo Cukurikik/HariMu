@@ -2,7 +2,6 @@ package com.harimu.app.core.engines
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Matrix
 import android.graphics.Paint
@@ -29,12 +28,7 @@ object PdfEngine {
         return PdfRenderer(pfd) to tempPdf
     }
 
-    fun imagesToPdf(
-        context: Context,
-        uris: List<Uri>,
-        destPdf: File,
-        pageSizeMode: String
-    ): File {
+    fun imagesToPdf(context: Context, uris: List<Uri>, destPdf: File, pageSizeMode: String): File {
         val doc = PdfDocument()
         try {
             uris.forEachIndexed { idx, uri ->
@@ -102,7 +96,13 @@ object PdfEngine {
                             bmp.eraseColor(Color.WHITE)
                             page.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
                             val ext = if (format.equals("JPG", true)) "jpg" else "png"
-                            val compressFmt = if (ext == "jpg") Bitmap.CompressFormat.JPEG else Bitmap.CompressFormat.PNG
+                            val compressFmt = if (ext ==
+                                "jpg"
+                            ) {
+                                Bitmap.CompressFormat.JPEG
+                            } else {
+                                Bitmap.CompressFormat.PNG
+                            }
                             zos.putNextEntry(ZipEntry("page_${i + 1}.$ext"))
                             bmp.compress(compressFmt, 92, zos)
                             zos.closeEntry()
@@ -119,12 +119,7 @@ object PdfEngine {
         return destZip to count
     }
 
-    fun mergePdfs(
-        context: Context,
-        storage: FileStorageManager,
-        uris: List<Uri>,
-        destPdf: File
-    ): Pair<File, Int> {
+    fun mergePdfs(context: Context, storage: FileStorageManager, uris: List<Uri>, destPdf: File): Pair<File, Int> {
         val doc = PdfDocument()
         var totalPages = 0
         for (uri in uris) {
@@ -188,7 +183,7 @@ object PdfEngine {
                             bmp.recycle()
                         }
                     }
-                    zos.putNextEntry(ZipEntry("part_${partCount}_p${start + 1}-${end}.pdf"))
+                    zos.putNextEntry(ZipEntry("part_${partCount}_p${start + 1}-$end.pdf"))
                     partDoc.writeTo(zos)
                     zos.closeEntry()
                     partDoc.close()
@@ -230,7 +225,9 @@ object PdfEngine {
                         Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height, m, true).also {
                             if (it != bmp) bmp.recycle()
                         }
-                    } else bmp
+                    } else {
+                        bmp
+                    }
 
                     val info = PdfDocument.PageInfo.Builder(finalBmp.width, finalBmp.height, idx + 1).create()
                     val outPage = outDoc.startPage(info)
@@ -315,7 +312,11 @@ object PdfEngine {
                     diffCount++
                     diffPix[i] = Color.rgb(255, 70, 50)
                 } else {
-                    val gray = (Color.red(pixA[i]) * 0.3 + Color.green(pixA[i]) * 0.59 + Color.blue(pixA[i]) * 0.11).toInt()
+                    val gray = (
+                        Color.red(
+                            pixA[i]
+                        ) * 0.3 + Color.green(pixA[i]) * 0.59 + Color.blue(pixA[i]) * 0.11
+                        ).toInt()
                     val muted = 200 + (gray / 6)
                     diffPix[i] = Color.rgb(muted, muted, muted)
                 }

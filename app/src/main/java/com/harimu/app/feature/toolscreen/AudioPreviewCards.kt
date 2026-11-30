@@ -77,13 +77,13 @@ import com.harimu.app.core.media.AudioWaveformExtractor
 import com.harimu.app.core.media.FfmpegProgressParser
 import com.harimu.app.core.media.MediaProbe
 import com.harimu.app.core.media.MediaProbeResult
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.withContext
 import java.io.File
 import kotlin.math.abs
 import kotlin.math.pow
 import kotlin.math.sin
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 @Composable
 fun WaveformView(
@@ -347,7 +347,13 @@ fun AudioBeforeAfterPreviewCard(
     val totalSec = (totalDurationMs / 1000f).coerceAtLeast(1f)
     val isTrimActiveOnCurrent = showTrimControls && !selectedAfter
     val clampedStart = startSec.coerceIn(0f, (totalSec - 0.5f).coerceAtLeast(0f))
-    val effectiveEnd = if (endSec <= 0f || endSec > totalSec) totalSec else endSec.coerceIn(clampedStart + 0.5f, totalSec)
+    val effectiveEnd = if (endSec <= 0f ||
+        endSec > totalSec
+    ) {
+        totalSec
+    } else {
+        endSec.coerceIn(clampedStart + 0.5f, totalSec)
+    }
 
     LaunchedEffect(exoPlayer, isPlaying, isTrimActiveOnCurrent, clampedStart, effectiveEnd) {
         while (true) {
@@ -376,7 +382,10 @@ fun AudioBeforeAfterPreviewCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
                     Icon(
                         imageVector = Icons.Filled.GraphicEq,
                         contentDescription = null,
@@ -440,7 +449,11 @@ fun AudioBeforeAfterPreviewCard(
                 )
             }
 
-            val playheadFraction = (currentPosMs.toFloat() / totalDurationMs.toFloat().coerceAtLeast(1f)).coerceIn(0f, 1f)
+            val playheadFraction = (
+                currentPosMs.toFloat() / totalDurationMs.toFloat().coerceAtLeast(
+                    1f
+                )
+                ).coerceIn(0f, 1f)
             WaveformView(
                 peaks = peaks,
                 playheadFraction = playheadFraction,
@@ -493,7 +506,9 @@ fun AudioBeforeAfterPreviewCard(
 
                 Spacer(Modifier.width(12.dp))
                 Text(
-                    text = "${FfmpegProgressParser.formatDurationMs(currentPosMs)} / ${FfmpegProgressParser.formatDurationMs(totalDurationMs)}",
+                    text = "${FfmpegProgressParser.formatDurationMs(
+                        currentPosMs
+                    )} / ${FfmpegProgressParser.formatDurationMs(totalDurationMs)}",
                     style = MonoTextStyle,
                     color = MaterialTheme.colorScheme.onSurface
                 )

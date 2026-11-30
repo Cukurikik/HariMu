@@ -21,10 +21,7 @@ data class QuranVerse(
     val audioUrl: String
 )
 
-data class QuranSurahDetail(
-    val surah: QuranSurah,
-    val verses: List<QuranVerse>
-)
+data class QuranSurahDetail(val surah: QuranSurah, val verses: List<QuranVerse>)
 
 /**
  * Data source Al-Qur'an (Quran API ID, tanpa kunci).
@@ -35,9 +32,7 @@ interface QuranApi {
     suspend fun surah(number: Int): QuranSurahDetail
 }
 
-class HttpQuranApi(
-    private val baseUrl: String = DEFAULT_BASE_URL
-) : QuranApi {
+class HttpQuranApi(private val baseUrl: String = DEFAULT_BASE_URL) : QuranApi {
 
     override suspend fun surahs(): List<QuranSurah> = QuranJson.parseSurahs(
         NusantaraHttp.getText(NusantaraHttp.url(baseUrl, "surah").toString(), SERVICE)
@@ -56,11 +51,10 @@ class HttpQuranApi(
 /** Pemetaan JSON Al-Qur'an, dipisah agar bisa diuji tanpa jaringan. */
 object QuranJson {
 
-    fun parseSurahs(body: String): List<QuranSurah> =
-        decodeNusantara<SurahListDto>(body, HttpQuranApi.SERVICE)
-            .data.orEmpty()
-            .mapNotNull { dto -> toSurah(dto.number, dto.verseCount, dto.name, dto.revelation) }
-            .sortedBy { it.number }
+    fun parseSurahs(body: String): List<QuranSurah> = decodeNusantara<SurahListDto>(body, HttpQuranApi.SERVICE)
+        .data.orEmpty()
+        .mapNotNull { dto -> toSurah(dto.number, dto.verseCount, dto.name, dto.revelation) }
+        .sortedBy { it.number }
 
     fun parseSurah(body: String): QuranSurahDetail {
         val data = decodeNusantara<SurahDetailDto>(body, HttpQuranApi.SERVICE).data
@@ -82,12 +76,7 @@ object QuranJson {
         return QuranSurahDetail(surah = surah, verses = verses)
     }
 
-    private fun toSurah(
-        number: Int?,
-        verseCount: Int?,
-        name: SurahNameDto?,
-        revelation: RevelationDto?
-    ): QuranSurah? {
+    private fun toSurah(number: Int?, verseCount: Int?, name: SurahNameDto?, revelation: RevelationDto?): QuranSurah? {
         val value = number ?: return null
         if (value <= 0) return null
         return QuranSurah(
@@ -102,14 +91,10 @@ object QuranJson {
 }
 
 @Serializable
-private data class SurahListDto(
-    @SerialName("data") val data: List<SurahDto>? = null
-)
+private data class SurahListDto(@SerialName("data") val data: List<SurahDto>? = null)
 
 @Serializable
-private data class SurahDetailDto(
-    @SerialName("data") val data: SurahDetailDataDto? = null
-)
+private data class SurahDetailDto(@SerialName("data") val data: SurahDetailDataDto? = null)
 
 @Serializable
 private data class SurahDto(
@@ -141,9 +126,7 @@ private data class TranslationPairDto(
 )
 
 @Serializable
-private data class RevelationDto(
-    @SerialName("id") val indonesian: String? = null
-)
+private data class RevelationDto(@SerialName("id") val indonesian: String? = null)
 
 @Serializable
 private data class VerseDto(
@@ -154,9 +137,7 @@ private data class VerseDto(
 )
 
 @Serializable
-private data class VerseNumberDto(
-    @SerialName("inSurah") val inSurah: Int? = null
-)
+private data class VerseNumberDto(@SerialName("inSurah") val inSurah: Int? = null)
 
 @Serializable
 private data class VerseTextDto(
@@ -167,11 +148,7 @@ private data class VerseTextDto(
 }
 
 @Serializable
-private data class LatinDto(
-    @SerialName("en") val english: String? = null
-)
+private data class LatinDto(@SerialName("en") val english: String? = null)
 
 @Serializable
-private data class VerseAudioDto(
-    @SerialName("primary") val primary: String? = null
-)
+private data class VerseAudioDto(@SerialName("primary") val primary: String? = null)

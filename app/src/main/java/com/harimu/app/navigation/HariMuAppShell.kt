@@ -33,8 +33,7 @@ const val SHELL_UP_BUTTON_TAG = "shell_up_button"
 internal fun shouldUseNavigationRail(
     widthSizeClass: WindowWidthSizeClass,
     heightSizeClass: WindowHeightSizeClass
-): Boolean =
-    widthSizeClass != WindowWidthSizeClass.Compact || heightSizeClass == WindowHeightSizeClass.Compact
+): Boolean = widthSizeClass != WindowWidthSizeClass.Compact || heightSizeClass == WindowHeightSizeClass.Compact
 
 /**
  * Application frame shared by every destination: adaptive primary navigation plus a scaffold that
@@ -81,10 +80,7 @@ fun HariMuAppShell(
 }
 
 @Composable
-private fun HariMuNavigationBar(
-    selected: TopLevelDestination?,
-    onSelect: (TopLevelDestination) -> Unit
-) {
+private fun HariMuNavigationBar(selected: TopLevelDestination?, onSelect: (TopLevelDestination) -> Unit) {
     NavigationBar(
         modifier = Modifier.testTag(SHELL_BOTTOM_NAVIGATION_TAG),
         containerColor = HariMuNavigationDefaults.navigationBarContainerColor()

@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -22,7 +21,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Pause
@@ -71,10 +69,10 @@ import com.harimu.app.core.design.MonoTextStyle
 import com.harimu.app.core.media.FfmpegProgressParser
 import com.harimu.app.core.media.MediaProbe
 import com.harimu.app.core.media.MediaProbeResult
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
-import java.util.Locale
 
 @androidx.annotation.OptIn(UnstableApi::class)
 @Composable
@@ -163,7 +161,13 @@ fun VideoTrimPreviewCard(
     val totalDurationMs = (probe?.durationMs?.takeIf { it > 0L } ?: playerDurationMs.takeIf { it > 0L } ?: 10_000L)
     val totalSec = (totalDurationMs / 1000f).coerceAtLeast(1f)
     val clampedStart = startSec.coerceIn(0f, (totalSec - 0.5f).coerceAtLeast(0f))
-    val effectiveEnd = if (endSec <= 0f || endSec > totalSec) totalSec else endSec.coerceIn(clampedStart + 0.5f, totalSec)
+    val effectiveEnd = if (endSec <= 0f ||
+        endSec > totalSec
+    ) {
+        totalSec
+    } else {
+        endSec.coerceIn(clampedStart + 0.5f, totalSec)
+    }
 
     LaunchedEffect(exoPlayer, isPlaying, showTrimStrip, clampedStart, effectiveEnd) {
         while (isPlaying) {
@@ -204,7 +208,13 @@ fun VideoTrimPreviewCard(
             }
 
             probe?.let { p ->
-                val res = if (p.orientedWidth > 0 && p.orientedHeight > 0) "${p.orientedWidth}×${p.orientedHeight}" else "-"
+                val res = if (p.orientedWidth > 0 &&
+                    p.orientedHeight > 0
+                ) {
+                    "${p.orientedWidth}×${p.orientedHeight}"
+                } else {
+                    "-"
+                }
                 val fpsTxt = if (p.fps > 0f) String.format(Locale.US, "%.1f fps", p.fps) else ""
                 val durTxt = FfmpegProgressParser.formatDurationMs(p.durationMs)
                 Text(
@@ -280,7 +290,9 @@ fun VideoTrimPreviewCard(
                         .padding(horizontal = 8.dp, vertical = 4.dp)
                 ) {
                     Text(
-                        text = "${FfmpegProgressParser.formatDurationMs(currentPosMs)} / ${FfmpegProgressParser.formatDurationMs(totalDurationMs)}",
+                        text = "${FfmpegProgressParser.formatDurationMs(
+                            currentPosMs
+                        )} / ${FfmpegProgressParser.formatDurationMs(totalDurationMs)}",
                         style = MonoTextStyle,
                         color = Color.White
                     )
@@ -379,10 +391,7 @@ fun VideoTrimPreviewCard(
 }
 
 @Composable
-fun VideoSafetyWarningCard(
-    isReverse: Boolean,
-    modifier: Modifier = Modifier
-) {
+fun VideoSafetyWarningCard(isReverse: Boolean, modifier: Modifier = Modifier) {
     Card(
         modifier = modifier
             .fillMaxWidth()
@@ -404,16 +413,22 @@ fun VideoSafetyWarningCard(
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
                     text = stringResource(
-                        if (isReverse) R.string.video_safety_reverse_title
-                        else R.string.video_safety_loop_title
+                        if (isReverse) {
+                            R.string.video_safety_reverse_title
+                        } else {
+                            R.string.video_safety_loop_title
+                        }
                     ),
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.onTertiaryContainer
                 )
                 Text(
                     text = stringResource(
-                        if (isReverse) R.string.video_safety_reverse_body
-                        else R.string.video_safety_loop_body
+                        if (isReverse) {
+                            R.string.video_safety_reverse_body
+                        } else {
+                            R.string.video_safety_loop_body
+                        }
                     ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onTertiaryContainer

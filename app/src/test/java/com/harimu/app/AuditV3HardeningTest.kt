@@ -1,10 +1,10 @@
 package com.harimu.app
 
+import android.net.Uri
 import com.harimu.app.core.engines.ConverterEngine
 import com.harimu.app.core.toolapi.ToolInput
 import com.harimu.app.core.toolapi.ToolInputCodec
 import com.harimu.app.core.toolapi.ToolOutputCodec
-import android.net.Uri
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -21,7 +21,8 @@ class AuditV3HardeningTest {
     fun xmlToJsonRejectsDoctypeDeclaration() {
         val xxe = """<?xml version="1.0"?>
             <!DOCTYPE foo [ <!ENTITY xxe SYSTEM "file:///etc/passwd"> ]>
-            <root><value>&xxe;</value></root>""".trimIndent()
+            <root><value>&xxe;</value></root>
+        """.trimIndent()
         val failure = runCatching { ConverterEngine.xmlToJson(xxe) }
         assertTrue("DOCTYPE harus ditolak", failure.isFailure)
     }

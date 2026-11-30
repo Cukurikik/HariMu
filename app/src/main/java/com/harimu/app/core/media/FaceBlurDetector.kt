@@ -10,23 +10,15 @@ import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.face.FaceDetection
 import com.google.mlkit.vision.face.FaceDetector
 import com.google.mlkit.vision.face.FaceDetectorOptions
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlin.coroutines.resume
-import kotlin.coroutines.resumeWithException
 
-data class FacePreviewSample(
-    val bitmap: Bitmap,
-    val faces: List<FaceBox>,
-    val timeMs: Long
-)
+data class FacePreviewSample(val bitmap: Bitmap, val faces: List<FaceBox>, val timeMs: Long)
 
-data class FaceSamplingResult(
-    val detectWidth: Int,
-    val detectHeight: Int,
-    val samples: List<TimedFaces>
-)
+data class FaceSamplingResult(val detectWidth: Int, val detectHeight: Int, val samples: List<TimedFaces>)
 
 object FaceBlurDetector {
 
@@ -128,11 +120,7 @@ object FaceBlurDetector {
         }
     }
 
-    private fun extractScaledFrame(
-        mmr: MediaMetadataRetriever,
-        timeUs: Long,
-        maxDimension: Int
-    ): Bitmap? {
+    private fun extractScaledFrame(mmr: MediaMetadataRetriever, timeUs: Long, maxDimension: Int): Bitmap? {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
             val scaled = runCatching {
                 mmr.getScaledFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, maxDimension, maxDimension)

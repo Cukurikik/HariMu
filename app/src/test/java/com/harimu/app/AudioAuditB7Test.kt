@@ -43,14 +43,22 @@ import com.harimu.app.core.toolapi.ToolRegistry
 import com.harimu.app.feature.studios.AudioStudioScreen
 import com.harimu.app.feature.studios.AudioStudioUiState
 import com.harimu.app.feature.studios.AudioStudioViewModel
-import com.harimu.app.feature.toolscreen.AudioBeforeAfterPreviewCard
 import com.harimu.app.feature.tools.audioForgeBatch2CoreTools
+import com.harimu.app.feature.toolscreen.AudioBeforeAfterPreviewCard
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.util.Locale
+import java.util.concurrent.TimeUnit
+import kotlin.math.PI
+import kotlin.math.sin
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -64,15 +72,6 @@ import org.robolectric.shadows.ShadowMediaExtractor
 import org.robolectric.shadows.ShadowMediaMetadataRetriever
 import org.robolectric.shadows.ShadowStatFs
 import org.robolectric.shadows.util.DataSource
-import java.io.ByteArrayInputStream
-import java.io.ByteArrayOutputStream
-import java.io.File
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
-import java.util.Locale
-import java.util.concurrent.TimeUnit
-import kotlin.math.PI
-import kotlin.math.sin
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], application = HariMuApp::class)
@@ -111,7 +110,11 @@ class AudioAuditB7Test {
         channels: Int = 2
     ) {
         val ds = DataSource.toDataSource(context, uri)
-        ShadowMediaMetadataRetriever.addMetadata(ds, MediaMetadataRetriever.METADATA_KEY_DURATION, durationMs.toString())
+        ShadowMediaMetadataRetriever.addMetadata(
+            ds,
+            MediaMetadataRetriever.METADATA_KEY_DURATION,
+            durationMs.toString()
+        )
         ShadowMediaMetadataRetriever.addMetadata(ds, MediaMetadataRetriever.METADATA_KEY_BITRATE, "192000")
         val fmt = MediaFormat.createAudioFormat("audio/wav", sampleRate, channels).apply {
             setLong(MediaFormat.KEY_DURATION, durationMs * 1000L)
@@ -130,29 +133,39 @@ class AudioAuditB7Test {
         val clip2 = AudioClipSpec("c2", uri2.toString(), "c2.wav", 4_000L, 500L, 3_500L, 1_000L, 3.0f)
 
         val tracks = listOf(
-            AudioTrackSpec("t1", "Vocal", volume = 1.0f, pan = -0.6f, mute = false, solo = false, clips = listOf(clip1)),
+            AudioTrackSpec(
+                "t1",
+                "Vocal",
+                volume = 1.0f,
+                pan = -0.6f,
+                mute = false,
+                solo = false,
+                clips = listOf(clip1)
+            ),
             AudioTrackSpec("t2", "Muted", volume = 1.0f, pan = 0.0f, mute = true, solo = false, clips = listOf(clip2)),
             AudioTrackSpec("t3", "Guitar", volume = 0.8f, pan = 0.5f, mute = false, solo = false, clips = listOf(clip2))
         )
 
         val commands = mutableListOf<List<String>>()
-        val fakeJob = MediaJob(runner = object : FfmpegSessionRunner {
-            override fun executeAsync(
-                arguments: List<String>,
-                onLog: (String) -> Unit,
-                onTimeMs: (Double) -> Unit,
-                onComplete: (Int?, Boolean, Boolean, String) -> Unit
-            ): FfmpegSessionHandle {
-                commands += arguments
-                File(arguments.last()).writeBytes(byteArrayOf(0x52, 0x49, 0x46, 0x46))
-                onTimeMs(2000.0)
-                onComplete(0, true, false, "ok")
-                return object : FfmpegSessionHandle {
-                    override val sessionId: Long = 91L
-                    override fun cancel() = Unit
+        val fakeJob = MediaJob(
+            runner = object : FfmpegSessionRunner {
+                override fun executeAsync(
+                    arguments: List<String>,
+                    onLog: (String) -> Unit,
+                    onTimeMs: (Double) -> Unit,
+                    onComplete: (Int?, Boolean, Boolean, String) -> Unit
+                ): FfmpegSessionHandle {
+                    commands += arguments
+                    File(arguments.last()).writeBytes(byteArrayOf(0x52, 0x49, 0x46, 0x46))
+                    onTimeMs(2000.0)
+                    onComplete(0, true, false, "ok")
+                    return object : FfmpegSessionHandle {
+                        override val sessionId: Long = 91L
+                        override fun cancel() = Unit
+                    }
                 }
             }
-        })
+        )
 
         // Export to MP3
         val mp3Events = AudioStudioEngine.exportProject(
@@ -405,7 +418,10 @@ class AudioAuditB7Test {
         registerShadowAudio(app, longUri, durationMs = 420_000L, sampleRate = 44_100, channels = 2)
         val aud04TooLong = aud04.run(
             ctx,
-            ToolInput(uris = listOf(longUri), params = mapOf("mode" to "Mode DSP — Mid/Side Ekstrak Lokal (ZIP 2 Stem)"))
+            ToolInput(
+                uris = listOf(longUri),
+                params = mapOf("mode" to "Mode DSP — Mid/Side Ekstrak Lokal (ZIP 2 Stem)")
+            )
         ).toList().last() as ToolProgress.Failed
         assertTrue(aud04TooLong.error.contains("5 minutes"))
 
@@ -471,11 +487,7 @@ class AudioAuditB7Test {
         }
     }
 
-    private fun setTestContent(
-        activity: MainActivity,
-        isEnglish: Boolean,
-        content: @Composable () -> Unit
-    ) {
+    private fun setTestContent(activity: MainActivity, isEnglish: Boolean, content: @Composable () -> Unit) {
         activity.setContent {
             val baseContext = LocalContext.current
             val baseConfig = LocalConfiguration.current

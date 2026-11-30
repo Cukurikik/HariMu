@@ -49,11 +49,7 @@ import com.harimu.app.core.design.utilities.UtilitySectionCard
 import com.harimu.app.core.nusantara.School
 
 @Composable
-fun SchoolScreen(
-    container: AppContainer,
-    isEnglish: Boolean,
-    onBack: () -> Unit
-) {
+fun SchoolScreen(container: AppContainer, isEnglish: Boolean, onBack: () -> Unit) {
     val vm: SchoolViewModel = viewModel(factory = SchoolViewModel.Factory(container))
     val state by vm.state.collectAsStateWithLifecycle()
     val spacing = HariMuThemeTokens.spacing

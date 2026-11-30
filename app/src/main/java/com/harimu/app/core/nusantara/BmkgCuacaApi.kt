@@ -30,19 +30,14 @@ data class WeatherSlot(
     val conditionDescId: String = ""
 )
 
-data class WeatherForecast(
-    val location: WeatherLocation,
-    val slots: List<WeatherSlot>
-)
+data class WeatherForecast(val location: WeatherLocation, val slots: List<WeatherSlot>)
 
 /** Data source prakiraan cuaca resmi BMKG (tanpa kunci). */
 interface WeatherApi {
     suspend fun forecast(adm4: String): WeatherForecast
 }
 
-class HttpWeatherApi(
-    private val baseUrl: String = DEFAULT_BASE_URL
-) : WeatherApi {
+class HttpWeatherApi(private val baseUrl: String = DEFAULT_BASE_URL) : WeatherApi {
 
     override suspend fun forecast(adm4: String): WeatherForecast {
         val url = NusantaraHttp.url(baseUrl, "publik", "prakiraan-cuaca")
@@ -100,9 +95,7 @@ private data class ForecastResponse(
 )
 
 @Serializable
-private data class ForecastBlock(
-    val cuaca: List<List<SlotDto>> = emptyList()
-)
+private data class ForecastBlock(val cuaca: List<List<SlotDto>> = emptyList())
 
 @Serializable
 private data class LocationDto(

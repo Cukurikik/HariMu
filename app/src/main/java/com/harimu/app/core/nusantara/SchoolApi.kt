@@ -18,12 +18,7 @@ data class School(
     val longitude: String
 )
 
-data class SchoolPage(
-    val schools: List<School>,
-    val page: Int,
-    val perPage: Int,
-    val total: Int
-) {
+data class SchoolPage(val schools: List<School>, val page: Int, val perPage: Int, val total: Int) {
     val hasMore: Boolean get() = schools.isNotEmpty() && page * perPage < total
 }
 
@@ -32,9 +27,7 @@ interface SchoolApi {
     suspend fun search(query: String, page: Int): SchoolPage
 }
 
-class HttpSchoolApi(
-    private val baseUrl: String = DEFAULT_BASE_URL
-) : SchoolApi {
+class HttpSchoolApi(private val baseUrl: String = DEFAULT_BASE_URL) : SchoolApi {
 
     override suspend fun search(query: String, page: Int): SchoolPage {
         val url = NusantaraHttp.url(baseUrl, "sekolah").newBuilder()

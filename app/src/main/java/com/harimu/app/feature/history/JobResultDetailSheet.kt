@@ -4,7 +4,6 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -53,7 +52,6 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -81,10 +79,10 @@ import com.harimu.app.core.design.jobs.formatElapsedDuration
 import com.harimu.app.core.jobs.ToolJobWorker
 import com.harimu.app.core.toolapi.ToolGroup
 import com.harimu.app.core.toolapi.ToolOutputFile
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 private data class ResolvedDetailContent(
     val existingOutputs: List<ToolOutputFile> = emptyList(),
@@ -140,12 +138,15 @@ fun JobResultDetailSheet(
             val existing = outputs.filter { it.file.exists() }
             val primary = existing.firstOrNull()
             val hasStoredText = !job?.textOutput.isNullOrBlank() || !history?.textOutput.isNullOrBlank()
-            val preview = if (!hasStoredText && primary != null &&
+            val preview = if (!hasStoredText &&
+                primary != null &&
                 primary.mimeType.startsWith("text/") &&
                 primary.file.length() < 16_384L
             ) {
                 primary.file.runCatching { readText() }.getOrNull()
-            } else null
+            } else {
+                null
+            }
             ResolvedDetailContent(existingOutputs = existing, previewFileText = preview, resolved = true)
         }
     }
@@ -181,304 +182,362 @@ fun JobResultDetailSheet(
                     .padding(bottom = spacing.lg),
                 verticalArrangement = Arrangement.spacedBy(spacing.sm)
             ) {
-            Text(
-                text = stringResource(R.string.job_detail_title),
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
-            )
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(spacing.xs),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                if (toolId.isNotBlank()) {
-                    ToolIdBadge(id = toolId, accent = accent)
-                }
                 Text(
-                    text = toolTitle,
-                    style = MaterialTheme.typography.titleSmall,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
+                    text = stringResource(R.string.job_detail_title),
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
                 )
-            }
 
-            if (job != null) {
-                JobStatusBadgeRow(
-                    status = job.status,
-                    percent = job.progressPercent,
-                    isRetryable = canRetry,
-                    executionMode = job.executionMode
-                )
-                if (job.status == ToolJobWorker.STATUS_RUNNING) {
-                    LinearProgressIndicator(
-                        progress = { (job.progressPercent.coerceIn(0, 100)) / 100f },
-                        modifier = Modifier.fillMaxWidth(),
-                        strokeCap = StrokeCap.Round
-                    )
-                } else if (job.status == ToolJobWorker.STATUS_QUEUED || job.status == ToolJobWorker.STATUS_PREPARING) {
-                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), strokeCap = StrokeCap.Round)
-                }
-            } else if (history != null) {
-                JobStatusBadgeRow(
-                    status = if (history.success) ToolJobWorker.STATUS_SUCCEEDED else ToolJobWorker.STATUS_FAILED,
-                    percent = if (history.success) 100 else 0,
-                    isRetryable = false,
-                    executionMode = null
-                )
-            }
-
-            if (summary.isNotBlank()) {
-                Text(text = summary, style = MaterialTheme.typography.bodyMedium)
-            }
-
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = HariMuThemeTokens.shapes.control,
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-            ) {
-                Column(
-                    modifier = Modifier.padding(spacing.sm),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    val displayJobId = job?.jobId ?: history?.jobId.orEmpty()
-                    if (displayJobId.isNotBlank()) {
-                        MetaRow(stringResource(R.string.job_detail_id), "#${displayJobId.take(12)}")
-                    }
-                    if (job != null) {
-                        val modeLabel = if (job.executionMode == ToolJobWorker.MODE_IN_PROCESS) {
-                            stringResource(R.string.job_badge_in_process)
-                        } else {
-                            stringResource(R.string.job_badge_worker)
-                        }
-                        MetaRow(stringResource(R.string.job_detail_mode), modeLabel)
-                        MetaRow(stringResource(R.string.job_detail_created), dateFormatter.format(Date(job.createdAt)))
-                        if (job.startedAt > 0L) {
-                            MetaRow(stringResource(R.string.job_detail_started), dateFormatter.format(Date(job.startedAt)))
-                        }
-                        if (job.completedAt > 0L) {
-                            MetaRow(stringResource(R.string.job_detail_finished), dateFormatter.format(Date(job.completedAt)))
-                        }
-                        if (job.startedAt > 0L || job.completedAt > 0L) {
-                            MetaRow(
-                                stringResource(R.string.job_detail_duration),
-                                formatElapsedDuration(job.startedAt, job.completedAt, job.createdAt, isEnglish)
-                            )
-                        }
-                        if (job.inputSummary.isNotBlank()) {
-                            MetaRow(stringResource(R.string.job_detail_inputs), job.inputSummary)
-                        }
-                    } else if (history != null) {
-                        MetaRow(stringResource(R.string.job_detail_created), dateFormatter.format(Date(history.createdAt)))
-                    }
-                }
-            }
-
-            if (errorMsg.isNotBlank()) {
-                val isInterrupted = job?.status == ToolJobWorker.STATUS_INTERRUPTED
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = HariMuThemeTokens.shapes.control,
-                    color = if (isInterrupted) semantic.warningContainer else MaterialTheme.colorScheme.errorContainer
-                ) {
-                    Row(
-                        modifier = Modifier.padding(10.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = if (isInterrupted) Icons.Filled.PauseCircleOutline else Icons.Filled.ErrorOutline,
-                            contentDescription = null,
-                            tint = if (isInterrupted) semantic.onWarningContainer else MaterialTheme.colorScheme.onErrorContainer,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(
-                                text = stringResource(R.string.job_detail_error),
-                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                color = if (isInterrupted) semantic.onWarningContainer else MaterialTheme.colorScheme.onErrorContainer
-                            )
-                            Text(
-                                text = errorMsg,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = if (isInterrupted) semantic.onWarningContainer else MaterialTheme.colorScheme.onErrorContainer
-                            )
-                        }
-                    }
-                }
-            }
-
-            if (missingFiles) {
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = HariMuThemeTokens.shapes.control,
-                    color = semantic.warningContainer
-                ) {
-                    Row(
-                        modifier = Modifier.padding(10.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(Icons.Filled.Warning, contentDescription = null, tint = semantic.onWarningContainer, modifier = Modifier.size(18.dp))
-                        Text(
-                            text = stringResource(R.string.job_file_missing),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = semantic.onWarningContainer
-                        )
-                    }
-                }
-            }
-
-            if (primaryExisting != null) {
-                Text(
-                    text = stringResource(R.string.job_detail_outputs, existingOutputs.size),
-                    style = MaterialTheme.typography.titleSmall
-                )
-                ToolResultPreview(output = primaryExisting, storage = container.storage)
-                existingOutputs.forEach { out ->
-                    Text(
-                        text = "${out.displayName} • ${container.storage.formatBytes(out.file.length())} • ${out.mimeType}",
-                        style = MonoTextStyle,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(spacing.xs),
-                    verticalArrangement = Arrangement.spacedBy(spacing.xs)
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    OutlinedButton(
-                        onClick = { onOpenOutput(primaryExisting) },
-                        modifier = Modifier.minimumInteractiveComponentSize()
-                    ) {
-                        Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text(stringResource(R.string.action_open))
+                    if (toolId.isNotBlank()) {
+                        ToolIdBadge(id = toolId, accent = accent)
                     }
-                    OutlinedButton(
-                        onClick = { onShareOutput(primaryExisting) },
-                        modifier = Modifier.minimumInteractiveComponentSize()
-                    ) {
-                        Icon(Icons.Filled.Share, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text(stringResource(R.string.action_share))
-                    }
-                    Button(
-                        onClick = { onSaveOutput(primaryExisting) },
-                        modifier = Modifier.minimumInteractiveComponentSize()
-                    ) {
-                        Icon(Icons.Filled.Download, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text(stringResource(R.string.action_save))
-                    }
-                    OutlinedButton(
-                        onClick = { onUploadOutput(primaryExisting) },
-                        modifier = Modifier.minimumInteractiveComponentSize()
-                    ) {
-                        Icon(Icons.Filled.CloudUpload, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text(stringResource(R.string.action_upload_cloud))
-                    }
+                    Text(
+                        text = toolTitle,
+                        style = MaterialTheme.typography.titleSmall,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
                 }
-            }
 
-            if (!textOutput.isNullOrBlank()) {
+                if (job != null) {
+                    JobStatusBadgeRow(
+                        status = job.status,
+                        percent = job.progressPercent,
+                        isRetryable = canRetry,
+                        executionMode = job.executionMode
+                    )
+                    if (job.status == ToolJobWorker.STATUS_RUNNING) {
+                        LinearProgressIndicator(
+                            progress = { (job.progressPercent.coerceIn(0, 100)) / 100f },
+                            modifier = Modifier.fillMaxWidth(),
+                            strokeCap = StrokeCap.Round
+                        )
+                    } else if (job.status == ToolJobWorker.STATUS_QUEUED ||
+                        job.status == ToolJobWorker.STATUS_PREPARING
+                    ) {
+                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), strokeCap = StrokeCap.Round)
+                    }
+                } else if (history != null) {
+                    JobStatusBadgeRow(
+                        status = if (history.success) ToolJobWorker.STATUS_SUCCEEDED else ToolJobWorker.STATUS_FAILED,
+                        percent = if (history.success) 100 else 0,
+                        isRetryable = false,
+                        executionMode = null
+                    )
+                }
+
+                if (summary.isNotBlank()) {
+                    Text(text = summary, style = MaterialTheme.typography.bodyMedium)
+                }
+
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(10.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant
+                    shape = HariMuThemeTokens.shapes.control,
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                 ) {
-                    Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Column(
+                        modifier = Modifier.padding(spacing.sm),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        val displayJobId = job?.jobId ?: history?.jobId.orEmpty()
+                        if (displayJobId.isNotBlank()) {
+                            MetaRow(stringResource(R.string.job_detail_id), "#${displayJobId.take(12)}")
+                        }
+                        if (job != null) {
+                            val modeLabel = if (job.executionMode == ToolJobWorker.MODE_IN_PROCESS) {
+                                stringResource(R.string.job_badge_in_process)
+                            } else {
+                                stringResource(R.string.job_badge_worker)
+                            }
+                            MetaRow(stringResource(R.string.job_detail_mode), modeLabel)
+                            MetaRow(
+                                stringResource(R.string.job_detail_created),
+                                dateFormatter.format(Date(job.createdAt))
+                            )
+                            if (job.startedAt > 0L) {
+                                MetaRow(
+                                    stringResource(R.string.job_detail_started),
+                                    dateFormatter.format(Date(job.startedAt))
+                                )
+                            }
+                            if (job.completedAt > 0L) {
+                                MetaRow(
+                                    stringResource(R.string.job_detail_finished),
+                                    dateFormatter.format(Date(job.completedAt))
+                                )
+                            }
+                            if (job.startedAt > 0L || job.completedAt > 0L) {
+                                MetaRow(
+                                    stringResource(R.string.job_detail_duration),
+                                    formatElapsedDuration(job.startedAt, job.completedAt, job.createdAt, isEnglish)
+                                )
+                            }
+                            if (job.inputSummary.isNotBlank()) {
+                                MetaRow(stringResource(R.string.job_detail_inputs), job.inputSummary)
+                            }
+                        } else if (history != null) {
+                            MetaRow(
+                                stringResource(R.string.job_detail_created),
+                                dateFormatter.format(Date(history.createdAt))
+                            )
+                        }
+                    }
+                }
+
+                if (errorMsg.isNotBlank()) {
+                    val isInterrupted = job?.status == ToolJobWorker.STATUS_INTERRUPTED
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = HariMuThemeTokens.shapes.control,
+                        color = if (isInterrupted) {
+                            semantic.warningContainer
+                        } else {
+                            MaterialTheme.colorScheme.errorContainer
+                        }
+                    ) {
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                            modifier = Modifier.padding(10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(stringResource(R.string.label_output), style = MaterialTheme.typography.labelMedium)
-                            IconButton(
-                                onClick = {
-                                    context.getSystemService(ClipboardManager::class.java)
-                                        ?.setPrimaryClip(ClipData.newPlainText("HariMu", textOutput))
-                                    Toast.makeText(context, copiedToast, Toast.LENGTH_SHORT).show()
+                            Icon(
+                                imageVector = if (isInterrupted) {
+                                    Icons.Filled.PauseCircleOutline
+                                } else {
+                                    Icons.Filled.ErrorOutline
                                 },
-                                modifier = Modifier
-                                    .minimumInteractiveComponentSize()
-                                    .testTag("job_detail_copy_text_btn")
-                            ) {
-                                Icon(Icons.Filled.ContentCopy, contentDescription = stringResource(R.string.action_copy), modifier = Modifier.size(18.dp))
+                                contentDescription = null,
+                                tint = if (isInterrupted) {
+                                    semantic.onWarningContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onErrorContainer
+                                },
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    text = stringResource(R.string.job_detail_error),
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = if (isInterrupted) {
+                                        semantic.onWarningContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.onErrorContainer
+                                    }
+                                )
+                                Text(
+                                    text = errorMsg,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = if (isInterrupted) {
+                                        semantic.onWarningContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.onErrorContainer
+                                    }
+                                )
                             }
                         }
+                    }
+                }
+
+                if (missingFiles) {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = HariMuThemeTokens.shapes.control,
+                        color = semantic.warningContainer
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                Icons.Filled.Warning,
+                                contentDescription = null,
+                                tint = semantic.onWarningContainer,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = stringResource(R.string.job_file_missing),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = semantic.onWarningContainer
+                            )
+                        }
+                    }
+                }
+
+                if (primaryExisting != null) {
+                    Text(
+                        text = stringResource(R.string.job_detail_outputs, existingOutputs.size),
+                        style = MaterialTheme.typography.titleSmall
+                    )
+                    ToolResultPreview(output = primaryExisting, storage = container.storage)
+                    existingOutputs.forEach { out ->
                         Text(
-                            text = textOutput.take(2000),
+                            text = "${out.displayName} • ${container.storage.formatBytes(
+                                out.file.length()
+                            )} • ${out.mimeType}",
                             style = MonoTextStyle,
-                            maxLines = 12,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
-                }
-            }
-
-            if (matchedUpload != null) {
-                UploadTaskStatusRow(
-                    task = matchedUpload,
-                    onRetry = if (matchedUpload.status == UploadStatus.FAILED) {
-                        { onRetryUpload(matchedUpload) }
-                    } else null
-                )
-            }
-
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(spacing.xs),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                if (job != null && ToolJobWorker.isActiveStatus(job.status)) {
-                    OutlinedButton(
-                        onClick = { onCancelJob(job.jobId) },
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .testTag("job_detail_cancel_btn")
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                        verticalArrangement = Arrangement.spacedBy(spacing.xs)
                     ) {
-                        Icon(Icons.Filled.Cancel, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text(stringResource(R.string.action_cancel))
+                        OutlinedButton(
+                            onClick = { onOpenOutput(primaryExisting) },
+                            modifier = Modifier.minimumInteractiveComponentSize()
+                        ) {
+                            Icon(
+                                Icons.AutoMirrored.Filled.OpenInNew,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Text(stringResource(R.string.action_open))
+                        }
+                        OutlinedButton(
+                            onClick = { onShareOutput(primaryExisting) },
+                            modifier = Modifier.minimumInteractiveComponentSize()
+                        ) {
+                            Icon(Icons.Filled.Share, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text(stringResource(R.string.action_share))
+                        }
+                        Button(
+                            onClick = { onSaveOutput(primaryExisting) },
+                            modifier = Modifier.minimumInteractiveComponentSize()
+                        ) {
+                            Icon(Icons.Filled.Download, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text(stringResource(R.string.action_save))
+                        }
+                        OutlinedButton(
+                            onClick = { onUploadOutput(primaryExisting) },
+                            modifier = Modifier.minimumInteractiveComponentSize()
+                        ) {
+                            Icon(Icons.Filled.CloudUpload, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text(stringResource(R.string.action_upload_cloud))
+                        }
                     }
                 }
-                if (job != null && ToolJobWorker.isAttentionStatus(job.status) && canRetry) {
-                    Button(
-                        onClick = { onRetryJob(job.jobId) },
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .testTag("job_detail_retry_btn")
+
+                if (!textOutput.isNullOrBlank()) {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant
                     ) {
-                        Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text(stringResource(R.string.job_action_retry))
+                        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    stringResource(R.string.label_output),
+                                    style = MaterialTheme.typography.labelMedium
+                                )
+                                IconButton(
+                                    onClick = {
+                                        context.getSystemService(ClipboardManager::class.java)
+                                            ?.setPrimaryClip(ClipData.newPlainText("HariMu", textOutput))
+                                        Toast.makeText(context, copiedToast, Toast.LENGTH_SHORT).show()
+                                    },
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .testTag("job_detail_copy_text_btn")
+                                ) {
+                                    Icon(
+                                        Icons.Filled.ContentCopy,
+                                        contentDescription = stringResource(R.string.action_copy),
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                            Text(
+                                text = textOutput.take(2000),
+                                style = MonoTextStyle,
+                                maxLines = 12,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                 }
-                if (toolId.isNotBlank()) {
-                    TextButton(
-                        onClick = {
-                            onDismiss()
-                            onOpenTool(toolId, job?.jobId ?: history?.jobId?.takeIf { it.isNotBlank() })
-                        },
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .testTag("job_detail_open_tool_btn")
-                    ) {
-                        Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text(stringResource(R.string.job_action_open_tool))
+
+                if (matchedUpload != null) {
+                    UploadTaskStatusRow(
+                        task = matchedUpload,
+                        onRetry = if (matchedUpload.status == UploadStatus.FAILED) {
+                            { onRetryUpload(matchedUpload) }
+                        } else {
+                            null
+                        }
+                    )
+                }
+
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    if (job != null && ToolJobWorker.isActiveStatus(job.status)) {
+                        OutlinedButton(
+                            onClick = { onCancelJob(job.jobId) },
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .testTag("job_detail_cancel_btn")
+                        ) {
+                            Icon(Icons.Filled.Cancel, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text(stringResource(R.string.action_cancel))
+                        }
+                    }
+                    if (job != null && ToolJobWorker.isAttentionStatus(job.status) && canRetry) {
+                        Button(
+                            onClick = { onRetryJob(job.jobId) },
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .testTag("job_detail_retry_btn")
+                        ) {
+                            Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text(stringResource(R.string.job_action_retry))
+                        }
+                    }
+                    if (toolId.isNotBlank()) {
+                        TextButton(
+                            onClick = {
+                                onDismiss()
+                                onOpenTool(toolId, job?.jobId ?: history?.jobId?.takeIf { it.isNotBlank() })
+                            },
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .testTag("job_detail_open_tool_btn")
+                        ) {
+                            Icon(
+                                Icons.AutoMirrored.Filled.OpenInNew,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Text(stringResource(R.string.job_action_open_tool))
+                        }
                     }
                 }
+                Spacer(Modifier.height(spacing.xs))
             }
-            Spacer(Modifier.height(spacing.xs))
-        }
         }
     }
 }

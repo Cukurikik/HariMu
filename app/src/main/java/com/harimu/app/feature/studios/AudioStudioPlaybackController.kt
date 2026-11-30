@@ -2,7 +2,6 @@ package com.harimu.app.feature.studios
 
 import android.content.Context
 import android.net.Uri
-import androidx.core.net.toUri
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
@@ -28,12 +27,7 @@ class AudioStudioPlaybackController(private val context: Context) {
 
     private val players = mutableMapOf<String, ClipPlayerEntry>()
 
-    fun syncState(
-        tracks: List<AudioTrackSpec>,
-        masterVolume: Float,
-        playheadPositionMs: Long,
-        isPlaying: Boolean
-    ) {
+    fun syncState(tracks: List<AudioTrackSpec>, masterVolume: Float, playheadPositionMs: Long, isPlaying: Boolean) {
         val hasAnySolo = tracks.any { it.solo && !it.mute }
         val activeIds = HashSet<String>()
 

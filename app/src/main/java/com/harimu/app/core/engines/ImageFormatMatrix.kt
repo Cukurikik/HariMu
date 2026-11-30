@@ -43,7 +43,8 @@ object ImageFormatMatrix {
             decode = FormatSupportLevel.FULL,
             encode = FormatSupportLevel.FULL,
             library = "android.graphics.BitmapFactory / Bitmap.compress(PNG)",
-            noteId = "Baca/tulis penuh, transparansi terjaga. Profil ICC PNG tidak dapat disuntikkan lewat API Android.",
+            noteId = "Baca/tulis penuh, transparansi terjaga. Profil ICC PNG tidak dapat disuntikkan lewat API " +
+                "Android.",
             noteEn = "Full read/write, alpha preserved. PNG ICC profiles cannot be injected through the Android API."
         ),
         ImageFormatSupport(
@@ -79,7 +80,8 @@ object ImageFormatMatrix {
             decode = FormatSupportLevel.NONE,
             encode = FormatSupportLevel.NONE,
             library = "Belum ada (butuh AndroidSVG/Compose vector parser)",
-            noteId = "BitmapFactory tidak membaca SVG. Tool ini tidak memalsukan hasil; tambahkan AndroidSVG bila dibutuhkan.",
+            noteId = "BitmapFactory tidak membaca SVG. Tool ini tidak memalsukan hasil; tambahkan AndroidSVG bila " +
+                "dibutuhkan.",
             noteEn = "BitmapFactory cannot read SVG. This tool does not fake output; add AndroidSVG if needed."
         ),
         ImageFormatSupport(

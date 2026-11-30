@@ -9,12 +9,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -357,9 +355,12 @@ fun CloudConnectionsCard(container: AppContainer, isEnglish: Boolean) {
                                 PendingOAuth.state = request.state
                                 showCodeInput = true
                                 statusIsError = false
-                                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(request.url))) }
+                                runCatching {
+                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(request.url)))
+                                }
                                     .onFailure {
-                                        status = it.localizedMessage ?: resources.getString(R.string.cloud_oauth_no_browser)
+                                        status =
+                                            it.localizedMessage ?: resources.getString(R.string.cloud_oauth_no_browser)
                                         statusIsError = true
                                     }
                             },
@@ -367,7 +368,8 @@ fun CloudConnectionsCard(container: AppContainer, isEnglish: Boolean) {
                         ) { Text(stringResource(R.string.cloud_drive_connect)) }
                         TextButton(
                             enabled = (config.driveAccessToken.isNotBlank() || config.driveRefreshToken.isNotBlank()) &&
-                                !isTesting && !isExchangingOAuth,
+                                !isTesting &&
+                                !isExchangingOAuth,
                             onClick = {
                                 verifiedFingerprint = null
                                 showCodeInput = false
@@ -425,17 +427,22 @@ fun CloudConnectionsCard(container: AppContainer, isEnglish: Boolean) {
                                 PendingOAuth.state = request.state
                                 showCodeInput = true
                                 statusIsError = false
-                                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(request.url))) }
+                                runCatching {
+                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(request.url)))
+                                }
                                     .onFailure {
-                                        status = it.localizedMessage ?: resources.getString(R.string.cloud_oauth_no_browser)
+                                        status =
+                                            it.localizedMessage ?: resources.getString(R.string.cloud_oauth_no_browser)
                                         statusIsError = true
                                     }
                             },
                             modifier = Modifier.heightIn(min = 48.dp)
                         ) { Text(stringResource(R.string.cloud_dropbox_connect)) }
                         TextButton(
-                            enabled = (config.dropboxAccessToken.isNotBlank() || config.dropboxRefreshToken.isNotBlank()) &&
-                                !isTesting && !isExchangingOAuth,
+                            enabled =
+                            (config.dropboxAccessToken.isNotBlank() || config.dropboxRefreshToken.isNotBlank()) &&
+                                !isTesting &&
+                                !isExchangingOAuth,
                             onClick = {
                                 verifiedFingerprint = null
                                 showCodeInput = false
@@ -727,7 +734,8 @@ fun CloudConnectionsCard(container: AppContainer, isEnglish: Boolean) {
                                     }
                                 }.onFailure { err ->
                                     statusIsError = true
-                                    status = err.localizedMessage ?: resources.getString(R.string.cloud_queue_none_uploaded)
+                                    status =
+                                        err.localizedMessage ?: resources.getString(R.string.cloud_queue_none_uploaded)
                                 }
                                 isQueueBusy = false
                             }

@@ -39,6 +39,9 @@ import com.harimu.app.feature.studios.ScreenRecorderScreen
 import com.harimu.app.feature.studios.VideoEditorScreen
 import com.harimu.app.feature.studios.VideoForgeScreen
 import com.harimu.app.feature.studios.VoiceRecorderScreen
+import java.text.SimpleDateFormat
+import java.util.Locale
+import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -51,9 +54,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowLooper
-import java.text.SimpleDateFormat
-import java.util.Locale
-import java.util.concurrent.TimeUnit
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], application = HariMuApp::class)
@@ -299,13 +299,19 @@ class P13UxAndAccessibilityTest {
             val toolNodes = waitUntilNodes(activity) { nodes ->
                 findByTag(nodes, "tool_back_button") != null
             }
-            assertNotNull("Expected embedded ToolScreen when VideoForgeScreen uses standalone fallback", findByTag(toolNodes, "tool_back_button"))
+            assertNotNull(
+                "Expected embedded ToolScreen when VideoForgeScreen uses standalone fallback",
+                findByTag(toolNodes, "tool_back_button")
+            )
 
             activity.onBackPressedDispatcher.onBackPressed()
             val restoredNodes = waitUntilNodes(activity) { nodes ->
                 findByTag(nodes, "video_forge_back_button") != null
             }
-            assertNotNull("Expected BackHandler to return to VideoForgeScreen", findByTag(restoredNodes, "video_forge_back_button"))
+            assertNotNull(
+                "Expected BackHandler to return to VideoForgeScreen",
+                findByTag(restoredNodes, "video_forge_back_button")
+            )
             assertNull(findByTag(restoredNodes, "tool_back_button"))
         }
     }
@@ -417,16 +423,17 @@ class P13UxAndAccessibilityTest {
         )
         if (checkWidth) {
             assertTrue(
-                "Touch target width ${widthDp}dp < ${minDp}dp for ${node.config.getOrNull(SemanticsProperties.TestTag)}",
+                "Touch target width ${widthDp}dp < ${minDp}dp for ${node.config.getOrNull(
+                    SemanticsProperties.TestTag
+                )}",
                 widthDp >= minDp - 0.5f
             )
         }
     }
 
-    private fun collectAllText(nodes: List<SemanticsNode>): List<String> =
-        nodes.flatMap { node ->
-            node.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text }
-        }
+    private fun collectAllText(nodes: List<SemanticsNode>): List<String> = nodes.flatMap { node ->
+        node.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text }
+    }
 
     private fun withMainActivity(block: (MainActivity) -> Unit) {
         val controller: ActivityController<MainActivity> = Robolectric.buildActivity(MainActivity::class.java).setup()
@@ -589,10 +596,9 @@ class P13UxAndAccessibilityTest {
         }
     }
 
-    private fun findByTag(nodes: List<SemanticsNode>, tag: String): SemanticsNode? =
-        nodes.firstOrNull { node ->
-            node.config.getOrNull(SemanticsProperties.TestTag) == tag
-        }
+    private fun findByTag(nodes: List<SemanticsNode>, tag: String): SemanticsNode? = nodes.firstOrNull { node ->
+        node.config.getOrNull(SemanticsProperties.TestTag) == tag
+    }
 
     private fun clickNode(node: SemanticsNode) {
         val action = node.config.getOrNull(SemanticsActions.OnClick)?.action

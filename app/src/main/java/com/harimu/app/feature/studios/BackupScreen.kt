@@ -49,18 +49,14 @@ import com.harimu.app.core.design.HariMuSectionCard
 import com.harimu.app.core.design.HariMuThemeTokens
 import com.harimu.app.core.design.HariMuTopBar
 import com.harimu.app.core.design.MonoTextStyle
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun BackupScreen(
-    container: AppContainer,
-    isEnglish: Boolean,
-    onBack: () -> Unit
-) {
+fun BackupScreen(container: AppContainer, isEnglish: Boolean, onBack: () -> Unit) {
     val context = LocalContext.current
     val resources = LocalContext.current.resources
     val scope = rememberCoroutineScope()
@@ -76,25 +72,26 @@ fun BackupScreen(
     var statusIsError by remember { mutableStateOf(false) }
     var pendingExport by remember { mutableStateOf<File?>(null) }
 
-    val saveSaf = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
-        val src = pendingExport
-        if (uri != null && src != null) {
-            scope.launch(Dispatchers.IO) {
-                isBusy = true
-                val copied = runCatching { container.storage.copyFileToUri(src, uri) }
-                withContext(Dispatchers.Main) {
-                    if (copied.isSuccess) {
-                        statusIsError = false
-                        Toast.makeText(context, savedToast, Toast.LENGTH_SHORT).show()
-                    } else {
-                        statusIsError = true
-                        statusMsg = copied.exceptionOrNull()?.localizedMessage ?: "Failed to save .omni"
+    val saveSaf =
+        rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
+            val src = pendingExport
+            if (uri != null && src != null) {
+                scope.launch(Dispatchers.IO) {
+                    isBusy = true
+                    val copied = runCatching { container.storage.copyFileToUri(src, uri) }
+                    withContext(Dispatchers.Main) {
+                        if (copied.isSuccess) {
+                            statusIsError = false
+                            Toast.makeText(context, savedToast, Toast.LENGTH_SHORT).show()
+                        } else {
+                            statusIsError = true
+                            statusMsg = copied.exceptionOrNull()?.localizedMessage ?: "Failed to save .omni"
+                        }
+                        isBusy = false
                     }
-                    isBusy = false
                 }
             }
         }
-    }
 
     val openSaf = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -155,7 +152,11 @@ fun BackupScreen(
                             .fillMaxWidth()
                             .testTag("backup_password_input"),
                         singleLine = true,
-                        visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
+                        visualTransformation = if (showPassword) {
+                            VisualTransformation.None
+                        } else {
+                            PasswordVisualTransformation()
+                        },
                         trailingIcon = {
                             IconButton(
                                 onClick = { showPassword = !showPassword },
@@ -164,9 +165,17 @@ fun BackupScreen(
                                     .testTag("backup_password_visibility_toggle")
                             ) {
                                 Icon(
-                                    imageVector = if (showPassword) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
+                                    imageVector = if (showPassword) {
+                                        Icons.Filled.VisibilityOff
+                                    } else {
+                                        Icons.Filled.Visibility
+                                    },
                                     contentDescription = stringResource(
-                                        if (showPassword) R.string.backup_cd_hide_password else R.string.backup_cd_show_password
+                                        if (showPassword) {
+                                            R.string.backup_cd_hide_password
+                                        } else {
+                                            R.string.backup_cd_show_password
+                                        }
                                     )
                                 )
                             }
@@ -236,8 +245,11 @@ fun BackupScreen(
                                     exportResult.onSuccess { file ->
                                         pendingExport = file
                                         val modeLabel = resources.getString(
-                                            if (cleanPass != null) R.string.backup_status_encrypted
-                                            else R.string.backup_status_plain
+                                            if (cleanPass != null) {
+                                                R.string.backup_status_encrypted
+                                            } else {
+                                                R.string.backup_status_plain
+                                            }
                                         )
                                         statusIsError = false
                                         statusMsg = resources.getString(
@@ -285,7 +297,11 @@ fun BackupScreen(
                             Text(
                                 text = statusMsg,
                                 style = MonoTextStyle,
-                                color = if (statusIsError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.secondary
+                                color = if (statusIsError) {
+                                    MaterialTheme.colorScheme.error
+                                } else {
+                                    MaterialTheme.colorScheme.secondary
+                                }
                             )
                         }
                     }

@@ -33,7 +33,7 @@ android {
 
     signingConfigs {
         create("debugConfig") {
-            storeFile = file("${rootDir}/debug.keystore")
+            storeFile = file("$rootDir/debug.keystore")
             storePassword = "android"
             keyAlias = "androiddebugkey"
             keyPassword = "android"
@@ -52,7 +52,15 @@ android {
 
     buildTypes {
         debug {
-            signingConfig = signingConfigs.getByName("debugConfig")
+            // debug.keystore dibuat oleh pipeline Harness (generate_debug_keystore)
+            // dan oleh langkah Generate debug keystore di android-ci.yml; bila
+            // berkas itu tidak ada (mis. CI tanpa langkah tersebut), pakai
+            // signing debug bawaan AGP agar validateSigningDebug tidak gagal.
+            signingConfig = if (file("$rootDir/debug.keystore").exists()) {
+                signingConfigs.getByName("debugConfig")
+            } else {
+                signingConfigs.getByName("debug")
+            }
         }
         release {
             isMinifyEnabled = true
@@ -176,4 +184,13 @@ dependencies {
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.androidx.test.ext.junit)
     testImplementation(libs.androidx.work.testing)
+
+    // Dependensi androidTest (iter 18): tanpa ini compileDebugAndroidTestKotlin
+    // gagal dengan 188 "Unresolved reference" (androidx.test.ext.junit.runners,
+    // org.junit.*) dan job instrumented di android-ci.yml tidak pernah bisa jalan.
+    // Versi diambil dari katalog yang sama dengan testImplementation (tanpa
+    // runner/rules — tidak ada impor yang memakainya).
+    androidTestImplementation(libs.junit)
+    androidTestImplementation(libs.androidx.test.core)
+    androidTestImplementation(libs.androidx.test.ext.junit)
 }

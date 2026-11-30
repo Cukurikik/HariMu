@@ -7,7 +7,6 @@ import com.harimu.app.core.engines.PcmAudio
 import java.io.File
 import kotlin.math.abs
 import kotlin.math.max
-import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
@@ -37,7 +36,7 @@ object AiLocalEngines {
         val targetW = source.width * safeFactor
         val targetH = source.height * safeFactor
         require(targetW.toLong() * targetH <= MAX_UPSCALE_PIXELS) {
-            "Hasil ${targetW}×${targetH} px melebihi batas ${MAX_UPSCALE_PIXELS / 1_000_000} MP. " +
+            "Hasil $targetW×$targetH px melebihi batas ${MAX_UPSCALE_PIXELS / 1_000_000} MP. " +
                 "Kecilkan dulu dengan IMG-02."
         }
         var result = Bitmap.createScaledBitmap(source, targetW, targetH, true)
@@ -98,12 +97,7 @@ object AiLocalEngines {
      * rata-rata warna tepi dan tersambung ke tepi dianggap latar. Objek yang menempel di tepi
      * bisa ikut terpotong — itu batas heuristik ini, bukan bug yang disembunyikan.
      */
-    fun removeBackground(
-        source: Bitmap,
-        tolerancePercent: Int,
-        featherPx: Int,
-        backgroundColorHex: String
-    ): Bitmap {
+    fun removeBackground(source: Bitmap, tolerancePercent: Int, featherPx: Int, backgroundColorHex: String): Bitmap {
         val width = source.width
         val height = source.height
         require(width.toLong() * height <= MAX_BLUR_PIXELS) {
@@ -183,14 +177,9 @@ object AiLocalEngines {
      * Mengonversi skor probabilitas mask (0.0..1.0) dari segmentasi ML menjadi array alfa 0..255
      * dengan opsi pelembutan tepi [featherPx]. Murni array primitif agar mudah diuji di JVM.
      */
-    fun confidenceMaskToAlpha(
-        confidences: FloatArray,
-        width: Int,
-        height: Int,
-        featherPx: Int
-    ): IntArray {
+    fun confidenceMaskToAlpha(confidences: FloatArray, width: Int, height: Int, featherPx: Int): IntArray {
         require(confidences.size == width * height) {
-            "Ukuran mask (${confidences.size}) tidak cocok dengan dimensi ${width}×${height}."
+            "Ukuran mask (${confidences.size}) tidak cocok dengan dimensi $width×$height."
         }
         val alpha = IntArray(confidences.size) { index ->
             (confidences[index].coerceIn(0f, 1f) * 255f).roundToInt().coerceIn(0, 255)
@@ -199,11 +188,7 @@ object AiLocalEngines {
         return alpha
     }
 
-    internal fun compositeAlphaMask(
-        source: Bitmap,
-        alpha: IntArray,
-        backgroundColorHex: String
-    ): Bitmap {
+    internal fun compositeAlphaMask(source: Bitmap, alpha: IntArray, backgroundColorHex: String): Bitmap {
         val width = source.width
         val height = source.height
         val pixels = IntArray(width * height)
@@ -274,13 +259,7 @@ object AiLocalEngines {
 
     // ----------------------------------------------------------- bokeh
 
-    fun portraitBokeh(
-        source: Bitmap,
-        focusXPct: Float,
-        focusYPct: Float,
-        radiusPct: Int,
-        strengthPct: Int
-    ): Bitmap {
+    fun portraitBokeh(source: Bitmap, focusXPct: Float, focusYPct: Float, radiusPct: Int, strengthPct: Int): Bitmap {
         val width = source.width
         val height = source.height
         require(width.toLong() * height <= MAX_BLUR_PIXELS) {
@@ -353,9 +332,11 @@ object AiLocalEngines {
         for (index in original.indices) {
             val a = original[index]
             val b = blur[index]
-            val diff = (abs(Color.red(a) - Color.red(b)) +
-                abs(Color.green(a) - Color.green(b)) +
-                abs(Color.blue(a) - Color.blue(b))) / 3.0
+            val diff = (
+                abs(Color.red(a) - Color.red(b)) +
+                    abs(Color.green(a) - Color.green(b)) +
+                    abs(Color.blue(a) - Color.blue(b))
+                ) / 3.0
             out[index] = if (diff <= edgeThreshold) b else a
         }
         val result = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
@@ -479,6 +460,5 @@ object AiLocalEngines {
     /** Skala 0..255 → alpha untuk compositing cepat. */
     fun clampColor(value: Int): Int = value.coerceIn(0, 255)
 
-    fun noteForUpscale(factor: Int): String =
-        "Pembesaran ${factor}× + unsharp mask. Bukan model super-resolution."
+    fun noteForUpscale(factor: Int): String = "Pembesaran $factor× + unsharp mask. Bukan model super-resolution."
 }

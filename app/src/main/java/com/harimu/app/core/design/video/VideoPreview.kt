@@ -1,7 +1,5 @@
 package com.harimu.app.core.design.video
 
-import android.content.Context
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -72,10 +70,10 @@ import androidx.media3.ui.compose.state.rememberPresentationState
 import com.harimu.app.R
 import com.harimu.app.core.design.HariMuColors
 import com.harimu.app.core.design.MonoTextStyle
-import kotlinx.coroutines.delay
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToLong
+import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -380,7 +378,11 @@ fun VideoPreview(
                                 contentColor = Color.White
                             )
                         ) {
-                            Icon(Icons.Filled.Replay10, contentDescription = stringResource(R.string.video_cd_rewind_10), tint = Color.White)
+                            Icon(
+                                Icons.Filled.Replay10,
+                                contentDescription = stringResource(R.string.video_cd_rewind_10),
+                                tint = Color.White
+                            )
                         }
                         IconButton(
                             onClick = {
@@ -395,14 +397,20 @@ fun VideoPreview(
                                 contentColor = Color.White
                             )
                         ) {
-                            Icon(Icons.Filled.SkipPrevious, contentDescription = stringResource(R.string.video_cd_rewind_5), tint = Color.White)
+                            Icon(
+                                Icons.Filled.SkipPrevious,
+                                contentDescription = stringResource(R.string.video_cd_rewind_5),
+                                tint = Color.White
+                            )
                         }
                         IconButton(
                             onClick = {
                                 if (exoPlayer.isPlaying) {
                                     exoPlayer.pause()
                                 } else {
-                                    if (exoPlayer.currentPosition < effectiveStartMs || exoPlayer.currentPosition >= effectiveEndMs) {
+                                    if (exoPlayer.currentPosition < effectiveStartMs ||
+                                        exoPlayer.currentPosition >= effectiveEndMs
+                                    ) {
                                         exoPlayer.seekTo(effectiveStartMs)
                                         currentPosMs = effectiveStartMs
                                     }
@@ -417,7 +425,13 @@ fun VideoPreview(
                         ) {
                             Icon(
                                 imageVector = if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                                contentDescription = if (isPlaying) stringResource(R.string.action_pause) else stringResource(R.string.action_resume),
+                                contentDescription = if (isPlaying) {
+                                    stringResource(
+                                        R.string.action_pause
+                                    )
+                                } else {
+                                    stringResource(R.string.action_resume)
+                                },
                                 tint = Color.White
                             )
                         }
@@ -434,7 +448,11 @@ fun VideoPreview(
                                 contentColor = Color.White
                             )
                         ) {
-                            Icon(Icons.Filled.SkipNext, contentDescription = stringResource(R.string.video_cd_forward_5), tint = Color.White)
+                            Icon(
+                                Icons.Filled.SkipNext,
+                                contentDescription = stringResource(R.string.video_cd_forward_5),
+                                tint = Color.White
+                            )
                         }
                         IconButton(
                             onClick = {
@@ -449,14 +467,21 @@ fun VideoPreview(
                                 contentColor = Color.White
                             )
                         ) {
-                            Icon(Icons.Filled.Forward10, contentDescription = stringResource(R.string.video_cd_forward_10), tint = Color.White)
+                            Icon(
+                                Icons.Filled.Forward10,
+                                contentDescription = stringResource(R.string.video_cd_forward_10),
+                                tint = Color.White
+                            )
                         }
                     }
 
                     // Speed indicator
                     if (abs(speed - 1.0f) > 0.01f) {
                         Text(
-                            text = stringResource(R.string.editor_clip_speed_label, String.format(Locale.US, "%.2f", speed)),
+                            text = stringResource(
+                                R.string.editor_clip_speed_label,
+                                String.format(Locale.US, "%.2f", speed)
+                            ),
                             style = MonoTextStyle.copy(fontSize = 11.sp, color = HariMuColors.ElectricOrange)
                         )
                     }

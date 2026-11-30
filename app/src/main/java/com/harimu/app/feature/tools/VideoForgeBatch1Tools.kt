@@ -21,12 +21,12 @@ import com.harimu.app.core.toolapi.ToolGroup
 import com.harimu.app.core.toolapi.ToolInput
 import com.harimu.app.core.toolapi.ToolParam
 import com.harimu.app.core.toolapi.ToolProgress
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
-import java.util.Locale
 
 fun videoForgeBatch1CoreTools(
     media3: Media3TransformerEngine = Media3TransformerEngine(),
@@ -94,13 +94,18 @@ fun videoForgeBatch1CoreTools(
                     val startSecStr = String.format(Locale.US, "%.3f", startMs / 1000.0)
                     buildList {
                         add("-y")
-                        add("-ss"); add(startSecStr)
-                        add("-i"); add(inputs.first().absolutePath)
+                        add("-ss")
+                        add(startSecStr)
+                        add("-i")
+                        add(inputs.first().absolutePath)
                         if (endMs < Long.MAX_VALUE) {
-                            add("-t"); add(String.format(Locale.US, "%.3f", (endMs - startMs) / 1000.0))
+                            add("-t")
+                            add(String.format(Locale.US, "%.3f", (endMs - startMs) / 1000.0))
                         }
-                        add("-c"); add("copy")
-                        add("-movflags"); add("+faststart")
+                        add("-c")
+                        add("copy")
+                        add("-movflags")
+                        add("+faststart")
                         add(output.absolutePath)
                     }
                 }
@@ -157,7 +162,8 @@ fun videoForgeBatch1CoreTools(
                     buildList {
                         add("-y")
                         inputs.forEach { file ->
-                            add("-i"); add(file.absolutePath)
+                            add("-i")
+                            add(file.absolutePath)
                         }
                         val vChains = inputs.indices.joinToString("") { idx ->
                             "[$idx:v]scale=$targetW:$targetH:force_original_aspect_ratio=decrease," +
@@ -167,19 +173,26 @@ fun videoForgeBatch1CoreTools(
                             val pairs = inputs.indices.joinToString("") { idx -> "[v$idx][$idx:a]" }
                             add("-filter_complex")
                             add("${vChains}${pairs}concat=n=${inputs.size}:v=1:a=1[v][a]")
-                            add("-map"); add("[v]")
-                            add("-map"); add("[a]")
-                            add("-c:a"); add("aac")
+                            add("-map")
+                            add("[v]")
+                            add("-map")
+                            add("[a]")
+                            add("-c:a")
+                            add("aac")
                         } else {
                             val vOnly = inputs.indices.joinToString("") { idx -> "[v$idx]" }
                             add("-filter_complex")
                             add("${vChains}${vOnly}concat=n=${inputs.size}:v=1:a=0[v]")
-                            add("-map"); add("[v]")
+                            add("-map")
+                            add("[v]")
                             add("-an")
                         }
-                        add("-c:v"); add("mpeg4")
-                        add("-q:v"); add("4")
-                        add("-movflags"); add("+faststart")
+                        add("-c:v")
+                        add("mpeg4")
+                        add("-q:v")
+                        add("4")
+                        add("-movflags")
+                        add("+faststart")
                         add(output.absolutePath)
                     }
                 }
@@ -238,16 +251,22 @@ fun videoForgeBatch1CoreTools(
                 ) { inputs, output ->
                     buildList {
                         add("-y")
-                        add("-i"); add(inputs.first().absolutePath)
-                        add("-vf"); add(cropRect.toFfmpegFilter())
-                        add("-c:v"); add("mpeg4")
-                        add("-q:v"); add("4")
+                        add("-i")
+                        add(inputs.first().absolutePath)
+                        add("-vf")
+                        add(cropRect.toFfmpegFilter())
+                        add("-c:v")
+                        add("mpeg4")
+                        add("-q:v")
+                        add("4")
                         if (probe.hasAudio) {
-                            add("-c:a"); add("copy")
+                            add("-c:a")
+                            add("copy")
                         } else {
                             add("-an")
                         }
-                        add("-movflags"); add("+faststart")
+                        add("-movflags")
+                        add("+faststart")
                         add(output.absolutePath)
                     }
                 }
@@ -307,16 +326,22 @@ fun videoForgeBatch1CoreTools(
                 ) { inputs, output ->
                     buildList {
                         add("-y")
-                        add("-i"); add(inputs.first().absolutePath)
-                        add("-vf"); add("scale=${dims.width}:${dims.height}")
-                        add("-c:v"); add("mpeg4")
-                        add("-q:v"); add("4")
+                        add("-i")
+                        add(inputs.first().absolutePath)
+                        add("-vf")
+                        add("scale=${dims.width}:${dims.height}")
+                        add("-c:v")
+                        add("mpeg4")
+                        add("-q:v")
+                        add("4")
                         if (probe.hasAudio) {
-                            add("-c:a"); add("copy")
+                            add("-c:a")
+                            add("copy")
                         } else {
                             add("-an")
                         }
-                        add("-movflags"); add("+faststart")
+                        add("-movflags")
+                        add("+faststart")
                         add(output.absolutePath)
                     }
                 }
@@ -377,21 +402,29 @@ fun videoForgeBatch1CoreTools(
                     val setPts = VideoToolMath.buildSetPtsFilter(speed)
                     buildList {
                         add("-y")
-                        add("-i"); add(inputs.first().absolutePath)
+                        add("-i")
+                        add(inputs.first().absolutePath)
                         if (processAudio) {
                             val atempo = VideoToolMath.buildAtempoFilterChain(speed)
                             add("-filter_complex")
                             add("[0:v]$setPts[v];[0:a]$atempo[a]")
-                            add("-map"); add("[v]")
-                            add("-map"); add("[a]")
-                            add("-c:a"); add("aac")
+                            add("-map")
+                            add("[v]")
+                            add("-map")
+                            add("[a]")
+                            add("-c:a")
+                            add("aac")
                         } else {
-                            add("-vf"); add(setPts)
+                            add("-vf")
+                            add(setPts)
                             add("-an")
                         }
-                        add("-c:v"); add("mpeg4")
-                        add("-q:v"); add("4")
-                        add("-movflags"); add("+faststart")
+                        add("-c:v")
+                        add("mpeg4")
+                        add("-q:v")
+                        add("4")
+                        add("-movflags")
+                        add("+faststart")
                         add(output.absolutePath)
                     }
                 }
@@ -407,7 +440,13 @@ fun videoForgeBatch1CoreTools(
         override val icon = Icons.AutoMirrored.Filled.RotateRight
         override val inputSpec = InputSpec.SingleVideo
         override val params = listOf(
-            ToolParam.DropdownParam("deg", "Sudut (Searah Jarum Jam)", "Angle (Clockwise)", listOf("90", "180", "270"), "90")
+            ToolParam.DropdownParam(
+                "deg",
+                "Sudut (Searah Jarum Jam)",
+                "Angle (Clockwise)",
+                listOf("90", "180", "270"),
+                "90"
+            )
         )
         override fun title(isEnglish: Boolean) = if (isEnglish) "Rotate Video" else "Putar Video"
         override fun description(isEnglish: Boolean) = if (isEnglish) {
@@ -447,16 +486,22 @@ fun videoForgeBatch1CoreTools(
                 ) { inputs, output ->
                     buildList {
                         add("-y")
-                        add("-i"); add(inputs.first().absolutePath)
-                        add("-vf"); add(ffmpegFilter)
-                        add("-c:v"); add("mpeg4")
-                        add("-q:v"); add("4")
+                        add("-i")
+                        add(inputs.first().absolutePath)
+                        add("-vf")
+                        add(ffmpegFilter)
+                        add("-c:v")
+                        add("mpeg4")
+                        add("-q:v")
+                        add("4")
                         if (probe.hasAudio) {
-                            add("-c:a"); add("copy")
+                            add("-c:a")
+                            add("copy")
                         } else {
                             add("-an")
                         }
-                        add("-movflags"); add("+faststart")
+                        add("-movflags")
+                        add("+faststart")
                         add(output.absolutePath)
                     }
                 }
@@ -472,7 +517,13 @@ fun videoForgeBatch1CoreTools(
         override val icon = Icons.Filled.Flip
         override val inputSpec = InputSpec.SingleVideo
         override val params = listOf(
-            ToolParam.DropdownParam("dir", "Arah Cermin", "Flip Direction", listOf("Horizontal", "Vertical"), "Horizontal")
+            ToolParam.DropdownParam(
+                "dir",
+                "Arah Cermin",
+                "Flip Direction",
+                listOf("Horizontal", "Vertical"),
+                "Horizontal"
+            )
         )
         override fun title(isEnglish: Boolean) = if (isEnglish) "Flip Video" else "Balik Video (Flip)"
         override fun description(isEnglish: Boolean) = if (isEnglish) {
@@ -512,16 +563,22 @@ fun videoForgeBatch1CoreTools(
                 ) { inputs, output ->
                     buildList {
                         add("-y")
-                        add("-i"); add(inputs.first().absolutePath)
-                        add("-vf"); add(if (isHorizontal) "hflip" else "vflip")
-                        add("-c:v"); add("mpeg4")
-                        add("-q:v"); add("4")
+                        add("-i")
+                        add(inputs.first().absolutePath)
+                        add("-vf")
+                        add(if (isHorizontal) "hflip" else "vflip")
+                        add("-c:v")
+                        add("mpeg4")
+                        add("-q:v")
+                        add("4")
                         if (probe.hasAudio) {
-                            add("-c:a"); add("copy")
+                            add("-c:a")
+                            add("copy")
                         } else {
                             add("-an")
                         }
-                        add("-movflags"); add("+faststart")
+                        add("-movflags")
+                        add("+faststart")
                         add(output.absolutePath)
                     }
                 }
@@ -538,7 +595,13 @@ fun videoForgeBatch1CoreTools(
         override val inputSpec = InputSpec.SingleVideo
         override val params = listOf(
             ToolParam.SliderParam("crf", "Tingkat Kompresi", "Compression Level", 18f, 35f, 24f, 1f, ""),
-            ToolParam.DropdownParam("scale", "Skala Resolusi", "Resolution Scale", listOf("Asli", "720p", "480p", "360p"), "Asli")
+            ToolParam.DropdownParam(
+                "scale",
+                "Skala Resolusi",
+                "Resolution Scale",
+                listOf("Asli", "720p", "480p", "360p"),
+                "Asli"
+            )
         )
         override fun title(isEnglish: Boolean) = if (isEnglish) "Video Compressor" else "Kompresor Video"
         override fun description(isEnglish: Boolean) = if (isEnglish) {
@@ -593,19 +656,26 @@ fun videoForgeBatch1CoreTools(
                     val kbps = (targetBitrateBps / 1000).coerceAtLeast(200)
                     buildList {
                         add("-y")
-                        add("-i"); add(inputs.first().absolutePath)
+                        add("-i")
+                        add(inputs.first().absolutePath)
                         if (targetDims != null) {
-                            add("-vf"); add("scale=${targetDims.width}:${targetDims.height}")
+                            add("-vf")
+                            add("scale=${targetDims.width}:${targetDims.height}")
                         }
-                        add("-c:v"); add("mpeg4")
-                        add("-b:v"); add("${kbps}k")
+                        add("-c:v")
+                        add("mpeg4")
+                        add("-b:v")
+                        add("${kbps}k")
                         if (probe.hasAudio) {
-                            add("-c:a"); add("aac")
-                            add("-b:a"); add("128k")
+                            add("-c:a")
+                            add("aac")
+                            add("-b:a")
+                            add("128k")
                         } else {
                             add("-an")
                         }
-                        add("-movflags"); add("+faststart")
+                        add("-movflags")
+                        add("+faststart")
                         add(output.absolutePath)
                     }
                 }

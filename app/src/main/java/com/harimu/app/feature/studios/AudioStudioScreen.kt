@@ -117,11 +117,11 @@ import com.harimu.app.core.toolapi.ToolProgress
 import com.harimu.app.feature.toolscreen.ToolPrefillBus
 import com.harimu.app.feature.toolscreen.ToolPrefillData
 import com.harimu.app.feature.toolscreen.uploadToCloud
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -393,13 +393,19 @@ fun AudioStudioScreen(
                             Icon(
                                 imageVector = Icons.Filled.Tune,
                                 contentDescription = stringResource(R.string.cd_mixer),
-                                tint = if (showMixerPanel) HariMuColors.GroupAudio else MaterialTheme.colorScheme.onSurface
+                                tint = if (showMixerPanel) {
+                                    HariMuColors.GroupAudio
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                }
                             )
                         }
                     }
 
                     Text(
-                        text = "${AudioTimelineMath.formatDurationMs(state.playheadPositionMs)} / ${AudioTimelineMath.formatDurationMs(state.actualDurationMs)}",
+                        text = "${AudioTimelineMath.formatDurationMs(
+                            state.playheadPositionMs
+                        )} / ${AudioTimelineMath.formatDurationMs(state.actualDurationMs)}",
                         style = MonoTextStyle.copy(fontWeight = FontWeight.SemiBold),
                         color = HariMuColors.GroupAudio,
                         modifier = Modifier.align(Alignment.CenterVertically)
@@ -457,7 +463,9 @@ fun AudioStudioScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = "${stringResource(R.string.audio_studio_mixer_title)} (${state.tracks.size}/8)",
+                                    text = "${stringResource(
+                                        R.string.audio_studio_mixer_title
+                                    )} (${state.tracks.size}/8)",
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -593,7 +601,9 @@ fun AudioStudioScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .testTag("audio_studio_empty_card"),
-                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                                colors = CardDefaults.cardColors(
+                                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                                ),
                                 border = BorderStroke(1.dp, HariMuColors.GroupAudio.copy(alpha = 0.35f))
                             ) {
                                 Row(
@@ -609,7 +619,10 @@ fun AudioStudioScreen(
                                         tint = HariMuColors.GroupAudio,
                                         modifier = Modifier.size(28.dp)
                                     )
-                                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Column(
+                                        modifier = Modifier.weight(1f),
+                                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                                    ) {
                                         Text(
                                             text = stringResource(R.string.audio_studio_tracks_empty_title),
                                             style = MaterialTheme.typography.titleSmall,
@@ -739,7 +752,9 @@ fun AudioStudioScreen(
                                     vm.loadProject(proj)
                                     showProjectsDialog = false
                                 },
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
+                            colors = CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+                            )
                         ) {
                             Row(
                                 modifier = Modifier
@@ -749,9 +764,19 @@ fun AudioStudioScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(proj.title, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     Text(
-                                        text = "${proj.id.take(6)} • ${android.text.format.DateFormat.format("yyyy-MM-dd HH:mm", proj.updatedAt)}",
+                                        proj.title,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = "${proj.id.take(
+                                            6
+                                        )} • ${android.text.format.DateFormat.format(
+                                            "yyyy-MM-dd HH:mm",
+                                            proj.updatedAt
+                                        )}",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )

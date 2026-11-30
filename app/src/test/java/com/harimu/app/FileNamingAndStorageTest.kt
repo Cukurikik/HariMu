@@ -4,6 +4,10 @@ import android.app.Application
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.harimu.app.core.files.FileStorageManager
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -12,10 +16,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowStatFs
-import java.io.File
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], application = Application::class)
@@ -27,13 +27,13 @@ class FileNamingAndStorageTest {
         val expectedStamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date(fixedMillis))
 
         val name = FileStorageManager.buildOutputFileName("VID-01", ".mp4", fixedMillis)
-        assertEquals("HariMu_VID-01_${expectedStamp}.mp4", name)
+        assertEquals("HariMu_VID-01_$expectedStamp.mp4", name)
 
         val sanitized = FileStorageManager.buildOutputFileName("  pdf merge/01 ", "PDF", fixedMillis)
-        assertEquals("HariMu_pdf_merge_01_${expectedStamp}.PDF", sanitized)
+        assertEquals("HariMu_pdf_merge_01_$expectedStamp.PDF", sanitized)
 
         val blankFallback = FileStorageManager.buildOutputFileName("   ", "", fixedMillis)
-        assertEquals("HariMu_TOOL_${expectedStamp}.bin", blankFallback)
+        assertEquals("HariMu_TOOL_$expectedStamp.bin", blankFallback)
     }
 
     @Test

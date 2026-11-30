@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -91,11 +90,11 @@ import com.harimu.app.core.files.FileStorageManager
 import com.harimu.app.core.pdf.PdfVaultEngine
 import com.harimu.app.core.pdf.PdfVaultEngine.PdfDocInspection
 import com.tom_roush.pdfbox.pdmodel.encryption.InvalidPasswordException
+import java.io.File
+import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.io.File
-import kotlin.math.roundToInt
 
 data class PdfWatermarkPreviewSpec(
     val isImage: Boolean = false,
@@ -114,12 +113,8 @@ data class PdfRedactionOverlaySpec(
 private sealed interface PageRenderState {
     data object Loading : PageRenderState
     data class Encrypted(val wrongPassword: Boolean) : PageRenderState
-    data class Ready(
-        val bitmap: Bitmap,
-        val totalPages: Int,
-        val pageWidthPts: Float,
-        val pageHeightPts: Float
-    ) : PageRenderState
+    data class Ready(val bitmap: Bitmap, val totalPages: Int, val pageWidthPts: Float, val pageHeightPts: Float) :
+        PageRenderState
 
     data class Error(val message: String) : PageRenderState
 }
@@ -378,8 +373,11 @@ fun PdfDocumentPreviewCard(
                             )
                             Text(
                                 text = stringResource(
-                                    if (s.wrongPassword) R.string.pdf_preview_wrong_password
-                                    else R.string.pdf_preview_encrypted
+                                    if (s.wrongPassword) {
+                                        R.string.pdf_preview_wrong_password
+                                    } else {
+                                        R.string.pdf_preview_encrypted
+                                    }
                                 ),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = if (s.wrongPassword) {
@@ -572,11 +570,7 @@ fun PdfDocumentPreviewCard(
 }
 
 @Composable
-private fun MetaBadge(
-    text: String,
-    tint: Color,
-    icon: androidx.compose.ui.graphics.vector.ImageVector? = null
-) {
+private fun MetaBadge(text: String, tint: Color, icon: androidx.compose.ui.graphics.vector.ImageVector? = null) {
     Surface(
         shape = RoundedCornerShape(8.dp),
         color = tint.copy(alpha = 0.13f),
@@ -601,12 +595,7 @@ private fun MetaBadge(
 }
 
 @Composable
-private fun PdfZoomPreviewDialog(
-    bitmap: Bitmap,
-    pageNumber: Int,
-    previewRotationDeg: Int,
-    onDismiss: () -> Unit
-) {
+private fun PdfZoomPreviewDialog(bitmap: Bitmap, pageNumber: Int, previewRotationDeg: Int, onDismiss: () -> Unit) {
     var zoomScale by remember { mutableFloatStateOf(1f) }
     Dialog(
         onDismissRequest = onDismiss,

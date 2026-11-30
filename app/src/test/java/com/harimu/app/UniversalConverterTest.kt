@@ -3,6 +3,8 @@ package com.harimu.app
 import android.content.ContextWrapper
 import android.content.res.Configuration
 import android.content.res.Resources
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.net.Uri
 import android.util.Log
 import android.view.View
@@ -21,7 +23,6 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getAllSemanticsNodes
 import androidx.compose.ui.semantics.getOrNull
-import androidx.work.WorkManager
 import androidx.work.testing.SynchronousExecutor
 import androidx.work.testing.WorkManagerTestInitHelper
 import com.harimu.app.core.converter.ConverterFormatMatrix
@@ -32,15 +33,30 @@ import com.harimu.app.core.converter.SourceFormatDetector
 import com.harimu.app.core.data.JobEntity
 import com.harimu.app.core.design.HariMuTheme
 import com.harimu.app.core.design.ThemeMode
+import com.harimu.app.core.engines.FontEngine
 import com.harimu.app.core.jobs.ToolJobWorker
+import com.harimu.app.core.toolapi.ToolContext
 import com.harimu.app.core.toolapi.ToolGroup
+import com.harimu.app.core.toolapi.ToolInput
+import com.harimu.app.core.toolapi.ToolProgress
 import com.harimu.app.core.toolapi.ToolRegistry
 import com.harimu.app.feature.catalog.CatalogScreen
 import com.harimu.app.feature.studios.UniversalConverterScreen
 import com.harimu.app.feature.studios.UniversalConverterViewModel
+import com.harimu.app.feature.toolscreen.ExportState
 import com.harimu.app.feature.toolscreen.ToolScreen
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.FileOutputStream
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.util.Locale
+import java.util.concurrent.TimeUnit
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
@@ -56,23 +72,6 @@ import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowLooper
 import org.robolectric.shadows.ShadowStatFs
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
-import com.harimu.app.core.engines.FontEngine
-import com.harimu.app.core.toolapi.ToolContext
-import com.harimu.app.core.toolapi.ToolInput
-import com.harimu.app.core.toolapi.ToolProgress
-import com.harimu.app.feature.toolscreen.ExportState
-import kotlinx.coroutines.flow.toList
-import java.io.ByteArrayOutputStream
-import java.io.File
-import java.io.FileOutputStream
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
-import java.util.Locale
-import java.util.concurrent.TimeUnit
-import java.util.zip.ZipEntry
-import java.util.zip.ZipOutputStream
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], application = HariMuApp::class)
@@ -124,7 +123,10 @@ class UniversalConverterTest {
         assertEquals(SourceFormat.WOFF2, sniff("ui.woff2", "wOF2\u0000\u0001\u0000\u0000".toByteArray()))
         assertEquals(SourceFormat.OTF, sniff("sans.otf", "OTTO\u0000\u000C".toByteArray()))
         assertEquals(SourceFormat.TTF, sniff("sans.ttf", byteArrayOf(0x00, 0x01, 0x00, 0x00, 0x00, 0x0C)))
-        assertEquals(SourceFormat.SVG, sniff("icon.bin", "<svg xmlns=\"http://www.w3.org/2000/svg\"></svg>".toByteArray()))
+        assertEquals(
+            SourceFormat.SVG,
+            sniff("icon.bin", "<svg xmlns=\"http://www.w3.org/2000/svg\"></svg>".toByteArray())
+        )
         assertEquals(SourceFormat.STL, sniff("part.stl", "solid cube\n  facet normal 0 0 1\n".toByteArray()))
         assertEquals(SourceFormat.TIFF, sniff("scan.tiff", ByteArray(0)))
         assertEquals(SourceFormat.PSD, sniff("design.psd", ByteArray(0)))
@@ -283,7 +285,11 @@ class UniversalConverterTest {
                 // Check touch targets now, before scrolling the strip: scrolling the LazyRow
                 // to reveal DATA_CODE drops the ALL chip at the strip start out of composition.
                 val density = activity.resources.displayMetrics.density
-                listOf("converter_mode_workbench", "converter_mode_workflows", "converter_workflow_chip_ALL").forEach { tag ->
+                listOf(
+                    "converter_mode_workbench",
+                    "converter_mode_workflows",
+                    "converter_workflow_chip_ALL"
+                ).forEach { tag ->
                     val node = findByTag(collectSemanticsNodes(activity.window.decorView), tag)!!
                     assertTrue(
                         "Touch target height for $tag must be >= 48dp",
@@ -318,8 +324,14 @@ class UniversalConverterTest {
                 }
                 assertNotNull(findByTag(jsonNodes, "converter_target_chip_json_xml"))
                 assertNotNull(findByTag(jsonNodes, "converter_target_chip_json_pretty"))
-                assertNull("XML->JSON must NOT be offered for JSON input", findByTag(jsonNodes, "converter_target_chip_xml_json"))
-                assertNull("CSV->TSV must NOT be offered for JSON input", findByTag(jsonNodes, "converter_target_chip_csv_tsv"))
+                assertNull(
+                    "XML->JSON must NOT be offered for JSON input",
+                    findByTag(jsonNodes, "converter_target_chip_xml_json")
+                )
+                assertNull(
+                    "CSV->TSV must NOT be offered for JSON input",
+                    findByTag(jsonNodes, "converter_target_chip_csv_tsv")
+                )
 
                 // Enqueue JSON -> XML job and verify JobDao + Queue section displays it
                 val runBtn = scrollUntilTag(activity, "converter_run_btn")
@@ -431,7 +443,10 @@ class UniversalConverterTest {
                 val converterNodes = waitUntilNodes(activity) { nodes ->
                     findByTag(nodes, "converter_screen") != null
                 }
-                assertNotNull("Home group card should navigate to UniversalConverterScreen", findByTag(converterNodes, "converter_screen"))
+                assertNotNull(
+                    "Home group card should navigate to UniversalConverterScreen",
+                    findByTag(converterNodes, "converter_screen")
+                )
 
                 // 2. CatalogScreen(CONVERTER) exposes catalog_open_converter_btn
                 var catalogLaunchClicked = false
@@ -518,15 +533,27 @@ class UniversalConverterTest {
                 }
             }
             try {
-                val jsonCsv = SourceFormatDetector.detectFromUri(activity, container.storage, Uri.fromFile(spoofedCsvJson))
+                val jsonCsv = SourceFormatDetector.detectFromUri(
+                    activity,
+                    container.storage,
+                    Uri.fromFile(spoofedCsvJson)
+                )
                 assertEquals(SourceFormat.JSON, jsonCsv.format)
                 assertTrue(jsonCsv.extensionMismatch)
 
-                val xmlCsv = SourceFormatDetector.detectFromUri(activity, container.storage, Uri.fromFile(spoofedCsvXml))
+                val xmlCsv = SourceFormatDetector.detectFromUri(
+                    activity,
+                    container.storage,
+                    Uri.fromFile(spoofedCsvXml)
+                )
                 assertEquals(SourceFormat.XML, xmlCsv.format)
                 assertTrue(xmlCsv.extensionMismatch)
 
-                val tsvCsv = SourceFormatDetector.detectFromUri(activity, container.storage, Uri.fromFile(spoofedCsvTsv))
+                val tsvCsv = SourceFormatDetector.detectFromUri(
+                    activity,
+                    container.storage,
+                    Uri.fromFile(spoofedCsvTsv)
+                )
                 assertEquals(SourceFormat.TSV, tsvCsv.format)
                 assertTrue(tsvCsv.extensionMismatch)
 
@@ -534,19 +561,28 @@ class UniversalConverterTest {
                 assertEquals(SourceFormat.UNKNOWN, badCss.format)
                 assertTrue(badCss.extensionMismatch)
 
-                val docx = SourceFormatDetector.detectFromUri(activity, container.storage, Uri.fromFile(docxSpoofedAsCbz))
+                val docx = SourceFormatDetector.detectFromUri(
+                    activity,
+                    container.storage,
+                    Uri.fromFile(docxSpoofedAsCbz)
+                )
                 assertEquals(SourceFormat.DOCX, docx.format)
                 assertTrue(docx.extensionMismatch)
 
                 val epub = SourceFormatDetector.detectFromUri(activity, container.storage, Uri.fromFile(epubNamedZip))
                 assertEquals(SourceFormat.EPUB, epub.format)
 
-                val fakeCbz = SourceFormatDetector.detectFromUri(activity, container.storage, Uri.fromFile(emptyZipNamedCbz))
+                val fakeCbz = SourceFormatDetector.detectFromUri(
+                    activity,
+                    container.storage,
+                    Uri.fromFile(emptyZipNamedCbz)
+                )
                 assertEquals(SourceFormat.ZIP, fakeCbz.format)
                 assertTrue(fakeCbz.extensionMismatch)
 
                 // Raw Base64 image payload without data: URI prefix
-                val rawPngB64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+                val rawPngB64 = "iV" +
+                    "BORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
                 assertEquals(SourceFormat.BASE64_IMAGE, SourceFormatDetector.detectTextFormat(rawPngB64))
 
                 // Bare GeoJSON Geometry (Point) without FeatureCollection wrapper
@@ -570,7 +606,15 @@ class UniversalConverterTest {
                 )
                 assertEquals(SourceFormat.STL, detectedLargeStl.format)
             } finally {
-                listOf(spoofedCsvJson, spoofedCsvXml, spoofedCsvTsv, invalidCss, docxSpoofedAsCbz, epubNamedZip, emptyZipNamedCbz)
+                listOf(
+                    spoofedCsvJson,
+                    spoofedCsvXml,
+                    spoofedCsvTsv,
+                    invalidCss,
+                    docxSpoofedAsCbz,
+                    epubNamedZip,
+                    emptyZipNamedCbz
+                )
                     .forEach { it.delete() }
                 cleanupTestDb(container)
             }
@@ -664,7 +708,10 @@ class UniversalConverterTest {
 
                 val webpTarget = vm.state.value.availableTargets.first { it.id == "img_webp" }
                 vm.selectTarget(webpTarget)
-                assertNull("Stale password from CNV-18 must be cleared when switching to CNV-09", vm.state.value.paramValues["password"])
+                assertNull(
+                    "Stale password from CNV-18 must be cleared when switching to CNV-09",
+                    vm.state.value.paramValues["password"]
+                )
 
                 vm.clearFocusedTool()
                 assertNull(vm.state.value.focusedToolId)
@@ -706,7 +753,11 @@ class UniversalConverterTest {
                 val cmap = ByteArray(4)
                 val sfnt = FontEngine.Sfnt(
                     0x00010000,
-                    listOf(FontEngine.Table("head", head), FontEngine.Table("maxp", maxp), FontEngine.Table("cmap", cmap))
+                    listOf(
+                        FontEngine.Table("head", head),
+                        FontEngine.Table("maxp", maxp),
+                        FontEngine.Table("cmap", cmap)
+                    )
                 )
                 writeBytes(FontEngine.writeSfnt(sfnt))
             }
@@ -714,29 +765,77 @@ class UniversalConverterTest {
                 runBlocking {
                     // CNV-23 JSON <-> XML
                     val cnv23 = ToolRegistry.findById("CNV-23")!!
-                    val xmlOut = cnv23.run(ctx, ToolInput(textInput = """{"app":"HariMu","ok":true}""", params = mapOf("dir" to "JSON -> XML")))
+                    val xmlOut = cnv23.run(
+                        ctx,
+                        ToolInput(
+                            textInput = """{"app":"HariMu","ok":true}""",
+                            params = mapOf(
+                                "dir" to "JSON -> XML"
+                            )
+                        )
+                    )
                         .toList().filterIsInstance<ToolProgress.Done>().single().result
                     assertTrue(xmlOut.textOutput!!.contains("<app>HariMu</app>"))
 
-                    val jsonOut = cnv23.run(ctx, ToolInput(textInput = xmlOut.textOutput!!, params = mapOf("dir" to "XML -> JSON")))
+                    val jsonOut = cnv23.run(
+                        ctx,
+                        ToolInput(
+                            textInput = xmlOut.textOutput!!,
+                            params = mapOf(
+                                "dir" to "XML -> JSON"
+                            )
+                        )
+                    )
                         .toList().filterIsInstance<ToolProgress.Done>().single().result
                     assertTrue(jsonOut.textOutput!!.contains("\"HariMu\""))
 
                     // CNV-24 CSV <-> TSV
                     val cnv24 = ToolRegistry.findById("CNV-24")!!
-                    val tsvOut = cnv24.run(ctx, ToolInput(textInput = "a,\"b,c\"\n1,2", params = mapOf("dir" to "CSV -> TSV")))
+                    val tsvOut = cnv24.run(
+                        ctx,
+                        ToolInput(
+                            textInput = "a,\"b,c\"\n1,2",
+                            params = mapOf(
+                                "dir" to "CSV -> TSV"
+                            )
+                        )
+                    )
                         .toList().filterIsInstance<ToolProgress.Done>().single().result
                     assertTrue(tsvOut.textOutput!!.contains("a\t"))
-                    val csvBack = cnv24.run(ctx, ToolInput(textInput = tsvOut.textOutput!!, params = mapOf("dir" to "TSV -> CSV")))
+                    val csvBack = cnv24.run(
+                        ctx,
+                        ToolInput(
+                            textInput = tsvOut.textOutput!!,
+                            params = mapOf(
+                                "dir" to "TSV -> CSV"
+                            )
+                        )
+                    )
                         .toList().filterIsInstance<ToolProgress.Done>().single().result
                     assertTrue(csvBack.textOutput!!.contains("\"b,c\""))
 
                     // CNV-25 Pretty/Minify JSON + Pretty CSS
                     val cnv25 = ToolRegistry.findById("CNV-25")!!
-                    val minJson = cnv25.run(ctx, ToolInput(textInput = "{\n  \"a\" : 1\n}", params = mapOf("mode" to "Minify JSON")))
+                    val minJson = cnv25.run(
+                        ctx,
+                        ToolInput(
+                            textInput = "{\n  \"a\" : 1\n}",
+                            params = mapOf(
+                                "mode" to "Minify JSON"
+                            )
+                        )
+                    )
                         .toList().filterIsInstance<ToolProgress.Done>().single().result
                     assertEquals("""{"a":1}""", minJson.textOutput)
-                    val prettyCss = cnv25.run(ctx, ToolInput(textInput = ".box{color:#fff;margin:4px;}", params = mapOf("mode" to "Pretty CSS")))
+                    val prettyCss = cnv25.run(
+                        ctx,
+                        ToolInput(
+                            textInput = ".box{color:#fff;margin:4px;}",
+                            params = mapOf(
+                                "mode" to "Pretty CSS"
+                            )
+                        )
+                    )
                         .toList().filterIsInstance<ToolProgress.Done>().single().result
                     assertTrue(prettyCss.textOutput!!.contains("\n  color:#fff;"))
 
@@ -749,9 +848,14 @@ class UniversalConverterTest {
 
                     // CNV-27 Bare GeoJSON -> KML
                     val cnv27 = ToolRegistry.findById("CNV-27")!!
-                    val kmlOut = cnv27.run(ctx, ToolInput(textInput = """{"type":"Point","coordinates":[106.8271,-6.1754]}"""))
+                    val kmlOut = cnv27.run(
+                        ctx,
+                        ToolInput(textInput = """{"type":"Point","coordinates":[106.8271,-6.1754]}""")
+                    )
                         .toList().filterIsInstance<ToolProgress.Done>().single().result
-                    assertTrue(kmlOut.textOutput!!.contains("<Point><coordinates>106.8271,-6.1754,0.0</coordinates></Point>"))
+                    assertTrue(
+                        kmlOut.textOutput!!.contains("<Point><coordinates>106.8271,-6.1754,0.0</coordinates></Point>")
+                    )
 
                     // CNV-28 Binary STL -> OBJ
                     val cnv28 = ToolRegistry.findById("CNV-28")!!
@@ -790,10 +894,26 @@ class UniversalConverterTest {
 
                     // CNV-21 TTF -> WOFF -> TTF
                     val cnv21 = ToolRegistry.findById("CNV-21")!!
-                    val woffOut = cnv21.run(ctx, ToolInput(uris = listOf(Uri.fromFile(fontFile)), params = mapOf("target" to "TTF/OTF → WOFF")))
+                    val woffOut = cnv21.run(
+                        ctx,
+                        ToolInput(
+                            uris = listOf(Uri.fromFile(fontFile)),
+                            params = mapOf(
+                                "target" to "TTF/OTF → WOFF"
+                            )
+                        )
+                    )
                         .toList().filterIsInstance<ToolProgress.Done>().single().result.outputs.single().file
                     assertEquals("woff", woffOut.extension)
-                    val ttfBack = cnv21.run(ctx, ToolInput(uris = listOf(Uri.fromFile(woffOut)), params = mapOf("target" to "WOFF → TTF/OTF")))
+                    val ttfBack = cnv21.run(
+                        ctx,
+                        ToolInput(
+                            uris = listOf(Uri.fromFile(woffOut)),
+                            params = mapOf(
+                                "target" to "WOFF → TTF/OTF"
+                            )
+                        )
+                    )
                         .toList().filterIsInstance<ToolProgress.Done>().single().result.outputs.single().file
                     assertEquals("ttf", ttfBack.extension)
 
@@ -805,7 +925,16 @@ class UniversalConverterTest {
                     // always writes PNG bytes whatever format was requested, so the engine's
                     // WEBP_LOSSY output cannot be told apart by header bytes in this test.
                     // The mime/extension come from the tool result and the file must decode.
-                    val webpOut = cnv09.run(ctx, ToolInput(uris = listOf(Uri.fromFile(pngFile)), params = mapOf("format" to "WEBP", "quality" to 85f)))
+                    val webpOut = cnv09.run(
+                        ctx,
+                        ToolInput(
+                            uris = listOf(Uri.fromFile(pngFile)),
+                            params = mapOf(
+                                "format" to "WEBP",
+                                "quality" to 85f
+                            )
+                        )
+                    )
                         .toList().filterIsInstance<ToolProgress.Done>().single().result.outputs.single()
                     assertEquals("image/webp", webpOut.mimeType)
                     assertEquals("webp", webpOut.file.extension)
@@ -814,7 +943,13 @@ class UniversalConverterTest {
                     val cnv12 = ToolRegistry.findById("CNV-12")!!
                     val b64Res = cnv12.run(
                         ctx,
-                        ToolInput(uris = listOf(Uri.fromFile(pngFile)), params = mapOf("mode" to "Encode (gambar → Base64)", "dataUri" to true))
+                        ToolInput(
+                            uris = listOf(Uri.fromFile(pngFile)),
+                            params = mapOf(
+                                "mode" to "Encode (gambar → Base64)",
+                                "dataUri" to true
+                            )
+                        )
                     ).toList().filterIsInstance<ToolProgress.Done>().single().result
                     val b64String = b64Res.outputs.single().file.readText()
                     assertTrue(b64String.startsWith("data:image/"))
@@ -823,7 +958,12 @@ class UniversalConverterTest {
                         ctx,
                         ToolInput(textInput = b64String, params = mapOf("mode" to "Decode (Base64 → gambar)"))
                     ).toList().filterIsInstance<ToolProgress.Done>().single().result.outputs.single().file
-                    assertTrue(decodedPng.readBytes().copyOfRange(0, 4).contentEquals(byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47)))
+                    assertTrue(
+                        decodedPng.readBytes().copyOfRange(
+                            0,
+                            4
+                        ).contentEquals(byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47))
+                    )
                 }
             } finally {
                 listOf(pngFile, plainTxtFile, stlFile, fontFile).forEach { it.delete() }
@@ -860,7 +1000,9 @@ class UniversalConverterTest {
                     findByTag(nodes, "converter_search_input") != null
                 }
                 val searchNode = findByTag(searchNodes, "converter_search_input")!!
-                searchNode.config.getOrNull(SemanticsActions.SetText)?.action?.invoke(androidx.compose.ui.text.AnnotatedString("kml"))
+                searchNode.config.getOrNull(
+                    SemanticsActions.SetText
+                )?.action?.invoke(androidx.compose.ui.text.AnnotatedString("kml"))
                 flushMainUi(activity, frames = 8)
 
                 val kmlNodes = waitUntilNodes(activity) { nodes ->
@@ -870,7 +1012,9 @@ class UniversalConverterTest {
                 assertNull(findByTag(kmlNodes, "converter_tool_card_CNV-01"))
 
                 // Clear search and search "woff" -> open in workbench -> focused banner visible & dismissible
-                searchNode.config.getOrNull(SemanticsActions.SetText)?.action?.invoke(androidx.compose.ui.text.AnnotatedString("woff"))
+                searchNode.config.getOrNull(
+                    SemanticsActions.SetText
+                )?.action?.invoke(androidx.compose.ui.text.AnnotatedString("woff"))
                 flushMainUi(activity, frames = 8)
                 val fontNodes = waitUntilNodes(activity) { nodes ->
                     findByTag(nodes, "converter_tool_card_CNV-21") != null
@@ -907,11 +1051,19 @@ class UniversalConverterTest {
         bb.position(80)
         bb.putInt(1)
         // Normal
-        bb.putFloat(0f); bb.putFloat(0f); bb.putFloat(1f)
+        bb.putFloat(0f)
+        bb.putFloat(0f)
+        bb.putFloat(1f)
         // v1 (0,0,0), v2 (1,0,0), v3 (0,1,0)
-        bb.putFloat(0f); bb.putFloat(0f); bb.putFloat(0f)
-        bb.putFloat(1f); bb.putFloat(0f); bb.putFloat(0f)
-        bb.putFloat(0f); bb.putFloat(1f); bb.putFloat(0f)
+        bb.putFloat(0f)
+        bb.putFloat(0f)
+        bb.putFloat(0f)
+        bb.putFloat(1f)
+        bb.putFloat(0f)
+        bb.putFloat(0f)
+        bb.putFloat(0f)
+        bb.putFloat(1f)
+        bb.putFloat(0f)
         bb.putShort(0)
         return bb.array()
     }
@@ -960,11 +1112,7 @@ class UniversalConverterTest {
         return runBlocking(Dispatchers.IO) { container.database.jobDao().observeAll().first() }
     }
 
-    private fun waitForJobStatus(
-        container: AppContainer,
-        jobId: String,
-        expectedStatus: String
-    ): JobEntity? {
+    private fun waitForJobStatus(container: AppContainer, jobId: String, expectedStatus: String): JobEntity? {
         repeat(40) {
             val job = runBlocking(Dispatchers.IO) { container.database.jobDao().getById(jobId) }
             if (job?.status == expectedStatus) return job
@@ -1121,10 +1269,9 @@ class UniversalConverterTest {
         }
     }
 
-    private fun findByTag(nodes: List<SemanticsNode>, tag: String): SemanticsNode? =
-        nodes.firstOrNull { node ->
-            node.config.getOrNull(SemanticsProperties.TestTag) == tag
-        }
+    private fun findByTag(nodes: List<SemanticsNode>, tag: String): SemanticsNode? = nodes.firstOrNull { node ->
+        node.config.getOrNull(SemanticsProperties.TestTag) == tag
+    }
 
     private fun clickNode(node: SemanticsNode) {
         val action = node.config.getOrNull(SemanticsActions.OnClick)?.action

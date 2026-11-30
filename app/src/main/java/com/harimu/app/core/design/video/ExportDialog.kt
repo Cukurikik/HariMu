@@ -1,9 +1,6 @@
 package com.harimu.app.core.design.video
 
-import android.content.Context
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -77,7 +74,10 @@ fun ExportDialog(
     AlertDialog(
         onDismissRequest = { if (!isRunning) onDismiss() },
         title = {
-            Text(text = stringResource(R.string.editor_export_dialog_title), style = MaterialTheme.typography.titleLarge)
+            Text(
+                text = stringResource(R.string.editor_export_dialog_title),
+                style = MaterialTheme.typography.titleLarge
+            )
         },
         text = {
             Column(
@@ -86,7 +86,10 @@ fun ExportDialog(
             ) {
                 // Resolution picker
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(text = stringResource(R.string.editor_resolution_label), style = MaterialTheme.typography.labelLarge)
+                    Text(
+                        text = stringResource(R.string.editor_resolution_label),
+                        style = MaterialTheme.typography.labelLarge
+                    )
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -119,7 +122,10 @@ fun ExportDialog(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text(text = stringResource(R.string.editor_estimated_duration), style = MaterialTheme.typography.bodyMedium)
+                        Text(
+                            text = stringResource(R.string.editor_estimated_duration),
+                            style = MaterialTheme.typography.bodyMedium
+                        )
                         Text(text = formatDurationMs(totalDurationMs), style = MonoTextStyle)
                     }
                     if (displayedSizeBytes != null) {
@@ -127,15 +133,24 @@ fun ExportDialog(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text(text = stringResource(R.string.editor_estimated_size), style = MaterialTheme.typography.bodyMedium)
-                            Text(text = formatBytes(displayedSizeBytes), style = MonoTextStyle.copy(color = HariMuColors.ElectricOrange))
+                            Text(
+                                text = stringResource(R.string.editor_estimated_size),
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                            Text(
+                                text = formatBytes(displayedSizeBytes),
+                                style = MonoTextStyle.copy(color = HariMuColors.ElectricOrange)
+                            )
                         }
                     }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text(text = stringResource(R.string.editor_clips_count, clipsCount), style = MaterialTheme.typography.bodyMedium)
+                        Text(
+                            text = stringResource(R.string.editor_clips_count, clipsCount),
+                            style = MaterialTheme.typography.bodyMedium
+                        )
                         Text(text = stringResource(R.string.editor_output_format), style = MonoTextStyle)
                     }
                 }
@@ -185,9 +200,16 @@ fun ExportDialog(
                                     .height(48.dp)
                                     .testTag("export_dialog_confirm_button")
                             ) {
-                                Icon(Icons.Filled.FileDownload, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Icon(
+                                    Icons.Filled.FileDownload,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
                                 androidx.compose.foundation.layout.Spacer(Modifier.width(8.dp))
-                                Text(text = stringResource(R.string.editor_export_button, clipsCount), style = MaterialTheme.typography.titleSmall)
+                                Text(
+                                    text = stringResource(R.string.editor_export_button, clipsCount),
+                                    style = MaterialTheme.typography.titleSmall
+                                )
                             }
                         }
                     }
@@ -224,10 +246,7 @@ fun ExportDialog(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ExportProgressSheet(
-    progress: ToolProgress,
-    onCancel: () -> Unit
-) {
+fun ExportProgressSheet(progress: ToolProgress, onCancel: () -> Unit) {
     ProgressSheet(
         percent = when (progress) {
             is ToolProgress.Running -> progress.percent

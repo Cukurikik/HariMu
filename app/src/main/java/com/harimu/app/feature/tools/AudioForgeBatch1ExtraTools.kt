@@ -16,7 +16,6 @@ import com.harimu.app.core.media.DefaultAudioEncoderCapabilities
 import com.harimu.app.core.media.Id3Metadata
 import com.harimu.app.core.media.Id3TagHelper
 import com.harimu.app.core.media.MediaJob
-import com.harimu.app.core.media.MediaProbe
 import com.harimu.app.core.media.MediaUriUtils
 import com.harimu.app.core.toolapi.InputSpec
 import com.harimu.app.core.toolapi.Tool
@@ -27,14 +26,6 @@ import com.harimu.app.core.toolapi.ToolOutputFile
 import com.harimu.app.core.toolapi.ToolParam
 import com.harimu.app.core.toolapi.ToolProgress
 import com.harimu.app.core.toolapi.ToolResult
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.emitAll
-import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.flowOn
 import java.io.BufferedInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -44,6 +35,14 @@ import java.util.Locale
 import java.util.UUID
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
 
 fun audioForgeBatch1ExtraTools(
     mediaJob: MediaJob = MediaJob(),
@@ -66,7 +65,8 @@ fun audioForgeBatch1ExtraTools(
             ),
             ToolParam.DropdownParam("format", "Format Output", "Output Format", listOf("WAV", "FLAC", "MP3"), "WAV")
         )
-        override fun title(isEnglish: Boolean) = if (isEnglish) "Audio Resampler (8–96 kHz)" else "Resampler Audio (8–96 kHz)"
+        override fun title(isEnglish: Boolean) =
+            if (isEnglish) "Audio Resampler (8–96 kHz)" else "Resampler Audio (8–96 kHz)"
         override fun description(isEnglish: Boolean) = if (isEnglish) {
             "Convert audio sample rate from 8 kHz telephony to 96 kHz studio quality."
         } else {
@@ -74,7 +74,13 @@ fun audioForgeBatch1ExtraTools(
         }
 
         override suspend fun run(ctx: ToolContext, input: ToolInput): Flow<ToolProgress> = flow {
-            val validation = AudioToolMath.validateAudioInputs(ctx.appContext, ctx.storage, input.uris, 1, ctx.isEnglish)
+            val validation = AudioToolMath.validateAudioInputs(
+                ctx.appContext,
+                ctx.storage,
+                input.uris,
+                1,
+                ctx.isEnglish
+            )
             if (!validation.valid) {
                 emit(ToolProgress.Failed(validation.errorMessage ?: "Invalid audio"))
                 return@flow
@@ -107,7 +113,8 @@ fun audioForgeBatch1ExtraTools(
                 ) { inputs, output ->
                     buildList {
                         add("-y")
-                        add("-i"); add(inputs.first().absolutePath)
+                        add("-i")
+                        add(inputs.first().absolutePath)
                         add("-vn")
                         addAll(AudioToolMath.buildCodecOutputArgs(outSpec, sampleRateHz = targetRate))
                         add(output.absolutePath)
@@ -133,7 +140,8 @@ fun audioForgeBatch1ExtraTools(
                 "Mono Mix"
             )
         )
-        override fun title(isEnglish: Boolean) = if (isEnglish) "Audio Channel Manipulator" else "Manipulasi Kanal Audio"
+        override fun title(isEnglish: Boolean) =
+            if (isEnglish) "Audio Channel Manipulator" else "Manipulasi Kanal Audio"
         override fun description(isEnglish: Boolean) = if (isEnglish) {
             "Convert stereo/mono, swap L/R channels, or isolate Left/Right channels."
         } else {
@@ -141,7 +149,13 @@ fun audioForgeBatch1ExtraTools(
         }
 
         override suspend fun run(ctx: ToolContext, input: ToolInput): Flow<ToolProgress> = flow {
-            val validation = AudioToolMath.validateAudioInputs(ctx.appContext, ctx.storage, input.uris, 1, ctx.isEnglish)
+            val validation = AudioToolMath.validateAudioInputs(
+                ctx.appContext,
+                ctx.storage,
+                input.uris,
+                1,
+                ctx.isEnglish
+            )
             if (!validation.valid) {
                 emit(ToolProgress.Failed(validation.errorMessage ?: "Invalid audio"))
                 return@flow
@@ -165,7 +179,8 @@ fun audioForgeBatch1ExtraTools(
                 ) { inputs, output ->
                     buildList {
                         add("-y")
-                        add("-i"); add(inputs.first().absolutePath)
+                        add("-i")
+                        add(inputs.first().absolutePath)
                         addAll(channelArgs)
                         add("-vn")
                         addAll(AudioToolMath.buildCodecOutputArgs(outSpec))
@@ -184,8 +199,26 @@ fun audioForgeBatch1ExtraTools(
         override val icon = Icons.AutoMirrored.Filled.VolumeOff
         override val inputSpec = InputSpec.SingleAudio
         override val params = listOf(
-            ToolParam.SliderParam("thresholdDb", "Ambang Hening (dB)", "Silence Threshold (dB)", -60f, -15f, -40f, 1f, "dB"),
-            ToolParam.SliderParam("minDurationSec", "Durasi Hening Min. (dtk)", "Min Silence Duration (sec)", 0.2f, 3.0f, 0.5f, 0.1f, "s")
+            ToolParam.SliderParam(
+                "thresholdDb",
+                "Ambang Hening (dB)",
+                "Silence Threshold (dB)",
+                -60f,
+                -15f,
+                -40f,
+                1f,
+                "dB"
+            ),
+            ToolParam.SliderParam(
+                "minDurationSec",
+                "Durasi Hening Min. (dtk)",
+                "Min Silence Duration (sec)",
+                0.2f,
+                3.0f,
+                0.5f,
+                0.1f,
+                "s"
+            )
         )
         override fun title(isEnglish: Boolean) = if (isEnglish) "Audio Silence Remover" else "Hapus Bagian Hening"
         override fun description(isEnglish: Boolean) = if (isEnglish) {
@@ -195,7 +228,13 @@ fun audioForgeBatch1ExtraTools(
         }
 
         override suspend fun run(ctx: ToolContext, input: ToolInput): Flow<ToolProgress> = flow {
-            val validation = AudioToolMath.validateAudioInputs(ctx.appContext, ctx.storage, input.uris, 1, ctx.isEnglish)
+            val validation = AudioToolMath.validateAudioInputs(
+                ctx.appContext,
+                ctx.storage,
+                input.uris,
+                1,
+                ctx.isEnglish
+            )
             if (!validation.valid) {
                 emit(ToolProgress.Failed(validation.errorMessage ?: "Invalid audio"))
                 return@flow
@@ -220,8 +259,10 @@ fun audioForgeBatch1ExtraTools(
                 ) { inputs, output ->
                     buildList {
                         add("-y")
-                        add("-i"); add(inputs.first().absolutePath)
-                        add("-af"); add(filter)
+                        add("-i")
+                        add(inputs.first().absolutePath)
+                        add("-af")
+                        add(filter)
                         add("-vn")
                         addAll(AudioToolMath.buildCodecOutputArgs(outSpec))
                         add(output.absolutePath)
@@ -247,7 +288,13 @@ fun audioForgeBatch1ExtraTools(
         }
 
         override suspend fun run(ctx: ToolContext, input: ToolInput): Flow<ToolProgress> = flow {
-            val validation = AudioToolMath.validateAudioInputs(ctx.appContext, ctx.storage, input.uris, 1, ctx.isEnglish)
+            val validation = AudioToolMath.validateAudioInputs(
+                ctx.appContext,
+                ctx.storage,
+                input.uris,
+                1,
+                ctx.isEnglish
+            )
             if (!validation.valid) {
                 emit(ToolProgress.Failed(validation.errorMessage ?: "Invalid audio"))
                 return@flow
@@ -275,8 +322,10 @@ fun audioForgeBatch1ExtraTools(
                     ) { inputs, output ->
                         buildList {
                             add("-y")
-                            add("-i"); add(inputs.first().absolutePath)
-                            add("-af"); add("areverse")
+                            add("-i")
+                            add(inputs.first().absolutePath)
+                            add("-af")
+                            add("areverse")
                             add("-vn")
                             addAll(AudioToolMath.buildCodecOutputArgs(outSpec))
                             add(output.absolutePath)
@@ -299,7 +348,10 @@ fun audioForgeBatch1ExtraTools(
                     index = 0,
                     fallbackExt = srcExt
                 )
-                val chunks = com.harimu.app.core.media.VideoToolMath.computeReverseChunkRanges(probe.durationMs, 20_000L)
+                val chunks = com.harimu.app.core.media.VideoToolMath.computeReverseChunkRanges(
+                    probe.durationMs,
+                    20_000L
+                )
                 val reversedParts = mutableListOf<File>()
                 chunks.reversed().forEachIndexed { idx, (startMs, endMs) ->
                     currentCoroutineContext().ensureActive()
@@ -314,14 +366,18 @@ fun audioForgeBatch1ExtraTools(
                             }
                         )
                     )
-                    val partFile = File(jobDir, "rev_part_${idx}.${outSpec.extension}")
+                    val partFile = File(jobDir, "rev_part_$idx.${outSpec.extension}")
                     val stepRes = mediaJob.runStep(
                         arguments = buildList {
                             add("-y")
-                            add("-ss"); add(String.format(Locale.US, "%.3f", startMs / 1000.0))
-                            add("-t"); add(String.format(Locale.US, "%.3f", (endMs - startMs) / 1000.0))
-                            add("-i"); add(localIn.absolutePath)
-                            add("-af"); add("areverse")
+                            add("-ss")
+                            add(String.format(Locale.US, "%.3f", startMs / 1000.0))
+                            add("-t")
+                            add(String.format(Locale.US, "%.3f", (endMs - startMs) / 1000.0))
+                            add("-i")
+                            add(localIn.absolutePath)
+                            add("-af")
+                            add("areverse")
                             add("-vn")
                             addAll(AudioToolMath.buildCodecOutputArgs(outSpec))
                             add(partFile.absolutePath)
@@ -331,15 +387,26 @@ fun audioForgeBatch1ExtraTools(
                     )
                     if (stepRes.isFailure || !partFile.exists()) {
                         MediaUriUtils.cleanupQuietly(outputFile)
-                        emit(ToolProgress.Failed(stepRes.exceptionOrNull()?.localizedMessage ?: "Reverse segment failed"))
+                        emit(
+                            ToolProgress.Failed(stepRes.exceptionOrNull()?.localizedMessage ?: "Reverse segment failed")
+                        )
                         return@flow
                     }
                     reversedParts.add(partFile)
                 }
 
                 val listFile = File(jobDir, "concat_list.txt")
-                listFile.writeText(reversedParts.joinToString("\n") { "file '${it.absolutePath.replace("'", "'\\''")}'" })
-                emit(ToolProgress.Running(90, if (ctx.isEnglish) "Joining reversed segments…" else "Menggabungkan segmen terbalik…"))
+                listFile.writeText(
+                    reversedParts.joinToString("\n") {
+                        "file '${it.absolutePath.replace("'", "'\\''")}'"
+                    }
+                )
+                emit(
+                    ToolProgress.Running(
+                        90,
+                        if (ctx.isEnglish) "Joining reversed segments…" else "Menggabungkan segmen terbalik…"
+                    )
+                )
                 val concatRes = mediaJob.runStep(
                     arguments = listOf(
                         "-y",
@@ -393,7 +460,8 @@ fun audioForgeBatch1ExtraTools(
             ToolParam.TextParam("year", "Tahun", "Year", "", "2026", "2026"),
             ToolParam.TextParam("genre", "Genre", "Genre", "", "Pop / Podcast", "Pop / Podcast")
         )
-        override fun title(isEnglish: Boolean) = if (isEnglish) "Audio Metadata Editor (ID3)" else "Editor Metadata Audio (ID3)"
+        override fun title(isEnglish: Boolean) =
+            if (isEnglish) "Audio Metadata Editor (ID3)" else "Editor Metadata Audio (ID3)"
         override fun description(isEnglish: Boolean) = if (isEnglish) {
             "Edit ID3 title, artist, album, year, genre, and embedded cover artwork."
         } else {
@@ -401,7 +469,13 @@ fun audioForgeBatch1ExtraTools(
         }
 
         override suspend fun run(ctx: ToolContext, input: ToolInput): Flow<ToolProgress> = flow {
-            val validation = AudioToolMath.validateAudioInputs(ctx.appContext, ctx.storage, input.uris, 1, ctx.isEnglish)
+            val validation = AudioToolMath.validateAudioInputs(
+                ctx.appContext,
+                ctx.storage,
+                input.uris,
+                1,
+                ctx.isEnglish
+            )
             if (!validation.valid) {
                 emit(ToolProgress.Failed(validation.errorMessage ?: "Invalid audio"))
                 return@flow
@@ -460,18 +534,27 @@ fun audioForgeBatch1ExtraTools(
                     coverIncluded = supportsAttachedPic
                     val args = buildList {
                         add("-y")
-                        add("-i"); add(localIn.absolutePath)
+                        add("-i")
+                        add(localIn.absolutePath)
                         val coverToAttach = coverFile?.takeIf { supportsAttachedPic }
                         if (coverToAttach != null) {
-                            add("-i"); add(coverToAttach.absolutePath)
-                            add("-map"); add("0:a")
-                            add("-map"); add("1:v")
-                            add("-c:a"); add("copy")
-                            add("-c:v"); add("mjpeg")
-                            add("-disposition:v:0"); add("attached_pic")
+                            add("-i")
+                            add(coverToAttach.absolutePath)
+                            add("-map")
+                            add("0:a")
+                            add("-map")
+                            add("1:v")
+                            add("-c:a")
+                            add("copy")
+                            add("-c:v")
+                            add("mjpeg")
+                            add("-disposition:v:0")
+                            add("attached_pic")
                         } else {
-                            add("-map"); add("0:a")
-                            add("-c:a"); add("copy")
+                            add("-map")
+                            add("0:a")
+                            add("-c:a")
+                            add("copy")
                         }
                         addAll(Id3TagHelper.buildFfmpegMetadataArgs(metadata))
                         add(outputFile.absolutePath)
@@ -485,16 +568,35 @@ fun audioForgeBatch1ExtraTools(
                 }
 
                 val summaryDetails = buildString {
-                    append(if (ctx.isEnglish) "Title" else "Judul").append(": ").append(metadata.title.ifBlank { "-" }).append('\n')
-                    append(if (ctx.isEnglish) "Artist" else "Artis").append(": ").append(metadata.artist.ifBlank { "-" }).append('\n')
+                    append(if (ctx.isEnglish) "Title" else "Judul").append(": ").append(
+                        metadata.title.ifBlank {
+                            "-"
+                        }
+                    ).append('\n')
+                    append(if (ctx.isEnglish) "Artist" else "Artis").append(": ").append(
+                        metadata.artist.ifBlank {
+                            "-"
+                        }
+                    ).append('\n')
                     append("Album: ").append(metadata.album.ifBlank { "-" }).append('\n')
-                    append(if (ctx.isEnglish) "Year" else "Tahun").append(": ").append(metadata.year.ifBlank { "-" }).append('\n')
+                    append(if (ctx.isEnglish) "Year" else "Tahun").append(": ").append(
+                        metadata.year.ifBlank {
+                            "-"
+                        }
+                    ).append('\n')
                     append("Genre: ").append(metadata.genre.ifBlank { "-" }).append('\n')
                     append(if (ctx.isEnglish) "Cover Art: " else "Sampul: ")
                     append(
                         when {
                             coverIncluded -> if (ctx.isEnglish) "Embedded" else "Disematkan"
-                            metadata.coverBytes != null -> if (ctx.isEnglish) "Skipped (container .$srcExt does not embed cover; use MP3/M4A/FLAC)" else "Dilewati (kontainer .$srcExt tidak mendukung sampul; pakai MP3/M4A/FLAC)"
+                            metadata.coverBytes != null -> if (ctx.isEnglish) {
+                                "Skipped (container .$srcExt does not " +
+                                    "embed cover; use " +
+                                    "MP3/M4A/FLAC)"
+                            } else {
+                                "Dilewati (kontainer .$srcExt tidak mendukung sampul; pakai " +
+                                    "MP3/M4A/FLAC)"
+                            }
                             else -> if (ctx.isEnglish) "None" else "Tidak ada"
                         }
                     )
@@ -531,8 +633,23 @@ fun audioForgeBatch1ExtraTools(
         override val icon = Icons.Filled.Splitscreen
         override val inputSpec = InputSpec.SingleAudio
         override val params = listOf(
-            ToolParam.DropdownParam("mode", "Mode Pemecahan", "Split Mode", listOf("Durasi per Bagian", "Jumlah Bagian"), "Durasi per Bagian"),
-            ToolParam.SliderParam("segmentSec", "Durasi per Bagian (dtk)", "Duration per Part (sec)", 5f, 300f, 30f, 5f, "s"),
+            ToolParam.DropdownParam(
+                "mode",
+                "Mode Pemecahan",
+                "Split Mode",
+                listOf("Durasi per Bagian", "Jumlah Bagian"),
+                "Durasi per Bagian"
+            ),
+            ToolParam.SliderParam(
+                "segmentSec",
+                "Durasi per Bagian (dtk)",
+                "Duration per Part (sec)",
+                5f,
+                300f,
+                30f,
+                5f,
+                "s"
+            ),
             ToolParam.SliderParam("partsCount", "Jumlah Bagian", "Number of Parts", 2f, 12f, 4f, 1f, "")
         )
         override fun title(isEnglish: Boolean) = if (isEnglish) "Audio Splitter (.zip)" else "Pemecah Audio (.zip)"
@@ -543,7 +660,13 @@ fun audioForgeBatch1ExtraTools(
         }
 
         override suspend fun run(ctx: ToolContext, input: ToolInput): Flow<ToolProgress> = flow {
-            val validation = AudioToolMath.validateAudioInputs(ctx.appContext, ctx.storage, input.uris, 1, ctx.isEnglish)
+            val validation = AudioToolMath.validateAudioInputs(
+                ctx.appContext,
+                ctx.storage,
+                input.uris,
+                1,
+                ctx.isEnglish
+            )
             if (!validation.valid) {
                 emit(ToolProgress.Failed(validation.errorMessage ?: "Invalid audio"))
                 return@flow
@@ -581,17 +704,24 @@ fun audioForgeBatch1ExtraTools(
                     emit(
                         ToolProgress.Running(
                             pct,
-                            if (ctx.isEnglish) "Splitting part ${idx + 1}/${ranges.size}…"
-                            else "Memecah bagian ${idx + 1}/${ranges.size}…"
+                            if (ctx.isEnglish) {
+                                "Splitting part ${idx + 1}/${ranges.size}…"
+                            } else {
+                                "Memecah bagian ${idx + 1}/${ranges.size}…"
+                            }
                         )
                     )
-                    val partFile = File(jobDir, "part_${String.format(Locale.US, "%02d", idx + 1)}.${outSpec.extension}")
+                    val partFile =
+                        File(jobDir, "part_${String.format(Locale.US, "%02d", idx + 1)}.${outSpec.extension}")
                     val res = mediaJob.runStep(
                         arguments = buildList {
                             add("-y")
-                            add("-ss"); add(String.format(Locale.US, "%.3f", startMs / 1000.0))
-                            add("-t"); add(String.format(Locale.US, "%.3f", (endMs - startMs) / 1000.0))
-                            add("-i"); add(localIn.absolutePath)
+                            add("-ss")
+                            add(String.format(Locale.US, "%.3f", startMs / 1000.0))
+                            add("-t")
+                            add(String.format(Locale.US, "%.3f", (endMs - startMs) / 1000.0))
+                            add("-i")
+                            add(localIn.absolutePath)
                             add("-vn")
                             addAll(AudioToolMath.buildCodecOutputArgs(outSpec))
                             add(partFile.absolutePath)
@@ -607,7 +737,12 @@ fun audioForgeBatch1ExtraTools(
                     partFiles.add(partFile)
                 }
 
-                emit(ToolProgress.Running(90, if (ctx.isEnglish) "Packing segments to ZIP…" else "Mengemas bagian ke ZIP…"))
+                emit(
+                    ToolProgress.Running(
+                        90,
+                        if (ctx.isEnglish) "Packing segments to ZIP…" else "Mengemas bagian ke ZIP…"
+                    )
+                )
                 ZipOutputStream(FileOutputStream(zipFile)).use { zos ->
                     val buf = ByteArray(32 * 1024)
                     partFiles.forEach { part ->
@@ -664,7 +799,13 @@ fun audioForgeBatch1ExtraTools(
         }
 
         override suspend fun run(ctx: ToolContext, input: ToolInput): Flow<ToolProgress> = flow {
-            val validation = AudioToolMath.validateAudioInputs(ctx.appContext, ctx.storage, input.uris, 1, ctx.isEnglish)
+            val validation = AudioToolMath.validateAudioInputs(
+                ctx.appContext,
+                ctx.storage,
+                input.uris,
+                1,
+                ctx.isEnglish
+            )
             if (!validation.valid) {
                 emit(ToolProgress.Failed(validation.errorMessage ?: "Invalid audio"))
                 return@flow
@@ -689,9 +830,11 @@ fun audioForgeBatch1ExtraTools(
                 ) { inputs, output ->
                     buildList {
                         add("-y")
-                        add("-i"); add(inputs.first().absolutePath)
+                        add("-i")
+                        add(inputs.first().absolutePath)
                         if (fadeFilter != "anull") {
-                            add("-af"); add(fadeFilter)
+                            add("-af")
+                            add(fadeFilter)
                         }
                         add("-vn")
                         addAll(AudioToolMath.buildCodecOutputArgs(outSpec))
@@ -705,7 +848,8 @@ fun audioForgeBatch1ExtraTools(
 
 private fun decodeAndResizeCover(ctx: ToolContext, imageUri: android.net.Uri): Pair<ByteArray, String>? {
     return runCatching {
-        val raw = ctx.appContext.contentResolver.openInputStream(imageUri)?.use { it.readBytes() } ?: return@runCatching null
+        val raw =
+            ctx.appContext.contentResolver.openInputStream(imageUri)?.use { it.readBytes() } ?: return@runCatching null
         if (raw.size <= 350_000) {
             return@runCatching raw to Id3TagHelper.detectImageMimeType(raw)
         }
@@ -713,7 +857,15 @@ private fun decodeAndResizeCover(ctx: ToolContext, imageUri: android.net.Uri): P
         val maxSide = maxOf(bmp.width, bmp.height).coerceAtLeast(1)
         val scale = if (maxSide > 800) 800f / maxSide else 1f
         val target = if (scale < 1f) {
-            val scaled = Bitmap.createScaledBitmap(bmp, (bmp.width * scale).toInt().coerceAtLeast(1), (bmp.height * scale).toInt().coerceAtLeast(1), true)
+            val scaled = Bitmap.createScaledBitmap(
+                bmp,
+                (bmp.width * scale).toInt().coerceAtLeast(1),
+                (
+                    bmp.height *
+                        scale
+                    ).toInt().coerceAtLeast(1),
+                true
+            )
             bmp.recycle()
             scaled
         } else {

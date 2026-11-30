@@ -20,8 +20,6 @@ import androidx.compose.material.icons.filled.SearchOff
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.ViewAgenda
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -50,10 +48,7 @@ import com.harimu.app.core.toolapi.ToolGroup
 import com.harimu.app.core.toolapi.ToolRegistry
 import com.harimu.app.feature.toolscreen.ToolScreen
 
-enum class PdfVaultCategory(
-    val titleRes: Int,
-    val icon: ImageVector
-) {
+enum class PdfVaultCategory(val titleRes: Int, val icon: ImageVector) {
     PAGES_ORGANIZE(R.string.pdf_vault_cat_pages, Icons.Filled.ViewAgenda),
     SECURITY_PRIVACY(R.string.pdf_vault_cat_security, Icons.Filled.Lock),
     OCR_AI(R.string.pdf_vault_cat_ocr_ai, Icons.Filled.DocumentScanner),
@@ -233,7 +228,10 @@ fun PdfVaultScreen(
 
                 if (searchQuery.isNotBlank() || selectedCategory != null) {
                     Text(
-                        text = stringResource(R.string.pdf_vault_results_count, filteredTools.size + filteredBridgeTools.size),
+                        text = stringResource(
+                            R.string.pdf_vault_results_count,
+                            filteredTools.size + filteredBridgeTools.size
+                        ),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(start = 4.dp)

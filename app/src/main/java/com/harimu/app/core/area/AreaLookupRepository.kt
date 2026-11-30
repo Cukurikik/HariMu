@@ -1,8 +1,8 @@
 package com.harimu.app.core.area
 
+import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.SerializationException
-import java.io.IOException
 
 /**
  * Repository pencarian wilayah & kode pos: satu request ke `api/cari/index/`, lalu hasilnya
@@ -10,9 +10,7 @@ import java.io.IOException
  * [AreaLookupException] dengan pesan yang bisa ditampilkan. Hasil kosong bukan error —
  * artinya memang tidak ada wilayah yang cocok.
  */
-class AreaLookupRepository(
-    private val api: AreaLookupApi = HttpAreaLookupApi()
-) {
+class AreaLookupRepository(private val api: AreaLookupApi = HttpAreaLookupApi()) {
 
     suspend fun load(keyword: String): Result<List<AreaEntry>> {
         val query = keyword.trim()

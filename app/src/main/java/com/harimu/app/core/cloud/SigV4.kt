@@ -63,7 +63,9 @@ object SigV4 {
             append(payloadHash)
         }
         val scope = "$dateStamp/$region/$service/aws4_request"
-        val stringToSign = "AWS4-HMAC-SHA256\n$amzDate\n$scope\n${sha256Hex(canonicalRequest.toByteArray(Charsets.UTF_8))}"
+        val stringToSign = "AWS4-HMAC-SHA256\n$amzDate\n$scope\n${sha256Hex(
+            canonicalRequest.toByteArray(Charsets.UTF_8)
+        )}"
         val signingKey = signingKey(secretAccessKey, dateStamp, region, service)
         val signature = hex(hmacSha256(signingKey, stringToSign.toByteArray(Charsets.UTF_8)))
         val authorization = "AWS4-HMAC-SHA256 Credential=$accessKeyId/$scope, " +
@@ -88,7 +90,8 @@ object SigV4 {
         "AWS4-HMAC-SHA256\n$amzDate\n$scope\n${sha256Hex(canonicalRequest.toByteArray(Charsets.UTF_8))}"
 
     fun signingKey(secretAccessKey: String, dateStamp: String, region: String, service: String): ByteArray {
-        val kDate = hmacSha256(("AWS4$secretAccessKey").toByteArray(Charsets.UTF_8), dateStamp.toByteArray(Charsets.UTF_8))
+        val kDate =
+            hmacSha256(("AWS4$secretAccessKey").toByteArray(Charsets.UTF_8), dateStamp.toByteArray(Charsets.UTF_8))
         val kRegion = hmacSha256(kDate, region.toByteArray(Charsets.UTF_8))
         val kService = hmacSha256(kRegion, service.toByteArray(Charsets.UTF_8))
         return hmacSha256(kService, "aws4_request".toByteArray(Charsets.UTF_8))
@@ -116,10 +119,18 @@ object SigV4 {
     fun encode(value: String): String = buildString {
         value.toByteArray(Charsets.UTF_8).forEach { byte ->
             val ch = byte.toInt() and 0xFF
-            val isUnreserved = (ch in 'A'.code..'Z'.code) || (ch in 'a'.code..'z'.code) ||
-                (ch in '0'.code..'9'.code) || ch == '-'.code || ch == '_'.code || ch == '.'.code || ch == '~'.code
-            if (isUnreserved) append(ch.toChar())
-            else append('%').append(HEX[ch shr 4]).append(HEX[ch and 0x0F])
+            val isUnreserved = (ch in 'A'.code..'Z'.code) ||
+                (ch in 'a'.code..'z'.code) ||
+                (ch in '0'.code..'9'.code) ||
+                ch == '-'.code ||
+                ch == '_'.code ||
+                ch == '.'.code ||
+                ch == '~'.code
+            if (isUnreserved) {
+                append(ch.toChar())
+            } else {
+                append('%').append(HEX[ch shr 4]).append(HEX[ch and 0x0F])
+            }
         }
     }
 

@@ -98,7 +98,6 @@ enum class TopLevelDestination(
     companion object {
         val navigationItems: List<TopLevelDestination> = entries.filter { it.showInNavigationBar }
 
-        fun of(destination: NavDestination?): TopLevelDestination? =
-            entries.firstOrNull { it.matches(destination) }
+        fun of(destination: NavDestination?): TopLevelDestination? = entries.firstOrNull { it.matches(destination) }
     }
 }

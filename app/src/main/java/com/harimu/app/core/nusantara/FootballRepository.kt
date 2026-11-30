@@ -1,9 +1,7 @@
 package com.harimu.app.core.nusantara
 
 /** Repository klasemen sepak bola; daftar liga diurutkan agar mudah dicari. */
-class FootballRepository(
-    private val api: FootballApi = HttpFootballApi()
-) {
+class FootballRepository(private val api: FootballApi = HttpFootballApi()) {
 
     suspend fun leagues(): Result<List<FootballLeague>> =
         NusantaraHttp.run(SERVICE) { api.leagues().sortedBy { it.name } }

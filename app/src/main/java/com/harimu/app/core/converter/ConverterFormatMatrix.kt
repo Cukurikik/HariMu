@@ -8,24 +8,19 @@ import com.harimu.app.core.engines.ConverterEngine
 import com.harimu.app.core.engines.EbookEngine
 import com.harimu.app.core.engines.FontEngine
 import com.harimu.app.core.files.FileStorageManager
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.Base64
 import java.util.Locale
 import java.util.zip.ZipInputStream
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonPrimitive
 
 /**
  * Source format identified from magic bytes, container structure, extension, or text inspection.
  */
-enum class SourceFormat(
-    val badge: String,
-    val labelId: String,
-    val labelEn: String,
-    val category: ConverterWorkflow?
-) {
+enum class SourceFormat(val badge: String, val labelId: String, val labelEn: String, val category: ConverterWorkflow?) {
     // Video
     MP4("MP4", "Video MP4", "MP4 Video", ConverterWorkflow.VIDEO_AUDIO),
     WEBM("WEBM", "Video WebM", "WebM Video", ConverterWorkflow.VIDEO_AUDIO),
@@ -149,7 +144,8 @@ object SourceFormatDetector {
         "7z", "rar", "tar.gz", "tgz", "hzm", "woff", "woff2", "otf", "ttf", "flac", "ogg", "opus", "wav"
     )
     private val TEXT_EXTS = setOf("json", "geojson", "xml", "kml", "csv", "tsv", "css", "md", "markdown", "txt", "svg")
-    private val BINARY_NON_TEXT_EXTS = AUDIO_EXTS + VIDEO_EXTS + STRICT_MAGIC_BINARY_EXTS + setOf("dng", "cr2", "nef", "arw", "orf", "rw2")
+    private val BINARY_NON_TEXT_EXTS =
+        AUDIO_EXTS + VIDEO_EXTS + STRICT_MAGIC_BINARY_EXTS + setOf("dng", "cr2", "nef", "arw", "orf", "rw2")
 
     fun detectFromBytesAndName(
         uriString: String,
@@ -162,8 +158,10 @@ object SourceFormatDetector {
         val (format, method, mismatch) = sniff(ext, headerBytes, byteSize)
         val (baseNoteId, baseNoteEn) = limitationHint(format)
         val (noteId, noteEn) = if (mismatch && ext.isNotBlank()) {
-            val mismatchId = "Ekstensi .$ext tidak cocok dengan isi berkas sebenarnya ($method). Target ditentukan dari isi asli."
-            val mismatchEn = "Extension .$ext does not match the actual file content ($method). Targets follow the real format."
+            val mismatchId = "Ekstensi .$ext tidak cocok dengan isi berkas sebenarnya ($method). Target ditentukan " +
+                "dari isi asli."
+            val mismatchEn = "Extension .$ext does not match the actual file content ($method). Targets follow the " +
+                "real format."
             listOfNotNull(mismatchId, baseNoteId).joinToString(" ") to
                 listOfNotNull(mismatchEn, baseNoteEn).joinToString(" ")
         } else {
@@ -277,11 +275,7 @@ object SourceFormatDetector {
         return lower.substringAfterLast('.', "")
     }
 
-    private data class SniffResult(
-        val format: SourceFormat,
-        val method: String,
-        val mismatch: Boolean = false
-    )
+    private data class SniffResult(val format: SourceFormat, val method: String, val mismatch: Boolean = false)
 
     private fun sniff(ext: String, bytes: ByteArray, byteSize: Long = bytes.size.toLong()): SniffResult {
         // 1. Magic-byte / header detection first for deterministic binary & structured types
@@ -292,8 +286,10 @@ object SourceFormatDetector {
             return SniffResult(SourceFormat.PDF, "Header", ext.isNotBlank() && ext != "pdf")
         }
         if (bytes.size >= 8 &&
-            bytes[0] == 0x89.toByte() && bytes[1] == 0x50.toByte() &&
-            bytes[2] == 0x4E.toByte() && bytes[3] == 0x47.toByte()
+            bytes[0] == 0x89.toByte() &&
+            bytes[1] == 0x50.toByte() &&
+            bytes[2] == 0x4E.toByte() &&
+            bytes[3] == 0x47.toByte()
         ) {
             return SniffResult(SourceFormat.PNG, "Header", ext.isNotBlank() && ext != "png")
         }
@@ -322,9 +318,20 @@ object SourceFormatDetector {
         if (bytes.size >= 4 && bytes.copyOfRange(0, 4).contentEquals("8BPS".toByteArray(Charsets.US_ASCII))) {
             return SniffResult(SourceFormat.PSD, "Header", ext.isNotBlank() && ext !in setOf("psd", "psb"))
         }
-        if (bytes.size >= 4 && (
-                (bytes[0] == 'I'.code.toByte() && bytes[1] == 'I'.code.toByte() && bytes[2] == 42.toByte() && bytes[3] == 0.toByte()) ||
-                    (bytes[0] == 'M'.code.toByte() && bytes[1] == 'M'.code.toByte() && bytes[2] == 0.toByte() && bytes[3] == 42.toByte())
+        if (bytes.size >= 4 &&
+            (
+                (
+                    bytes[0] == 'I'.code.toByte() &&
+                        bytes[1] == 'I'.code.toByte() &&
+                        bytes[2] == 42.toByte() &&
+                        bytes[3] == 0.toByte()
+                    ) ||
+                    (
+                        bytes[0] == 'M'.code.toByte() &&
+                            bytes[1] == 'M'.code.toByte() &&
+                            bytes[2] == 0.toByte() &&
+                            bytes[3] == 42.toByte()
+                        )
                 )
         ) {
             return if (ext == "dng") {
@@ -343,12 +350,18 @@ object SourceFormatDetector {
                 brand.startsWith("m4a") ->
                     SniffResult(SourceFormat.M4A_AAC, "Header", ext.isNotBlank() && ext !in setOf("m4a", "aac"))
                 else ->
-                    SniffResult(SourceFormat.MP4, "Header", ext.isNotBlank() && ext !in setOf("mp4", "m4v", "mov", "3gp"))
+                    SniffResult(
+                        SourceFormat.MP4,
+                        "Header",
+                        ext.isNotBlank() && ext !in setOf("mp4", "m4v", "mov", "3gp")
+                    )
             }
         }
         if (bytes.size >= 4 &&
-            bytes[0] == 0x1A.toByte() && bytes[1] == 0x45.toByte() &&
-            bytes[2] == 0xDF.toByte() && bytes[3] == 0xA3.toByte()
+            bytes[0] == 0x1A.toByte() &&
+            bytes[1] == 0x45.toByte() &&
+            bytes[2] == 0xDF.toByte() &&
+            bytes[3] == 0xA3.toByte()
         ) {
             val fmt = if (ext == "webm") SourceFormat.WEBM else SourceFormat.MKV
             return SniffResult(fmt, "Header")
@@ -360,7 +373,8 @@ object SourceFormatDetector {
             val fmt = if (ext == "opus") SourceFormat.OPUS else SourceFormat.OGG
             return SniffResult(fmt, "Header")
         }
-        if (bytes.size >= 3 && (
+        if (bytes.size >= 3 &&
+            (
                 bytes.copyOfRange(0, 3).contentEquals("ID3".toByteArray(Charsets.US_ASCII)) ||
                     (bytes[0] == 0xFF.toByte() && (bytes[1].toInt() and 0xE0) == 0xE0)
                 )
@@ -382,7 +396,11 @@ object SourceFormatDetector {
             return SniffResult(SourceFormat.TAR_GZ, "Header", ext.isNotBlank() && ext !in setOf("tar.gz", "tgz", "gz"))
         }
         when (FontEngine.detectKind(bytes)) {
-            FontEngine.Kind.WOFF2 -> return SniffResult(SourceFormat.WOFF2, "Header", ext.isNotBlank() && ext != "woff2")
+            FontEngine.Kind.WOFF2 -> return SniffResult(
+                SourceFormat.WOFF2,
+                "Header",
+                ext.isNotBlank() && ext != "woff2"
+            )
             FontEngine.Kind.WOFF -> return SniffResult(SourceFormat.WOFF, "Header", ext.isNotBlank() && ext != "woff")
             FontEngine.Kind.OTF -> return SniffResult(SourceFormat.OTF, "Header", ext.isNotBlank() && ext != "otf")
             FontEngine.Kind.TTF -> return SniffResult(SourceFormat.TTF, "Header", ext.isNotBlank() && ext != "ttf")
@@ -433,9 +451,13 @@ object SourceFormatDetector {
                     }
                 }
                 "xml", "kml" -> {
-                    if (headText.startsWith("<")) SniffResult(SourceFormat.XML, "Content")
-                    else if (strictText != SourceFormat.UNKNOWN) SniffResult(strictText, "Content", mismatch = true)
-                    else SniffResult(SourceFormat.UNKNOWN, "Content", mismatch = true)
+                    if (headText.startsWith("<")) {
+                        SniffResult(SourceFormat.XML, "Content")
+                    } else if (strictText != SourceFormat.UNKNOWN) {
+                        SniffResult(strictText, "Content", mismatch = true)
+                    } else {
+                        SniffResult(SourceFormat.UNKNOWN, "Content", mismatch = true)
+                    }
                 }
                 "csv" -> {
                     if (strictText != SourceFormat.UNKNOWN) {
@@ -458,7 +480,9 @@ object SourceFormatDetector {
                 "css" -> {
                     if (strictText != SourceFormat.UNKNOWN) {
                         SniffResult(strictText, "Content", mismatch = true)
-                    } else if (byteSize in 1L..bytes.size.toLong() && (!headText.contains('{') || !headText.contains(':'))) {
+                    } else if (byteSize in 1L..bytes.size.toLong() &&
+                        (!headText.contains('{') || !headText.contains(':'))
+                    ) {
                         SniffResult(SourceFormat.UNKNOWN, "Content", mismatch = true)
                     } else {
                         SniffResult(SourceFormat.CSS, "Content")
@@ -584,14 +608,15 @@ object SourceFormatDetector {
     private fun isBareGeoJsonText(lower: String): Boolean {
         if (lower.contains("\"featurecollection\"") || lower.contains("\"geometrycollection\"")) return true
         if (lower.contains("\"geometry\"") && lower.contains("\"coordinates\"")) return true
-        return lower.contains("\"coordinates\"") && (
-            lower.contains("\"point\"") ||
-                lower.contains("\"multipoint\"") ||
-                lower.contains("\"linestring\"") ||
-                lower.contains("\"multilinestring\"") ||
-                lower.contains("\"polygon\"") ||
-                lower.contains("\"multipolygon\"")
-            )
+        return lower.contains("\"coordinates\"") &&
+            (
+                lower.contains("\"point\"") ||
+                    lower.contains("\"multipoint\"") ||
+                    lower.contains("\"linestring\"") ||
+                    lower.contains("\"multilinestring\"") ||
+                    lower.contains("\"polygon\"") ||
+                    lower.contains("\"multipolygon\"")
+                )
     }
 
     private fun detectStructuredTextStrict(raw: String): SourceFormat {
@@ -633,7 +658,8 @@ object SourceFormatDetector {
 
     private fun limitationHint(format: SourceFormat): Pair<String?, String?> = when (format) {
         SourceFormat.WOFF2 ->
-            "WOFF2 ditolak oleh FontEngine karena memerlukan dekompresi Brotli dan transformasi glyf/hmtx yang belum dibundel." to
+            "WOFF2 ditolak oleh FontEngine karena memerlukan dekompresi Brotli dan transformasi glyf/hmtx yang belum " +
+                "dibundel." to
                 "WOFF2 is refused by FontEngine because Brotli decompression and glyf/hmtx transforms are not bundled."
         SourceFormat.OTF ->
             "OTF (CFF) hanya mendukung konversi ke WOFF 1.0. Konversi OTF → TTF dan subsetting CFF tidak didukung." to
@@ -645,7 +671,8 @@ object SourceFormatDetector {
             "File PSD berlapis tidak dapat diparse on-device." to
                 "Layered PSD files cannot be parsed on-device."
         SourceFormat.DNG ->
-            "Dekode DNG bergantung pada dukungan decoder perangkat Android dan belum selalu konsisten di semua pabrikan." to
+            "Dekode DNG bergantung pada dukungan decoder perangkat Android dan belum selalu konsisten di semua " +
+                "pabrikan." to
                 "DNG decoding depends on device OEM platform decoders and may fail on unsupported devices."
         SourceFormat.RAW_OTHER ->
             "RAW kamera (CR2/NEF/ARW/ORF/RW2) tidak didukung tanpa libraw; hanya DNG pada perangkat yang mendukung." to
@@ -674,39 +701,67 @@ object ConverterFormatMatrix {
     ): List<ConversionTargetOption> = when (format) {
         SourceFormat.MP4, SourceFormat.WEBM, SourceFormat.AVI, SourceFormat.MKV, SourceFormat.OTHER_VIDEO -> listOf(
             ConversionTargetOption(
-                id = "vid_mp4", toolId = "CNV-01", labelId = "Video MP4", labelEn = "MP4 Video",
-                outputExt = "mp4", outputBadge = "MP4",
+                id = "vid_mp4",
+                toolId = "CNV-01",
+                labelId = "Video MP4",
+                labelEn = "MP4 Video",
+                outputExt = "mp4",
+                outputBadge = "MP4",
                 fixedParams = mapOf("fmt" to "MP4")
             ),
             ConversionTargetOption(
-                id = "vid_mkv", toolId = "CNV-01", labelId = "Video MKV", labelEn = "MKV Video",
-                outputExt = "mkv", outputBadge = "MKV",
+                id = "vid_mkv",
+                toolId = "CNV-01",
+                labelId = "Video MKV",
+                labelEn = "MKV Video",
+                outputExt = "mkv",
+                outputBadge = "MKV",
                 fixedParams = mapOf("fmt" to "MKV")
             ),
             ConversionTargetOption(
-                id = "vid_webm", toolId = "CNV-01", labelId = "Video WebM", labelEn = "WebM Video",
-                outputExt = "webm", outputBadge = "WEBM",
+                id = "vid_webm",
+                toolId = "CNV-01",
+                labelId = "Video WebM",
+                labelEn = "WebM Video",
+                outputExt = "webm",
+                outputBadge = "WEBM",
                 fixedParams = mapOf("fmt" to "WebM")
             ),
             ConversionTargetOption(
-                id = "vid_avi", toolId = "CNV-01", labelId = "Video AVI", labelEn = "AVI Video",
-                outputExt = "avi", outputBadge = "AVI",
+                id = "vid_avi",
+                toolId = "CNV-01",
+                labelId = "Video AVI",
+                labelEn = "AVI Video",
+                outputExt = "avi",
+                outputBadge = "AVI",
                 fixedParams = mapOf("fmt" to "AVI")
             ),
             ConversionTargetOption(
-                id = "vid_gif", toolId = "CNV-02", labelId = "GIF Animasi", labelEn = "Animated GIF",
-                outputExt = "gif", outputBadge = "GIF",
+                id = "vid_gif",
+                toolId = "CNV-02",
+                labelId = "GIF Animasi",
+                labelEn = "Animated GIF",
+                outputExt = "gif",
+                outputBadge = "GIF",
                 visibleParamKeys = listOf("startSec", "maxSec", "fps", "width")
             ),
             ConversionTargetOption(
-                id = "vid_audio_mp3", toolId = "CNV-03", labelId = "Ekstrak Audio MP3", labelEn = "Extract MP3 Audio",
-                outputExt = "mp3", outputBadge = "MP3",
+                id = "vid_audio_mp3",
+                toolId = "CNV-03",
+                labelId = "Ekstrak Audio MP3",
+                labelEn = "Extract MP3 Audio",
+                outputExt = "mp3",
+                outputBadge = "MP3",
                 fixedParams = mapOf("format" to "MP3"),
                 visibleParamKeys = listOf("bitrate")
             ),
             ConversionTargetOption(
-                id = "vid_audio_aac", toolId = "CNV-03", labelId = "Ekstrak Audio AAC", labelEn = "Extract AAC Audio",
-                outputExt = "m4a", outputBadge = "M4A",
+                id = "vid_audio_aac",
+                toolId = "CNV-03",
+                labelId = "Ekstrak Audio AAC",
+                labelEn = "Extract AAC Audio",
+                outputExt = "m4a",
+                outputBadge = "M4A",
                 fixedParams = mapOf("format" to "AAC"),
                 visibleParamKeys = listOf("bitrate")
             ),
@@ -715,23 +770,30 @@ object ConverterFormatMatrix {
                 outputExt = "wav", outputBadge = "WAV",
                 isLimitedOrBasic = true,
                 limitNoteId = "WAV/FLAC hanya wadah lossless dari trek audio terdekode, tidak menambah detail.",
-                limitNoteEn = "WAV/FLAC wraps decoded audio in a lossless container; it does not improve source detail.",
+                limitNoteEn = "WAV/FLAC wraps decoded audio in a lossless container; it does not improve source " +
+                    "detail.",
                 fixedParams = mapOf("format" to "WAV")
             ),
             ConversionTargetOption(
-                id = "vid_audio_flac", toolId = "CNV-03", labelId = "Ekstrak Audio FLAC", labelEn = "Extract FLAC Audio",
+                id = "vid_audio_flac",
+                toolId = "CNV-03",
+                labelId = "Ekstrak Audio FLAC",
+                labelEn = "Extract FLAC Audio",
                 outputExt = "flac", outputBadge = "FLAC",
                 isLimitedOrBasic = true,
                 limitNoteId = "WAV/FLAC hanya wadah lossless dari trek audio terdekode, tidak menambah detail.",
-                limitNoteEn = "WAV/FLAC wraps decoded audio in a lossless container; it does not improve source detail.",
+                limitNoteEn = "WAV/FLAC wraps decoded audio in a lossless container; it does not improve source " +
+                    "detail.",
                 fixedParams = mapOf("format" to "FLAC")
             ),
             ConversionTargetOption(
                 id = "vid_upscale", toolId = "CNV-04", labelId = "Perbesar 1.5–2×", labelEn = "Upscale 1.5–2×",
                 outputExt = "mp4", outputBadge = "2x MP4",
                 isLimitedOrBasic = true,
-                limitNoteId = "Skaler perangkat Media3/FFmpeg (maks 60 detik & input ≤1080p), bukan model super-resolusi AI.",
-                limitNoteEn = "Device Media3/FFmpeg scaler (max 60s & ≤1080p input), not a neural super-resolution model.",
+                limitNoteId = "Skaler perangkat Media3/FFmpeg (maks 60 detik & input ≤1080p), bukan model " +
+                    "super-resolusi AI.",
+                limitNoteEn = "Device Media3/FFmpeg scaler (max 60s & ≤1080p input), not a neural super-resolution " +
+                    "model.",
                 visibleParamKeys = listOf("factor", "sharpness", "quality")
             )
         )
@@ -739,41 +801,68 @@ object ConverterFormatMatrix {
         SourceFormat.MP3, SourceFormat.WAV, SourceFormat.FLAC, SourceFormat.OGG,
         SourceFormat.M4A_AAC, SourceFormat.OPUS, SourceFormat.OTHER_AUDIO -> listOf(
             ConversionTargetOption(
-                id = "aud_mp3", toolId = "CNV-05", labelId = "MP3", labelEn = "MP3",
-                outputExt = "mp3", outputBadge = "MP3",
+                id = "aud_mp3",
+                toolId = "CNV-05",
+                labelId = "MP3",
+                labelEn = "MP3",
+                outputExt = "mp3",
+                outputBadge = "MP3",
                 fixedParams = mapOf("format" to "MP3"),
                 visibleParamKeys = listOf("bitrate")
             ),
             ConversionTargetOption(
-                id = "aud_m4a", toolId = "CNV-05", labelId = "M4A (AAC)", labelEn = "M4A (AAC)",
-                outputExt = "m4a", outputBadge = "M4A",
+                id = "aud_m4a",
+                toolId = "CNV-05",
+                labelId = "M4A (AAC)",
+                labelEn = "M4A (AAC)",
+                outputExt = "m4a",
+                outputBadge = "M4A",
                 fixedParams = mapOf("format" to "M4A (AAC)"),
                 visibleParamKeys = listOf("bitrate")
             ),
             ConversionTargetOption(
-                id = "aud_ogg", toolId = "CNV-05", labelId = "OGG", labelEn = "OGG",
-                outputExt = "ogg", outputBadge = "OGG",
+                id = "aud_ogg",
+                toolId = "CNV-05",
+                labelId = "OGG",
+                labelEn = "OGG",
+                outputExt = "ogg",
+                outputBadge = "OGG",
                 fixedParams = mapOf("format" to "OGG"),
                 visibleParamKeys = listOf("bitrate")
             ),
             ConversionTargetOption(
-                id = "aud_opus", toolId = "CNV-05", labelId = "OPUS", labelEn = "OPUS",
-                outputExt = "opus", outputBadge = "OPUS",
+                id = "aud_opus",
+                toolId = "CNV-05",
+                labelId = "OPUS",
+                labelEn = "OPUS",
+                outputExt = "opus",
+                outputBadge = "OPUS",
                 fixedParams = mapOf("format" to "OPUS"),
                 visibleParamKeys = listOf("bitrate")
             ),
             ConversionTargetOption(
-                id = "aud_wav", toolId = "CNV-05", labelId = "WAV 16-bit", labelEn = "WAV 16-bit",
-                outputExt = "wav", outputBadge = "WAV",
+                id = "aud_wav",
+                toolId = "CNV-05",
+                labelId = "WAV 16-bit",
+                labelEn = "WAV 16-bit",
+                outputExt = "wav",
+                outputBadge = "WAV",
                 fixedParams = mapOf("format" to "WAV")
             ),
             ConversionTargetOption(
-                id = "aud_flac", toolId = "CNV-05", labelId = "FLAC", labelEn = "FLAC",
-                outputExt = "flac", outputBadge = "FLAC",
+                id = "aud_flac",
+                toolId = "CNV-05",
+                labelId = "FLAC",
+                labelEn = "FLAC",
+                outputExt = "flac",
+                outputBadge = "FLAC",
                 fixedParams = mapOf("format" to "FLAC")
             ),
             ConversionTargetOption(
-                id = "aud_hires_flac", toolId = "CNV-06", labelId = "Hi-Res FLAC 24-bit", labelEn = "Hi-Res 24-bit FLAC",
+                id = "aud_hires_flac",
+                toolId = "CNV-06",
+                labelId = "Hi-Res FLAC 24-bit",
+                labelEn = "Hi-Res 24-bit FLAC",
                 outputExt = "flac", outputBadge = "24-bit FLAC",
                 isLimitedOrBasic = true,
                 limitNoteId = "Upsampling sumber lossy ke 24-bit/96 kHz tidak memulihkan detail yang sudah hilang.",
@@ -791,7 +880,10 @@ object ConverterFormatMatrix {
                 visibleParamKeys = listOf("rate")
             ),
             ConversionTargetOption(
-                id = "aud_8d", toolId = "CNV-08", labelId = "Audio Spasial 8D", labelEn = "8D Spatial Audio",
+                id = "aud_8d",
+                toolId = "CNV-08",
+                labelId = "Audio Spasial 8D",
+                labelEn = "8D Spatial Audio",
                 outputExt = when (format) {
                     SourceFormat.WAV -> "wav"
                     SourceFormat.FLAC -> "flac"
@@ -809,7 +901,10 @@ object ConverterFormatMatrix {
                 visibleParamKeys = listOf("rotationHz", "depthPct", "roomReverb")
             ),
             ConversionTargetOption(
-                id = "aud_stt", toolId = "CNV-07", labelId = "Transkrip Teks (.txt)", labelEn = "Speech Transcript (.txt)",
+                id = "aud_stt",
+                toolId = "CNV-07",
+                labelId = "Transkrip Teks (.txt)",
+                labelEn = "Speech Transcript (.txt)",
                 outputExt = "txt", outputBadge = "TXT • AI",
                 requiresNetwork = true,
                 isLimitedOrBasic = true,
@@ -819,7 +914,11 @@ object ConverterFormatMatrix {
             )
         )
 
-        SourceFormat.JPG, SourceFormat.PNG, SourceFormat.WEBP, SourceFormat.BMP, SourceFormat.GIF -> rasterImageTargets()
+        SourceFormat.JPG,
+        SourceFormat.PNG,
+        SourceFormat.WEBP,
+        SourceFormat.BMP,
+        SourceFormat.GIF -> rasterImageTargets()
         SourceFormat.HEIC -> if (apiLevel >= 28) rasterImageTargets() else emptyList()
         SourceFormat.AVIF -> if (apiLevel >= 31) rasterImageTargets() else emptyList()
         SourceFormat.DNG -> if (apiLevel >= 26) rasterImageTargets() else emptyList()
@@ -838,8 +937,10 @@ object ConverterFormatMatrix {
                 id = "svg_jpg", toolId = "CNV-10", labelId = "Render JPG", labelEn = "Render JPG",
                 outputExt = "jpg", outputBadge = "JPG",
                 isLimitedOrBasic = true,
-                limitNoteId = "AndroidSVG 1.4: filter efek & animasi tidak dirender; JPG memakai latar solid (bawaan putih).",
-                limitNoteEn = "AndroidSVG 1.4: filters & animations are skipped; JPG uses a solid background (white by default).",
+                limitNoteId = "AndroidSVG 1.4: filter efek & animasi tidak dirender; JPG memakai latar solid (bawaan " +
+                    "putih).",
+                limitNoteEn = "AndroidSVG 1.4: filters & animations are skipped; JPG uses a solid background (white " +
+                    "by default).",
                 fixedParams = mapOf("fmt" to "JPG"),
                 defaultParams = mapOf("bg" to "Putih"),
                 visibleParamKeys = listOf("width", "bg")
@@ -848,14 +949,22 @@ object ConverterFormatMatrix {
 
         SourceFormat.PDF -> listOf(
             ConversionTargetOption(
-                id = "pdf_png_zip", toolId = "CNV-14", labelId = "Halaman → PNG (.zip)", labelEn = "Pages → PNG (.zip)",
-                outputExt = "zip", outputBadge = "PNG ZIP",
+                id = "pdf_png_zip",
+                toolId = "CNV-14",
+                labelId = "Halaman → PNG (.zip)",
+                labelEn = "Pages → PNG (.zip)",
+                outputExt = "zip",
+                outputBadge = "PNG ZIP",
                 fixedParams = mapOf("fmt" to "PNG"),
                 visibleParamKeys = listOf("scale")
             ),
             ConversionTargetOption(
-                id = "pdf_jpg_zip", toolId = "CNV-14", labelId = "Halaman → JPG (.zip)", labelEn = "Pages → JPG (.zip)",
-                outputExt = "zip", outputBadge = "JPG ZIP",
+                id = "pdf_jpg_zip",
+                toolId = "CNV-14",
+                labelId = "Halaman → JPG (.zip)",
+                labelEn = "Pages → JPG (.zip)",
+                outputExt = "zip",
+                outputBadge = "JPG ZIP",
                 fixedParams = mapOf("fmt" to "JPG"),
                 visibleParamKeys = listOf("scale")
             ),
@@ -868,26 +977,40 @@ object ConverterFormatMatrix {
                 visibleParamKeys = listOf("language")
             ),
             ConversionTargetOption(
-                id = "pdf_docx_basic", toolId = "CNV-13", labelId = "Word .docx (Dasar)", labelEn = "Word .docx (Basic)",
+                id = "pdf_docx_basic",
+                toolId = "CNV-13",
+                labelId = "Word .docx (Dasar)",
+                labelEn = "Word .docx (Basic)",
                 outputExt = "docx", outputBadge = "DOCX • BASIC",
                 isLimitedOrBasic = true,
-                limitNoteId = "Konversi Dasar on-device: mengekstrak teks per halaman saja; tata letak/tabel kompleks tidak dipertahankan.",
-                limitNoteEn = "Basic on-device conversion: extracts per-page text only; complex layouts/tables are not preserved.",
+                limitNoteId = "Konversi Dasar on-device: mengekstrak teks per halaman saja; tata letak/tabel " +
+                    "kompleks tidak dipertahankan.",
+                limitNoteEn = "Basic on-device conversion: extracts per-page text only; complex layouts/tables are " +
+                    "not preserved.",
                 fixedParams = mapOf("target" to "Word (.docx)")
             ),
             ConversionTargetOption(
-                id = "pdf_xlsx_basic", toolId = "CNV-13", labelId = "Excel .xlsx (Dasar)", labelEn = "Excel .xlsx (Basic)",
+                id = "pdf_xlsx_basic",
+                toolId = "CNV-13",
+                labelId = "Excel .xlsx (Dasar)",
+                labelEn = "Excel .xlsx (Basic)",
                 outputExt = "xlsx", outputBadge = "XLSX • BASIC",
                 isLimitedOrBasic = true,
-                limitNoteId = "Konversi Dasar on-device: menulis baris teks per halaman ke lembar kerja tanpa deteksi kolom tabel.",
-                limitNoteEn = "Basic on-device conversion: writes page lines to rows without column table reconstruction.",
+                limitNoteId = "Konversi Dasar on-device: menulis baris teks per halaman ke lembar kerja tanpa " +
+                    "deteksi kolom tabel.",
+                limitNoteEn = "Basic on-device conversion: writes page lines to rows without column table " +
+                    "reconstruction.",
                 fixedParams = mapOf("target" to "Excel (.xlsx)")
             ),
             ConversionTargetOption(
-                id = "pdf_pptx_basic", toolId = "CNV-13", labelId = "PowerPoint .pptx (Dasar)", labelEn = "PowerPoint .pptx (Basic)",
+                id = "pdf_pptx_basic",
+                toolId = "CNV-13",
+                labelId = "PowerPoint .pptx (Dasar)",
+                labelEn = "PowerPoint .pptx (Basic)",
                 outputExt = "pptx", outputBadge = "PPTX • BASIC",
                 isLimitedOrBasic = true,
-                limitNoteId = "Konversi Dasar on-device: merender halaman PDF sebagai slide gambar (teks tidak dapat diedit).",
+                limitNoteId = "Konversi Dasar on-device: merender halaman PDF sebagai slide gambar (teks tidak dapat " +
+                    "diedit).",
                 limitNoteEn = "Basic on-device conversion: renders PDF pages as slide images (text is not editable).",
                 fixedParams = mapOf("target" to "PowerPoint (.pptx)")
             )
@@ -895,11 +1018,16 @@ object ConverterFormatMatrix {
 
         SourceFormat.DOCX -> listOf(
             ConversionTargetOption(
-                id = "docx_pdf_basic", toolId = "CNV-13", labelId = "Dokumen PDF (Dasar)", labelEn = "PDF Document (Basic)",
+                id = "docx_pdf_basic",
+                toolId = "CNV-13",
+                labelId = "Dokumen PDF (Dasar)",
+                labelEn = "PDF Document (Basic)",
                 outputExt = "pdf", outputBadge = "PDF • BASIC",
                 isLimitedOrBasic = true,
-                limitNoteId = "Konversi Dasar on-device: merender paragraf teks .docx; gambar & header/footer dilewati.",
-                limitNoteEn = "Basic on-device conversion: renders .docx text paragraphs; images & headers/footers are skipped."
+                limitNoteId = "Konversi Dasar on-device: merender paragraf teks .docx; gambar & header/footer " +
+                    "dilewati.",
+                limitNoteEn = "Basic on-device conversion: renders .docx text paragraphs; images & headers/footers " +
+                    "are skipped."
             )
         )
 
@@ -913,7 +1041,10 @@ object ConverterFormatMatrix {
                 fixedParams = mapOf("target" to "TXT")
             ),
             ConversionTargetOption(
-                id = "epub_html", toolId = "CNV-19", labelId = "Dokumen HTML (.html)", labelEn = "HTML Document (.html)",
+                id = "epub_html",
+                toolId = "CNV-19",
+                labelId = "Dokumen HTML (.html)",
+                labelEn = "HTML Document (.html)",
                 outputExt = "html", outputBadge = "HTML",
                 isLimitedOrBasic = true,
                 limitNoteId = "Mengikuti urutan spine; gambar/CSS asli tidak disertakan.",
@@ -935,8 +1066,20 @@ object ConverterFormatMatrix {
                 id = "comic_pdf", toolId = "CNV-20", labelId = "Komik → PDF", labelEn = "Comic → PDF",
                 outputExt = "pdf", outputBadge = "PDF",
                 isLimitedOrBasic = format == SourceFormat.CBR,
-                limitNoteId = if (format == SourceFormat.CBR) "CBR (RAR) bersifat baca-saja; halaman disusun alami." else null,
-                limitNoteEn = if (format == SourceFormat.CBR) "CBR (RAR) is read-only; pages are sorted naturally." else null,
+                limitNoteId = if (format ==
+                    SourceFormat.CBR
+                ) {
+                    "CBR (RAR) bersifat baca-saja; halaman disusun alami."
+                } else {
+                    null
+                },
+                limitNoteEn = if (format ==
+                    SourceFormat.CBR
+                ) {
+                    "CBR (RAR) is read-only; pages are sorted naturally."
+                } else {
+                    null
+                },
                 fixedParams = mapOf("target" to "PDF"),
                 visibleParamKeys = listOf("width")
             ),
@@ -952,12 +1095,19 @@ object ConverterFormatMatrix {
 
         SourceFormat.ZIP -> listOf(
             ConversionTargetOption(
-                id = "zip_clean", toolId = "CNV-16", labelId = "Ekstrak & Bersihkan ZIP", labelEn = "Extract & Sanitize ZIP",
-                outputExt = "zip", outputBadge = "CLEAN ZIP",
+                id = "zip_clean",
+                toolId = "CNV-16",
+                labelId = "Ekstrak & Bersihkan ZIP",
+                labelEn = "Extract & Sanitize ZIP",
+                outputExt = "zip",
+                outputBadge = "CLEAN ZIP",
                 visibleParamKeys = listOf("password")
             ),
             ConversionTargetOption(
-                id = "zip_decrypt", toolId = "CNV-18", labelId = "Dekripsi ZIP AES-256 → ZIP", labelEn = "Decrypt AES-256 ZIP → ZIP",
+                id = "zip_decrypt",
+                toolId = "CNV-18",
+                labelId = "Dekripsi ZIP AES-256 → ZIP",
+                labelEn = "Decrypt AES-256 ZIP → ZIP",
                 outputExt = "zip", outputBadge = "PLAIN ZIP",
                 isArchiveSecurityAction = true,
                 fixedParams = mapOf("mode" to "Dekripsi ZIP AES-256"),
@@ -967,7 +1117,10 @@ object ConverterFormatMatrix {
 
         SourceFormat.TAR_GZ, SourceFormat.SEVEN_Z, SourceFormat.RAR -> listOf(
             ConversionTargetOption(
-                id = "arch_to_zip", toolId = "CNV-17", labelId = "Konversi ke ZIP Bersih", labelEn = "Convert to Clean ZIP",
+                id = "arch_to_zip",
+                toolId = "CNV-17",
+                labelId = "Konversi ke ZIP Bersih",
+                labelEn = "Convert to Clean ZIP",
                 outputExt = "zip", outputBadge = "ZIP",
                 isLimitedOrBasic = format == SourceFormat.RAR || format == SourceFormat.TAR_GZ,
                 limitNoteId = when (format) {
@@ -986,7 +1139,10 @@ object ConverterFormatMatrix {
 
         SourceFormat.HZM -> listOf(
             ConversionTargetOption(
-                id = "hzm_decrypt", toolId = "CNV-18", labelId = "Dekripsi .hzm Lama → ZIP", labelEn = "Decrypt Legacy .hzm → ZIP",
+                id = "hzm_decrypt",
+                toolId = "CNV-18",
+                labelId = "Dekripsi .hzm Lama → ZIP",
+                labelEn = "Decrypt Legacy .hzm → ZIP",
                 outputExt = "zip", outputBadge = "PLAIN ZIP",
                 isArchiveSecurityAction = true,
                 fixedParams = mapOf("mode" to "Dekripsi ZIP AES-256"),
@@ -996,15 +1152,23 @@ object ConverterFormatMatrix {
 
         SourceFormat.TTF -> listOf(
             ConversionTargetOption(
-                id = "ttf_to_woff", toolId = "CNV-21", labelId = "WOFF 1.0 (.woff)", labelEn = "WOFF 1.0 (.woff)",
-                outputExt = "woff", outputBadge = "WOFF",
+                id = "ttf_to_woff",
+                toolId = "CNV-21",
+                labelId = "WOFF 1.0 (.woff)",
+                labelEn = "WOFF 1.0 (.woff)",
+                outputExt = "woff",
+                outputBadge = "WOFF",
                 fixedParams = mapOf("target" to "TTF/OTF → WOFF")
             ),
             ConversionTargetOption(
-                id = "ttf_subset", toolId = "CNV-22", labelId = "Subset Web-Font (.woff)", labelEn = "Subset Web-Font (.woff)",
+                id = "ttf_subset",
+                toolId = "CNV-22",
+                labelId = "Subset Web-Font (.woff)",
+                labelEn = "Subset Web-Font (.woff)",
                 outputExt = "woff", outputBadge = "SUBSET WOFF",
                 isLimitedOrBasic = true,
-                limitNoteId = "Membuang tabel hinting/GSUB/GPOS/kern agar ukuran kecil; hanya glif terpilih dipertahankan.",
+                limitNoteId = "Membuang tabel hinting/GSUB/GPOS/kern agar ukuran kecil; hanya glif terpilih " +
+                    "dipertahankan.",
                 limitNoteEn = "Drops hinting/GSUB/GPOS/kern tables for compactness; keeps selected glyphs.",
                 visibleParamKeys = listOf("mode", "chars")
             )
@@ -1015,20 +1179,29 @@ object ConverterFormatMatrix {
                 id = "otf_to_woff", toolId = "CNV-21", labelId = "WOFF 1.0 (.woff)", labelEn = "WOFF 1.0 (.woff)",
                 outputExt = "woff", outputBadge = "WOFF",
                 isLimitedOrBasic = true,
-                limitNoteId = "OTF (CFF) dikonversi ke wadah WOFF 1.0; konversi outline OTF → TTF dan subsetting CFF tidak didukung.",
-                limitNoteEn = "OTF (CFF) converts into WOFF 1.0 container; OTF → TTF and CFF subsetting are unsupported.",
+                limitNoteId = "OTF (CFF) dikonversi ke wadah WOFF 1.0; konversi outline OTF → TTF dan subsetting CFF " +
+                    "tidak didukung.",
+                limitNoteEn = "OTF (CFF) converts into WOFF 1.0 container; OTF → TTF and CFF subsetting are " +
+                    "unsupported.",
                 fixedParams = mapOf("target" to "TTF/OTF → WOFF")
             )
         )
 
         SourceFormat.WOFF -> listOf(
             ConversionTargetOption(
-                id = "woff_to_sfnt", toolId = "CNV-21", labelId = "TTF / OTF Asli", labelEn = "Original TTF / OTF",
-                outputExt = "ttf", outputBadge = "TTF/OTF",
+                id = "woff_to_sfnt",
+                toolId = "CNV-21",
+                labelId = "TTF / OTF Asli",
+                labelEn = "Original TTF / OTF",
+                outputExt = "ttf",
+                outputBadge = "TTF/OTF",
                 fixedParams = mapOf("target" to "WOFF → TTF/OTF")
             ),
             ConversionTargetOption(
-                id = "woff_subset", toolId = "CNV-22", labelId = "Subset TrueType → WOFF", labelEn = "Subset TrueType → WOFF",
+                id = "woff_subset",
+                toolId = "CNV-22",
+                labelId = "Subset TrueType → WOFF",
+                labelEn = "Subset TrueType → WOFF",
                 outputExt = "woff", outputBadge = "SUBSET WOFF",
                 isLimitedOrBasic = true,
                 limitNoteId = "Hanya berhasil untuk WOFF berisi glyph TrueType (glyf); font WOFF berbasis CFF ditolak.",
@@ -1039,7 +1212,10 @@ object ConverterFormatMatrix {
 
         SourceFormat.STL -> listOf(
             ConversionTargetOption(
-                id = "stl_to_obj", toolId = "CNV-28", labelId = "Wavefront OBJ (.obj)", labelEn = "Wavefront OBJ (.obj)",
+                id = "stl_to_obj",
+                toolId = "CNV-28",
+                labelId = "Wavefront OBJ (.obj)",
+                labelEn = "Wavefront OBJ (.obj)",
                 outputExt = "obj", outputBadge = "OBJ",
                 isLimitedOrBasic = true,
                 limitNoteId = "Membaca STL ASCII/binary (84+50n byte); normal permukaan tidak disalin ke OBJ.",
@@ -1049,125 +1225,205 @@ object ConverterFormatMatrix {
 
         SourceFormat.JSON -> listOf(
             ConversionTargetOption(
-                id = "json_xml", toolId = "CNV-23", labelId = "Konversi → XML", labelEn = "Convert → XML",
-                outputExt = "xml", outputBadge = "XML",
+                id = "json_xml",
+                toolId = "CNV-23",
+                labelId = "Konversi → XML",
+                labelEn = "Convert → XML",
+                outputExt = "xml",
+                outputBadge = "XML",
                 fixedParams = mapOf("dir" to "JSON -> XML")
             ),
             ConversionTargetOption(
-                id = "json_pretty", toolId = "CNV-25", labelId = "Pretty JSON", labelEn = "Pretty JSON",
-                outputExt = "json", outputBadge = "PRETTY",
+                id = "json_pretty",
+                toolId = "CNV-25",
+                labelId = "Pretty JSON",
+                labelEn = "Pretty JSON",
+                outputExt = "json",
+                outputBadge = "PRETTY",
                 fixedParams = mapOf("mode" to "Pretty JSON")
             ),
             ConversionTargetOption(
-                id = "json_minify", toolId = "CNV-25", labelId = "Minify JSON", labelEn = "Minify JSON",
-                outputExt = "json", outputBadge = "MINIFY",
+                id = "json_minify",
+                toolId = "CNV-25",
+                labelId = "Minify JSON",
+                labelEn = "Minify JSON",
+                outputExt = "json",
+                outputBadge = "MINIFY",
                 fixedParams = mapOf("mode" to "Minify JSON")
             ),
             ConversionTargetOption(
-                id = "json_kml", toolId = "CNV-27", labelId = "GeoJSON → KML", labelEn = "GeoJSON → KML",
-                outputExt = "kml", outputBadge = "KML"
+                id = "json_kml",
+                toolId = "CNV-27",
+                labelId = "GeoJSON → KML",
+                labelEn = "GeoJSON → KML",
+                outputExt = "kml",
+                outputBadge = "KML"
             )
         )
 
         SourceFormat.GEOJSON -> listOf(
             ConversionTargetOption(
-                id = "geojson_kml", toolId = "CNV-27", labelId = "Google Earth KML", labelEn = "Google Earth KML",
-                outputExt = "kml", outputBadge = "KML"
+                id = "geojson_kml",
+                toolId = "CNV-27",
+                labelId = "Google Earth KML",
+                labelEn = "Google Earth KML",
+                outputExt = "kml",
+                outputBadge = "KML"
             ),
             ConversionTargetOption(
-                id = "geojson_pretty", toolId = "CNV-25", labelId = "Pretty JSON", labelEn = "Pretty JSON",
-                outputExt = "json", outputBadge = "PRETTY",
+                id = "geojson_pretty",
+                toolId = "CNV-25",
+                labelId = "Pretty JSON",
+                labelEn = "Pretty JSON",
+                outputExt = "json",
+                outputBadge = "PRETTY",
                 fixedParams = mapOf("mode" to "Pretty JSON")
             ),
             ConversionTargetOption(
-                id = "geojson_minify", toolId = "CNV-25", labelId = "Minify JSON", labelEn = "Minify JSON",
-                outputExt = "json", outputBadge = "MINIFY",
+                id = "geojson_minify",
+                toolId = "CNV-25",
+                labelId = "Minify JSON",
+                labelEn = "Minify JSON",
+                outputExt = "json",
+                outputBadge = "MINIFY",
                 fixedParams = mapOf("mode" to "Minify JSON")
             )
         )
 
         SourceFormat.XML -> listOf(
             ConversionTargetOption(
-                id = "xml_json", toolId = "CNV-23", labelId = "Konversi → JSON", labelEn = "Convert → JSON",
-                outputExt = "json", outputBadge = "JSON",
+                id = "xml_json",
+                toolId = "CNV-23",
+                labelId = "Konversi → JSON",
+                labelEn = "Convert → JSON",
+                outputExt = "json",
+                outputBadge = "JSON",
                 fixedParams = mapOf("dir" to "XML -> JSON")
             )
         )
 
         SourceFormat.CSV -> listOf(
             ConversionTargetOption(
-                id = "csv_tsv", toolId = "CNV-24", labelId = "Tabel TSV (Tab)", labelEn = "TSV Table (Tab)",
-                outputExt = "tsv", outputBadge = "TSV",
+                id = "csv_tsv",
+                toolId = "CNV-24",
+                labelId = "Tabel TSV (Tab)",
+                labelEn = "TSV Table (Tab)",
+                outputExt = "tsv",
+                outputBadge = "TSV",
                 fixedParams = mapOf("dir" to "CSV -> TSV")
             )
         )
 
         SourceFormat.TSV -> listOf(
             ConversionTargetOption(
-                id = "tsv_csv", toolId = "CNV-24", labelId = "Tabel CSV (Koma)", labelEn = "CSV Table (Comma)",
-                outputExt = "csv", outputBadge = "CSV",
+                id = "tsv_csv",
+                toolId = "CNV-24",
+                labelId = "Tabel CSV (Koma)",
+                labelEn = "CSV Table (Comma)",
+                outputExt = "csv",
+                outputBadge = "CSV",
                 fixedParams = mapOf("dir" to "TSV -> CSV")
             )
         )
 
         SourceFormat.CSS -> listOf(
             ConversionTargetOption(
-                id = "css_pretty", toolId = "CNV-25", labelId = "Pretty CSS", labelEn = "Pretty CSS",
-                outputExt = "css", outputBadge = "CSS",
+                id = "css_pretty",
+                toolId = "CNV-25",
+                labelId = "Pretty CSS",
+                labelEn = "Pretty CSS",
+                outputExt = "css",
+                outputBadge = "CSS",
                 fixedParams = mapOf("mode" to "Pretty CSS")
             )
         )
 
         SourceFormat.MARKDOWN -> listOf(
             ConversionTargetOption(
-                id = "md_html", toolId = "CNV-26", labelId = "HTML Mandiri", labelEn = "Standalone HTML",
-                outputExt = "html", outputBadge = "HTML"
+                id = "md_html",
+                toolId = "CNV-26",
+                labelId = "HTML Mandiri",
+                labelEn = "Standalone HTML",
+                outputExt = "html",
+                outputBadge = "HTML"
             )
         )
 
         SourceFormat.BASE64_IMAGE -> listOf(
             ConversionTargetOption(
-                id = "b64_png", toolId = "CNV-12", labelId = "Dekode → PNG", labelEn = "Decode → PNG",
-                outputExt = "png", outputBadge = "PNG",
+                id = "b64_png",
+                toolId = "CNV-12",
+                labelId = "Dekode → PNG",
+                labelEn = "Decode → PNG",
+                outputExt = "png",
+                outputBadge = "PNG",
                 fixedParams = mapOf("mode" to "Decode (Base64 → gambar)")
             )
         )
 
-        SourceFormat.WOFF2, SourceFormat.TIFF, SourceFormat.PSD, SourceFormat.RAW_OTHER, SourceFormat.UNKNOWN -> emptyList()
+        SourceFormat.WOFF2,
+        SourceFormat.TIFF,
+        SourceFormat.PSD,
+        SourceFormat.RAW_OTHER,
+        SourceFormat.UNKNOWN -> emptyList()
     }
 
     private fun rasterImageTargets(): List<ConversionTargetOption> = listOf(
         ConversionTargetOption(
-            id = "img_webp", toolId = "CNV-09", labelId = "WebP", labelEn = "WebP",
-            outputExt = "webp", outputBadge = "WEBP",
+            id = "img_webp",
+            toolId = "CNV-09",
+            labelId = "WebP",
+            labelEn = "WebP",
+            outputExt = "webp",
+            outputBadge = "WEBP",
             fixedParams = mapOf("format" to "WebP"),
             visibleParamKeys = listOf("quality", "keepMeta")
         ),
         ConversionTargetOption(
-            id = "img_jpg", toolId = "CNV-09", labelId = "JPEG (.jpg)", labelEn = "JPEG (.jpg)",
-            outputExt = "jpg", outputBadge = "JPG",
+            id = "img_jpg",
+            toolId = "CNV-09",
+            labelId = "JPEG (.jpg)",
+            labelEn = "JPEG (.jpg)",
+            outputExt = "jpg",
+            outputBadge = "JPG",
             fixedParams = mapOf("format" to "JPG"),
             visibleParamKeys = listOf("quality", "keepMeta")
         ),
         ConversionTargetOption(
-            id = "img_png", toolId = "CNV-09", labelId = "PNG (Transparan)", labelEn = "PNG (Alpha)",
-            outputExt = "png", outputBadge = "PNG",
+            id = "img_png",
+            toolId = "CNV-09",
+            labelId = "PNG (Transparan)",
+            labelEn = "PNG (Alpha)",
+            outputExt = "png",
+            outputBadge = "PNG",
             fixedParams = mapOf("format" to "PNG"),
             visibleParamKeys = listOf("keepMeta")
         ),
         ConversionTargetOption(
-            id = "img_pdf", toolId = "CNV-09", labelId = "PDF Halaman Tunggal", labelEn = "Single-Page PDF",
-            outputExt = "pdf", outputBadge = "PDF",
+            id = "img_pdf",
+            toolId = "CNV-09",
+            labelId = "PDF Halaman Tunggal",
+            labelEn = "Single-Page PDF",
+            outputExt = "pdf",
+            outputBadge = "PDF",
             fixedParams = mapOf("format" to "PDF")
         ),
         ConversionTargetOption(
-            id = "img_icons", toolId = "CNV-11", labelId = "Paket Ikon + Favicon (.zip)", labelEn = "Icon + Favicon Pack (.zip)",
-            outputExt = "zip", outputBadge = "ICON ZIP",
+            id = "img_icons",
+            toolId = "CNV-11",
+            labelId = "Paket Ikon + Favicon (.zip)",
+            labelEn = "Icon + Favicon Pack (.zip)",
+            outputExt = "zip",
+            outputBadge = "ICON ZIP",
             visibleParamKeys = listOf("shape", "bgHex")
         ),
         ConversionTargetOption(
-            id = "img_b64", toolId = "CNV-12", labelId = "Teks Base64 (.txt)", labelEn = "Base64 Text (.txt)",
-            outputExt = "txt", outputBadge = "BASE64",
+            id = "img_b64",
+            toolId = "CNV-12",
+            labelId = "Teks Base64 (.txt)",
+            labelEn = "Base64 Text (.txt)",
+            outputExt = "txt",
+            outputBadge = "BASE64",
             fixedParams = mapOf("mode" to "Encode (gambar → Base64)"),
             visibleParamKeys = listOf("dataUri")
         )
@@ -1213,42 +1469,53 @@ object ConverterFormatMatrix {
         return (intersected + securityTargetsFor(sources)).distinctBy { it.id }
     }
 
-    fun unsupportedReason(format: SourceFormat, isEnglish: Boolean, apiLevel: Int = Build.VERSION.SDK_INT): String? = when (format) {
-        SourceFormat.WOFF2 -> if (isEnglish) {
-            "WOFF2 conversion is not supported on-device (requires Brotli & glyf/hmtx transforms). You can still lock the file into an AES-256 ZIP."
-        } else {
-            "Konversi WOFF2 tidak didukung di perangkat (butuh Brotli & transformasi glyf/hmtx). Berkas tetap bisa dikunci ke ZIP AES-256."
+    fun unsupportedReason(format: SourceFormat, isEnglish: Boolean, apiLevel: Int = Build.VERSION.SDK_INT): String? =
+        when (format) {
+            SourceFormat.WOFF2 -> if (isEnglish) {
+                "WOFF2 conversion is not supported on-device (requires Brotli & glyf/hmtx transforms). You can still lock the file into an AES-256 ZIP."
+            } else {
+                "Konversi WOFF2 tidak didukung di perangkat (butuh Brotli & transformasi glyf/hmtx). Berkas tetap bisa dikunci ke ZIP AES-256."
+            }
+            SourceFormat.TIFF -> if (isEnglish) {
+                "TIFF images cannot be decoded or encoded on-device (no bundled TIFF codec)."
+            } else {
+                "Gambar TIFF belum bisa didekode/dienkode di perangkat (codec TIFF belum tersedia)."
+            }
+            SourceFormat.PSD -> if (isEnglish) {
+                "Layered PSD/PSB files are not supported on-device."
+            } else {
+                "Berkas Photoshop PSD/PSB berlapis tidak didukung di perangkat."
+            }
+            SourceFormat.RAW_OTHER -> if (isEnglish) {
+                "Proprietary camera RAW (CR2/NEF/ARW/ORF/RW2) is unsupported without libraw; only DNG is supported on compatible devices."
+            } else {
+                "RAW kamera (CR2/NEF/ARW/ORF/RW2) belum didukung tanpa libraw; hanya DNG yang didukung pada perangkat tertentu."
+            }
+            SourceFormat.HEIC -> if (apiLevel < 28) {
+                if (isEnglish) {
+                    "HEIC decoding requires Android 9 (API 28) or higher."
+                } else {
+                    "Dekode HEIC membutuhkan Android 9 (API 28) atau lebih baru."
+                }
+            } else {
+                null
+            }
+            SourceFormat.AVIF -> if (apiLevel < 31) {
+                if (isEnglish) {
+                    "AVIF decoding requires Android 12 (API 31) or higher."
+                } else {
+                    "Dekode AVIF membutuhkan Android 12 (API 31) atau lebih baru."
+                }
+            } else {
+                null
+            }
+            SourceFormat.UNKNOWN -> if (isEnglish) {
+                "Unrecognized file format — format-specific conversions are hidden. Only AES-256 ZIP archiving is available."
+            } else {
+                "Format berkas tidak dikenali — konversi format spesifik disembunyikan. Hanya penguncian ZIP AES-256 yang tersedia."
+            }
+            else -> null
         }
-        SourceFormat.TIFF -> if (isEnglish) {
-            "TIFF images cannot be decoded or encoded on-device (no bundled TIFF codec)."
-        } else {
-            "Gambar TIFF belum bisa didekode/dienkode di perangkat (codec TIFF belum tersedia)."
-        }
-        SourceFormat.PSD -> if (isEnglish) {
-            "Layered PSD/PSB files are not supported on-device."
-        } else {
-            "Berkas Photoshop PSD/PSB berlapis tidak didukung di perangkat."
-        }
-        SourceFormat.RAW_OTHER -> if (isEnglish) {
-            "Proprietary camera RAW (CR2/NEF/ARW/ORF/RW2) is unsupported without libraw; only DNG is supported on compatible devices."
-        } else {
-            "RAW kamera (CR2/NEF/ARW/ORF/RW2) belum didukung tanpa libraw; hanya DNG yang didukung pada perangkat tertentu."
-        }
-        SourceFormat.HEIC -> if (apiLevel < 28) {
-            if (isEnglish) "HEIC decoding requires Android 9 (API 28) or higher."
-            else "Dekode HEIC membutuhkan Android 9 (API 28) atau lebih baru."
-        } else null
-        SourceFormat.AVIF -> if (apiLevel < 31) {
-            if (isEnglish) "AVIF decoding requires Android 12 (API 31) or higher."
-            else "Dekode AVIF membutuhkan Android 12 (API 31) atau lebih baru."
-        } else null
-        SourceFormat.UNKNOWN -> if (isEnglish) {
-            "Unrecognized file format — format-specific conversions are hidden. Only AES-256 ZIP archiving is available."
-        } else {
-            "Format berkas tidak dikenali — konversi format spesifik disembunyikan. Hanya penguncian ZIP AES-256 yang tersedia."
-        }
-        else -> null
-    }
 
     fun mixedIncompatibleReason(
         sources: List<DetectedSource>,
@@ -1278,12 +1545,18 @@ object ConverterFormatMatrix {
         if (target == null) {
             return ConversionValidationResult(
                 isValid = false,
-                blockingError = if (isEnglish) "Select a supported target format first." else "Pilih format tujuan yang didukung dulu."
+                blockingError = if (isEnglish) {
+                    "Select a supported target format " +
+                        "first."
+                } else {
+                    "Pilih format tujuan yang didukung dulu."
+                }
             )
         }
         val warnings = mutableListOf<String>()
         val isDataTextTool = target.toolId in setOf("CNV-23", "CNV-24", "CNV-25", "CNV-26", "CNV-27")
-        val isDecodeBase64 = target.toolId == "CNV-12" && target.fixedParams["mode"]?.toString()?.startsWith("Decode") == true
+        val isDecodeBase64 =
+            target.toolId == "CNV-12" && target.fixedParams["mode"]?.toString()?.startsWith("Decode") == true
 
         // Mode Teks hanya berlaku untuk target yang benar-benar menerima teks. Tanpa penjagaan ini,
         // berkas dari mode Berkas yang masih tersimpan di state ikut divalidasi dan target gambar/
@@ -1309,16 +1582,32 @@ object ConverterFormatMatrix {
                 if (textInput.isBlank()) {
                     return ConversionValidationResult(
                         isValid = false,
-                        blockingError = if (isEnglish) "Enter source text or switch to Files mode." else "Masukkan teks sumber atau pindah ke mode Berkas."
+                        blockingError = if (isEnglish) {
+                            "Enter source text or switch to Files " +
+                                "mode."
+                        } else {
+                            "Masukkan teks sumber atau pindah ke mode Berkas."
+                        }
                     )
                 }
                 if (target.toolId == "CNV-23" && textInput.length > 4 * 1024 * 1024) {
                     return ConversionValidationResult(
                         isValid = false,
-                        blockingError = if (isEnglish) "Input exceeds 4 MB XML/JSON limit." else "Masukan melebihi batas 4 MB XML/JSON."
+                        blockingError = if (isEnglish) {
+                            "Input exceeds 4 MB XML/JSON " +
+                                "limit."
+                        } else {
+                            "Masukan melebihi batas 4 MB XML/JSON."
+                        }
                     )
                 }
-                if ((target.id == "json_xml" || target.id == "json_pretty" || target.id == "json_minify" || target.id == "geojson_pretty" || target.id == "geojson_minify") &&
+                if ((
+                        target.id == "json_xml" ||
+                            target.id == "json_pretty" ||
+                            target.id == "json_minify" ||
+                            target.id == "geojson_pretty" ||
+                            target.id == "geojson_minify"
+                        ) &&
                     runCatching { Json.parseToJsonElement(textInput.trim()) }.isFailure
                 ) {
                     return ConversionValidationResult(
@@ -1329,13 +1618,25 @@ object ConverterFormatMatrix {
                 if (target.id == "xml_json" && !textInput.trimStart().startsWith("<")) {
                     return ConversionValidationResult(
                         isValid = false,
-                        blockingError = if (isEnglish) "XML input must start with '<'." else "Masukan XML harus diawali tanda '<'."
+                        blockingError = if (isEnglish) {
+                            "XML input must start with " +
+                                "'<'."
+                        } else {
+                            "Masukan XML harus diawali tanda '<'."
+                        }
                     )
                 }
-                if (target.id == "css_pretty" && (!textInput.contains('{') || !textInput.contains('}') || !textInput.contains(':'))) {
+                if (target.id == "css_pretty" &&
+                    (!textInput.contains('{') || !textInput.contains('}') || !textInput.contains(':'))
+                ) {
                     return ConversionValidationResult(
                         isValid = false,
-                        blockingError = if (isEnglish) "Invalid CSS syntax (expected selector { property: value; })." else "Sintaks CSS tidak valid (diperlukan selector { property: value; })."
+                        blockingError = if (isEnglish) {
+                            "Invalid CSS syntax (expected selector { property: value; " +
+                                "})."
+                        } else {
+                            "Sintaks CSS tidak valid (diperlukan selector { property: value; })."
+                        }
                     )
                 }
                 if (target.toolId == "CNV-27" && !looksLikeValidGeoJson(textInput)) {
@@ -1362,7 +1663,12 @@ object ConverterFormatMatrix {
                 if (sources.isEmpty()) {
                     return ConversionValidationResult(
                         isValid = false,
-                        blockingError = if (isEnglish) "Pick at least one input file." else "Pilih minimal satu berkas masukan."
+                        blockingError = if (isEnglish) {
+                            "Pick at least one input file."
+                        } else {
+                            "Pilih minimal satu " +
+                                "berkas masukan."
+                        }
                     )
                 }
                 val maxTextFileBytes = 4L * 1024L * 1024L
@@ -1412,7 +1718,12 @@ object ConverterFormatMatrix {
             if (isDecrypt && pwd.isBlank()) {
                 return ConversionValidationResult(
                     isValid = false,
-                    blockingError = if (isEnglish) "Enter the archive password to decrypt." else "Masukkan kata sandi arsip untuk mendekripsi."
+                    blockingError = if (isEnglish) {
+                        "Enter the archive password to " +
+                            "decrypt."
+                    } else {
+                        "Masukkan kata sandi arsip untuk mendekripsi."
+                    }
                 )
             }
             if (!isDecrypt && pwd.length < 8) {
@@ -1472,7 +1783,10 @@ object ConverterFormatMatrix {
         SourceFormat.TSV -> "id\ttool\tworkflow\nCNV-24\tCSV TSV\tData & Code"
         SourceFormat.CSS -> ".card{background:#11141c;color:#ffffff;padding:16px;border-radius:12px;}"
         SourceFormat.MARKDOWN -> "# HariMu Converter\n\nKonversi **lokal** dan aman.\n\n- Cepat\n- Tervalidasi"
-        SourceFormat.GEOJSON -> "{\"type\":\"FeatureCollection\",\"features\":[{\"type\":\"Feature\",\"properties\":{\"name\":\"Monas Jakarta\"},\"geometry\":{\"type\":\"Point\",\"coordinates\":[106.8271,-6.1754]}}]}"
+        SourceFormat.GEOJSON ->
+            "{\"type\":" +
+                "\"FeatureCollection\",\"features\":[{\"type\":\"Feature\",\"properties\":{\"name\":\"Monas " +
+                "Jakarta\"},\"geometry\":{\"type\":\"Point\",\"coordinates\":[106.8271,-6.1754]}}]}"
         else -> "{\n  \"app\": \"HariMu\"\n}"
     }
 }

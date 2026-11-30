@@ -12,10 +12,7 @@ import java.io.OutputStream
  * encoding stays O(pixels). Banding can appear on smooth gradients — GIF has no more colours
  * to offer anyway.
  */
-class GifEncoder(
-    private val width: Int,
-    private val height: Int
-) {
+class GifEncoder(private val width: Int, private val height: Int) {
     init {
         require(width in 1..4096 && height in 1..4096) { "Ukuran GIF tidak valid: ${width}x$height" }
     }
@@ -24,12 +21,7 @@ class GifEncoder(
      * Writes a GIF to [out]. [delayCentisec] is the per-frame delay in 1/100 s, [loop] adds the
      * NETSCAPE2.0 looping extension. Returns the number of frames written.
      */
-    fun encode(
-        frames: List<Bitmap>,
-        delayCentisec: Int,
-        loop: Boolean,
-        out: OutputStream
-    ): Int {
+    fun encode(frames: List<Bitmap>, delayCentisec: Int, loop: Boolean, out: OutputStream): Int {
         require(frames.isNotEmpty()) { "Butuh minimal 1 frame untuk GIF" }
         val delay = delayCentisec.coerceIn(2, 1000)
 
@@ -77,17 +69,19 @@ class GifEncoder(
         }
     }
 
-    private fun bucketOf(pixel: Int): Int =
-        (((pixel shr 19) and 0x1F) shl 10) or
-            (((pixel shr 11) and 0x1F) shl 5) or
-            ((pixel shr 3) and 0x1F)
+    private fun bucketOf(pixel: Int): Int = (((pixel shr 19) and 0x1F) shl 10) or
+        (((pixel shr 11) and 0x1F) shl 5) or
+        ((pixel shr 3) and 0x1F)
 
     // ------------------------------------------------------------ palette
 
     private class Box(
-        val rMin: Int, val rMax: Int,
-        val gMin: Int, val gMax: Int,
-        val bMin: Int, val bMax: Int,
+        val rMin: Int,
+        val rMax: Int,
+        val gMin: Int,
+        val gMax: Int,
+        val bMin: Int,
+        val bMax: Int,
         val weight: Long
     ) {
         fun longestAxis(): Int {

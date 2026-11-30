@@ -87,11 +87,7 @@ enum class StatusTone {
 }
 
 @Composable
-fun ToolIdBadge(
-    id: String,
-    accent: Color,
-    modifier: Modifier = Modifier
-) {
+fun ToolIdBadge(id: String, accent: Color, modifier: Modifier = Modifier) {
     val foreground = HariMuThemeTokens.semantic.contrastSafeAccent(accent)
     Surface(
         modifier = modifier,
@@ -111,10 +107,7 @@ fun ToolIdBadge(
 }
 
 @Composable
-fun EngineBadge(
-    engine: String,
-    modifier: Modifier = Modifier
-) {
+fun EngineBadge(engine: String, modifier: Modifier = Modifier) {
     Surface(
         modifier = modifier,
         shape = HariMuThemeTokens.shapes.badge,
@@ -249,12 +242,7 @@ fun HariMuStatusBanner(
     }
 }
 
-private data class BannerPalette(
-    val container: Color,
-    val onContainer: Color,
-    val accent: Color,
-    val icon: ImageVector
-)
+private data class BannerPalette(val container: Color, val onContainer: Color, val accent: Color, val icon: ImageVector)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -487,4 +475,3 @@ fun GroupHeader(
         }
     }
 }
-

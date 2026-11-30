@@ -34,19 +34,19 @@ data class MediaProbeResult(
 
     fun formatSummary(isEnglish: Boolean): String = buildString {
         val dur = FfmpegProgressParser.formatDurationMs(durationMs)
-        val res = if (width > 0 && height > 0) "${width}x${height}" else "-"
+        val res = if (width > 0 && height > 0) "${width}x$height" else "-"
         val fpsText = if (fps > 0f) String.format(Locale.US, "%.2f fps", fps) else "-"
         val kbps = if (bitrateBps > 0L) "${bitrateBps / 1000L} kbps" else "-"
         if (isEnglish) {
             appendLine("Container: ${containerFormat.ifBlank { "-" }}")
             appendLine("Duration: $dur | Bitrate: $kbps")
             appendLine("Video: ${videoCodec.ifBlank { "none" }} ($res @ $fpsText)")
-            append("Audio: ${audioCodec.ifBlank { "none" }} (${audioChannels}ch, ${audioSampleRateHz} Hz)")
+            append("Audio: ${audioCodec.ifBlank { "none" }} (${audioChannels}ch, $audioSampleRateHz Hz)")
         } else {
             appendLine("Kontainer: ${containerFormat.ifBlank { "-" }}")
             appendLine("Durasi: $dur | Bitrate: $kbps")
             appendLine("Video: ${videoCodec.ifBlank { "tidak ada" }} ($res @ $fpsText)")
-            append("Audio: ${audioCodec.ifBlank { "tidak ada" }} (${audioChannels} kanal, ${audioSampleRateHz} Hz)")
+            append("Audio: ${audioCodec.ifBlank { "tidak ada" }} ($audioChannels kanal, $audioSampleRateHz Hz)")
         }
     }
 }
@@ -62,8 +62,12 @@ object MediaProbe {
                 if (info != null) {
                     val fileSize = uri.path?.takeIf { uri.scheme == "file" }?.let { File(it).length() } ?: 0L
                     parseMediaInformation(info, fileSize)
-                } else null
-            } else null
+                } else {
+                    null
+                }
+            } else {
+                null
+            }
         }.getOrNull()
 
         val platformResult = probeWithPlatform(context, uri)
@@ -167,7 +171,13 @@ object MediaProbe {
             fps = if (primary.fps > 0f) primary.fps else fallback.fps,
             bitrateBps = if (primary.bitrateBps > 0L) primary.bitrateBps else fallback.bitrateBps,
             audioChannels = if (primary.audioChannels > 0) primary.audioChannels else fallback.audioChannels,
-            audioSampleRateHz = if (primary.audioSampleRateHz > 0) primary.audioSampleRateHz else fallback.audioSampleRateHz,
+            audioSampleRateHz = if (primary.audioSampleRateHz >
+                0
+            ) {
+                primary.audioSampleRateHz
+            } else {
+                fallback.audioSampleRateHz
+            },
             videoCodec = primary.videoCodec.ifBlank { fallback.videoCodec },
             audioCodec = primary.audioCodec.ifBlank { fallback.audioCodec },
             containerFormat = primary.containerFormat.ifBlank { fallback.containerFormat },
@@ -199,7 +209,9 @@ object MediaProbe {
             bitrate = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_BITRATE)?.toLongOrNull() ?: 0L
             rotation = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull() ?: 0
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                val frameCount = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_FRAME_COUNT)?.toFloatOrNull()
+                val frameCount = mmr.extractMetadata(
+                    MediaMetadataRetriever.METADATA_KEY_VIDEO_FRAME_COUNT
+                )?.toFloatOrNull()
                 if (frameCount != null && durationMs > 0L) {
                     fps = frameCount / (durationMs / 1000f)
                 }
@@ -215,8 +227,16 @@ object MediaProbe {
                 val mime = fmt.getString(MediaFormat.KEY_MIME) ?: continue
                 if (mime.startsWith("video/") && vCodec.isBlank()) {
                     vCodec = mime
-                    if (width == 0 && fmt.containsKey(MediaFormat.KEY_WIDTH)) width = fmt.getInteger(MediaFormat.KEY_WIDTH)
-                    if (height == 0 && fmt.containsKey(MediaFormat.KEY_HEIGHT)) height = fmt.getInteger(MediaFormat.KEY_HEIGHT)
+                    if (width == 0 &&
+                        fmt.containsKey(MediaFormat.KEY_WIDTH)
+                    ) {
+                        width = fmt.getInteger(MediaFormat.KEY_WIDTH)
+                    }
+                    if (height == 0 &&
+                        fmt.containsKey(MediaFormat.KEY_HEIGHT)
+                    ) {
+                        height = fmt.getInteger(MediaFormat.KEY_HEIGHT)
+                    }
                     if (fps <= 0f && fmt.containsKey(MediaFormat.KEY_FRAME_RATE)) {
                         fps = runCatching { fmt.getInteger(MediaFormat.KEY_FRAME_RATE).toFloat() }
                             .getOrElse { runCatching { fmt.getFloat(MediaFormat.KEY_FRAME_RATE) }.getOrDefault(0f) }
@@ -287,8 +307,16 @@ object MediaProbe {
                 val mime = fmt.getString(MediaFormat.KEY_MIME) ?: continue
                 if (mime.startsWith("video/") && vCodec.isBlank()) {
                     vCodec = mime
-                    if (width == 0 && fmt.containsKey(MediaFormat.KEY_WIDTH)) width = fmt.getInteger(MediaFormat.KEY_WIDTH)
-                    if (height == 0 && fmt.containsKey(MediaFormat.KEY_HEIGHT)) height = fmt.getInteger(MediaFormat.KEY_HEIGHT)
+                    if (width == 0 &&
+                        fmt.containsKey(MediaFormat.KEY_WIDTH)
+                    ) {
+                        width = fmt.getInteger(MediaFormat.KEY_WIDTH)
+                    }
+                    if (height == 0 &&
+                        fmt.containsKey(MediaFormat.KEY_HEIGHT)
+                    ) {
+                        height = fmt.getInteger(MediaFormat.KEY_HEIGHT)
+                    }
                     if (fps <= 0f && fmt.containsKey(MediaFormat.KEY_FRAME_RATE)) {
                         fps = runCatching { fmt.getInteger(MediaFormat.KEY_FRAME_RATE).toFloat() }
                             .getOrElse { runCatching { fmt.getFloat(MediaFormat.KEY_FRAME_RATE) }.getOrDefault(0f) }

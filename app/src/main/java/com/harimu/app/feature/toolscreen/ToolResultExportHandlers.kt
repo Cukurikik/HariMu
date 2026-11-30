@@ -6,7 +6,6 @@ import android.content.Context
 import android.content.Intent
 import android.widget.Toast
 import androidx.activity.result.ActivityResultLauncher
-import androidx.core.net.toUri
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -40,6 +39,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.harimu.app.AppContainer
 import com.harimu.app.R
@@ -63,11 +63,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
-fun ExportStatusBanner(
-    exportState: ExportState,
-    onDismiss: () -> Unit,
-    modifier: Modifier = Modifier
-) {
+fun ExportStatusBanner(exportState: ExportState, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
     if (exportState is ExportState.Idle) return
     val semantic = HariMuThemeTokens.semantic
     val (container, border, content, icon, message) = when (exportState) {
@@ -190,8 +186,12 @@ fun DetailedResultView(
             onSave = firstOut?.let { out -> { handleSave(out) } },
             onDelete = if (effectiveResult.outputs.size == 1 && firstOut != null) {
                 { vm.deleteOutput(firstOut) }
-            } else null,
-            onUploadToCloud = firstOut?.let { out -> { uploadToCloud(out, container, settings, scope, context, settings.isEnglish) } },
+            } else {
+                null
+            },
+            onUploadToCloud = firstOut?.let { out ->
+                { uploadToCloud(out, container, settings, scope, context, settings.isEnglish) }
+            },
             onCopyText = { txt -> copyText(txt, context, copiedToast) }
         ),
         showPreview = false,
@@ -285,7 +285,9 @@ fun openFile(output: ToolOutputFile, storage: FileStorageManager, context: Conte
         return
     }
     runCatching {
-        context.startActivity(Intent.createChooser(storage.buildOpenIntent(output.file, output.mimeType), output.displayName))
+        context.startActivity(
+            Intent.createChooser(storage.buildOpenIntent(output.file, output.mimeType), output.displayName)
+        )
     }.onFailure {
         Toast.makeText(context, context.getString(R.string.workspace_open_no_app), Toast.LENGTH_SHORT).show()
     }
@@ -297,7 +299,9 @@ fun shareFile(output: ToolOutputFile, storage: FileStorageManager, context: Cont
         return
     }
     runCatching {
-        context.startActivity(Intent.createChooser(storage.buildShareIntent(output.file, output.mimeType), output.displayName))
+        context.startActivity(
+            Intent.createChooser(storage.buildShareIntent(output.file, output.mimeType), output.displayName)
+        )
     }.onFailure {
         Toast.makeText(context, context.getString(R.string.workspace_share_no_app), Toast.LENGTH_SHORT).show()
     }
@@ -318,7 +322,11 @@ fun saveFile(
     if (defaultTreeUri.isNotBlank()) {
         scope.launch(Dispatchers.IO) {
             val savedUri = runCatching {
-                storage.saveToTreeUri(source = output.file, treeUri = defaultTreeUri.toUri(), mimeType = output.mimeType)
+                storage.saveToTreeUri(
+                    source = output.file,
+                    treeUri = defaultTreeUri.toUri(),
+                    mimeType = output.mimeType
+                )
             }.getOrNull()
             withContext(Dispatchers.Main) {
                 if (savedUri != null) {

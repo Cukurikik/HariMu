@@ -51,7 +51,6 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -105,22 +104,18 @@ import com.harimu.app.core.toolapi.ToolResult
 import com.harimu.app.feature.toolscreen.AudioBeforeAfterPreviewCard
 import com.harimu.app.feature.toolscreen.WaveformView
 import com.harimu.app.feature.toolscreen.uploadToCloud
+import java.util.Locale
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.util.Locale
-import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun EqualizerScreen(
-    container: AppContainer,
-    isEnglish: Boolean,
-    onBack: () -> Unit
-) {
+fun EqualizerScreen(container: AppContainer, isEnglish: Boolean, onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val settings by container.settings.settingsFlow.collectAsStateWithLifecycle(initialValue = AppSettings())
@@ -296,9 +291,11 @@ fun EqualizerScreen(
             ) { inputs, output ->
                 buildList {
                     add("-y")
-                    add("-i"); add(inputs.first().absolutePath)
+                    add("-i")
+                    add(inputs.first().absolutePath)
                     if (eqFilter != "anull") {
-                        add("-af"); add(eqFilter)
+                        add("-af")
+                        add(eqFilter)
                     }
                     add("-vn")
                     addAll(AudioToolMath.buildCodecOutputArgs(outSpec))
@@ -317,7 +314,8 @@ fun EqualizerScreen(
                             val parityLine = if (isEnglish) parity.summaryEn else parity.summaryId
                             val decoratedResult = ToolResult(
                                 outputs = prog.result.outputs,
-                                textOutput = "${prog.result.textOutput.orEmpty()}\n\n$parityLine\nFFmpeg Filter: $eqFilter".trim(),
+                                textOutput = "${prog.result.textOutput.orEmpty()}\n\n$parityLine\nFFmpeg Filter: " +
+                                    "$eqFilter".trim(),
                                 summary = prog.result.summary
                             )
                             val eqTitleStr = if (isEnglish) "Pro 10-Band Equalizer" else "Pro Equalizer 10-Band"
@@ -407,7 +405,10 @@ fun EqualizerScreen(
                 ) {
                     Icon(Icons.Filled.AudioFile, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
-                    Text(if (selectedName.isEmpty()) stringResource(R.string.eq_pick_audio) else selectedName, maxLines = 1)
+                    Text(
+                        if (selectedName.isEmpty()) stringResource(R.string.eq_pick_audio) else selectedName,
+                        maxLines = 1
+                    )
                 }
 
                 // Live Playback, Waveform Scrubbing & Bypass Bar
@@ -438,7 +439,9 @@ fun EqualizerScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = "${AudioTimelineMath.formatDurationMs(currentPosMs)} / ${AudioTimelineMath.formatDurationMs(totalDurMs)}",
+                                    text = "${AudioTimelineMath.formatDurationMs(
+                                        currentPosMs
+                                    )} / ${AudioTimelineMath.formatDurationMs(totalDurMs)}",
                                     style = MonoTextStyle,
                                     color = MaterialTheme.colorScheme.primary
                                 )
@@ -446,7 +449,10 @@ fun EqualizerScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
-                                    Text(stringResource(R.string.eq_bypass_label), style = MaterialTheme.typography.bodyMedium)
+                                    Text(
+                                        stringResource(R.string.eq_bypass_label),
+                                        style = MaterialTheme.typography.bodyMedium
+                                    )
                                     Switch(
                                         checked = bypassEq,
                                         onCheckedChange = { checked ->
@@ -463,7 +469,13 @@ fun EqualizerScreen(
                                         isPlaying = fxController.togglePlayPause()
                                     } else {
                                         selectedUri?.let { uri ->
-                                            fxController.prepareAndPlay(context, uri, bandGains.toList(), preampDb, bypassEq)
+                                            fxController.prepareAndPlay(
+                                                context,
+                                                uri,
+                                                bandGains.toList(),
+                                                preampDb,
+                                                bypassEq
+                                            )
                                                 .onSuccess {
                                                     fxStatus = it
                                                     isPlaying = fxController.isPlaying
@@ -476,11 +488,17 @@ fun EqualizerScreen(
                                     .height(48.dp)
                                     .testTag("eq_play_pause_button")
                             ) {
-                                Icon(if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow, contentDescription = null)
+                                Icon(
+                                    if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                                    contentDescription = null
+                                )
                                 Spacer(Modifier.width(6.dp))
                                 Text(
-                                    if (isPlaying) stringResource(R.string.eq_pause_live)
-                                    else stringResource(R.string.eq_play_live)
+                                    if (isPlaying) {
+                                        stringResource(R.string.eq_pause_live)
+                                    } else {
+                                        stringResource(R.string.eq_play_live)
+                                    }
                                 )
                             }
                         }
@@ -558,7 +576,11 @@ fun EqualizerScreen(
                                 Text(
                                     text = String.format(Locale.US, "%+.1f dB", db),
                                     style = MonoTextStyle,
-                                    color = if (bypassEq) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary
+                                    color = if (bypassEq) {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    } else {
+                                        MaterialTheme.colorScheme.primary
+                                    }
                                 )
                             }
                             Slider(
@@ -576,7 +598,9 @@ fun EqualizerScreen(
 
                 // Parity & Active Engine Info Card
                 Card(
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+                    ),
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)),
                     modifier = Modifier.testTag("eq_parity_card")
                 ) {
@@ -641,12 +665,20 @@ fun EqualizerScreen(
                     is ToolProgress.Queued -> ProgressSheet(
                         percent = null,
                         message = stringResource(R.string.progress_queued),
-                        onCancel = { exportJob?.cancel(); isExporting = false; exportProgress = null }
+                        onCancel = {
+                            exportJob?.cancel()
+                            isExporting = false
+                            exportProgress = null
+                        }
                     )
                     is ToolProgress.Running -> ProgressSheet(
                         percent = prog.percent,
                         message = prog.message,
-                        onCancel = { exportJob?.cancel(); isExporting = false; exportProgress = null }
+                        onCancel = {
+                            exportJob?.cancel()
+                            isExporting = false
+                            exportProgress = null
+                        }
                     )
                     is ToolProgress.Failed -> ErrorState(
                         message = prog.error,
@@ -670,7 +702,10 @@ fun EqualizerScreen(
                                 {
                                     runCatching {
                                         context.startActivity(
-                                            Intent.createChooser(container.storage.buildOpenIntent(out.file, out.mimeType), out.displayName)
+                                            Intent.createChooser(
+                                                container.storage.buildOpenIntent(out.file, out.mimeType),
+                                                out.displayName
+                                            )
                                         )
                                     }.onFailure {
                                         Toast.makeText(context, shareNoAppToast, Toast.LENGTH_SHORT).show()
@@ -681,7 +716,10 @@ fun EqualizerScreen(
                                 {
                                     runCatching {
                                         context.startActivity(
-                                            Intent.createChooser(container.storage.buildShareIntent(out.file, out.mimeType), out.displayName)
+                                            Intent.createChooser(
+                                                container.storage.buildShareIntent(out.file, out.mimeType),
+                                                out.displayName
+                                            )
                                         )
                                     }.onFailure {
                                         Toast.makeText(context, shareNoAppToast, Toast.LENGTH_SHORT).show()
@@ -693,7 +731,11 @@ fun EqualizerScreen(
                                     val defaultTree = settings.outputFolderUri
                                     if (defaultTree.isNotBlank()) {
                                         scope.launch(Dispatchers.IO) {
-                                            val saved = container.storage.saveToTreeUri(out.file, defaultTree.toUri(), out.mimeType)
+                                            val saved = container.storage.saveToTreeUri(
+                                                out.file,
+                                                defaultTree.toUri(),
+                                                out.mimeType
+                                            )
                                             withContext(Dispatchers.Main) {
                                                 if (saved != null) {
                                                     Toast.makeText(context, savedToast, Toast.LENGTH_SHORT).show()
@@ -772,11 +814,7 @@ fun EqualizerScreen(
 }
 
 @Composable
-fun EqResponseCurveCard(
-    gainsDb: List<Float>,
-    bypassed: Boolean,
-    modifier: Modifier = Modifier
-) {
+fun EqResponseCurveCard(gainsDb: List<Float>, bypassed: Boolean, modifier: Modifier = Modifier) {
     val lineColor = if (bypassed) MaterialTheme.colorScheme.onSurfaceVariant else HariMuColors.ElectricOrange
     val fillTop = lineColor.copy(alpha = 0.25f)
     val fillBottom = lineColor.copy(alpha = 0.02f)
@@ -794,7 +832,10 @@ fun EqResponseCurveCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
                     Icon(Icons.Filled.Equalizer, contentDescription = null, tint = lineColor)
                     Text(stringResource(R.string.eq_curve_title), style = MaterialTheme.typography.titleSmall)
                 }
@@ -816,9 +857,19 @@ fun EqResponseCurveCard(
                 // Horizontal grid lines (+6, 0, -6 dB)
                 val gridStrokePx = 1.dp.toPx()
                 val zeroStrokePx = 1.5.dp.toPx()
-                drawLine(gridColor, Offset(0f, size.height * 0.25f), Offset(size.width, size.height * 0.25f), gridStrokePx)
+                drawLine(
+                    gridColor,
+                    Offset(0f, size.height * 0.25f),
+                    Offset(size.width, size.height * 0.25f),
+                    gridStrokePx
+                )
                 drawLine(zeroColor, Offset(0f, midY), Offset(size.width, midY), zeroStrokePx)
-                drawLine(gridColor, Offset(0f, size.height * 0.75f), Offset(size.width, size.height * 0.75f), gridStrokePx)
+                drawLine(
+                    gridColor,
+                    Offset(0f, size.height * 0.75f),
+                    Offset(size.width, size.height * 0.75f),
+                    gridStrokePx
+                )
 
                 val pts = safe.mapIndexed { idx, g ->
                     val effective = if (bypassed) 0f else g

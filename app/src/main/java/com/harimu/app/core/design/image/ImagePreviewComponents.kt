@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -75,10 +74,10 @@ import com.harimu.app.core.engines.ImageFormatMatrix
 import com.harimu.app.core.engines.ImageGeometryMath
 import com.harimu.app.core.engines.ImageIO
 import com.harimu.app.core.engines.ImageLutEngine
+import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlin.math.roundToInt
 
 /**
  * Dispatcher for specialized live visual previews on [com.harimu.app.feature.toolscreen.ToolScreen]
@@ -344,9 +343,17 @@ fun ImageCropOverlayPreviewCard(
 
                 // Dim outside crop rectangle
                 drawRect(Color.Black.copy(alpha = 0.52f), Offset.Zero, Size(size.width, top))
-                drawRect(Color.Black.copy(alpha = 0.52f), Offset(0f, top + h), Size(size.width, (size.height - top - h).coerceAtLeast(0f)))
+                drawRect(
+                    Color.Black.copy(alpha = 0.52f),
+                    Offset(0f, top + h),
+                    Size(size.width, (size.height - top - h).coerceAtLeast(0f))
+                )
                 drawRect(Color.Black.copy(alpha = 0.52f), Offset(0f, top), Size(left, h))
-                drawRect(Color.Black.copy(alpha = 0.52f), Offset(left + w, top), Size((size.width - left - w).coerceAtLeast(0f), h))
+                drawRect(
+                    Color.Black.copy(alpha = 0.52f),
+                    Offset(left + w, top),
+                    Size((size.width - left - w).coerceAtLeast(0f), h)
+                )
 
                 // Rule-of-thirds grid
                 val gridColor = Color.White.copy(alpha = 0.55f)
@@ -389,12 +396,7 @@ fun ImageCropOverlayPreviewCard(
 }
 
 @Composable
-fun ImageStraightenPreviewCard(
-    imageUri: Uri,
-    angleDeg: Float,
-    fillMode: String,
-    bgHex: String
-) {
+fun ImageStraightenPreviewCard(imageUri: Uri, angleDeg: Float, fillMode: String, bgHex: String) {
     val dims = rememberImageDisplayDimensions(imageUri)
     val bgColor = remember(bgHex, fillMode) {
         if (fillMode == "Warna latar") {
@@ -473,12 +475,7 @@ fun ImageStraightenPreviewCard(
 }
 
 @Composable
-fun ImageCanvasExpanderPreviewCard(
-    imageUri: Uri,
-    aspectLabel: String,
-    mode: String,
-    bgHex: String
-) {
+fun ImageCanvasExpanderPreviewCard(imageUri: Uri, aspectLabel: String, mode: String, bgHex: String) {
     val ratio = remember(aspectLabel) {
         when (aspectLabel) {
             "4:5" -> 4f / 5f
@@ -735,13 +732,7 @@ fun ImageStickerOverlayPreviewCard(
 }
 
 @Composable
-fun ImageWatermarkOverlayPreviewCard(
-    imageUri: Uri,
-    text: String,
-    opacityPct: Float,
-    position: String,
-    tiled: Boolean
-) {
+fun ImageWatermarkOverlayPreviewCard(imageUri: Uri, text: String, opacityPct: Float, position: String, tiled: Boolean) {
     val alpha = (opacityPct / 100f).coerceIn(0.1f, 1f)
     val alignment = when (position) {
         "Kiri Bawah" -> Alignment.BottomStart
@@ -799,12 +790,7 @@ fun ImageWatermarkOverlayPreviewCard(
 }
 
 @Composable
-fun ImageBorderFramePreviewCard(
-    imageUri: Uri,
-    padPct: Float,
-    colorHex: String,
-    polaroid: Boolean
-) {
+fun ImageBorderFramePreviewCard(imageUri: Uri, padPct: Float, colorHex: String, polaroid: Boolean) {
     val frameColor = remember(colorHex) {
         Color(ImageEngine.parseColorSafe(colorHex, android.graphics.Color.WHITE))
     }
@@ -840,14 +826,11 @@ fun ImageBorderFramePreviewCard(
 }
 
 @Composable
-fun ImageGradientOverlayPreviewCard(
-    imageUri: Uri,
-    startHex: String,
-    endHex: String,
-    opacityPct: Float
-) {
-    val startColor = remember(startHex) { Color(ImageEngine.parseColorSafe(startHex, android.graphics.Color.parseColor("#FF6B2C"))) }
-    val endColor = remember(endHex) { Color(ImageEngine.parseColorSafe(endHex, android.graphics.Color.parseColor("#00BFA5"))) }
+fun ImageGradientOverlayPreviewCard(imageUri: Uri, startHex: String, endHex: String, opacityPct: Float) {
+    val startColor =
+        remember(startHex) { Color(ImageEngine.parseColorSafe(startHex, android.graphics.Color.parseColor("#FF6B2C"))) }
+    val endColor =
+        remember(endHex) { Color(ImageEngine.parseColorSafe(endHex, android.graphics.Color.parseColor("#00BFA5"))) }
     val alpha = (opacityPct / 100f).coerceIn(0.05f, 0.9f)
 
     PreviewCardContainer(
@@ -1028,9 +1011,9 @@ fun ImageLutPreviewCard(
         }
         Text(
             text = if (isEnglish) {
-                "Top row: reference tones • Bottom row: graded by ${lut.title} (${lut.size}³) at ${intensityPct}%"
+                "Top row: reference tones • Bottom row: graded by ${lut.title} (${lut.size}³) at $intensityPct%"
             } else {
-                "Baris atas: warna acuan • Baris bawah: hasil ${lut.title} (${lut.size}³) intensitas ${intensityPct}%"
+                "Baris atas: warna acuan • Baris bawah: hasil ${lut.title} (${lut.size}³) intensitas $intensityPct%"
             },
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -1039,10 +1022,7 @@ fun ImageLutPreviewCard(
 }
 
 @Composable
-fun ImagePosterPreviewCard(
-    quoteText: String,
-    style: String
-) {
+fun ImagePosterPreviewCard(quoteText: String, style: String) {
     val (bgBrush, textColor, accentColor) = remember(style) {
         when (style) {
             "Teal Obsidian" -> Triple(
@@ -1108,10 +1088,7 @@ fun ImagePosterPreviewCard(
 }
 
 @Composable
-fun ImageFormatSupportCard(
-    formatLabel: String,
-    isEnglish: Boolean
-) {
+fun ImageFormatSupportCard(formatLabel: String, isEnglish: Boolean) {
     val support = remember(formatLabel) { ImageFormatMatrix.byLabel(formatLabel) } ?: return
     val semantic = HariMuThemeTokens.semantic
     val encodeColor = when (support.encode) {
@@ -1158,11 +1135,7 @@ fun ImageFormatSupportCard(
 }
 
 @Composable
-private fun PreviewCardContainer(
-    title: String,
-    testTag: String,
-    content: @Composable () -> Unit
-) {
+private fun PreviewCardContainer(title: String, testTag: String, content: @Composable () -> Unit) {
     Card(
         modifier = Modifier
             .fillMaxWidth()

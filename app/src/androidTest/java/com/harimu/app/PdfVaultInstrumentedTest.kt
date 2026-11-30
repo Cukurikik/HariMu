@@ -4,6 +4,8 @@ import android.net.Uri
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.harimu.app.core.pdf.PdfVaultEngine
 import com.harimu.app.core.toolapi.ToolInput
+import java.io.File
+import java.util.zip.ZipFile
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -11,8 +13,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.io.File
-import java.util.zip.ZipFile
 
 /**
  * PDF Vault: merge (PDF-01), split (PDF-02), encrypt (PDF-10) → decrypt (PDF-11), redact (PDF-14).

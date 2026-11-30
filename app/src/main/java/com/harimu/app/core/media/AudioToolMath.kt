@@ -4,12 +4,11 @@ import android.content.Context
 import android.media.MediaCodecList
 import android.net.Uri
 import com.harimu.app.core.files.FileStorageManager
-import org.json.JSONObject
-import java.io.File
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.pow
 import kotlin.math.roundToInt
+import org.json.JSONObject
 
 data class AudioFormatSpec(
     val id: String,
@@ -200,9 +199,9 @@ object AudioToolMath {
             return AudioFormatValidation(
                 valid = false,
                 errorMessage = if (isEnglish) {
-                    "${spec.id} (${spec.ffmpegCodec}) supports up to ${spec.maxSampleRateHz} Hz only. Choose WAV or FLAC for ${sampleRateHz} Hz."
+                    "${spec.id} (${spec.ffmpegCodec}) supports up to ${spec.maxSampleRateHz} Hz only. Choose WAV or FLAC for $sampleRateHz Hz."
                 } else {
-                    "Format ${spec.id} (${spec.ffmpegCodec}) hanya mendukung hingga ${spec.maxSampleRateHz} Hz. Pilih WAV atau FLAC untuk ${sampleRateHz} Hz."
+                    "Format ${spec.id} (${spec.ffmpegCodec}) hanya mendukung hingga ${spec.maxSampleRateHz} Hz. Pilih WAV atau FLAC untuk $sampleRateHz Hz."
                 }
             )
         }
@@ -234,7 +233,12 @@ object AudioToolMath {
         if (!storage.hasEnoughDiskSpace()) {
             return AudioValidationResult(
                 valid = false,
-                errorMessage = if (isEnglish) "Not enough free disk space." else "Ruang disk tidak cukup untuk memproses audio."
+                errorMessage = if (isEnglish) {
+                    "Not enough free disk space."
+                } else {
+                    "Ruang disk tidak cukup untuk " +
+                        "memproses audio."
+                }
             )
         }
 
@@ -254,8 +258,11 @@ object AudioToolMath {
 
             val ext = MediaUriUtils.resolveExtension(context, uri, fallbackExt = "")
             val mime = runCatching { context.contentResolver.getType(uri) }.getOrNull().orEmpty()
-            val validMime = mime.isBlank() || mime.startsWith("audio/") || mime == "application/ogg" ||
-                mime == "application/octet-stream" || mime == "video/mp4"
+            val validMime = mime.isBlank() ||
+                mime.startsWith("audio/") ||
+                mime == "application/ogg" ||
+                mime == "application/octet-stream" ||
+                mime == "video/mp4"
             if (!validMime) {
                 return AudioValidationResult(
                     valid = false,
@@ -349,17 +356,14 @@ object AudioToolMath {
         return "$normalizedPads;$tail"
     }
 
-    fun buildLoudnormPass1Filter(
-        targetLufs: Double = -16.0,
-        truePeakDb: Double = -1.5,
-        lra: Double = 11.0
-    ): String = String.format(
-        Locale.US,
-        "loudnorm=I=%.1f:TP=%.1f:LRA=%.1f:print_format=json",
-        targetLufs.coerceIn(-30.0, -5.0),
-        truePeakDb.coerceIn(-9.0, 0.0),
-        lra.coerceIn(1.0, 20.0)
-    )
+    fun buildLoudnormPass1Filter(targetLufs: Double = -16.0, truePeakDb: Double = -1.5, lra: Double = 11.0): String =
+        String.format(
+            Locale.US,
+            "loudnorm=I=%.1f:TP=%.1f:LRA=%.1f:print_format=json",
+            targetLufs.coerceIn(-30.0, -5.0),
+            truePeakDb.coerceIn(-9.0, 0.0),
+            lra.coerceIn(1.0, 20.0)
+        )
 
     fun parseLoudnormStats(logs: String): LoudnormMeasuredStats? {
         val start = logs.lastIndexOf('{')
@@ -412,23 +416,21 @@ object AudioToolMath {
         )
     }
 
-    fun buildChannelArgs(mode: String, inputChannels: Int): List<String> {
-        return when (mode) {
-            "Mono Mix" -> listOf("-ac", "1")
-            "Stereo" -> listOf("-ac", "2")
-            "Tukar L/R" -> if (inputChannels >= 2) {
-                listOf("-af", "pan=stereo|c0=c1|c1=c0", "-ac", "2")
-            } else {
-                listOf("-ac", "2")
-            }
-            "Hanya Kiri" -> listOf("-af", "pan=stereo|c0=c0|c1=c0", "-ac", "2")
-            "Hanya Kanan" -> if (inputChannels >= 2) {
-                listOf("-af", "pan=stereo|c0=c1|c1=c1", "-ac", "2")
-            } else {
-                listOf("-af", "pan=stereo|c0=c0|c1=c0", "-ac", "2")
-            }
-            else -> listOf("-ac", "2")
+    fun buildChannelArgs(mode: String, inputChannels: Int): List<String> = when (mode) {
+        "Mono Mix" -> listOf("-ac", "1")
+        "Stereo" -> listOf("-ac", "2")
+        "Tukar L/R" -> if (inputChannels >= 2) {
+            listOf("-af", "pan=stereo|c0=c1|c1=c0", "-ac", "2")
+        } else {
+            listOf("-ac", "2")
         }
+        "Hanya Kiri" -> listOf("-af", "pan=stereo|c0=c0|c1=c0", "-ac", "2")
+        "Hanya Kanan" -> if (inputChannels >= 2) {
+            listOf("-af", "pan=stereo|c0=c1|c1=c1", "-ac", "2")
+        } else {
+            listOf("-af", "pan=stereo|c0=c0|c1=c0", "-ac", "2")
+        }
+        else -> listOf("-ac", "2")
     }
 
     fun buildSilenceRemoveFilter(thresholdDb: Float, minDurationSec: Float): String {
@@ -485,71 +487,67 @@ object AudioToolMath {
         return ranges
     }
 
-    fun resolveDefaultOutputSpec(sourceExt: String): AudioFormatSpec {
-        return when (sourceExt.trim().lowercase(Locale.US)) {
-            "wav" -> FORMAT_SPECS.getValue("WAV")
-            "flac" -> FORMAT_SPECS.getValue("FLAC")
-            "ogg", "oga" -> FORMAT_SPECS.getValue("OGG")
-            "m4a", "aac" -> FORMAT_SPECS.getValue("M4A (AAC)")
-            else -> FORMAT_SPECS.getValue("MP3")
+    fun resolveDefaultOutputSpec(sourceExt: String): AudioFormatSpec = when (sourceExt.trim().lowercase(Locale.US)) {
+        "wav" -> FORMAT_SPECS.getValue("WAV")
+        "flac" -> FORMAT_SPECS.getValue("FLAC")
+        "ogg", "oga" -> FORMAT_SPECS.getValue("OGG")
+        "m4a", "aac" -> FORMAT_SPECS.getValue("M4A (AAC)")
+        else -> FORMAT_SPECS.getValue("MP3")
+    }
+
+    fun buildCodecOutputArgs(
+        spec: AudioFormatSpec,
+        bitrateOverride: String? = null,
+        sampleRateHz: Int? = null
+    ): List<String> = buildList {
+        if (sampleRateHz != null) {
+            add("-ar")
+            add(sampleRateHz.toString())
+        }
+        add("-c:a")
+        add(spec.ffmpegCodec)
+        val br = bitrateOverride ?: spec.defaultBitrate
+        if (br != null && spec.ffmpegCodec != "pcm_s16le" && spec.ffmpegCodec != "flac") {
+            add("-b:a")
+            add(br)
+        }
+        if (spec.muxerFormat == "ipod") {
+            add("-movflags")
+            add("+faststart")
         }
     }
 
-    fun buildCodecOutputArgs(spec: AudioFormatSpec, bitrateOverride: String? = null, sampleRateHz: Int? = null): List<String> {
-        return buildList {
-            if (sampleRateHz != null) {
-                add("-ar")
-                add(sampleRateHz.toString())
+    fun assessAudioReverseSafety(durationMs: Long, isEnglish: Boolean): SafetyAssessment = when {
+        durationMs > 600_000L -> SafetyAssessment(
+            allowed = false,
+            blockingError = if (isEnglish) {
+                "Audio is longer than 10 minutes. Reverse buffers decoded samples in memory; please trim first with AUD-09."
+            } else {
+                "Durasi audio melebihi 10 menit. Reverse memuat sampel audio di RAM; potong dulu dengan AUD-09."
             }
-            add("-c:a")
-            add(spec.ffmpegCodec)
-            val br = bitrateOverride ?: spec.defaultBitrate
-            if (br != null && spec.ffmpegCodec != "pcm_s16le" && spec.ffmpegCodec != "flac") {
-                add("-b:a")
-                add(br)
+        )
+        durationMs > 45_000L -> SafetyAssessment(
+            allowed = true,
+            useSegmentedMode = true,
+            warningMessage = if (isEnglish) {
+                "Audio > 45s: using segmented 20s reverse mode to keep RAM safe."
+            } else {
+                "Audio > 45 dtk: memakai mode reverse tersegmentasi per 20 detik agar RAM aman."
             }
-            if (spec.muxerFormat == "ipod") {
-                add("-movflags")
-                add("+faststart")
-            }
-        }
+        )
+        else -> SafetyAssessment(allowed = true, useSegmentedMode = false)
     }
 
-    fun assessAudioReverseSafety(durationMs: Long, isEnglish: Boolean): SafetyAssessment {
-        return when {
-            durationMs > 600_000L -> SafetyAssessment(
-                allowed = false,
-                blockingError = if (isEnglish) {
-                    "Audio is longer than 10 minutes. Reverse buffers decoded samples in memory; please trim first with AUD-09."
-                } else {
-                    "Durasi audio melebihi 10 menit. Reverse memuat sampel audio di RAM; potong dulu dengan AUD-09."
-                }
-            )
-            durationMs > 45_000L -> SafetyAssessment(
-                allowed = true,
-                useSegmentedMode = true,
-                warningMessage = if (isEnglish) {
-                    "Audio > 45s: using segmented 20s reverse mode to keep RAM safe."
-                } else {
-                    "Audio > 45 dtk: memakai mode reverse tersegmentasi per 20 detik agar RAM aman."
-                }
-            )
-            else -> SafetyAssessment(allowed = true, useSegmentedMode = false)
-        }
-    }
-
-    fun assessInMemoryDspSafety(durationMs: Long, isEnglish: Boolean): SafetyAssessment {
-        return if (durationMs > 300_000L) {
-            SafetyAssessment(
-                allowed = false,
-                blockingError = if (isEnglish) {
-                    "Audio exceeds 5 minutes for in-memory PCM DSP. Trim it first with AUD-09 or use FFmpeg fast mode."
-                } else {
-                    "Durasi audio melebihi 5 menit untuk pemrosesan PCM di RAM. Potong dulu dengan AUD-09 atau gunakan mode cepat FFmpeg."
-                }
-            )
-        } else {
-            SafetyAssessment(allowed = true, useSegmentedMode = false)
-        }
+    fun assessInMemoryDspSafety(durationMs: Long, isEnglish: Boolean): SafetyAssessment = if (durationMs > 300_000L) {
+        SafetyAssessment(
+            allowed = false,
+            blockingError = if (isEnglish) {
+                "Audio exceeds 5 minutes for in-memory PCM DSP. Trim it first with AUD-09 or use FFmpeg fast mode."
+            } else {
+                "Durasi audio melebihi 5 menit untuk pemrosesan PCM di RAM. Potong dulu dengan AUD-09 atau gunakan mode cepat FFmpeg."
+            }
+        )
+    } else {
+        SafetyAssessment(allowed = true, useSegmentedMode = false)
     }
 }

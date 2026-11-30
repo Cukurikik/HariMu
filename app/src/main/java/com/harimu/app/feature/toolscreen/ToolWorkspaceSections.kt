@@ -103,7 +103,10 @@ fun ToolHeaderCard(tool: Tool, isEnglish: Boolean) {
             .fillMaxWidth()
             .testTag("tool_card_${tool.id}"),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = HariMuThemeTokens.layout.cardBorderAlpha))
+        border = BorderStroke(
+            1.dp,
+            MaterialTheme.colorScheme.outline.copy(alpha = HariMuThemeTokens.layout.cardBorderAlpha)
+        )
     ) {
         Column(
             modifier = Modifier.padding(14.dp),
@@ -117,7 +120,9 @@ fun ToolHeaderCard(tool: Tool, isEnglish: Boolean) {
                 EngineBadge(engine = tool.engineLabel)
                 if (tool.isStub) EngineBadge(engine = stringResource(R.string.badge_coming_soon))
                 if (tool.requiresNetwork) EngineBadge(engine = stringResource(R.string.badge_needs_internet))
-                tool.requiresModel?.let { EngineBadge(engine = stringResource(R.string.badge_needs_model, it.sizeLabel)) }
+                tool.requiresModel?.let {
+                    EngineBadge(engine = stringResource(R.string.badge_needs_model, it.sizeLabel))
+                }
             }
             Text(
                 text = tool.description(isEnglish),
@@ -274,8 +279,11 @@ fun WorkspaceReadinessCard(
                         ) {
                             Text(
                                 stringResource(
-                                    if (notificationDeniedOnce) R.string.workspace_perm_notifications_settings
-                                    else R.string.workspace_perm_notifications_action
+                                    if (notificationDeniedOnce) {
+                                        R.string.workspace_perm_notifications_settings
+                                    } else {
+                                        R.string.workspace_perm_notifications_action
+                                    }
                                 )
                             )
                         }
@@ -330,14 +338,34 @@ fun InputSection(
                 onSecondaryUriSelected = vm::setSecondaryUri,
                 storage = container.storage,
                 isEnglish = isEnglish,
-                onPickSingleImage = { pickers.singleImagePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-                onPickMultipleImages = { pickers.multiImagePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-                onPickSingleVideo = { pickers.singleVideoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly)) },
-                onPickMultipleVideos = { pickers.multiVideoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly)) },
+                onPickSingleImage = {
+                    pickers.singleImagePicker.launch(
+                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                    )
+                },
+                onPickMultipleImages = {
+                    pickers.multiImagePicker.launch(
+                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                    )
+                },
+                onPickSingleVideo = {
+                    pickers.singleVideoPicker.launch(
+                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly)
+                    )
+                },
+                onPickMultipleVideos = {
+                    pickers.multiVideoPicker.launch(
+                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly)
+                    )
+                },
                 onPickSingleDocument = { mimeTypes -> pickers.singleDocPicker.launch(mimeTypes) },
                 onPickMultipleDocuments = { mimeTypes -> pickers.multiDocPicker.launch(mimeTypes) },
                 onPickSecondaryAudio = { pickers.secondaryAudioPicker.launch(arrayOf("audio/*")) },
-                onPickSecondaryImage = { pickers.secondaryImagePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                onPickSecondaryImage = {
+                    pickers.secondaryImagePicker.launch(
+                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                    )
+                },
                 onPickSecondaryDocument = { mimeTypes -> pickers.secondarySubtitlePicker.launch(mimeTypes) },
                 onPickSecondaryMedia = { pickers.secondaryBgMediaPicker.launch(arrayOf("image/*", "video/*")) }
             )
@@ -408,7 +436,9 @@ fun SpecializedPreviews(
         val defaults = listOf(8f, 8f, 92f, 8f, 92f, 92f, 8f, 92f)
         PerspectivePointsCard(
             imageUri = state.selectedUris.first(),
-            points = keys.mapIndexed { index, key -> (state.paramValues[key] as? Number)?.toFloat() ?: defaults[index] },
+            points = keys.mapIndexed { index, key ->
+                (state.paramValues[key] as? Number)?.toFloat() ?: defaults[index]
+            },
             onPointChange = { index, value -> vm.setParam(keys[index], value) }
         )
     }
@@ -437,7 +467,8 @@ fun SpecializedPreviews(
         )
     }
 
-    if (tool.group == ToolGroup.PDF && !tool.isStub &&
+    if (tool.group == ToolGroup.PDF &&
+        !tool.isStub &&
         state.selectedUris.isNotEmpty() &&
         tool.inputSpec != InputSpec.MultiplePdfs &&
         tool.inputSpec != InputSpec.MultipleImages
@@ -467,7 +498,9 @@ fun SpecializedPreviews(
                 password = pdfPassword,
                 previewRotationDeg = if (tool.id == "PDF-03") {
                     state.paramValues["angle"]?.toString()?.toIntOrNull() ?: 0
-                } else 0
+                } else {
+                    0
+                }
             )
         }
     }
@@ -482,10 +515,11 @@ fun SpecializedPreviews(
     val audioOverlaySpec = remember(tool.id, state.paramValues) {
         resolveWaveformOverlaySpec(tool.id, state.paramValues)
     }
-    val showAudioCard = !tool.isStub && (
-        (isSingleAudioSpec && state.selectedUris.isNotEmpty()) ||
-            (tool.group == ToolGroup.AUDIO && doneAudioOutput != null)
-    )
+    val showAudioCard = !tool.isStub &&
+        (
+            (isSingleAudioSpec && state.selectedUris.isNotEmpty()) ||
+                (tool.group == ToolGroup.AUDIO && doneAudioOutput != null)
+            )
     if (showAudioCard) {
         AudioBeforeAfterPreviewCard(
             inputUri = if (isSingleAudioSpec) state.selectedUris.firstOrNull() else null,
@@ -611,18 +645,16 @@ fun UploadConsentDialog(
 }
 
 @Composable
-fun AiToolGatewayCard(
-    tool: Tool,
-    gatewayUrl: String,
-    hasUploadConsent: Boolean,
-    onOpenSettings: (() -> Unit)? = null
-) {
+fun AiToolGatewayCard(tool: Tool, gatewayUrl: String, hasUploadConsent: Boolean, onOpenSettings: (() -> Unit)? = null) {
     if (!tool.requiresNetwork) return
     val trimmedUrl = gatewayUrl.trim()
     val isConfigured = trimmedUrl.isNotBlank()
     val hostLabel = remember(trimmedUrl) {
-        if (!isConfigured) ""
-        else runCatching { java.net.URI(trimmedUrl).host }.getOrNull()?.takeIf { it.isNotBlank() } ?: trimmedUrl
+        if (!isConfigured) {
+            ""
+        } else {
+            runCatching { java.net.URI(trimmedUrl).host }.getOrNull()?.takeIf { it.isNotBlank() } ?: trimmedUrl
+        }
     }
     val containerColor = if (isConfigured) {
         HariMuThemeTokens.semantic.infoContainer
@@ -674,8 +706,11 @@ fun AiToolGatewayCard(
             )
             Text(
                 text = stringResource(
-                    if (hasUploadConsent) R.string.tool_ai_gateway_consent_on
-                    else R.string.tool_ai_gateway_consent_off
+                    if (hasUploadConsent) {
+                        R.string.tool_ai_gateway_consent_on
+                    } else {
+                        R.string.tool_ai_gateway_consent_off
+                    }
                 ),
                 style = MaterialTheme.typography.bodySmall,
                 color = contentColor
@@ -794,7 +829,11 @@ fun PdfToolCapabilityCards(
                     stringResource(R.string.pdf_studio_ocr_need_download) + " (${missing.joinToString("+")})"
                 },
                 style = MaterialTheme.typography.bodySmall,
-                color = if (ready) HariMuThemeTokens.semantic.onSuccessContainer else HariMuThemeTokens.semantic.onInfoContainer,
+                color = if (ready) {
+                    HariMuThemeTokens.semantic.onSuccessContainer
+                } else {
+                    HariMuThemeTokens.semantic.onInfoContainer
+                },
                 modifier = Modifier.padding(10.dp)
             )
         }
@@ -854,7 +893,11 @@ fun ConverterToolCapabilityCards(
                 .fillMaxWidth()
                 .testTag("converter_detected_format_card"),
             shape = RoundedCornerShape(10.dp),
-            color = if (notes.isEmpty()) HariMuThemeTokens.semantic.infoContainer else HariMuThemeTokens.semantic.warningContainer
+            color = if (notes.isEmpty()) {
+                HariMuThemeTokens.semantic.infoContainer
+            } else {
+                HariMuThemeTokens.semantic.warningContainer
+            }
         ) {
             Column(
                 modifier = Modifier.padding(10.dp),
@@ -864,7 +907,11 @@ fun ConverterToolCapabilityCards(
                     text = summaryLine,
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold,
-                    color = if (notes.isEmpty()) HariMuThemeTokens.semantic.onInfoContainer else HariMuThemeTokens.semantic.onWarningContainer
+                    color = if (notes.isEmpty()) {
+                        HariMuThemeTokens.semantic.onInfoContainer
+                    } else {
+                        HariMuThemeTokens.semantic.onWarningContainer
+                    }
                 )
                 notes.forEach { note ->
                     Text(

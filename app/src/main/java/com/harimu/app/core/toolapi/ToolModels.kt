@@ -7,8 +7,8 @@ import com.harimu.app.R
 import com.harimu.app.core.ai.AiClient
 import com.harimu.app.core.files.FileStorageManager
 import com.harimu.app.core.files.ModelManager
-import kotlinx.coroutines.flow.Flow
 import java.io.File
+import kotlinx.coroutines.flow.Flow
 
 /**
  * Tool category shown on Home, Catalog and the studio hubs.
@@ -121,11 +121,7 @@ sealed interface InputSpec {
     data object AudioAndImage : InputSpec
     data object AudioAndWatermarkAudio : InputSpec
     data object PdfAndImage : InputSpec
-    data class TextInput(
-        val hintId: String,
-        val hintEn: String,
-        val sample: String = ""
-    ) : InputSpec
+    data class TextInput(val hintId: String, val hintEn: String, val sample: String = "") : InputSpec
 }
 
 sealed class ToolParam {
@@ -193,29 +189,25 @@ data class ToolInput(
     val textInput: String = "",
     val params: Map<String, Any> = emptyMap()
 ) {
-    fun getString(key: String, default: String = ""): String =
-        params[key]?.toString() ?: default
+    fun getString(key: String, default: String = ""): String = params[key]?.toString() ?: default
 
-    fun getFloat(key: String, default: Float = 0f): Float =
-        when (val v = params[key]) {
-            is Number -> v.toFloat()
-            is String -> v.toFloatOrNull() ?: default
-            else -> default
-        }
+    fun getFloat(key: String, default: Float = 0f): Float = when (val v = params[key]) {
+        is Number -> v.toFloat()
+        is String -> v.toFloatOrNull() ?: default
+        else -> default
+    }
 
-    fun getInt(key: String, default: Int = 0): Int =
-        when (val v = params[key]) {
-            is Number -> v.toInt()
-            is String -> v.toDoubleOrNull()?.toInt() ?: default
-            else -> default
-        }
+    fun getInt(key: String, default: Int = 0): Int = when (val v = params[key]) {
+        is Number -> v.toInt()
+        is String -> v.toDoubleOrNull()?.toInt() ?: default
+        else -> default
+    }
 
-    fun getBoolean(key: String, default: Boolean = false): Boolean =
-        when (val v = params[key]) {
-            is Boolean -> v
-            is String -> v.equals("true", ignoreCase = true)
-            else -> default
-        }
+    fun getBoolean(key: String, default: Boolean = false): Boolean = when (val v = params[key]) {
+        is Boolean -> v
+        is String -> v.equals("true", ignoreCase = true)
+        else -> default
+    }
 }
 
 data class ToolOutputFile(

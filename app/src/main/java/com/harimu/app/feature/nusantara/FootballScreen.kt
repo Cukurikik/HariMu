@@ -49,11 +49,7 @@ import com.harimu.app.core.nusantara.FootballLeague
 import com.harimu.app.core.nusantara.StandingRow
 
 @Composable
-fun FootballScreen(
-    container: AppContainer,
-    isEnglish: Boolean,
-    onBack: () -> Unit
-) {
+fun FootballScreen(container: AppContainer, isEnglish: Boolean, onBack: () -> Unit) {
     val vm: FootballViewModel = viewModel(factory = FootballViewModel.Factory(container))
     val state by vm.state.collectAsStateWithLifecycle()
     val selected = state.selected

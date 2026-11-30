@@ -31,7 +31,6 @@ import com.harimu.app.core.pdf.OfficeConvertEngine
 import com.harimu.app.core.pdf.PdfVaultEngine
 import com.harimu.app.core.toolapi.ToolGroup
 import com.harimu.app.core.toolapi.ToolInput
-import com.harimu.app.core.toolapi.ToolOutputFile
 import com.harimu.app.core.toolapi.ToolProgress
 import com.harimu.app.core.toolapi.ToolRegistry
 import com.harimu.app.feature.catalog.CatalogScreen
@@ -57,7 +56,10 @@ import com.tom_roush.pdfbox.pdmodel.font.PDType1Font
 import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationText
 import com.tom_roush.pdfbox.pdmodel.interactive.form.PDAcroForm
 import com.tom_roush.pdfbox.pdmodel.interactive.form.PDTextField
-import kotlinx.coroutines.Dispatchers
+import java.io.File
+import java.util.Locale
+import java.util.concurrent.TimeUnit
+import java.util.zip.ZipFile
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -72,10 +74,6 @@ import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowLooper
 import org.robolectric.shadows.ShadowStatFs
-import java.io.File
-import java.util.Locale
-import java.util.concurrent.TimeUnit
-import java.util.zip.ZipFile
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], application = HariMuApp::class)
@@ -161,7 +159,10 @@ class PdfVaultAndStudioTest {
         // Merge (3 + 1 = 4 pages)
         val merged = File(app.cacheDir, "test_merged.pdf")
         val mergedCount = PdfVaultEngine.merge(
-            app, storage, listOf(Uri.fromFile(docA), Uri.fromFile(docB)), merged
+            app,
+            storage,
+            listOf(Uri.fromFile(docA), Uri.fromFile(docB)),
+            merged
         )
         assertEquals(4, mergedCount)
         assertEquals(4, PdfVaultEngine.pageCount(app, storage, Uri.fromFile(merged)))
@@ -177,7 +178,12 @@ class PdfVaultAndStudioTest {
         // Rotate page 2 by 90 deg
         val rotated = File(app.cacheDir, "test_rotated.pdf")
         val rotatedTargets = PdfVaultEngine.rotate(
-            app, storage, Uri.fromFile(docA), rotated, angle = 90, pages = listOf(2)
+            app,
+            storage,
+            Uri.fromFile(docA),
+            rotated,
+            angle = 90,
+            pages = listOf(2)
         )
         assertEquals(1, rotatedTargets)
         PDDocument.load(rotated).use { pd ->
@@ -188,7 +194,11 @@ class PdfVaultAndStudioTest {
         // Reorder [3, 1]
         val reordered = File(app.cacheDir, "test_reordered.pdf")
         val reorderedCount = PdfVaultEngine.reorder(
-            app, storage, Uri.fromFile(docA), reordered, listOf(3, 1)
+            app,
+            storage,
+            Uri.fromFile(docA),
+            reordered,
+            listOf(3, 1)
         )
         assertEquals(2, reorderedCount)
         val reorderedText = PdfVaultEngine.extractText(reordered)
@@ -219,7 +229,10 @@ class PdfVaultAndStudioTest {
         // Metadata round-trip
         val metaOut = File(app.cacheDir, "test_meta.pdf")
         PdfVaultEngine.writeMetadata(
-            app, storage, Uri.fromFile(src), metaOut,
+            app,
+            storage,
+            Uri.fromFile(src),
+            metaOut,
             mapOf("title" to "Final Report", "author" to "HariMu", "subject" to "Finance")
         )
         val readMeta = PdfVaultEngine.readMetadata(app, storage, Uri.fromFile(metaOut))
@@ -233,7 +246,11 @@ class PdfVaultAndStudioTest {
         assertEquals("applicant_name", fieldsBefore.first().first)
         val formOut = File(app.cacheDir, "test_form.pdf")
         val filled = PdfVaultEngine.fillForm(
-            app, storage, Uri.fromFile(src), formOut, mapOf("applicant_name" to "Budi Santoso")
+            app,
+            storage,
+            Uri.fromFile(src),
+            formOut,
+            mapOf("applicant_name" to "Budi Santoso")
         )
         assertEquals(1, filled)
         val fieldsAfter = PdfVaultEngine.listFormFields(app, storage, Uri.fromFile(formOut))
@@ -242,7 +259,14 @@ class PdfVaultAndStudioTest {
         // Page numbers
         val numOut = File(app.cacheDir, "test_num.pdf")
         val numPages = PdfVaultEngine.addPageNumbers(
-            app, storage, Uri.fromFile(src), numOut, "{n}/{total}", 1, "Tengah Bawah", 4
+            app,
+            storage,
+            Uri.fromFile(src),
+            numOut,
+            "{n}/{total}",
+            1,
+            "Tengah Bawah",
+            4
         )
         assertEquals(2, numPages)
         assertTrue(PdfVaultEngine.extractText(numOut).contains("1/2"))
@@ -260,7 +284,10 @@ class PdfVaultAndStudioTest {
         // Encrypt (AES-128 & RC4-128) -> inspect requiresPassword -> decrypt
         val encOut = File(app.cacheDir, "test_enc.pdf")
         PdfVaultEngine.encrypt(
-            app, storage, Uri.fromFile(src), encOut,
+            app,
+            storage,
+            Uri.fromFile(src),
+            encOut,
             userPassword = "secret123",
             ownerPassword = "owner456",
             keyBits = 128,
@@ -270,7 +297,10 @@ class PdfVaultAndStudioTest {
         val lockedInspection = PdfVaultEngine.inspectDocument(app, storage, Uri.fromFile(encOut))
         assertTrue(lockedInspection.requiresPassword)
         val unlockedInspection = PdfVaultEngine.inspectDocument(
-            app, storage, Uri.fromFile(encOut), password = "secret123"
+            app,
+            storage,
+            Uri.fromFile(encOut),
+            password = "secret123"
         )
         assertFalse(unlockedInspection.requiresPassword)
         assertEquals(2, unlockedInspection.pageCount)
@@ -281,7 +311,11 @@ class PdfVaultAndStudioTest {
 
         // Redaction preview hit scan works even on unlocked encrypted doc
         val redactPreview = PdfVaultEngine.previewRedactionHits(
-            app, storage, Uri.fromFile(encOut), terms = listOf("3174009911"), password = "secret123"
+            app,
+            storage,
+            Uri.fromFile(encOut),
+            terms = listOf("3174009911"),
+            password = "secret123"
         )
         assertTrue(redactPreview.totalBoxes >= 1)
         assertTrue(1 in redactPreview.pagesWithHits)
@@ -354,10 +388,16 @@ class PdfVaultAndStudioTest {
             }
             val tags = nodes.mapNotNull { it.config.getOrNull(SemanticsProperties.TestTag) }
             assertNotNull("pdf_vault_screen missing; tags=$tags", findByTag(nodes, "pdf_vault_screen"))
-            assertNotNull("pdf_vault_open_studio_btn missing; tags=$tags", findByTag(nodes, "pdf_vault_open_studio_btn"))
+            assertNotNull(
+                "pdf_vault_open_studio_btn missing; tags=$tags",
+                findByTag(nodes, "pdf_vault_open_studio_btn")
+            )
             assertNotNull("pdf_vault_search_input missing; tags=$tags", findByTag(nodes, "pdf_vault_search_input"))
             assertNotNull("pdf_filter_ALL missing; tags=$tags", findByTag(nodes, "pdf_filter_ALL"))
-            assertNotNull("pdf_filter_SECURITY_PRIVACY missing; tags=$tags", findByTag(nodes, "pdf_filter_SECURITY_PRIVACY"))
+            assertNotNull(
+                "pdf_filter_SECURITY_PRIVACY missing; tags=$tags",
+                findByTag(nodes, "pdf_filter_SECURITY_PRIVACY")
+            )
 
             // Clicking Hero Studio CTA triggers onOpenPdfStudio
             clickNode(findByTag(nodes, "pdf_vault_open_studio_btn")!!)
@@ -516,7 +556,10 @@ class PdfVaultAndStudioTest {
         )
         val encrypted = File(app.cacheDir, "b9_encrypted.pdf")
         PdfVaultEngine.encrypt(
-            app, storage, Uri.fromFile(plain), encrypted,
+            app,
+            storage,
+            Uri.fromFile(plain),
+            encrypted,
             userPassword = "pass123",
             ownerPassword = "owner123",
             keyBits = 128,
@@ -526,7 +569,15 @@ class PdfVaultAndStudioTest {
 
         // Wrong password throws InvalidPasswordException
         try {
-            PdfVaultEngine.rotate(app, storage, encUri, File(app.cacheDir, "bad_rot.pdf"), 90, listOf(1), password = "wrong")
+            PdfVaultEngine.rotate(
+                app,
+                storage,
+                encUri,
+                File(app.cacheDir, "bad_rot.pdf"),
+                90,
+                listOf(1),
+                password = "wrong"
+            )
             fail("Expected InvalidPasswordException for wrong password")
         } catch (_: InvalidPasswordException) {
             // Expected
@@ -543,17 +594,56 @@ class PdfVaultAndStudioTest {
         assertEquals(1, PdfVaultEngine.extract(app, storage, encUri, extractOut, listOf(2), password = "pass123"))
 
         val wmOut = File(app.cacheDir, "b9_enc_wm.pdf")
-        assertEquals(2, PdfVaultEngine.addTextWatermark(app, storage, encUri, wmOut, "CONFIDENTIAL", 25, -35, 10, password = "pass123"))
+        assertEquals(
+            2,
+            PdfVaultEngine.addTextWatermark(
+                app,
+                storage,
+                encUri,
+                wmOut,
+                "CONFIDENTIAL",
+                25,
+                -35,
+                10,
+                password = "pass123"
+            )
+        )
 
         val numOut = File(app.cacheDir, "b9_enc_num.pdf")
-        assertEquals(2, PdfVaultEngine.addPageNumbers(app, storage, encUri, numOut, "{n}/{total}", 1, "Tengah Bawah", 4, password = "pass123"))
+        assertEquals(
+            2,
+            PdfVaultEngine.addPageNumbers(
+                app,
+                storage,
+                encUri,
+                numOut,
+                "{n}/{total}",
+                1,
+                "Tengah Bawah",
+                4,
+                password = "pass123"
+            )
+        )
 
         val metaOut = File(app.cacheDir, "b9_enc_meta.pdf")
-        assertEquals(2, PdfVaultEngine.writeMetadata(app, storage, encUri, metaOut, mapOf("title" to "Updated"), password = "pass123"))
+        assertEquals(
+            2,
+            PdfVaultEngine.writeMetadata(
+                app,
+                storage,
+                encUri,
+                metaOut,
+                mapOf("title" to "Updated"),
+                password = "pass123"
+            )
+        )
         assertEquals("Updated", PdfVaultEngine.readMetadata(app, storage, Uri.fromFile(metaOut))["title"])
 
         val formOut = File(app.cacheDir, "b9_enc_form.pdf")
-        assertEquals(1, PdfVaultEngine.fillForm(app, storage, encUri, formOut, mapOf("signer" to "NewName"), password = "pass123"))
+        assertEquals(
+            1,
+            PdfVaultEngine.fillForm(app, storage, encUri, formOut, mapOf("signer" to "NewName"), password = "pass123")
+        )
         assertEquals("NewName", PdfVaultEngine.listFormFields(app, storage, Uri.fromFile(formOut)).first().second)
     }
 
@@ -566,7 +656,8 @@ class PdfVaultAndStudioTest {
             val xml = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
                 <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>
                 <w:p><w:r><w:t>“Hello” — HariMu’s PDF… ✓</w:t></w:r></w:p>
-                </w:body></w:document>""".trimIndent()
+                </w:body></w:document>
+            """.trimIndent()
             zip.putNextEntry(java.util.zip.ZipEntry("word/document.xml"))
             zip.write(xml.toByteArray())
             zip.closeEntry()
@@ -590,7 +681,9 @@ class PdfVaultAndStudioTest {
         assertEquals(
             WorkspaceStage.INVALID_INPUT,
             ToolWorkspaceValidator.validateWorkspaceInput(
-                app, pdf04, ToolInput(uris = listOf(pdfUri), params = mapOf("order" to "abc"))
+                app,
+                pdf04,
+                ToolInput(uris = listOf(pdfUri), params = mapOf("order" to "abc"))
             ).stage
         )
 
@@ -598,7 +691,9 @@ class PdfVaultAndStudioTest {
         assertEquals(
             WorkspaceStage.INVALID_INPUT,
             ToolWorkspaceValidator.validateWorkspaceInput(
-                app, pdf05, ToolInput(uris = listOf(pdfUri), params = mapOf("pages" to ""))
+                app,
+                pdf05,
+                ToolInput(uris = listOf(pdfUri), params = mapOf("pages" to ""))
             ).stage
         )
 
@@ -607,7 +702,9 @@ class PdfVaultAndStudioTest {
         assertEquals(
             WorkspaceStage.INVALID_INPUT,
             ToolWorkspaceValidator.validateWorkspaceInput(
-                app, pdf07, ToolInput(uris = listOf(Uri.fromFile(badTxt)))
+                app,
+                pdf07,
+                ToolInput(uris = listOf(Uri.fromFile(badTxt)))
             ).stage
         )
 
@@ -615,7 +712,9 @@ class PdfVaultAndStudioTest {
         assertEquals(
             WorkspaceStage.INVALID_INPUT,
             ToolWorkspaceValidator.validateWorkspaceInput(
-                app, pdf10, ToolInput(uris = listOf(pdfUri), params = mapOf("userPwd" to "", "ownerPwd" to ""))
+                app,
+                pdf10,
+                ToolInput(uris = listOf(pdfUri), params = mapOf("userPwd" to "", "ownerPwd" to ""))
             ).stage
         )
 
@@ -623,7 +722,9 @@ class PdfVaultAndStudioTest {
         assertEquals(
             WorkspaceStage.INVALID_INPUT,
             ToolWorkspaceValidator.validateWorkspaceInput(
-                app, pdf12, ToolInput(uris = listOf(pdfUri), params = mapOf("mode" to "Teks", "text" to ""))
+                app,
+                pdf12,
+                ToolInput(uris = listOf(pdfUri), params = mapOf("mode" to "Teks", "text" to ""))
             ).stage
         )
 
@@ -631,7 +732,9 @@ class PdfVaultAndStudioTest {
         assertEquals(
             WorkspaceStage.INVALID_INPUT,
             ToolWorkspaceValidator.validateWorkspaceInput(
-                app, pdf14, ToolInput(uris = listOf(pdfUri), params = mapOf("terms" to " , "))
+                app,
+                pdf14,
+                ToolInput(uris = listOf(pdfUri), params = mapOf("terms" to " , "))
             ).stage
         )
 
@@ -639,7 +742,17 @@ class PdfVaultAndStudioTest {
         assertEquals(
             WorkspaceStage.INVALID_INPUT,
             ToolWorkspaceValidator.validateWorkspaceInput(
-                app, pdf19, ToolInput(uris = listOf(pdfUri), params = mapOf("title" to "", "author" to "", "subject" to "", "keywords" to ""))
+                app,
+                pdf19,
+                ToolInput(
+                    uris = listOf(pdfUri),
+                    params = mapOf(
+                        "title" to "",
+                        "author" to "",
+                        "subject" to "",
+                        "keywords" to ""
+                    )
+                )
             ).stage
         )
     }
@@ -651,7 +764,10 @@ class PdfVaultAndStudioTest {
         createSamplePdf(plain, listOf("Page A"))
         val encrypted = File(app.cacheDir, "b9_vm_enc.pdf")
         PdfVaultEngine.encrypt(
-            app, storage, Uri.fromFile(plain), encrypted,
+            app,
+            storage,
+            Uri.fromFile(plain),
+            encrypted,
             userPassword = "secret",
             ownerPassword = "owner",
             keyBits = 128,
@@ -691,7 +807,11 @@ class PdfVaultAndStudioTest {
         vm.rotatePages(90, applySelectedOnly = false, isEnglish = true)
         repeat(30) {
             ShadowLooper.runUiThreadTasksIncludingDelayedTasks()
-            if (vm.state.value.progress is ToolProgress.Done || vm.state.value.progress is ToolProgress.Failed) return@repeat
+            if (vm.state.value.progress is ToolProgress.Done ||
+                vm.state.value.progress is ToolProgress.Failed
+            ) {
+                return@repeat
+            }
             Thread.sleep(50)
         }
         val done = vm.state.value.progress as? ToolProgress.Done
@@ -724,7 +844,10 @@ class PdfVaultAndStudioTest {
         createSamplePdf(plain, listOf("Single Page"))
         val encrypted = File(app.cacheDir, "b9_ui_enc.pdf")
         PdfVaultEngine.encrypt(
-            app, storage, Uri.fromFile(plain), encrypted,
+            app,
+            storage,
+            Uri.fromFile(plain),
+            encrypted,
             userPassword = "pw",
             ownerPassword = "opw",
             keyBits = 128,
@@ -751,7 +874,9 @@ class PdfVaultAndStudioTest {
                 Thread.sleep(30)
             }
             val encNodes = collectSemanticsNodes(activity.window.decorView)
-            val encTexts = encNodes.mapNotNull { it.config.getOrNull(SemanticsProperties.Text)?.joinToString("") { t -> t.text } }
+            val encTexts = encNodes.mapNotNull {
+                it.config.getOrNull(SemanticsProperties.Text)?.joinToString("") { t -> t.text }
+            }
             assertTrue(
                 "Expected wrong password copy in $encTexts",
                 encTexts.any { it.contains("Incorrect password", ignoreCase = true) }
@@ -961,10 +1086,9 @@ class PdfVaultAndStudioTest {
         }
     }
 
-    private fun findByTag(nodes: List<SemanticsNode>, tag: String): SemanticsNode? =
-        nodes.firstOrNull { node ->
-            node.config.getOrNull(SemanticsProperties.TestTag) == tag
-        }
+    private fun findByTag(nodes: List<SemanticsNode>, tag: String): SemanticsNode? = nodes.firstOrNull { node ->
+        node.config.getOrNull(SemanticsProperties.TestTag) == tag
+    }
 
     private fun clickNode(node: SemanticsNode) {
         val action = node.config.getOrNull(SemanticsActions.OnClick)?.action

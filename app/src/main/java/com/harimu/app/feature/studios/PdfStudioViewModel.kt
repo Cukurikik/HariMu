@@ -28,7 +28,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.ByteArrayOutputStream
 
 enum class PdfStudioTab(val titleRes: Int) {
     INSPECT(R.string.pdf_studio_tab_inspect),
@@ -169,7 +168,13 @@ class PdfStudioViewModel(
                 runCatching {
                     val info = PdfVaultEngine.inspectDocument(appContext, container.storage, uri, password)
                     val fullSample = if (!info.requiresPassword && info.hasExtractableText) {
-                        PdfVaultEngine.extractTextSample(appContext, container.storage, uri, maxPages = 3, password = password)
+                        PdfVaultEngine.extractTextSample(
+                            appContext,
+                            container.storage,
+                            uri,
+                            maxPages = 3,
+                            password = password
+                        )
                     } else {
                         ""
                     }
@@ -199,7 +204,9 @@ class PdfStudioViewModel(
                             } else {
                                 appContext.getString(R.string.pdf_preview_encrypted)
                             }
-                        } else null
+                        } else {
+                            null
+                        }
                     )
                 }
             }.onFailure { err ->
@@ -419,7 +426,13 @@ class PdfStudioViewModel(
             val old = _state.value.comparePreview
             val result = withContext(Dispatchers.IO) {
                 runCatching {
-                    PdfVaultEngine.renderComparisonPagePreview(appContext, container.storage, uriA, uriB, pageIndex.coerceAtLeast(0))
+                    PdfVaultEngine.renderComparisonPagePreview(
+                        appContext,
+                        container.storage,
+                        uriA,
+                        uriB,
+                        pageIndex.coerceAtLeast(0)
+                    )
                 }
             }
             result.onSuccess { next ->
@@ -470,7 +483,10 @@ class PdfStudioViewModel(
             require(uris.size >= 2) {
                 if (isEnglish) "Select at least 2 PDF files" else "Pilih minimal 2 berkas PDF"
             }
-            emitProgress(30, if (isEnglish) "Merging ${uris.size} documents..." else "Menggabungkan ${uris.size} dokumen...")
+            emitProgress(
+                30,
+                if (isEnglish) "Merging ${uris.size} documents..." else "Menggabungkan ${uris.size} dokumen..."
+            )
             val dest = container.storage.createOutputFile("PDF_MERGE", "pdf")
             val pages = PdfVaultEngine.merge(appContext, container.storage, uris, dest)
             val sizeLabel = container.storage.formatBytes(dest.length())
@@ -491,7 +507,14 @@ class PdfStudioViewModel(
         runStudioJob("PDF-02", isEnglish) {
             emitProgress(35, if (isEnglish) "Splitting pages..." else "Memisahkan halaman...")
             val dest = container.storage.createOutputFile("PDF_SPLIT", "zip")
-            val (_, parts) = PdfVaultEngine.split(appContext, container.storage, uri, dest, s.splitPerFile, s.unlockPassword)
+            val (_, parts) = PdfVaultEngine.split(
+                appContext,
+                container.storage,
+                uri,
+                dest,
+                s.splitPerFile,
+                s.unlockPassword
+            )
             val sizeLabel = container.storage.formatBytes(dest.length())
             ToolResult(
                 outputs = listOf(ToolOutputFile(dest, "application/zip", dest.name)),
@@ -511,14 +534,22 @@ class PdfStudioViewModel(
         runStudioJob("PDF-03", isEnglish) {
             emitProgress(40, if (isEnglish) "Rotating pages..." else "Memutar halaman...")
             val dest = container.storage.createOutputFile("PDF_ROTATE", "pdf")
-            val count = PdfVaultEngine.rotate(appContext, container.storage, uri, dest, angle, targets, password = s.unlockPassword)
+            val count = PdfVaultEngine.rotate(
+                appContext,
+                container.storage,
+                uri,
+                dest,
+                angle,
+                targets,
+                password = s.unlockPassword
+            )
             val sizeLabel = container.storage.formatBytes(dest.length())
             ToolResult(
                 outputs = listOf(ToolOutputFile(dest, "application/pdf", dest.name)),
                 summary = if (isEnglish) {
-                    "$count pages rotated ${angle}° • $sizeLabel"
+                    "$count pages rotated $angle° • $sizeLabel"
                 } else {
-                    "$count halaman diputar ${angle}° • $sizeLabel"
+                    "$count halaman diputar $angle° • $sizeLabel"
                 }
             )
         }
@@ -533,7 +564,14 @@ class PdfStudioViewModel(
             }
             emitProgress(40, if (isEnglish) "Reordering pages..." else "Menyusun ulang halaman...")
             val dest = container.storage.createOutputFile("PDF_REORDER", "pdf")
-            val count = PdfVaultEngine.reorder(appContext, container.storage, uri, dest, s.pageOrder, password = s.unlockPassword)
+            val count = PdfVaultEngine.reorder(
+                appContext,
+                container.storage,
+                uri,
+                dest,
+                s.pageOrder,
+                password = s.unlockPassword
+            )
             ToolResult(
                 outputs = listOf(ToolOutputFile(dest, "application/pdf", dest.name)),
                 summary = if (isEnglish) {
@@ -552,9 +590,24 @@ class PdfStudioViewModel(
             require(s.selectedPages.isNotEmpty()) {
                 if (isEnglish) "Select at least 1 page first" else "Pilih minimal 1 halaman dahulu"
             }
-            emitProgress(40, if (isEnglish) "Extracting ${s.selectedPages.size} pages..." else "Mengekstrak ${s.selectedPages.size} halaman...")
+            emitProgress(
+                40,
+                if (isEnglish) {
+                    "Extracting ${s.selectedPages.size} " +
+                        "pages..."
+                } else {
+                    "Mengekstrak ${s.selectedPages.size} halaman..."
+                }
+            )
             val dest = container.storage.createOutputFile("PDF_EXTRACT", "pdf")
-            val count = PdfVaultEngine.extract(appContext, container.storage, uri, dest, s.selectedPages, password = s.unlockPassword)
+            val count = PdfVaultEngine.extract(
+                appContext,
+                container.storage,
+                uri,
+                dest,
+                s.selectedPages,
+                password = s.unlockPassword
+            )
             val sizeLabel = container.storage.formatBytes(dest.length())
             ToolResult(
                 outputs = listOf(ToolOutputFile(dest, "application/pdf", dest.name)),
@@ -573,7 +626,15 @@ class PdfStudioViewModel(
             require(s.imageQueue.isNotEmpty()) {
                 if (isEnglish) "Pick at least 1 image" else "Pilih minimal 1 gambar"
             }
-            emitProgress(40, if (isEnglish) "Building PDF from ${s.imageQueue.size} images..." else "Menyusun PDF dari ${s.imageQueue.size} gambar...")
+            emitProgress(
+                40,
+                if (isEnglish) {
+                    "Building PDF from ${s.imageQueue.size} " +
+                        "images..."
+                } else {
+                    "Menyusun PDF dari ${s.imageQueue.size} gambar..."
+                }
+            )
             val dest = container.storage.createOutputFile("IMG_TO_PDF", "pdf")
             val count = PdfVaultEngine.imagesToPdf(appContext, s.imageQueue, dest, pageSizeMode = s.imagePageSizeMode)
             val sizeLabel = container.storage.formatBytes(dest.length())
@@ -595,12 +656,19 @@ class PdfStudioViewModel(
             emitProgress(35, if (isEnglish) "Rasterizing pages..." else "Merasterisasi halaman...")
             val dest = container.storage.createOutputFile("PDF_COMPRESS", "pdf")
             val report = PdfVaultEngine.compress(
-                appContext, container.storage, uri, dest,
-                s.compressDpi, s.compressQuality, password = s.unlockPassword
+                appContext,
+                container.storage,
+                uri,
+                dest,
+                s.compressDpi,
+                s.compressQuality,
+                password = s.unlockPassword
             )
             val savedPct = if (report.beforeBytes > 0) {
                 ((report.beforeBytes - report.afterBytes) * 100.0 / report.beforeBytes).toInt()
-            } else 0
+            } else {
+                0
+            }
             val beforeLabel = container.storage.formatBytes(report.beforeBytes)
             val afterLabel = container.storage.formatBytes(report.afterBytes)
             ToolResult(
@@ -677,8 +745,13 @@ class PdfStudioViewModel(
                 )
                 emitProgress(45, if (isEnglish) "Applying image watermark..." else "Menempelkan watermark gambar...")
                 PdfVaultEngine.addImageWatermark(
-                    appContext, container.storage, uri, img, dest,
-                    s.watermarkOpacityPct, s.watermarkSizePct.coerceAtLeast(10),
+                    appContext,
+                    container.storage,
+                    uri,
+                    img,
+                    dest,
+                    s.watermarkOpacityPct,
+                    s.watermarkSizePct.coerceAtLeast(10),
                     password = s.unlockPassword
                 )
             } else {
@@ -711,7 +784,11 @@ class PdfStudioViewModel(
             emitProgress(45, if (isEnglish) "Scanning annotations & layers..." else "Memindai anotasi & layer...")
             val dest = container.storage.createOutputFile("PDF_UNWATERMARK", "pdf")
             val removed = PdfVaultEngine.removeWatermarkObjects(
-                appContext, container.storage, uri, dest, password = s.unlockPassword
+                appContext,
+                container.storage,
+                uri,
+                dest,
+                password = s.unlockPassword
             )
             val sizeLabel = container.storage.formatBytes(dest.length())
             ToolResult(
@@ -741,10 +818,19 @@ class PdfStudioViewModel(
             require(terms.isNotEmpty()) {
                 if (isEnglish) "Enter at least one term to redact" else "Isi minimal satu istilah yang ingin dihapus"
             }
-            emitProgress(35, if (isEnglish) "Locating terms & flattening pages..." else "Mencari istilah & meratakan halaman...")
+            emitProgress(
+                35,
+                if (isEnglish) "Locating terms & flattening pages..." else "Mencari istilah & meratakan halaman..."
+            )
             val dest = container.storage.createOutputFile("PDF_REDACT", "pdf")
             val report = PdfVaultEngine.redact(
-                appContext, container.storage, uri, dest, terms, s.redactDpi, s.unlockPassword
+                appContext,
+                container.storage,
+                uri,
+                dest,
+                terms,
+                s.redactDpi,
+                s.unlockPassword
             )
             val verifyBadge = when {
                 report.boxes == 0 -> report.note
@@ -780,7 +866,11 @@ class PdfStudioViewModel(
             val builder = StringBuilder()
             emitProgress(55, if (isEnglish) "OCR $total pages ($code)..." else "OCR $total halaman ($code)...")
             PdfRenderUtils.renderPages(
-                appContext, container.storage, uri, dpi = 200, password = s.unlockPassword
+                appContext,
+                container.storage,
+                uri,
+                dpi = 200,
+                password = s.unlockPassword
             ) { idx, rendered, _ ->
                 val text = try {
                     PdfOcrEngine.recognize(appContext, rendered.bitmap, listOf(code), isEnglish = isEnglish)
@@ -852,7 +942,12 @@ class PdfStudioViewModel(
             emitProgress(45, if (isEnglish) "Writing metadata..." else "Menyimpan metadata...")
             val dest = container.storage.createOutputFile("PDF_METADATA", "pdf")
             val pages = PdfVaultEngine.writeMetadata(
-                appContext, container.storage, uri, dest, values, password = s.unlockPassword
+                appContext,
+                container.storage,
+                uri,
+                dest,
+                values,
+                password = s.unlockPassword
             )
             val sizeLabel = container.storage.formatBytes(dest.length())
             ToolResult(
@@ -901,7 +996,12 @@ class PdfStudioViewModel(
             emitProgress(45, if (isEnglish) "Filling AcroForm fields..." else "Mengisi field form...")
             val dest = container.storage.createOutputFile("PDF_FORM", "pdf")
             val filled = PdfVaultEngine.fillForm(
-                appContext, container.storage, uri, dest, s.formValues, password = s.unlockPassword
+                appContext,
+                container.storage,
+                uri,
+                dest,
+                s.formValues,
+                password = s.unlockPassword
             )
             val sizeLabel = container.storage.formatBytes(dest.length())
             ToolResult(
@@ -923,7 +1023,10 @@ class PdfStudioViewModel(
             require(uriA != null && uriB != null) {
                 if (isEnglish) "Select both Document A and Document B" else "Pilih Dokumen A dan Dokumen B"
             }
-            emitProgress(35, if (isEnglish) "Comparing text & page visuals..." else "Membandingkan teks & tampilan halaman...")
+            emitProgress(
+                35,
+                if (isEnglish) "Comparing text & page visuals..." else "Membandingkan teks & tampilan halaman..."
+            )
             val zip = container.storage.createOutputFile("PDF_DIFF_IMG", "zip")
             val report = PdfVaultEngine.compare(appContext, container.storage, uriA, uriB, zip)
             val txt = container.storage.createOutputFile("PDF_DIFF_REPORT", "txt")
@@ -973,11 +1076,7 @@ class PdfStudioViewModel(
         _state.update { it.copy(progress = ToolProgress.Running(percent.coerceIn(1, 99), message)) }
     }
 
-    private fun runStudioJob(
-        toolId: String,
-        isEnglish: Boolean,
-        block: suspend () -> ToolResult
-    ) {
+    private fun runStudioJob(toolId: String, isEnglish: Boolean, block: suspend () -> ToolResult) {
         activeJob?.cancel()
         activeJob = viewModelScope.launch {
             if (!container.storage.hasEnoughDiskSpace()) {

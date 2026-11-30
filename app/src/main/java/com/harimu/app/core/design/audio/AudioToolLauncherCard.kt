@@ -60,11 +60,7 @@ import com.harimu.app.core.toolapi.Tool
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun AudioStudioHeroCard(
-    onOpenAudioStudio: () -> Unit,
-    onOpenEqualizer: () -> Unit,
-    modifier: Modifier = Modifier
-) {
+fun AudioStudioHeroCard(onOpenAudioStudio: () -> Unit, onOpenEqualizer: () -> Unit, modifier: Modifier = Modifier) {
     val accent = HariMuColors.GroupAudio
     Card(
         modifier = modifier.fillMaxWidth(),
@@ -130,11 +126,7 @@ fun AudioStudioHeroCard(
 }
 
 @Composable
-fun AudioSearchBar(
-    query: String,
-    onQueryChange: (String) -> Unit,
-    modifier: Modifier = Modifier
-) {
+fun AudioSearchBar(query: String, onQueryChange: (String) -> Unit, modifier: Modifier = Modifier) {
     OutlinedTextField(
         value = query,
         onValueChange = onQueryChange,
@@ -265,12 +257,7 @@ fun AudioCategorySection(
 }
 
 @Composable
-fun AudioToolLauncherCard(
-    tool: Tool,
-    isEnglish: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
+fun AudioToolLauncherCard(tool: Tool, isEnglish: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val accent = HariMuColors.GroupAudio
     Card(
         modifier = modifier

@@ -4,6 +4,10 @@ import android.net.Uri
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.harimu.app.core.engines.ArchiveEngine
 import com.harimu.app.core.toolapi.ToolInput
+import java.io.File
+import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
+import java.util.zip.ZipOutputStream
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -12,10 +16,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.io.File
-import java.util.zip.ZipEntry
-import java.util.zip.ZipFile
-import java.util.zip.ZipOutputStream
 
 /**
  * Converter: CNV-18 (ZIP AES-256, kata sandi salah harus ditolak) dan CNV-16 (zip-slip harus

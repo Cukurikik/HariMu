@@ -22,7 +22,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Compare
-import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Lock
@@ -184,11 +183,7 @@ fun PdfVaultHeroCard(
 }
 
 @Composable
-fun PdfSearchBar(
-    query: String,
-    onQueryChange: (String) -> Unit,
-    modifier: Modifier = Modifier
-) {
+fun PdfSearchBar(query: String, onQueryChange: (String) -> Unit, modifier: Modifier = Modifier) {
     OutlinedTextField(
         value = query,
         onValueChange = onQueryChange,
@@ -369,21 +364,22 @@ fun PdfCategorySection(
 }
 
 @Composable
-fun PdfToolLauncherCard(
-    tool: Tool,
-    isEnglish: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
+fun PdfToolLauncherCard(tool: Tool, isEnglish: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val accent = HariMuColors.GroupPdf
     val safeAccent = HariMuThemeTokens.semantic.contrastSafeAccent(accent)
     val capability = remember(tool.id) { pdfToolCapability(tool.id) }
     val (capBg, capFg) = when (capability) {
-        PdfCapabilityMode.LOSSLESS_OBJECT -> HariMuThemeTokens.semantic.successContainer to HariMuThemeTokens.semantic.onSuccessContainer
+        PdfCapabilityMode.LOSSLESS_OBJECT ->
+            HariMuThemeTokens.semantic.successContainer to
+                HariMuThemeTokens.semantic.onSuccessContainer
         PdfCapabilityMode.BASIC_CONVERSION,
-        PdfCapabilityMode.RASTERIZED -> HariMuThemeTokens.semantic.warningContainer to HariMuThemeTokens.semantic.onWarningContainer
+        PdfCapabilityMode.RASTERIZED ->
+            HariMuThemeTokens.semantic.warningContainer to
+                HariMuThemeTokens.semantic.onWarningContainer
         PdfCapabilityMode.ON_DEVICE_OCR,
-        PdfCapabilityMode.AI_GATEWAY -> HariMuThemeTokens.semantic.infoContainer to HariMuThemeTokens.semantic.onInfoContainer
+        PdfCapabilityMode.AI_GATEWAY ->
+            HariMuThemeTokens.semantic.infoContainer to
+                HariMuThemeTokens.semantic.onInfoContainer
     }
 
     Card(
@@ -427,7 +423,10 @@ fun PdfToolLauncherCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     ToolIdBadge(id = tool.id, accent = accent)
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         Surface(shape = RoundedCornerShape(6.dp), color = capBg) {
                             Text(
                                 text = stringResource(capability.labelRes),

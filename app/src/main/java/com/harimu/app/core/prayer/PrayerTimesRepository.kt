@@ -1,17 +1,15 @@
 package com.harimu.app.core.prayer
 
-import kotlinx.serialization.SerializationException
 import java.io.IOException
 import java.time.LocalDate
+import kotlinx.serialization.SerializationException
 
 /**
  * Repository jadwal sholat: cari kota lalu ambil jadwalnya, dan ubah setiap kegagalan
  * (input kosong, kota tidak dikenal, HTTP error, JSON rusak, jaringan putus) menjadi
  * [PrayerTimesException] dengan pesan yang bisa ditampilkan. Tidak ada jadwal karangan.
  */
-class PrayerTimesRepository(
-    private val api: PrayerTimesApi = HttpPrayerTimesApi()
-) {
+class PrayerTimesRepository(private val api: PrayerTimesApi = HttpPrayerTimesApi()) {
 
     suspend fun load(cityQuery: String, date: LocalDate): Result<PrayerSchedule> {
         val keyword = cityQuery.trim()

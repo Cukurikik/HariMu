@@ -86,13 +86,15 @@ import com.harimu.app.feature.toolscreen.openFile
 import com.harimu.app.feature.toolscreen.saveFile
 import com.harimu.app.feature.toolscreen.shareFile
 import com.harimu.app.feature.toolscreen.uploadToCloud
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlin.math.roundToInt
 
 private enum class MatrixInspectorTab {
-    TRANSFORM, LAYERS, CANVAS
+    TRANSFORM,
+    LAYERS,
+    CANVAS
 }
 
 /**
@@ -102,11 +104,7 @@ private enum class MatrixInspectorTab {
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ImageMatrixScreen(
-    container: AppContainer,
-    isEnglish: Boolean,
-    onBack: () -> Unit
-) {
+fun ImageMatrixScreen(container: AppContainer, isEnglish: Boolean, onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val vm: ImageMatrixViewModel = viewModel(
@@ -137,17 +135,18 @@ fun ImageMatrixScreen(
         if (uri != null) vm.addImage(uri)
     }
 
-    val safSaveLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/*")) { destUri ->
-        val src = pendingSaveFile
-        if (destUri != null && src != null) {
-            scope.launch {
-                val ok = withContext(Dispatchers.IO) {
-                    container.storage.copyFileToUri(src.file, destUri)
+    val safSaveLauncher =
+        rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/*")) { destUri ->
+            val src = pendingSaveFile
+            if (destUri != null && src != null) {
+                scope.launch {
+                    val ok = withContext(Dispatchers.IO) {
+                        container.storage.copyFileToUri(src.file, destUri)
+                    }
+                    Toast.makeText(context, if (ok) savedToast else saveFailedToast, Toast.LENGTH_SHORT).show()
                 }
-                Toast.makeText(context, if (ok) savedToast else saveFailedToast, Toast.LENGTH_SHORT).show()
             }
         }
-    }
 
     val canvasW = state.canvasSize.first
     val canvasH = state.canvasSize.second
@@ -267,7 +266,11 @@ fun ImageMatrixScreen(
                                 .minimumInteractiveComponentSize()
                                 .testTag("matrix_add_image_btn")
                         ) {
-                            Icon(Icons.Filled.AddPhotoAlternate, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Icon(
+                                Icons.Filled.AddPhotoAlternate,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
                             Spacer(Modifier.width(4.dp))
                             Text(
                                 text = stringResource(R.string.image_matrix_add_image),
@@ -323,7 +326,11 @@ fun ImageMatrixScreen(
                                 .minimumInteractiveComponentSize()
                                 .testTag("matrix_tab_transform")
                         ) {
-                            Text(stringResource(R.string.image_matrix_tab_transform), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(
+                                stringResource(R.string.image_matrix_tab_transform),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                         SegmentedButton(
                             selected = activeTab == MatrixInspectorTab.LAYERS,
@@ -333,7 +340,11 @@ fun ImageMatrixScreen(
                                 .minimumInteractiveComponentSize()
                                 .testTag("matrix_tab_layers")
                         ) {
-                            Text(stringResource(R.string.image_matrix_tab_layers, state.layers.size), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(
+                                stringResource(R.string.image_matrix_tab_layers, state.layers.size),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                         SegmentedButton(
                             selected = activeTab == MatrixInspectorTab.CANVAS,
@@ -343,7 +354,11 @@ fun ImageMatrixScreen(
                                 .minimumInteractiveComponentSize()
                                 .testTag("matrix_tab_canvas")
                         ) {
-                            Text(stringResource(R.string.image_matrix_tab_canvas), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(
+                                stringResource(R.string.image_matrix_tab_canvas),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                     }
 
@@ -513,10 +528,7 @@ fun ImageMatrixScreen(
 }
 
 @Composable
-private fun AddTextLayerDialog(
-    onConfirm: (String) -> Unit,
-    onDismiss: () -> Unit
-) {
+private fun AddTextLayerDialog(onConfirm: (String) -> Unit, onDismiss: () -> Unit) {
     var textInput by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -553,10 +565,7 @@ private fun AddTextLayerDialog(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun AddStickerLayerDialog(
-    onConfirm: (String) -> Unit,
-    onDismiss: () -> Unit
-) {
+private fun AddStickerLayerDialog(onConfirm: (String) -> Unit, onDismiss: () -> Unit) {
     var emojiInput by remember { mutableStateOf("⭐") }
     val presets = listOf("⭐", "🔥", "❤️", "✨", "📷", "✅")
 

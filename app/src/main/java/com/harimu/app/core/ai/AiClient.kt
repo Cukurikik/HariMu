@@ -1,6 +1,14 @@
 package com.harimu.app.core.ai
 
 import com.harimu.app.core.data.SettingsRepository
+import java.io.File
+import java.io.IOException
+import java.io.InterruptedIOException
+import java.net.URLEncoder
+import java.util.Locale
+import java.util.concurrent.TimeUnit
+import kotlin.math.min
+import kotlin.math.pow
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -26,14 +34,6 @@ import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import okio.BufferedSink
-import java.io.File
-import java.io.IOException
-import java.io.InterruptedIOException
-import java.net.URLEncoder
-import java.util.Locale
-import java.util.concurrent.TimeUnit
-import kotlin.math.min
-import kotlin.math.pow
 
 /** Error terstruktur dari AI Gateway: {code, message, retryable}. */
 class AiException(
@@ -68,17 +68,16 @@ class AiException(
         } else {
             "Gateway belum punya kunci provider untuk fitur ini (konfigurasi server)."
         }
-        "unauthorized" -> if (isEnglish) "Install token rejected. Reconnect the gateway." else
+        "unauthorized" -> if (isEnglish) {
+            "Install token rejected. Reconnect the gateway."
+        } else {
             "Token instal ditolak. Hubungkan ulang gateway."
+        }
         else -> message
     }
 }
 
-data class AiTextResult(
-    val text: String,
-    val mock: Boolean,
-    val quotaRemaining: Int?
-)
+data class AiTextResult(val text: String, val mock: Boolean, val quotaRemaining: Int?)
 
 /** Pesan chat dengan peran (system/user/assistant) dan isi konten. */
 data class AiMessage(val role: String, val content: String)
@@ -99,12 +98,7 @@ data class AiVideoStatus(
     val isFailed: Boolean get() = status == "failed"
 }
 
-data class AiBinary(
-    val bytes: ByteArray,
-    val mime: String,
-    val mock: Boolean,
-    val quotaRemaining: Int?
-)
+data class AiBinary(val bytes: ByteArray, val mime: String, val mock: Boolean, val quotaRemaining: Int?)
 
 /** Hasil cuaca dari gateway. */
 data class AiWeatherResult(
@@ -125,10 +119,7 @@ data class AiRatesResult(
     val quotaRemaining: Int?
 )
 
-data class AiDictionaryMeaning(
-    val partOfSpeech: String,
-    val definitions: List<String>
-)
+data class AiDictionaryMeaning(val partOfSpeech: String, val definitions: List<String>)
 
 /** Definisi kamus (Wiktionary via dictionaryapi.dev) dari gateway. */
 data class AiDictionaryResult(
@@ -148,11 +139,13 @@ data class AiDictionaryResult(
  * - Unggahan melaporkan progres per 64 KB, dan pembatalan coroutine membatalkan panggilan HTTP.
  * - Semua hasil membawa flag `mock` supaya UI/katalog bisa jujur soal asal output.
  */
-class AiClient(
-    private val settings: SettingsRepository
-) {
+class AiClient(private val settings: SettingsRepository) {
 
-    private val json = Json { ignoreUnknownKeys = true; isLenient = true; explicitNulls = false }
+    private val json = Json {
+        ignoreUnknownKeys = true
+        isLenient = true
+        explicitNulls = false
+    }
 
     private val http = OkHttpClient.Builder()
         .connectTimeout(20, TimeUnit.SECONDS)
@@ -361,10 +354,7 @@ class AiClient(
         return response.use { toBinary(it, onUploadProgress) }
     }
 
-    suspend fun generateImage(
-        prompt: String,
-        size: String = "1024x1024"
-    ): AiBinary {
+    suspend fun generateImage(prompt: String, size: String = "1024x1024"): AiBinary {
         val body = """{"prompt":${jsonString(prompt)},"size":${jsonString(size)}}"""
             .toRequestBody(JSON_MEDIA)
         val response = authed("/v1/image-generate", "POST") { body }
@@ -430,11 +420,7 @@ class AiClient(
         )
     }
 
-    suspend fun chat(
-        messages: List<AiMessage>,
-        maxTokens: Int? = null,
-        temperature: Double? = null
-    ): AiTextResult {
+    suspend fun chat(messages: List<AiMessage>, maxTokens: Int? = null, temperature: Double? = null): AiTextResult {
         val body = buildString {
             append("{\"messages\":[")
             messages.joinToString(separator = ",") { m ->
@@ -457,11 +443,7 @@ class AiClient(
         }
     }
 
-    suspend fun translate(
-        text: String,
-        targetLang: String = "id",
-        sourceLang: String? = null
-    ): AiTextResult {
+    suspend fun translate(text: String, targetLang: String = "id", sourceLang: String? = null): AiTextResult {
         val body = buildString {
             append("{\"text\":").append(jsonString(text))
             append(",\"targetLang\":").append(jsonString(targetLang))
@@ -546,10 +528,14 @@ class AiClient(
                     ?.mapNotNull { definition -> definition.jsonObject.string("definition") }
                     ?.filter { it.isNotBlank() }
                     ?: emptyList()
-                if (definitions.isEmpty()) null else AiDictionaryMeaning(
-                    partOfSpeech = obj.string("partOfSpeech").orEmpty(),
-                    definitions = definitions
-                )
+                if (definitions.isEmpty()) {
+                    null
+                } else {
+                    AiDictionaryMeaning(
+                        partOfSpeech = obj.string("partOfSpeech").orEmpty(),
+                        definitions = definitions
+                    )
+                }
             } ?: emptyList()
             AiDictionaryResult(
                 word = payload.string("word").orEmpty(),
@@ -562,11 +548,7 @@ class AiClient(
         }
     }
 
-    suspend fun startVideoJob(
-        prompt: String,
-        durationSec: Int,
-        aspect: String
-    ): AiVideoJob {
+    suspend fun startVideoJob(prompt: String, durationSec: Int, aspect: String): AiVideoJob {
         val body = """{"prompt":${jsonString(prompt)},"durationSec":$durationSec,"aspect":${jsonString(aspect)}}"""
             .toRequestBody(JSON_MEDIA)
         val payload = authed("/v1/video-generate", "POST") { body }.use { readJsonObject(it, "video-generate") }
@@ -604,7 +586,10 @@ class AiClient(
             val body = res.body ?: throw AiException("bad_response", "Unduhan kosong")
             val total = body.contentLength()
             if (total > MAX_DOWNLOAD_BYTES) {
-                throw AiException("payload_too_large", "Unduhan melebihi batas ${MAX_DOWNLOAD_BYTES / (1024 * 1024)} MB")
+                throw AiException(
+                    "payload_too_large",
+                    "Unduhan melebihi batas ${MAX_DOWNLOAD_BYTES / (1024 * 1024)} MB"
+                )
             }
             dest.parentFile?.mkdirs()
             body.byteStream().use { input ->
@@ -619,14 +604,21 @@ class AiClient(
                         written += read
                         if (written > MAX_DOWNLOAD_BYTES) {
                             dest.delete()
-                            throw AiException("payload_too_large", "Unduhan melebihi batas ${MAX_DOWNLOAD_BYTES / (1024 * 1024)} MB")
+                            throw AiException(
+                                "payload_too_large",
+                                "Unduhan melebihi batas ${MAX_DOWNLOAD_BYTES / (1024 * 1024)} MB"
+                            )
                         }
                         onProgress(written, total)
                     }
                 }
             }
             if (total > 0 && dest.length() != total) {
-                throw AiException("incomplete_download", "Unduhan terpotong (${dest.length()}/$total byte)", retryable = true)
+                throw AiException(
+                    "incomplete_download",
+                    "Unduhan terpotong (${dest.length()}/$total byte)",
+                    retryable = true
+                )
             }
         }
         return dest
@@ -634,16 +626,17 @@ class AiClient(
 
     // --------------------------------------------------------------- helper
 
-    private suspend fun toBinary(
-        response: Response,
-        onProgress: (Long, Long) -> Unit = { _, _ -> }
-    ): AiBinary {
+    private suspend fun toBinary(response: Response, onProgress: (Long, Long) -> Unit = { _, _ -> }): AiBinary {
         val mime = response.header("content-type")?.substringBefore(';') ?: "application/octet-stream"
         val declared = response.body?.contentLength() ?: -1L
         if (declared > MAX_BINARY_BYTES) {
-            throw AiException("payload_too_large", "Respons biner melebihi batas ${MAX_BINARY_BYTES / (1024 * 1024)} MB")
+            throw AiException(
+                "payload_too_large",
+                "Respons biner melebihi batas ${MAX_BINARY_BYTES / (1024 * 1024)} MB"
+            )
         }
-        val stream = response.body?.byteStream() ?: throw AiException("bad_response", "Gateway mengembalikan berkas kosong")
+        val stream =
+            response.body?.byteStream() ?: throw AiException("bad_response", "Gateway mengembalikan berkas kosong")
         val buffer = java.io.ByteArrayOutputStream()
         val chunk = ByteArray(64 * 1024)
         stream.use { input ->
@@ -652,7 +645,10 @@ class AiClient(
                 val read = input.read(chunk)
                 if (read <= 0) break
                 if (buffer.size().toLong() + read > MAX_BINARY_BYTES) {
-                    throw AiException("payload_too_large", "Respons biner melebihi batas ${MAX_BINARY_BYTES / (1024 * 1024)} MB")
+                    throw AiException(
+                        "payload_too_large",
+                        "Respons biner melebihi batas ${MAX_BINARY_BYTES / (1024 * 1024)} MB"
+                    )
                 }
                 buffer.write(chunk, 0, read)
             }
@@ -695,38 +691,32 @@ class AiClient(
         return AiException(code, message, retryable, retryAfter, response.code)
     }
 
-    private fun backoffSec(attempt: Int): Long =
-        (2.0.pow(attempt.toDouble())).toLong().coerceIn(1, 15)
+    private fun backoffSec(attempt: Int): Long = (2.0.pow(attempt.toDouble())).toLong().coerceIn(1, 15)
 
     private fun backoffMs(attempt: Int): Long = backoffSec(attempt) * 1000
 
-    private fun jsonString(value: String): String =
-        buildString {
-            append('"')
-            value.forEach { ch ->
-                when (ch) {
-                    '"' -> append("\\\"")
-                    '\\' -> append("\\\\")
-                    '\n' -> append("\\n")
-                    '\r' -> append("\\r")
-                    '\t' -> append("\\t")
-                    else -> if (ch < ' ') append("\\u%04x".format(ch.code)) else append(ch)
-                }
+    private fun jsonString(value: String): String = buildString {
+        append('"')
+        value.forEach { ch ->
+            when (ch) {
+                '"' -> append("\\\"")
+                '\\' -> append("\\\\")
+                '\n' -> append("\\n")
+                '\r' -> append("\\r")
+                '\t' -> append("\\t")
+                else -> if (ch < ' ') append("\\u%04x".format(ch.code)) else append(ch)
             }
-            append('"')
         }
+        append('"')
+    }
 
-    private fun JsonObject.string(key: String): String? =
-        this[key]?.jsonPrimitive?.contentOrNull
+    private fun JsonObject.string(key: String): String? = this[key]?.jsonPrimitive?.contentOrNull
 
-    private fun JsonObject.int(key: String): Int? =
-        this[key]?.jsonPrimitive?.intOrNull
+    private fun JsonObject.int(key: String): Int? = this[key]?.jsonPrimitive?.intOrNull
 
-    private fun JsonObject.long(key: String): Long? =
-        this[key]?.jsonPrimitive?.longOrNull
+    private fun JsonObject.long(key: String): Long? = this[key]?.jsonPrimitive?.longOrNull
 
-    private fun JsonObject.boolean(key: String): Boolean? =
-        this[key]?.jsonPrimitive?.booleanOrNull
+    private fun JsonObject.boolean(key: String): Boolean? = this[key]?.jsonPrimitive?.booleanOrNull
 
     /** RequestBody multipart yang melaporkan progres tulis (0..total byte). */
     private class ProgressRequestBody(

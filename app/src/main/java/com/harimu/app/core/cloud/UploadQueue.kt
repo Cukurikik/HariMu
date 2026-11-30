@@ -1,6 +1,8 @@
 package com.harimu.app.core.cloud
 
 import android.content.Context
+import java.io.File
+import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -12,8 +14,6 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-import java.io.File
-import java.util.UUID
 
 @Serializable
 enum class UploadStatus { QUEUED, RUNNING, DONE, FAILED }
@@ -69,7 +69,11 @@ class UploadQueue(
 ) {
     private val queueDir = File(context.filesDir, "cloud_queue").apply { mkdirs() }
     private val stateFile = File(context.filesDir, "cloud/queue.json").apply { parentFile?.mkdirs() }
-    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; prettyPrint = false }
+    private val json = Json {
+        ignoreUnknownKeys = true
+        encodeDefaults = true
+        prettyPrint = false
+    }
     private val mutex = Mutex()
     private val _tasksFlow = MutableStateFlow(readLocked())
     val tasksFlow: StateFlow<List<UploadTask>> = _tasksFlow.asStateFlow()
@@ -190,7 +194,13 @@ class UploadQueue(
     ): Int = withContext(Dispatchers.IO) {
         mutex.withLock {
             val tasks = readLocked().map {
-                if (it.status == UploadStatus.FAILED) it.copy(status = UploadStatus.QUEUED, attempts = 0, lastError = "") else it
+                if (it.status ==
+                    UploadStatus.FAILED
+                ) {
+                    it.copy(status = UploadStatus.QUEUED, attempts = 0, lastError = "")
+                } else {
+                    it
+                }
             }
             writeLocked(tasks)
         }
@@ -224,8 +234,11 @@ class UploadQueue(
     }
 
     private fun readLocked(): List<UploadTask> = runCatching {
-        if (!stateFile.exists()) emptyList()
-        else json.decodeFromString<List<UploadTask>>(stateFile.readText(Charsets.UTF_8))
+        if (!stateFile.exists()) {
+            emptyList()
+        } else {
+            json.decodeFromString<List<UploadTask>>(stateFile.readText(Charsets.UTF_8))
+        }
     }.getOrDefault(emptyList())
 
     private fun writeLocked(tasks: List<UploadTask>) {

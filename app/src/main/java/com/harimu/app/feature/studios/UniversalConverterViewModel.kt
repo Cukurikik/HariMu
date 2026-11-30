@@ -78,35 +78,29 @@ data class UniversalConverterUiState(
         return paramValues + target.fixedParams
     }
 
-    fun unsupportedReasons(isEnglish: Boolean): List<String> =
-        if (isTextMode) {
-            emptyList()
-        } else {
-            sources.mapNotNull { ConverterFormatMatrix.unsupportedReason(it.format, isEnglish) }.distinct()
-        }
+    fun unsupportedReasons(isEnglish: Boolean): List<String> = if (isTextMode) {
+        emptyList()
+    } else {
+        sources.mapNotNull { ConverterFormatMatrix.unsupportedReason(it.format, isEnglish) }.distinct()
+    }
 
-    fun mixedIncompatibleReason(isEnglish: Boolean): String? =
-        if (isTextMode) {
-            null
-        } else {
-            ConverterFormatMatrix.mixedIncompatibleReason(sources, isEnglish)
-        }
+    fun mixedIncompatibleReason(isEnglish: Boolean): String? = if (isTextMode) {
+        null
+    } else {
+        ConverterFormatMatrix.mixedIncompatibleReason(sources, isEnglish)
+    }
 
-    fun validate(isEnglish: Boolean): ConversionValidationResult =
-        ConverterFormatMatrix.validateInputs(
-            target = selectedTarget,
-            sources = sources,
-            textInput = textInput,
-            params = mergedParams(),
-            isEnglish = isEnglish,
-            isTextMode = isTextMode
-        )
+    fun validate(isEnglish: Boolean): ConversionValidationResult = ConverterFormatMatrix.validateInputs(
+        target = selectedTarget,
+        sources = sources,
+        textInput = textInput,
+        params = mergedParams(),
+        isEnglish = isEnglish,
+        isTextMode = isTextMode
+    )
 }
 
-class UniversalConverterViewModel(
-    private val container: AppContainer,
-    initialToolId: String? = null
-) : ViewModel() {
+class UniversalConverterViewModel(private val container: AppContainer, initialToolId: String? = null) : ViewModel() {
 
     private val _state = MutableStateFlow(UniversalConverterUiState())
     val state: StateFlow<UniversalConverterUiState> = _state.asStateFlow()
@@ -153,7 +147,13 @@ class UniversalConverterViewModel(
             val nextTarget = targets.firstOrNull { it.id == current.selectedTargetId } ?: targets.firstOrNull()
             current.copy(
                 isTextMode = textMode,
-                detectedTextFormat = if (textMode) SourceFormatDetector.detectTextFormat(current.textInput) else current.detectedTextFormat,
+                detectedTextFormat = if (textMode) {
+                    SourceFormatDetector.detectTextFormat(
+                        current.textInput
+                    )
+                } else {
+                    current.detectedTextFormat
+                },
                 availableTargets = targets,
                 selectedTargetId = nextTarget?.id,
                 paramValues = seedParamsForTarget(nextTarget, current.paramValues, current.selectedTarget?.toolId),
@@ -360,7 +360,9 @@ class UniversalConverterViewModel(
                     emptyList()
                 }
                 val matchingTarget = fileTargets.firstOrNull { it.toolId == toolId }
-                val nextTarget = matchingTarget ?: fileTargets.firstOrNull { it.id == current.selectedTargetId } ?: fileTargets.firstOrNull()
+                val nextTarget =
+                    matchingTarget ?: fileTargets.firstOrNull { it.id == current.selectedTargetId }
+                        ?: fileTargets.firstOrNull()
                 current.copy(
                     mode = ConverterScreenMode.WORKBENCH,
                     selectedWorkflow = workflow,
@@ -417,7 +419,12 @@ class UniversalConverterViewModel(
                     ctx.getString(R.string.converter_enqueue_single)
                 }
             } ?: if (enqueuedJobs.size > 1) {
-                if (isEnglish) "Queued ${enqueuedJobs.size} conversion jobs" else "${enqueuedJobs.size} job konversi masuk antrean"
+                if (isEnglish) {
+                    "Queued ${enqueuedJobs.size} conversion " +
+                        "jobs"
+                } else {
+                    "${enqueuedJobs.size} job konversi masuk antrean"
+                }
             } else {
                 if (isEnglish) "Conversion job queued" else "Job konversi dimasukkan ke antrean"
             }
@@ -531,7 +538,13 @@ class UniversalConverterViewModel(
             }
             _state.update {
                 it.copy(
-                    exportState = if (ok) ExportState.Succeeded(output.displayName) else ExportState.Failed(output.displayName),
+                    exportState = if (ok) {
+                        ExportState.Succeeded(
+                            output.displayName
+                        )
+                    } else {
+                        ExportState.Failed(output.displayName)
+                    },
                     pendingExportOutput = null
                 )
             }
@@ -566,10 +579,8 @@ class UniversalConverterViewModel(
         return updated
     }
 
-    class Factory(
-        private val container: AppContainer,
-        private val initialToolId: String? = null
-    ) : ViewModelProvider.Factory {
+    class Factory(private val container: AppContainer, private val initialToolId: String? = null) :
+        ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T =
             UniversalConverterViewModel(container, initialToolId) as T

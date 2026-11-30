@@ -3,11 +3,7 @@ package com.harimu.app.core.nusantara
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-data class FootballLeague(
-    val id: String,
-    val name: String,
-    val abbreviation: String
-)
+data class FootballLeague(val id: String, val name: String, val abbreviation: String)
 
 data class StandingRow(
     val rank: Int,
@@ -20,11 +16,7 @@ data class StandingRow(
     val points: Int
 )
 
-data class FootballStandings(
-    val league: String,
-    val season: String,
-    val rows: List<StandingRow>
-)
+data class FootballStandings(val league: String, val season: String, val rows: List<StandingRow>)
 
 /**
  * Data source klasemen sepak bola (football-standings-api, tanpa kunci, sumber ESPN).
@@ -35,9 +27,7 @@ interface FootballApi {
     suspend fun standings(leagueId: String, season: Int?): FootballStandings
 }
 
-class HttpFootballApi(
-    private val baseUrl: String = DEFAULT_BASE_URL
-) : FootballApi {
+class HttpFootballApi(private val baseUrl: String = DEFAULT_BASE_URL) : FootballApi {
 
     override suspend fun leagues(): List<FootballLeague> = FootballJson.parseLeagues(
         NusantaraHttp.getText(NusantaraHttp.url(baseUrl, "leagues").toString(), SERVICE)
@@ -59,15 +49,14 @@ class HttpFootballApi(
 /** Pemetaan JSON klasemen: statistik dibaca dari daftar `stats` berdasarkan nama. */
 object FootballJson {
 
-    fun parseLeagues(body: String): List<FootballLeague> =
-        decodeNusantara<LeagueListDto>(body, HttpFootballApi.SERVICE)
-            .data.orEmpty()
-            .mapNotNull { dto ->
-                val id = dto.id.orEmpty().trim()
-                val name = dto.name.orEmpty().trim()
-                if (id.isBlank() || name.isBlank()) return@mapNotNull null
-                FootballLeague(id = id, name = name, abbreviation = dto.abbreviation.orEmpty().trim())
-            }
+    fun parseLeagues(body: String): List<FootballLeague> = decodeNusantara<LeagueListDto>(body, HttpFootballApi.SERVICE)
+        .data.orEmpty()
+        .mapNotNull { dto ->
+            val id = dto.id.orEmpty().trim()
+            val name = dto.name.orEmpty().trim()
+            if (id.isBlank() || name.isBlank()) return@mapNotNull null
+            FootballLeague(id = id, name = name, abbreviation = dto.abbreviation.orEmpty().trim())
+        }
 
     fun parseStandings(body: String): FootballStandings {
         val dto = decodeNusantara<StandingsDto>(body, HttpFootballApi.SERVICE)
@@ -99,9 +88,7 @@ object FootballJson {
 }
 
 @Serializable
-private data class LeagueListDto(
-    @SerialName("data") val data: List<LeagueDto>? = null
-)
+private data class LeagueListDto(@SerialName("data") val data: List<LeagueDto>? = null)
 
 @Serializable
 private data class LeagueDto(
@@ -111,9 +98,7 @@ private data class LeagueDto(
 )
 
 @Serializable
-private data class StandingsDto(
-    @SerialName("data") val data: StandingsDataDto? = null
-)
+private data class StandingsDto(@SerialName("data") val data: StandingsDataDto? = null)
 
 @Serializable
 private data class StandingsDataDto(

@@ -12,13 +12,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.SearchOff
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
@@ -81,12 +79,12 @@ private enum class UtilityHubCategory(val labelRes: Int) {
 private val QUICK_ACCESS_IDS = listOf(
     "CORE-15", // Prayer Times
     "CORE-16", // Area Lookup
-    "NUS-01",  // BMKG Earthquake
-    "NUS-02",  // BMKG Weather
-    "NUS-10",  // Qur'an
-    "NUS-06",  // Daily Duas
+    "NUS-01", // BMKG Earthquake
+    "NUS-02", // BMKG Weather
+    "NUS-10", // Qur'an
+    "NUS-06", // Daily Duas
     "CORE-13", // Currency Converter
-    "CORE-12"  // AI Weather
+    "CORE-12" // AI Weather
 )
 
 private val EVERYDAY_COMPANION_IDS = listOf("CORE-15", "CORE-16", "CORE-12", "CORE-13", "CORE-14")
@@ -319,11 +317,7 @@ fun NusantaraHubScreen(
 }
 
 @Composable
-private fun QuickAccessChipCard(
-    tool: Tool,
-    isEnglish: Boolean,
-    onClick: () -> Unit
-) {
+private fun QuickAccessChipCard(tool: Tool, isEnglish: Boolean, onClick: () -> Unit) {
     val accent = tool.group.accentColor()
     val safeAccent = HariMuThemeTokens.semantic.contrastSafeAccent(accent)
     Surface(
@@ -466,12 +460,7 @@ private fun LiveQuakeBanner(
 }
 
 @Composable
-private fun UtilityDirectoryCard(
-    tool: Tool,
-    isEnglish: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
+private fun UtilityDirectoryCard(tool: Tool, isEnglish: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val accent = tool.group.accentColor()
     val safeAccent = HariMuThemeTokens.semantic.contrastSafeAccent(accent)
     Card(

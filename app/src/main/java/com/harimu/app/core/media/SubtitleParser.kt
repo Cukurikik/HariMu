@@ -2,15 +2,12 @@ package com.harimu.app.core.media
 
 import java.util.Locale
 
-data class SubtitleCue(
-    val startMs: Long,
-    val endMs: Long,
-    val text: String
-)
+data class SubtitleCue(val startMs: Long, val endMs: Long, val text: String)
 
 object SubtitleParser {
 
-    private val TIME_ARROW_REGEX = Regex("""(\d{1,2}:)?\d{2}:\d{2}[.,]\d{1,3}\s*-->\s*(\d{1,2}:)?\d{2}:\d{2}[.,]\d{1,3}""")
+    private val TIME_ARROW_REGEX =
+        Regex("""(\d{1,2}:)?\d{2}:\d{2}[.,]\d{1,3}\s*-->\s*(\d{1,2}:)?\d{2}:\d{2}[.,]\d{1,3}""")
     private val HTML_TAG_REGEX = Regex("""<[^>]+>""")
 
     fun parseSrtOrVtt(rawContent: String): List<SubtitleCue> {
@@ -116,8 +113,20 @@ object SubtitleParser {
             "Tengah", "Center" -> 5
             else -> 2
         }
-        val borderStyle = if (styleMode.contains("Kotak", ignoreCase = true) || styleMode.contains("Box", ignoreCase = true)) 3 else 1
-        val outline = if (styleMode.contains("Tanpa", ignoreCase = true) || styleMode.contains("Clean", ignoreCase = true)) 0 else 2
+        val borderStyle = if (styleMode.contains("Kotak", ignoreCase = true) ||
+            styleMode.contains("Box", ignoreCase = true)
+        ) {
+            3
+        } else {
+            1
+        }
+        val outline = if (styleMode.contains("Tanpa", ignoreCase = true) ||
+            styleMode.contains("Clean", ignoreCase = true)
+        ) {
+            0
+        } else {
+            2
+        }
         val shadow = if (outline > 0) 1 else 0
         val primaryCol = toAssColorBgr(colorName)
         val backCol = if (borderStyle == 3) "&H88000000" else "&H80000000"
@@ -130,8 +139,12 @@ object SubtitleParser {
             appendLine("ScaledBorderAndShadow: yes")
             appendLine()
             appendLine("[V4+ Styles]")
-            appendLine("Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding")
-            appendLine("Style: Default,Roboto,$fontSize,$primaryCol,&H000000FF,&H00000000,$backCol,-1,0,0,0,100,100,0,0,$borderStyle,$outline,$shadow,$alignment,28,28,32,1")
+            appendLine(
+                "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding"
+            )
+            appendLine(
+                "Style: Default,Roboto,$fontSize,$primaryCol,&H000000FF,&H00000000,$backCol,-1,0,0,0,100,100,0,0,$borderStyle,$outline,$shadow,$alignment,28,28,32,1"
+            )
             appendLine()
             appendLine("[Events]")
             appendLine("Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text")
@@ -141,7 +154,11 @@ object SubtitleParser {
                     .replace("{", "(")
                     .replace("}", ")")
                     .replace("\n", "\\N")
-                appendLine("Dialogue: 0,${formatAssTimestamp(cue.startMs)},${formatAssTimestamp(cue.endMs)},Default,,0,0,0,,$escaped")
+                appendLine(
+                    "Dialogue: 0,${formatAssTimestamp(
+                        cue.startMs
+                    )},${formatAssTimestamp(cue.endMs)},Default,,0,0,0,,$escaped"
+                )
             }
         }
     }

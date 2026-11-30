@@ -38,6 +38,9 @@ import com.harimu.app.feature.settings.SettingsScreen
 import com.harimu.app.feature.studios.AudioStudioScreen
 import com.harimu.app.feature.toolscreen.PerspectivePointsCard
 import com.harimu.app.feature.toolscreen.ToolScreen
+import java.io.File
+import java.util.Locale
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -51,9 +54,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowLooper
-import java.io.File
-import java.util.Locale
-import java.util.concurrent.TimeUnit
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], application = HariMuApp::class)
@@ -80,7 +80,10 @@ class HariMuUiAndNavigationTest {
                 findByTag(nodes, "language_switch") != null
             }
             val settingsTags = settingsNodes.mapNotNull { it.config.getOrNull(SemanticsProperties.TestTag) }
-            assertNotNull("Expected language_switch after clicking nav_settings; tags=$settingsTags", findByTag(settingsNodes, "language_switch"))
+            assertNotNull(
+                "Expected language_switch after clicking nav_settings; tags=$settingsTags",
+                findByTag(settingsNodes, "language_switch")
+            )
 
             val licensesBtn = scrollUntilTag(activity, "open_source_licenses_button")
             val afterScrollTags = collectSemanticsNodes(activity.window.decorView)
@@ -190,7 +193,10 @@ class HariMuUiAndNavigationTest {
 
                 val nodes = waitUntilNodes(activity) { current ->
                     findByTag(current, "clear_history_button") != null &&
-                        current.any { it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("delete_history_") == true }
+                        current.any {
+                            it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("delete_history_") ==
+                                true
+                        }
                 }
 
                 val density = activity.resources.displayMetrics.density
@@ -556,10 +562,9 @@ class HariMuUiAndNavigationTest {
         }
     }
 
-    private fun findByTag(nodes: List<SemanticsNode>, tag: String): SemanticsNode? =
-        nodes.firstOrNull { node ->
-            node.config.getOrNull(SemanticsProperties.TestTag) == tag
-        }
+    private fun findByTag(nodes: List<SemanticsNode>, tag: String): SemanticsNode? = nodes.firstOrNull { node ->
+        node.config.getOrNull(SemanticsProperties.TestTag) == tag
+    }
 
     private fun clickNode(node: SemanticsNode) {
         val action = node.config.getOrNull(SemanticsActions.OnClick)?.action

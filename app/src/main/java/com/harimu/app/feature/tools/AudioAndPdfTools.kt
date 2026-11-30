@@ -34,4 +34,3 @@ fun audioTools(): List<Tool> = listOf(
     audioForgeBatch1ExtraTools() +
     audioForgeBatch2CoreTools() +
     audioForgeBatch2ExtraTools()
-

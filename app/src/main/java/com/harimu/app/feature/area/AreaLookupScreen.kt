@@ -51,11 +51,7 @@ import com.harimu.app.core.toolapi.ToolGroup
 private val AREA_PRESET_KEYWORDS = listOf("Soreang", "40915", "Gambir", "Surabaya", "Yogyakarta")
 
 @Composable
-fun AreaLookupScreen(
-    container: AppContainer,
-    isEnglish: Boolean,
-    onBack: () -> Unit
-) {
+fun AreaLookupScreen(container: AppContainer, isEnglish: Boolean, onBack: () -> Unit) {
     val vm: AreaLookupViewModel = viewModel(factory = AreaLookupViewModel.Factory(container))
     val state by vm.state.collectAsStateWithLifecycle()
     val spacing = HariMuThemeTokens.spacing

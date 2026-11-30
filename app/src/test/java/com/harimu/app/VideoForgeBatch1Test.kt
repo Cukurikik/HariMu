@@ -2,6 +2,8 @@ package com.harimu.app
 
 import android.app.Application
 import android.content.Context
+import android.media.MediaFormat
+import android.media.MediaMetadataRetriever
 import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
 import com.harimu.app.core.files.FileStorageManager
@@ -20,10 +22,10 @@ import com.harimu.app.core.toolapi.ToolProgress
 import com.harimu.app.core.toolapi.ToolRegistry
 import com.harimu.app.feature.tools.videoForgeBatch1CoreTools
 import com.harimu.app.feature.tools.videoForgeBatch1ExtraTools
+import java.io.File
+import java.util.zip.ZipFile
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
-import android.media.MediaFormat
-import android.media.MediaMetadataRetriever
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -36,8 +38,6 @@ import org.robolectric.shadows.ShadowMediaExtractor
 import org.robolectric.shadows.ShadowMediaMetadataRetriever
 import org.robolectric.shadows.ShadowStatFs
 import org.robolectric.shadows.util.DataSource
-import java.io.File
-import java.util.zip.ZipFile
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], application = Application::class)
@@ -73,9 +73,17 @@ class VideoForgeBatch1Test {
         includeAudio: Boolean
     ) {
         val ds = DataSource.toDataSource(context, uri)
-        ShadowMediaMetadataRetriever.addMetadata(ds, MediaMetadataRetriever.METADATA_KEY_DURATION, durationMs.toString())
+        ShadowMediaMetadataRetriever.addMetadata(
+            ds,
+            MediaMetadataRetriever.METADATA_KEY_DURATION,
+            durationMs.toString()
+        )
         ShadowMediaMetadataRetriever.addMetadata(ds, MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH, width.toString())
-        ShadowMediaMetadataRetriever.addMetadata(ds, MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT, height.toString())
+        ShadowMediaMetadataRetriever.addMetadata(
+            ds,
+            MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT,
+            height.toString()
+        )
         ShadowMediaMetadataRetriever.addMetadata(ds, MediaMetadataRetriever.METADATA_KEY_BITRATE, "6000000")
 
         val videoFormat = MediaFormat.createVideoFormat("video/avc", width, height).apply {
@@ -160,7 +168,10 @@ class VideoForgeBatch1Test {
         assertEquals(0L to 30_000L, splitRanges.first())
         assertEquals(120_000L to 125_000L, splitRanges.last())
 
-        val reverseChunks = VideoToolMath.computeReverseChunkRanges(totalDurationMs = 125_000L, chunkDurationMs = 12_000L)
+        val reverseChunks = VideoToolMath.computeReverseChunkRanges(
+            totalDurationMs = 125_000L,
+            chunkDurationMs = 12_000L
+        )
         assertEquals(11, reverseChunks.size)
 
         val shortRev = VideoToolMath.assessReverseSafety(15_000L, isEnglish = true)
@@ -201,12 +212,22 @@ class VideoForgeBatch1Test {
     @Test
     fun validationRejectsEmptyFileAndUnsupportedExtension() {
         val emptyFile = File(context.cacheDir, "empty_video.mp4").apply { writeBytes(ByteArray(0)) }
-        val emptyRes = VideoToolMath.validateVideoInputs(context, storage, listOf(Uri.fromFile(emptyFile)), isEnglish = true)
+        val emptyRes = VideoToolMath.validateVideoInputs(
+            context,
+            storage,
+            listOf(Uri.fromFile(emptyFile)),
+            isEnglish = true
+        )
         assertFalse(emptyRes.valid)
         assertTrue(emptyRes.errorMessage?.contains("empty", ignoreCase = true) == true)
 
         val textFile = File(context.cacheDir, "not_a_video.txt").apply { writeText("hello") }
-        val extRes = VideoToolMath.validateVideoInputs(context, storage, listOf(Uri.fromFile(textFile)), isEnglish = false)
+        val extRes = VideoToolMath.validateVideoInputs(
+            context,
+            storage,
+            listOf(Uri.fromFile(textFile)),
+            isEnglish = false
+        )
         assertFalse(extRes.valid)
         assertTrue(extRes.errorMessage?.contains("tidak didukung", ignoreCase = true) == true)
     }
@@ -223,24 +244,26 @@ class VideoForgeBatch1Test {
         registerShadowVideoMetadata(silentUri, durationMs = 150_000L, width = 1920, height = 1080, includeAudio = false)
 
         val recordedCommands = mutableListOf<List<String>>()
-        val fakeFfmpeg = MediaJob(runner = object : FfmpegSessionRunner {
-            override fun executeAsync(
-                arguments: List<String>,
-                onLog: (String) -> Unit,
-                onTimeMs: (Double) -> Unit,
-                onComplete: (Int?, Boolean, Boolean, String) -> Unit
-            ): FfmpegSessionHandle {
-                recordedCommands.add(arguments)
-                val outPath = arguments.last()
-                File(outPath).writeBytes(byteArrayOf(0x47, 0x49, 0x46, 0x38, 0x39, 0x61))
-                onTimeMs(500.0)
-                onComplete(0, true, false, "ok")
-                return object : FfmpegSessionHandle {
-                    override val sessionId: Long = 1L
-                    override fun cancel() = Unit
+        val fakeFfmpeg = MediaJob(
+            runner = object : FfmpegSessionRunner {
+                override fun executeAsync(
+                    arguments: List<String>,
+                    onLog: (String) -> Unit,
+                    onTimeMs: (Double) -> Unit,
+                    onComplete: (Int?, Boolean, Boolean, String) -> Unit
+                ): FfmpegSessionHandle {
+                    recordedCommands.add(arguments)
+                    val outPath = arguments.last()
+                    File(outPath).writeBytes(byteArrayOf(0x47, 0x49, 0x46, 0x38, 0x39, 0x61))
+                    onTimeMs(500.0)
+                    onComplete(0, true, false, "ok")
+                    return object : FfmpegSessionHandle {
+                        override val sessionId: Long = 1L
+                        override fun cancel() = Unit
+                    }
                 }
             }
-        })
+        )
         val fakeMedia3 = Media3TransformerEngine(
             transformerBackend = object : TransformerBackend {
                 override fun startExport(
@@ -254,7 +277,9 @@ class VideoForgeBatch1Test {
                     sample.copyTo(outputFile, overwrite = true)
                     onProgress(80)
                     onCompleted()
-                    return object : TransformerHandle { override fun cancel() = Unit }
+                    return object : TransformerHandle {
+                        override fun cancel() = Unit
+                    }
                 }
             },
             ffmpegJob = fakeFfmpeg
@@ -266,22 +291,26 @@ class VideoForgeBatch1Test {
 
         // Missing audio rejections on Speed (when includeAudio=true), MP3, Volume, Remove Audio
         val speedSilentFail = coreTools.getValue("VID-05").run(
-            ctx, ToolInput(uris = listOf(silentUri), params = mapOf("speed" to 2f, "includeAudio" to true))
+            ctx,
+            ToolInput(uris = listOf(silentUri), params = mapOf("speed" to 2f, "includeAudio" to true))
         ).toList().last() as ToolProgress.Failed
         assertTrue(speedSilentFail.error.contains("audio", ignoreCase = true))
 
         val mp3SilentFail = extraTools.getValue("VID-08").run(
-            ctx, ToolInput(uris = listOf(silentUri))
+            ctx,
+            ToolInput(uris = listOf(silentUri))
         ).toList().last() as ToolProgress.Failed
         assertTrue(mp3SilentFail.error.contains("audio", ignoreCase = true))
 
         val volSilentFail = extraTools.getValue("VID-13").run(
-            ctx, ToolInput(uris = listOf(silentUri), params = mapOf("volumePct" to 120f))
+            ctx,
+            ToolInput(uris = listOf(silentUri), params = mapOf("volumePct" to 120f))
         ).toList().last() as ToolProgress.Failed
         assertTrue(volSilentFail.error.contains("audio", ignoreCase = true))
 
         val removeAudioSilentFail = coreTools.getValue("VID-24").run(
-            ctx, ToolInput(uris = listOf(silentUri))
+            ctx,
+            ToolInput(uris = listOf(silentUri))
         ).toList().last() as ToolProgress.Failed
         assertTrue(removeAudioSilentFail.error.contains("audio", ignoreCase = true))
 
@@ -292,13 +321,29 @@ class VideoForgeBatch1Test {
         assertTrue(recordedCommands.any { it.any { arg -> arg.contains("paletteuse") } })
 
         // VID-08: Video to MP3 succeeds with audio track using libmp3lame
-        val mp3Events = extraTools.getValue("VID-08").run(ctx, ToolInput(uris = listOf(withAudioUri), params = mapOf("bitrate" to "256k"))).toList()
+        val mp3Events = extraTools.getValue("VID-08").run(
+            ctx,
+            ToolInput(
+                uris = listOf(withAudioUri),
+                params = mapOf(
+                    "bitrate" to "256k"
+                )
+            )
+        ).toList()
         assertTrue(mp3Events.last() is ToolProgress.Done)
         assertTrue(recordedCommands.last().contains("libmp3lame"))
 
         // VID-18: WebM Converter invokes libvpx + libvorbis
         recordedCommands.clear()
-        val convEvents = extraTools.getValue("VID-18").run(ctx, ToolInput(uris = listOf(withAudioUri), params = mapOf("fmt" to "WebM"))).toList()
+        val convEvents = extraTools.getValue("VID-18").run(
+            ctx,
+            ToolInput(
+                uris = listOf(withAudioUri),
+                params = mapOf(
+                    "fmt" to "WebM"
+                )
+            )
+        ).toList()
         assertTrue(convEvents.last() is ToolProgress.Done)
         assertTrue(recordedCommands.any { it.contains("libvpx") && it.contains("libvorbis") })
 
@@ -310,14 +355,30 @@ class VideoForgeBatch1Test {
         assertTrue(recordedCommands.count { it.contains("reverse") } >= 10)
 
         // VID-21: Splitter writes valid multi-part ZIP
-        val splitEvents = extraTools.getValue("VID-21").run(ctx, ToolInput(uris = listOf(silentUri), params = mapOf("segSec" to 30f))).toList()
+        val splitEvents = extraTools.getValue("VID-21").run(
+            ctx,
+            ToolInput(
+                uris = listOf(silentUri),
+                params = mapOf(
+                    "segSec" to 30f
+                )
+            )
+        ).toList()
         val splitDone = splitEvents.last() as ToolProgress.Done
         val zipFile = splitDone.result.outputs.first().file
         assertTrue(zipFile.exists())
         ZipFile(zipFile).use { z -> assertEquals(5, z.size()) }
 
         // VID-03: Crop & VID-24: Remove Audio succeed when valid
-        val cropEvents = coreTools.getValue("VID-03").run(ctx, ToolInput(uris = listOf(withAudioUri), params = mapOf("ratio" to "9:16"))).toList()
+        val cropEvents = coreTools.getValue("VID-03").run(
+            ctx,
+            ToolInput(
+                uris = listOf(withAudioUri),
+                params = mapOf(
+                    "ratio" to "9:16"
+                )
+            )
+        ).toList()
         assertTrue(cropEvents.last() is ToolProgress.Done)
 
         val muteEvents = coreTools.getValue("VID-24").run(ctx, ToolInput(uris = listOf(withAudioUri))).toList()

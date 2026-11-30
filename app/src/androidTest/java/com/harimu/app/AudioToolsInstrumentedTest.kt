@@ -25,8 +25,7 @@ class AudioToolsInstrumentedTest {
         support.clearTemp()
     }
 
-    private fun sourceDurationMs(): Long =
-        MediaProbe.probe(support.context, sourceAudio).durationMs
+    private fun sourceDurationMs(): Long = MediaProbe.probe(support.context, sourceAudio).durationMs
 
     @Test
     fun audioConverterProducesMp3() = runBlocking {
@@ -43,7 +42,10 @@ class AudioToolsInstrumentedTest {
 
         assertEquals("audio/mpeg", result.outputs.first().mimeType)
         assertTrue("nama keluaran ${out.name}", out.name.startsWith("HariMu_AUD_CONV_") && out.name.endsWith(".mp3"))
-        assertTrue("durasi hasil ${probe.durationMs}ms vs sumber ${before}ms", probe.durationMs >= (before * 0.6).toLong())
+        assertTrue(
+            "durasi hasil ${probe.durationMs}ms vs sumber ${before}ms",
+            probe.durationMs >= (before * 0.6).toLong()
+        )
     }
 
     @Test

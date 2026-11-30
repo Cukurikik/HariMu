@@ -22,6 +22,10 @@ import com.harimu.app.core.engines.MatrixLayerMath
 import com.harimu.app.core.toolapi.ToolOutputFile
 import com.harimu.app.core.toolapi.ToolProgress
 import com.harimu.app.core.toolapi.ToolResult
+import java.io.File
+import java.util.Locale
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -32,10 +36,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
-import java.util.Locale
-import java.util.UUID
-import java.util.concurrent.ConcurrentHashMap
 
 data class ImageMatrixUiState(
     val layers: List<MatrixLayer> = emptyList(),
@@ -64,10 +64,7 @@ data class ImageMatrixUiState(
  * ordering, blend modes, undo/redo, AI/basic background removal, and full-res export.
  * Preview and export both go through [ImageLayerCompositor] so the composition is identical.
  */
-class ImageMatrixViewModel(
-    private val container: AppContainer,
-    private val appContext: Context
-) : ViewModel() {
+class ImageMatrixViewModel(private val container: AppContainer, private val appContext: Context) : ViewModel() {
 
     private val _state = MutableStateFlow(ImageMatrixUiState())
     val state: StateFlow<ImageMatrixUiState> = _state.asStateFlow()
@@ -105,7 +102,9 @@ class ImageMatrixViewModel(
             val cached = bitmaps[key]
             if (cached == null || cached.isRecycled) {
                 if (bitmaps.size >= MAX_CACHED_BITMAPS && !bitmaps.containsKey(key)) {
-                    _state.update { it.copy(lastMessage = str(R.string.image_matrix_msg_max_images, MAX_CACHED_BITMAPS)) }
+                    _state.update {
+                        it.copy(lastMessage = str(R.string.image_matrix_msg_max_images, MAX_CACHED_BITMAPS))
+                    }
                     return@launch
                 }
                 val bitmap = withContext(Dispatchers.IO) {
@@ -392,7 +391,9 @@ class ImageMatrixViewModel(
                 isExporting = true,
                 exportProgress = if (trackExportDialog) {
                     ToolProgress.Running(20, str(R.string.image_matrix_msg_export_rendering))
-                } else null
+                } else {
+                    null
+                }
             )
         }
 
@@ -413,7 +414,12 @@ class ImageMatrixViewModel(
                 }
                 if (trackExportDialog) {
                     _state.update {
-                        it.copy(exportProgress = ToolProgress.Running(75, str(R.string.image_matrix_msg_export_saving, entry.id)))
+                        it.copy(
+                            exportProgress = ToolProgress.Running(
+                                75,
+                                str(R.string.image_matrix_msg_export_saving, entry.id)
+                            )
+                        )
                     }
                 }
                 val dest = container.storage.createOutputFile("MATRIX", ImageFormatMatrix.extensionFor(entry.id))
@@ -445,7 +451,9 @@ class ImageMatrixViewModel(
                         isExporting = false,
                         exportProgress = if (trackExportDialog) {
                             ToolProgress.Done(ToolResult(outputs = listOf(outputFile), summary = summary))
-                        } else it.exportProgress
+                        } else {
+                            it.exportProgress
+                        }
                     )
                 }
                 onDone(dest, str(R.string.image_matrix_msg_export_done, dest.name, formattedSize))
@@ -498,12 +506,8 @@ class ImageMatrixViewModel(
         const val MAX_CACHED_BITMAPS = 24
     }
 
-    class Factory(
-        private val container: AppContainer,
-        private val appContext: Context
-    ) : ViewModelProvider.Factory {
+    class Factory(private val container: AppContainer, private val appContext: Context) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
-        override fun <T : ViewModel> create(modelClass: Class<T>): T =
-            ImageMatrixViewModel(container, appContext) as T
+        override fun <T : ViewModel> create(modelClass: Class<T>): T = ImageMatrixViewModel(container, appContext) as T
     }
 }

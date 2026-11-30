@@ -26,6 +26,12 @@ import com.harimu.app.core.toolapi.ToolOutputFile
 import com.harimu.app.core.toolapi.ToolParam
 import com.harimu.app.core.toolapi.ToolProgress
 import com.harimu.app.core.toolapi.ToolResult
+import java.io.File
+import java.io.FileOutputStream
+import java.util.Locale
+import java.util.UUID
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -34,16 +40,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
-import java.io.File
-import java.io.FileOutputStream
-import java.util.Locale
-import java.util.UUID
-import java.util.zip.ZipEntry
-import java.util.zip.ZipOutputStream
 
-fun videoForgeBatch1ExtraTools(
-    mediaJob: MediaJob = MediaJob()
-): List<Tool> = listOf(
+fun videoForgeBatch1ExtraTools(mediaJob: MediaJob = MediaJob()): List<Tool> = listOf(
     // VID-06: Video to GIF (2-pass palettegen + paletteuse)
     object : Tool {
         override val id = "VID-06"
@@ -80,8 +78,11 @@ fun videoForgeBatch1ExtraTools(
             if (probe.durationMs > 0L && (startSec * 1000f).toLong() >= probe.durationMs) {
                 emit(
                     ToolProgress.Failed(
-                        if (ctx.isEnglish) "Start time reaches or exceeds video duration."
-                        else "Waktu mulai melebihi durasi video."
+                        if (ctx.isEnglish) {
+                            "Start time reaches or exceeds video duration."
+                        } else {
+                            "Waktu mulai melebihi durasi video."
+                        }
                     )
                 )
                 return@flow
@@ -103,12 +104,29 @@ fun videoForgeBatch1ExtraTools(
 
             try {
                 emit(ToolProgress.Running(5, if (ctx.isEnglish) "Preparing video…" else "Menyiapkan video…"))
-                val localIn = MediaUriUtils.copyUriToSafeTemp(ctx.appContext, ctx.storage, input.uris.first(), jobDir, 0, "mp4")
+                val localIn = MediaUriUtils.copyUriToSafeTemp(
+                    ctx.appContext,
+                    ctx.storage,
+                    input.uris.first(),
+                    jobDir,
+                    0,
+                    "mp4"
+                )
                 val startArg = String.format(Locale.US, "%.2f", startSec)
                 val durArg = String.format(Locale.US, "%.2f", maxSec)
                 val vfBase = "fps=$fps,scale=$width:-1:flags=lanczos"
 
-                emit(ToolProgress.Running(20, if (ctx.isEnglish) "Generating GIF palette (pass 1/2)…" else "Membuat palet warna GIF (tahap 1/2)…"))
+                emit(
+                    ToolProgress.Running(
+                        20,
+                        if (ctx.isEnglish) {
+                            "Generating GIF palette (pass " +
+                                "1/2)…"
+                        } else {
+                            "Membuat palet warna GIF (tahap 1/2)…"
+                        }
+                    )
+                )
                 val pass1 = mediaJob.runStep(
                     arguments = listOf(
                         "-y", "-ss", startArg, "-t", durArg,
@@ -125,7 +143,12 @@ fun videoForgeBatch1ExtraTools(
                     return@flow
                 }
 
-                emit(ToolProgress.Running(55, if (ctx.isEnglish) "Encoding animated GIF (pass 2/2)…" else "Menyusun animasi GIF (tahap 2/2)…"))
+                emit(
+                    ToolProgress.Running(
+                        55,
+                        if (ctx.isEnglish) "Encoding animated GIF (pass 2/2)…" else "Menyusun animasi GIF (tahap 2/2)…"
+                    )
+                )
                 val pass2 = mediaJob.runStep(
                     arguments = listOf(
                         "-y", "-ss", startArg, "-t", durArg,
@@ -154,7 +177,12 @@ fun videoForgeBatch1ExtraTools(
                     ToolProgress.Done(
                         ToolResult(
                             outputs = listOf(ToolOutputFile(outGif, "image/gif", outGif.name)),
-                            summary = if (ctx.isEnglish) "GIF created: ${outGif.name} ($sizeText)" else "GIF selesai: ${outGif.name} ($sizeText)"
+                            summary = if (ctx.isEnglish) {
+                                "GIF created: ${outGif.name} " +
+                                    "($sizeText)"
+                            } else {
+                                "GIF selesai: ${outGif.name} ($sizeText)"
+                            }
                         )
                     )
                 )
@@ -175,7 +203,13 @@ fun videoForgeBatch1ExtraTools(
         override val icon = Icons.Filled.MusicNote
         override val inputSpec = InputSpec.SingleVideo
         override val params = listOf(
-            ToolParam.DropdownParam("bitrate", "Bitrate MP3", "MP3 Bitrate", listOf("128k", "192k", "256k", "320k"), "192k")
+            ToolParam.DropdownParam(
+                "bitrate",
+                "Bitrate MP3",
+                "MP3 Bitrate",
+                listOf("128k", "192k", "256k", "320k"),
+                "192k"
+            )
         )
         override fun title(isEnglish: Boolean) = if (isEnglish) "Video to Audio (MP3)" else "Video ke Audio (MP3)"
         override fun description(isEnglish: Boolean) = if (isEnglish) {
@@ -409,36 +443,59 @@ fun videoForgeBatch1ExtraTools(
                 ) { inputs, output ->
                     buildList {
                         add("-y")
-                        add("-i"); add(inputs.first().absolutePath)
-                        add("-vf"); add("scale=trunc(iw/2)*2:trunc(ih/2)*2")
+                        add("-i")
+                        add(inputs.first().absolutePath)
+                        add("-vf")
+                        add("scale=trunc(iw/2)*2:trunc(ih/2)*2")
                         when (fmt) {
                             "WEBM" -> {
-                                add("-c:v"); add("libvpx")
-                                add("-b:v"); add("1500k")
-                                add("-deadline"); add("realtime")
-                                add("-cpu-used"); add("4")
+                                add("-c:v")
+                                add("libvpx")
+                                add("-b:v")
+                                add("1500k")
+                                add("-deadline")
+                                add("realtime")
+                                add("-cpu-used")
+                                add("4")
                                 if (probe.hasAudio) {
-                                    add("-c:a"); add("libvorbis")
-                                    add("-b:a"); add("128k")
-                                } else add("-an")
+                                    add("-c:a")
+                                    add("libvorbis")
+                                    add("-b:a")
+                                    add("128k")
+                                } else {
+                                    add("-an")
+                                }
                             }
                             "AVI" -> {
-                                add("-c:v"); add("mpeg4")
-                                add("-q:v"); add("4")
+                                add("-c:v")
+                                add("mpeg4")
+                                add("-q:v")
+                                add("4")
                                 if (probe.hasAudio) {
-                                    add("-c:a"); add("libmp3lame")
-                                    add("-b:a"); add("192k")
-                                } else add("-an")
+                                    add("-c:a")
+                                    add("libmp3lame")
+                                    add("-b:a")
+                                    add("192k")
+                                } else {
+                                    add("-an")
+                                }
                             }
                             else -> {
-                                add("-c:v"); add("mpeg4")
-                                add("-q:v"); add("4")
+                                add("-c:v")
+                                add("mpeg4")
+                                add("-q:v")
+                                add("4")
                                 if (probe.hasAudio) {
-                                    add("-c:a"); add("aac")
-                                    add("-b:a"); add("160k")
-                                } else add("-an")
+                                    add("-c:a")
+                                    add("aac")
+                                    add("-b:a")
+                                    add("160k")
+                                } else {
+                                    add("-an")
+                                }
                                 if (ext == "mp4") {
-                                    add("-movflags"); add("+faststart")
+                                    add("-movflags")
+                                    add("+faststart")
                                 }
                             }
                         }
@@ -499,17 +556,24 @@ fun videoForgeBatch1ExtraTools(
                     ) { inputs, output ->
                         buildList {
                             add("-y")
-                            add("-i"); add(inputs.first().absolutePath)
-                            add("-vf"); add("reverse")
+                            add("-i")
+                            add(inputs.first().absolutePath)
+                            add("-vf")
+                            add("reverse")
                             if (reverseAudio) {
-                                add("-af"); add("areverse")
-                                add("-c:a"); add("aac")
+                                add("-af")
+                                add("areverse")
+                                add("-c:a")
+                                add("aac")
                             } else {
                                 add("-an")
                             }
-                            add("-c:v"); add("mpeg4")
-                            add("-q:v"); add("4")
-                            add("-movflags"); add("+faststart")
+                            add("-c:v")
+                            add("mpeg4")
+                            add("-q:v")
+                            add("4")
+                            add("-movflags")
+                            add("+faststart")
                             add(output.absolutePath)
                         }
                     }
@@ -522,7 +586,14 @@ fun videoForgeBatch1ExtraTools(
             val outMp4 = ctx.storage.createOutputFile("VID_REV", "mp4")
             try {
                 emit(ToolProgress.Running(4, safety.warningMessage ?: "Segmented reverse…"))
-                val localIn = MediaUriUtils.copyUriToSafeTemp(ctx.appContext, ctx.storage, input.uris.first(), jobDir, 0, "mp4")
+                val localIn = MediaUriUtils.copyUriToSafeTemp(
+                    ctx.appContext,
+                    ctx.storage,
+                    input.uris.first(),
+                    jobDir,
+                    0,
+                    "mp4"
+                )
                 val chunks = VideoToolMath.computeReverseChunkRanges(probe.durationMs, chunkDurationMs = 12_000L)
                 val reversedChunkFiles = mutableListOf<File>()
 
@@ -534,25 +605,36 @@ fun videoForgeBatch1ExtraTools(
                     emit(
                         ToolProgress.Running(
                             pct,
-                            if (ctx.isEnglish) "Reversing segment ${index + 1}/${chunks.size}…"
-                            else "Membalik segmen ${index + 1}/${chunks.size}…"
+                            if (ctx.isEnglish) {
+                                "Reversing segment ${index + 1}/${chunks.size}…"
+                            } else {
+                                "Membalik segmen ${index + 1}/${chunks.size}…"
+                            }
                         )
                     )
                     val revChunk = File(jobDir, "rev_$index.mp4")
                     val args = buildList {
                         add("-y")
-                        add("-ss"); add(String.format(Locale.US, "%.3f", startMs / 1000.0))
-                        add("-t"); add(String.format(Locale.US, "%.3f", chunkDurSec))
-                        add("-i"); add(localIn.absolutePath)
-                        add("-vf"); add("reverse")
+                        add("-ss")
+                        add(String.format(Locale.US, "%.3f", startMs / 1000.0))
+                        add("-t")
+                        add(String.format(Locale.US, "%.3f", chunkDurSec))
+                        add("-i")
+                        add(localIn.absolutePath)
+                        add("-vf")
+                        add("reverse")
                         if (reverseAudio) {
-                            add("-af"); add("areverse")
-                            add("-c:a"); add("aac")
+                            add("-af")
+                            add("areverse")
+                            add("-c:a")
+                            add("aac")
                         } else {
                             add("-an")
                         }
-                        add("-c:v"); add("mpeg4")
-                        add("-q:v"); add("4")
+                        add("-c:v")
+                        add("mpeg4")
+                        add("-q:v")
+                        add("4")
                         add(revChunk.absolutePath)
                     }
                     mediaJob.runStep(args, endMs - startMs, ctx.isEnglish).getOrElse { err ->
@@ -563,7 +645,12 @@ fun videoForgeBatch1ExtraTools(
                     reversedChunkFiles.add(revChunk)
                 }
 
-                emit(ToolProgress.Running(90, if (ctx.isEnglish) "Merging reversed segments…" else "Menggabungkan segmen terbalik…"))
+                emit(
+                    ToolProgress.Running(
+                        90,
+                        if (ctx.isEnglish) "Merging reversed segments…" else "Menggabungkan segmen terbalik…"
+                    )
+                )
                 val concatList = File(jobDir, "concat.txt")
                 concatList.writeText(
                     reversedChunkFiles.reversed().joinToString("\n") { chunk ->
@@ -620,8 +707,23 @@ fun videoForgeBatch1ExtraTools(
         override val icon = Icons.AutoMirrored.Filled.CallSplit
         override val inputSpec = InputSpec.SingleVideo
         override val params = listOf(
-            ToolParam.DropdownParam("mode", "Mode Pemecahan", "Split Mode", listOf("Bagian Sama", "Rentang Pilihan"), "Bagian Sama"),
-            ToolParam.SliderParam("segSec", "Durasi per Bagian (detik)", "Segment Duration (sec)", 3f, 60f, 10f, 1f, "s"),
+            ToolParam.DropdownParam(
+                "mode",
+                "Mode Pemecahan",
+                "Split Mode",
+                listOf("Bagian Sama", "Rentang Pilihan"),
+                "Bagian Sama"
+            ),
+            ToolParam.SliderParam(
+                "segSec",
+                "Durasi per Bagian (detik)",
+                "Segment Duration (sec)",
+                3f,
+                60f,
+                10f,
+                1f,
+                "s"
+            ),
             ToolParam.SliderParam("startSec", "Mulai Rentang (detik)", "Range Start (sec)", 0f, 3600f, 0f, 0.5f, "s"),
             ToolParam.SliderParam("endSec", "Selesai Rentang (0=akhir)", "Range End (0=end)", 0f, 3600f, 0f, 0.5f, "s")
         )
@@ -656,8 +758,11 @@ fun videoForgeBatch1ExtraTools(
                 if (probe.durationMs > 0L && startMs >= probe.durationMs) {
                     emit(
                         ToolProgress.Failed(
-                            if (ctx.isEnglish) "Range start reaches or exceeds video duration."
-                            else "Awal rentang melebihi durasi video."
+                            if (ctx.isEnglish) {
+                                "Range start reaches or exceeds video duration."
+                            } else {
+                                "Awal rentang melebihi durasi video."
+                            }
                         )
                     )
                     return@flow
@@ -666,8 +771,11 @@ fun videoForgeBatch1ExtraTools(
                 if (safeEnd <= startMs) {
                     emit(
                         ToolProgress.Failed(
-                            if (ctx.isEnglish) "Range end must exceed start."
-                            else "Akhir rentang harus lebih besar dari awal."
+                            if (ctx.isEnglish) {
+                                "Range end must exceed start."
+                            } else {
+                                "Akhir rentang harus lebih besar dari awal."
+                            }
                         )
                     )
                     return@flow
@@ -679,8 +787,11 @@ fun videoForgeBatch1ExtraTools(
             if (ranges.size > 100) {
                 emit(
                     ToolProgress.Failed(
-                        if (ctx.isEnglish) "Split produces ${ranges.size} parts (max 100). Increase segment duration."
-                        else "Pemecahan menghasilkan ${ranges.size} bagian (maks 100). Perbesar durasi per bagian."
+                        if (ctx.isEnglish) {
+                            "Split produces ${ranges.size} parts (max 100). Increase segment duration."
+                        } else {
+                            "Pemecahan menghasilkan ${ranges.size} bagian (maks 100). Perbesar durasi per bagian."
+                        }
                     )
                 )
                 return@flow
@@ -690,8 +801,20 @@ fun videoForgeBatch1ExtraTools(
             val outZip = ctx.storage.createOutputFile("VID_SPLIT", "zip")
 
             try {
-                emit(ToolProgress.Running(5, if (ctx.isEnglish) "Preparing video segments…" else "Menyiapkan pemecahan segmen…"))
-                val localIn = MediaUriUtils.copyUriToSafeTemp(ctx.appContext, ctx.storage, input.uris.first(), jobDir, 0, "mp4")
+                emit(
+                    ToolProgress.Running(
+                        5,
+                        if (ctx.isEnglish) "Preparing video segments…" else "Menyiapkan pemecahan segmen…"
+                    )
+                )
+                val localIn = MediaUriUtils.copyUriToSafeTemp(
+                    ctx.appContext,
+                    ctx.storage,
+                    input.uris.first(),
+                    jobDir,
+                    0,
+                    "mp4"
+                )
 
                 ZipOutputStream(FileOutputStream(outZip)).use { zos ->
                     for ((idx, range) in ranges.withIndex()) {
@@ -702,8 +825,11 @@ fun videoForgeBatch1ExtraTools(
                         emit(
                             ToolProgress.Running(
                                 pct,
-                                if (ctx.isEnglish) "Splitting part ${idx + 1}/${ranges.size}…"
-                                else "Memecah bagian ${idx + 1}/${ranges.size}…"
+                                if (ctx.isEnglish) {
+                                    "Splitting part ${idx + 1}/${ranges.size}…"
+                                } else {
+                                    "Memecah bagian ${idx + 1}/${ranges.size}…"
+                                }
                             )
                         )
                         val stepRes = mediaJob.runStep(
@@ -761,7 +887,16 @@ fun videoForgeBatch1ExtraTools(
         override val icon = Icons.Filled.BurstMode
         override val inputSpec = InputSpec.SingleVideo
         override val params = listOf(
-            ToolParam.SliderParam("intervalSec", "Interval Frame (detik)", "Frame Interval (sec)", 1f, 10f, 2f, 1f, "s"),
+            ToolParam.SliderParam(
+                "intervalSec",
+                "Interval Frame (detik)",
+                "Frame Interval (sec)",
+                1f,
+                10f,
+                2f,
+                1f,
+                "s"
+            ),
             ToolParam.SliderParam("maxFrames", "Maksimal Frame", "Max Frames", 5f, 60f, 12f, 1f, "")
         )
         override fun title(isEnglish: Boolean) = if (isEnglish) "Extract Video Frames" else "Ekstrak Frame Video"
@@ -815,7 +950,12 @@ fun videoForgeBatch1ExtraTools(
                             emit(
                                 ToolProgress.Running(
                                     pct.coerceIn(5, 95),
-                                    if (ctx.isEnglish) "Extracting frame $count/$totalTarget…" else "Mengambil frame $count/$totalTarget…"
+                                    if (ctx.isEnglish) {
+                                        "Extracting frame " +
+                                            "$count/$totalTarget…"
+                                    } else {
+                                        "Mengambil frame $count/$totalTarget…"
+                                    }
                                 )
                             )
                             zos.putNextEntry(ZipEntry(String.format(Locale.US, "frame_%03d.png", count)))
@@ -829,7 +969,16 @@ fun videoForgeBatch1ExtraTools(
 
                 if (count == 0) {
                     MediaUriUtils.cleanupQuietly(destZip)
-                    emit(ToolProgress.Failed(if (ctx.isEnglish) "No video frames could be decoded." else "Tidak ada frame video yang dapat didekode."))
+                    emit(
+                        ToolProgress.Failed(
+                            if (ctx.isEnglish) {
+                                "No video frames could be " +
+                                    "decoded."
+                            } else {
+                                "Tidak ada frame video yang dapat didekode."
+                            }
+                        )
+                    )
                     return@flow
                 }
 

@@ -74,13 +74,13 @@ import com.harimu.app.core.design.MonoTextStyle
 import com.harimu.app.core.files.FileStorageManager
 import com.harimu.app.core.pdf.PdfVaultEngine
 import com.tom_roush.pdfbox.pdmodel.encryption.InvalidPasswordException
+import java.io.File
+import kotlin.coroutines.coroutineContext
+import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
-import java.io.File
-import kotlin.coroutines.coroutineContext
-import kotlin.math.roundToInt
 
 data class PdfQueueItem(
     val uri: Uri,
@@ -162,7 +162,12 @@ fun PdfMergeQueueCard(
                                 .background(accent.copy(alpha = 0.14f)),
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(Icons.Filled.PictureAsPdf, contentDescription = null, tint = safeAccent, modifier = Modifier.size(18.dp))
+                            Icon(
+                                Icons.Filled.PictureAsPdf,
+                                contentDescription = null,
+                                tint = safeAccent,
+                                modifier = Modifier.size(18.dp)
+                            )
                         }
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
@@ -172,7 +177,9 @@ fun PdfMergeQueueCard(
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = "${if (item.pageCount > 0) "${item.pageCount}p • " else ""}${storage.formatBytes(item.sizeBytes)}",
+                                text = "${if (item.pageCount > 0) "${item.pageCount}p • " else ""}${storage.formatBytes(
+                                    item.sizeBytes
+                                )}",
                                 style = MonoTextStyle,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -196,7 +203,10 @@ fun PdfMergeQueueCard(
                             enabled = index < items.lastIndex,
                             modifier = Modifier.minimumInteractiveComponentSize()
                         ) {
-                            Icon(Icons.Filled.ArrowDownward, contentDescription = stringResource(R.string.cd_pdf_move_down))
+                            Icon(
+                                Icons.Filled.ArrowDownward,
+                                contentDescription = stringResource(R.string.cd_pdf_move_down)
+                            )
                         }
                         IconButton(
                             onClick = { onRemove(index) },
@@ -254,7 +264,10 @@ fun PdfPageStripOrganizer(
             var temp: File? = null
             try {
                 val (renderFile, count) = PdfVaultEngine.prepareRenderableTempWithCount(
-                    context, storage, pdfUri, password
+                    context,
+                    storage,
+                    pdfUri,
+                    password
                 )
                 temp = renderFile
                 withContext(Dispatchers.Main) { totalPages = count }
@@ -332,8 +345,11 @@ fun PdfPageStripOrganizer(
         if (encryptedError) {
             Text(
                 text = stringResource(
-                    if (wrongPasswordError) R.string.pdf_preview_wrong_password
-                    else R.string.pdf_preview_encrypted
+                    if (wrongPasswordError) {
+                        R.string.pdf_preview_wrong_password
+                    } else {
+                        R.string.pdf_preview_encrypted
+                    }
                 ),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.error
@@ -435,7 +451,9 @@ fun PdfPageStripOrganizer(
                                     mutable.removeAt(index)
                                     onPageOrderChange(mutable)
                                 }
-                            } else null
+                            } else {
+                                null
+                            }
                         )
                     }
                 } else {
@@ -530,7 +548,12 @@ private fun SelectablePageTile(
                         .background(accent),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.Filled.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(13.dp))
+                    Icon(
+                        Icons.Filled.Check,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(13.dp)
+                    )
                 }
             }
         }

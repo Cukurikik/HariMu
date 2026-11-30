@@ -22,9 +22,9 @@ import com.harimu.app.core.engines.ImageEngine
 import com.harimu.app.core.engines.ImageFilterPipeline
 import com.harimu.app.core.engines.ImageFilterSpec
 import com.harimu.app.core.engines.ImageFormatMatrix
+import com.harimu.app.core.engines.ImageIO
 import com.harimu.app.core.engines.ImageLutEngine
 import com.harimu.app.core.engines.ImageOverlayEngine
-import com.harimu.app.core.engines.ImageIO
 import com.harimu.app.core.engines.VideoEngine
 import com.harimu.app.core.toolapi.InputSpec
 import com.harimu.app.core.toolapi.Tool
@@ -35,12 +35,6 @@ import com.harimu.app.core.toolapi.ToolOutputFile
 import com.harimu.app.core.toolapi.ToolParam
 import com.harimu.app.core.toolapi.ToolProgress
 import com.harimu.app.core.toolapi.ToolResult
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.flowOn
 import java.io.FileOutputStream
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
@@ -48,6 +42,12 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
 
 /**
  * Image Forge batch 2 (FASE 10): IMG-32, 33, 37-41, 43-46.
@@ -69,8 +69,7 @@ fun imageForgeBatch2Tools(): List<Tool> = listOf(
 
 private object B2 {
 
-    fun csv(value: String): String =
-        value.replace('\n', ' ').replace('\r', ' ').replace(',', ';').replace('"', '\'')
+    fun csv(value: String): String = value.replace('\n', ' ').replace('\r', ' ').replace(',', ';').replace('"', '\'')
 
     fun nameWithoutExtension(raw: String?): String {
         val name = raw?.substringAfterLast('/')?.substringAfterLast(':') ?: "gambar"
@@ -111,7 +110,12 @@ private fun overlayTool(): Tool = object : Tool {
     )
 
     override fun title(isEnglish: Boolean) = if (isEnglish) "Image Overlay Blender" else "Overlay & Blender Gambar"
-    override fun description(isEnglish: Boolean) = if (isEnglish) "Composite a second photo over the first with 9 blend modes." else "Gabungkan foto kedua di atas foto pertama dengan 9 mode blend."
+    override fun description(isEnglish: Boolean) = if (isEnglish) {
+        "Composite a second photo over the first with 9 blend " +
+            "modes."
+    } else {
+        "Gabungkan foto kedua di atas foto pertama dengan 9 mode blend."
+    }
 
     override suspend fun run(ctx: ToolContext, input: ToolInput): Flow<ToolProgress> = flow {
         require(input.uris.size >= 2) { "Pilih 2 gambar: dasar lalu lapisan atas" }
@@ -172,8 +176,15 @@ private fun filtersTool(): Tool = object : Tool {
         ToolParam.DropdownParam("format", "Format Simpan", "Save Format", listOf("JPG", "PNG", "WEBP"), "JPG")
     )
 
-    override fun title(isEnglish: Boolean) = if (isEnglish) "Image Filters (GPU Preview)" else "Filter Gambar (Pratinjau GPU)"
-    override fun description(isEnglish: Boolean) = if (isEnglish) "Adjust presets, contrast, saturation, blur and vignette with a live GPU preview of the same pipeline used for export." else "Atur preset, kontras, saturasi, blur dan vignette dengan pratinjau GPU dari pipeline yang sama dengan ekspor."
+    override fun title(isEnglish: Boolean) =
+        if (isEnglish) "Image Filters (GPU Preview)" else "Filter Gambar (Pratinjau GPU)"
+    override fun description(isEnglish: Boolean) = if (isEnglish) {
+        "Adjust presets, contrast, saturation, blur and vignette with a live GPU preview of the same " +
+            "pipeline used for export."
+    } else {
+        "Atur preset, kontras, saturasi, blur dan vignette dengan pratinjau GPU " +
+            "dari pipeline yang sama dengan ekspor."
+    }
 
     override suspend fun run(ctx: ToolContext, input: ToolInput): Flow<ToolProgress> = flow {
         val uri = input.uris.firstOrNull() ?: error("Pilih 1 gambar")
@@ -221,7 +232,13 @@ private fun shadowGlowTool(): Tool = object : Tool {
     override val icon = Icons.Filled.BlurOn
     override val inputSpec = InputSpec.SingleImage
     override val params = listOf<ToolParam>(
-        ToolParam.DropdownParam("shape", "Bentuk Siluet", "Silhouette Shape", listOf("Alpha subjek", "Kotak"), "Alpha subjek"),
+        ToolParam.DropdownParam(
+            "shape",
+            "Bentuk Siluet",
+            "Silhouette Shape",
+            listOf("Alpha subjek", "Kotak"),
+            "Alpha subjek"
+        ),
         ToolParam.TextParam("shadowColor", "Warna Bayangan (#Hex)", "Shadow Color (#Hex)", "#000000"),
         ToolParam.SliderParam("shadowBlur", "Radius Bayangan (% sisi)", "Shadow Radius (% edge)", 0f, 20f, 4f, 1f, "%"),
         ToolParam.SliderParam("shadowX", "Geser X Bayangan (%)", "Shadow X Offset (%)", -20f, 20f, 2f, 1f, "%"),
@@ -232,7 +249,12 @@ private fun shadowGlowTool(): Tool = object : Tool {
     )
 
     override fun title(isEnglish: Boolean) = if (isEnglish) "Shadow & Glow" else "Efek Bayangan & Glow"
-    override fun description(isEnglish: Boolean) = if (isEnglish) "Add a soft drop shadow or outer glow around the subject or frame." else "Tambahkan drop shadow lembut atau outer glow di sekitar subjek atau bingkai."
+    override fun description(isEnglish: Boolean) = if (isEnglish) {
+        "Add a soft drop shadow or outer glow around the subject or " +
+            "frame."
+    } else {
+        "Tambahkan drop shadow lembut atau outer glow di sekitar subjek atau bingkai."
+    }
 
     override suspend fun run(ctx: ToolContext, input: ToolInput): Flow<ToolProgress> = flow {
         val uri = input.uris.firstOrNull() ?: error("Pilih 1 gambar")
@@ -288,7 +310,12 @@ private fun stickerTool(): Tool = object : Tool {
     )
 
     override fun title(isEnglish: Boolean) = if (isEnglish) "Sticker / Emoji Overlay" else "Overlay Stiker & Emoji"
-    override fun description(isEnglish: Boolean) = if (isEnglish) "Stamp any emoji or text sticker with position, size, rotation and opacity." else "Tempel emoji atau stiker teks dengan posisi, ukuran, rotasi dan opasitas."
+    override fun description(isEnglish: Boolean) = if (isEnglish) {
+        "Stamp any emoji or text sticker with position, size, rotation and " +
+            "opacity."
+    } else {
+        "Tempel emoji atau stiker teks dengan posisi, ukuran, rotasi dan opasitas."
+    }
 
     override suspend fun run(ctx: ToolContext, input: ToolInput): Flow<ToolProgress> = flow {
         val uri = input.uris.firstOrNull() ?: error("Pilih 1 gambar")
@@ -346,7 +373,12 @@ private fun lutTool(): Tool = object : Tool {
     )
 
     override fun title(isEnglish: Boolean) = if (isEnglish) "LUT Color Filter" else "Filter Warna LUT"
-    override fun description(isEnglish: Boolean) = if (isEnglish) "Apply a .cube LUT, a PNG lookup strip, or a built-in film look." else "Terapkan LUT .cube, strip PNG, atau preset film bawaan."
+    override fun description(isEnglish: Boolean) = if (isEnglish) {
+        "Apply a .cube LUT, a PNG lookup strip, or a built-in film " +
+            "look."
+    } else {
+        "Terapkan LUT .cube, strip PNG, atau preset film bawaan."
+    }
 
     override suspend fun run(ctx: ToolContext, input: ToolInput): Flow<ToolProgress> = flow {
         val uri = input.uris.firstOrNull() ?: error("Pilih foto yang akan diberi LUT")
@@ -395,7 +427,8 @@ private fun lutTool(): Tool = object : Tool {
             ToolProgress.Done(
                 ToolResult(
                     outputs = listOf(ToolOutputFile(dest, "image/png", dest.name)),
-                    summary = "LUT \"${lut.title}\" (${lut.size}³) intensitas ${input.getFloat("intensity", 85f).toInt()}% " +
+                    summary =
+                    "LUT \"${lut.title}\" (${lut.size}³) intensitas ${input.getFloat("intensity", 85f).toInt()}% " +
                         "(${ctx.storage.formatBytes(dest.length())})"
                 )
             )
@@ -426,7 +459,12 @@ private fun vintageTool(): Tool = object : Tool {
     )
 
     override fun title(isEnglish: Boolean) = if (isEnglish) "Vintage / Film Simulation" else "Simulasi Film Vintage"
-    override fun description(isEnglish: Boolean) = if (isEnglish) "Film looks with warmth, lifted blacks, grain and vignette." else "Tampilan film dengan kehangatan, hitam terangkat, grain dan vignette."
+    override fun description(isEnglish: Boolean) = if (isEnglish) {
+        "Film looks with warmth, lifted blacks, grain and " +
+            "vignette."
+    } else {
+        "Tampilan film dengan kehangatan, hitam terangkat, grain dan vignette."
+    }
 
     override suspend fun run(ctx: ToolContext, input: ToolInput): Flow<ToolProgress> = flow {
         val uri = input.uris.firstOrNull() ?: error("Pilih 1 gambar")
@@ -480,7 +518,12 @@ private fun flareTool(): Tool = object : Tool {
     )
 
     override fun title(isEnglish: Boolean) = if (isEnglish) "Lens Flare Generator" else "Generator Lens Flare"
-    override fun description(isEnglish: Boolean) = if (isEnglish) "Add an anamorphic streak, halo and ghosting with screen blending." else "Tambahkan streak anamorfik, halo dan ghost dengan blending screen."
+    override fun description(isEnglish: Boolean) = if (isEnglish) {
+        "Add an anamorphic streak, halo and ghosting with screen " +
+            "blending."
+    } else {
+        "Tambahkan streak anamorfik, halo dan ghost dengan blending screen."
+    }
 
     override suspend fun run(ctx: ToolContext, input: ToolInput): Flow<ToolProgress> = flow {
         val uri = input.uris.firstOrNull() ?: error("Pilih 1 gambar")
@@ -541,12 +584,27 @@ private fun batchTool(): Tool = object : Tool {
         ToolParam.DropdownParam("format", "Format Keluaran", "Output Format", listOf("JPG", "PNG", "WEBP"), "JPG"),
         ToolParam.SliderParam("maxEdge", "Sisi Maks (px)", "Max Edge (px)", 320f, 2400f, 1600f, 160f, "px"),
         ToolParam.SliderParam("quality", "Kualitas (%)", "Quality (%)", 40f, 95f, 82f, 5f, "%"),
-        ToolParam.TextParam("watermark", "Teks Watermark (mode Watermark)", "Watermark Text (Watermark mode)", "© HariMu"),
-        ToolParam.TextParam("renamePattern", "Pola Nama ({n} nomor, {name} nama asli)", "Name Pattern ({n} index, {name} original)", "HariMu_{n}_{name}")
+        ToolParam.TextParam(
+            "watermark",
+            "Teks Watermark (mode Watermark)",
+            "Watermark Text (Watermark mode)",
+            "© HariMu"
+        ),
+        ToolParam.TextParam(
+            "renamePattern",
+            "Pola Nama ({n} nomor, {name} nama asli)",
+            "Name Pattern ({n} index, {name} original)",
+            "HariMu_{n}_{name}"
+        )
     )
 
     override fun title(isEnglish: Boolean) = if (isEnglish) "Batch Image Processing" else "Pemrosesan Gambar Batch"
-    override fun description(isEnglish: Boolean) = if (isEnglish) "Run one operation over many photos and get a per-file success/failure report in a ZIP." else "Jalankan satu operasi ke banyak foto sekaligus dengan laporan sukses/gagal per file dalam ZIP."
+    override fun description(isEnglish: Boolean) = if (isEnglish) {
+        "Run one operation over many photos and get a per-file success/failure report in a " +
+            "ZIP."
+    } else {
+        "Jalankan satu operasi ke banyak foto sekaligus dengan laporan sukses/gagal per file dalam ZIP."
+    }
 
     override suspend fun run(ctx: ToolContext, input: ToolInput): Flow<ToolProgress> = flow {
         require(input.uris.isNotEmpty()) { "Pilih minimal 1 gambar" }
@@ -609,7 +667,11 @@ private fun batchTool(): Tool = object : Tool {
                         else -> {
                             val bitmap = when (operation) {
                                 "Thumbnail" -> ImageIO.decodePreview(ctx.appContext, uri, min(maxEdge, 512))
-                                "Resize", "Kompres", "Konversi Format" -> ImageIO.decodePreview(ctx.appContext, uri, maxEdge)
+                                "Resize", "Kompres", "Konversi Format" -> ImageIO.decodePreview(
+                                    ctx.appContext,
+                                    uri,
+                                    maxEdge
+                                )
                                 "Hapus Latar (Penuh)", "Hapus Latar (Dasar)", "Hapus Latar (heuristik)" ->
                                     ImageIO.decodePreview(ctx.appContext, uri, min(maxEdge, 2000))
                                 else -> ImageIO.decodeFullGuarded(ctx.appContext, uri, 24_000_000L)
@@ -640,7 +702,12 @@ private fun batchTool(): Tool = object : Tool {
                                 }
                                 ImageIO.encodeToBytes(processed, outputLabel, quality)
                             } finally {
-                                if (processed != null && processed !== bitmap && !processed.isRecycled) processed.recycle()
+                                if (processed != null &&
+                                    processed !== bitmap &&
+                                    !processed.isRecycled
+                                ) {
+                                    processed.recycle()
+                                }
                                 if (!bitmap.isRecycled) bitmap.recycle()
                             }
                             val outputExt = ImageFormatMatrix.extensionFor(outputLabel)
@@ -692,7 +759,12 @@ private fun spriteSheetTool(): Tool = object : Tool {
     )
 
     override fun title(isEnglish: Boolean) = if (isEnglish) "Sprite Sheet Generator" else "Generator Sprite Sheet"
-    override fun description(isEnglish: Boolean) = if (isEnglish) "Pack frames into a grid PNG with an optional JSON atlas." else "Gabungkan frame menjadi grid PNG dengan atlas JSON opsional."
+    override fun description(isEnglish: Boolean) = if (isEnglish) {
+        "Pack frames into a grid PNG with an optional JSON " +
+            "atlas."
+    } else {
+        "Gabungkan frame menjadi grid PNG dengan atlas JSON opsional."
+    }
 
     override suspend fun run(ctx: ToolContext, input: ToolInput): Flow<ToolProgress> = flow {
         require(input.uris.size >= 2) { "Pilih minimal 2 gambar" }
@@ -749,7 +821,12 @@ private fun gifTool(): Tool = object : Tool {
     )
 
     override fun title(isEnglish: Boolean) = if (isEnglish) "Animated GIF Maker" else "Pembuat GIF Animasi"
-    override fun description(isEnglish: Boolean) = if (isEnglish) "Combine photos into a looping GIF with a shared 256-colour palette." else "Gabungkan foto menjadi GIF berulang dengan palet 256 warna bersama."
+    override fun description(isEnglish: Boolean) = if (isEnglish) {
+        "Combine photos into a looping GIF with a shared 256-colour " +
+            "palette."
+    } else {
+        "Gabungkan foto menjadi GIF berulang dengan palet 256 warna bersama."
+    }
 
     override suspend fun run(ctx: ToolContext, input: ToolInput): Flow<ToolProgress> = flow {
         require(input.uris.size >= 2) { "Pilih minimal 2 gambar" }
@@ -801,7 +878,7 @@ private fun gifTool(): Tool = object : Tool {
             ToolProgress.Done(
                 ToolResult(
                     outputs = listOf(ToolOutputFile(dest, "image/gif", dest.name)),
-                    summary = "$written frame ${canvasW}×${canvasH} pada $fps fps " +
+                    summary = "$written frame $canvasW×$canvasH pada $fps fps " +
                         "(${ctx.storage.formatBytes(dest.length())})"
                 )
             )
@@ -824,7 +901,12 @@ private fun videoFrameTool(): Tool = object : Tool {
     )
 
     override fun title(isEnglish: Boolean) = if (isEnglish) "Video Frame Extractor" else "Ekstraktor Frame Video"
-    override fun description(isEnglish: Boolean) = if (isEnglish) "Alias of VID-22: grab PNG frames at a fixed interval into a ZIP." else "Alias VID-22: ambil frame PNG per interval detik ke dalam ZIP."
+    override fun description(isEnglish: Boolean) = if (isEnglish) {
+        "Alias of VID-22: grab PNG frames at a fixed interval into a " +
+            "ZIP."
+    } else {
+        "Alias VID-22: ambil frame PNG per interval detik ke dalam ZIP."
+    }
 
     override suspend fun run(ctx: ToolContext, input: ToolInput): Flow<ToolProgress> = flow {
         val uri = input.uris.firstOrNull() ?: error("Pilih 1 video")

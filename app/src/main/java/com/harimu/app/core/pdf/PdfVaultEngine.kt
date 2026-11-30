@@ -22,8 +22,8 @@ import com.tom_roush.pdfbox.pdmodel.font.PDType1Font
 import com.tom_roush.pdfbox.pdmodel.graphics.image.PDImageXObject
 import com.tom_roush.pdfbox.pdmodel.graphics.state.PDExtendedGraphicsState
 import com.tom_roush.pdfbox.pdmodel.graphics.state.RenderingMode
-import com.tom_roush.pdfbox.pdmodel.interactive.form.PDAcroForm
 import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotation
+import com.tom_roush.pdfbox.pdmodel.interactive.form.PDAcroForm
 import com.tom_roush.pdfbox.text.PDFTextStripper
 import com.tom_roush.pdfbox.text.TextPosition
 import com.tom_roush.pdfbox.util.Matrix
@@ -90,12 +90,7 @@ object PdfVaultEngine {
         }
     }
 
-    fun load(
-        context: Context,
-        storage: FileStorageManager,
-        uri: Uri,
-        password: String = ""
-    ): Loaded {
+    fun load(context: Context, storage: FileStorageManager, uri: Uri, password: String = ""): Loaded {
         ensureInit(context)
         val temp = storage.copyUriToTemp(uri, "pdfvault", "pdf")
         val doc = if (password.isNotBlank()) {
@@ -109,12 +104,11 @@ object PdfVaultEngine {
     fun pageCount(context: Context, storage: FileStorageManager, uri: Uri, password: String = ""): Int =
         load(context, storage, uri, password).use { it.doc.numberOfPages }
 
-    fun isEncrypted(context: Context, storage: FileStorageManager, uri: Uri): Boolean =
-        try {
-            load(context, storage, uri).use { it.doc.isEncrypted }
-        } catch (_: InvalidPasswordException) {
-            true
-        }
+    fun isEncrypted(context: Context, storage: FileStorageManager, uri: Uri): Boolean = try {
+        load(context, storage, uri).use { it.doc.isEncrypted }
+    } catch (_: InvalidPasswordException) {
+        true
+    }
 
     data class PdfDocInspection(
         val pageCount: Int = 0,
@@ -185,12 +179,8 @@ object PdfVaultEngine {
     }
 
     /** Copies a PDF into a readable (decrypted if needed) temp file for Android PdfRenderer preview. */
-    fun prepareRenderableTemp(
-        context: Context,
-        storage: FileStorageManager,
-        uri: Uri,
-        password: String = ""
-    ): File = prepareRenderableTempWithCount(context, storage, uri, password).first
+    fun prepareRenderableTemp(context: Context, storage: FileStorageManager, uri: Uri, password: String = ""): File =
+        prepareRenderableTempWithCount(context, storage, uri, password).first
 
     fun prepareRenderableTempWithCount(
         context: Context,
@@ -485,13 +475,7 @@ object PdfVaultEngine {
         }
     }
 
-    fun decrypt(
-        context: Context,
-        storage: FileStorageManager,
-        uri: Uri,
-        dest: File,
-        password: String
-    ): Int {
+    fun decrypt(context: Context, storage: FileStorageManager, uri: Uri, dest: File, password: String): Int {
         load(context, storage, uri, password).use { loaded ->
             require(loaded.doc.isEncrypted || password.isNotBlank()) {
                 "PDF ini tidak terenkripsi"
@@ -700,14 +684,10 @@ object PdfVaultEngine {
         }
     }
 
-    fun extractTextFile(
-        context: Context,
-        storage: FileStorageManager,
-        uri: Uri,
-        password: String = ""
-    ): String = load(context, storage, uri, password).use { loaded ->
-        PDFTextStripper().getText(loaded.doc)
-    }
+    fun extractTextFile(context: Context, storage: FileStorageManager, uri: Uri, password: String = ""): String =
+        load(context, storage, uri, password).use { loaded ->
+            PDFTextStripper().getText(loaded.doc)
+        }
 
     fun extractTextSample(
         context: Context,

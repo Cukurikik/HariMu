@@ -64,7 +64,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.harimu.app.AppContainer
@@ -79,11 +78,11 @@ import com.harimu.app.core.design.ParamToggle
 import com.harimu.app.core.design.ThemeMode
 import com.harimu.app.core.files.LocalModelStatus
 import com.harimu.app.core.toolapi.DedicatedScreenRoute
+import java.net.URI
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.net.URI
-import kotlin.math.roundToInt
 
 private data class SettingsStorageStats(
     val tempBytes: Long,
@@ -240,7 +239,10 @@ fun SettingsScreen(
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
                 ) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text(stringResource(R.string.settings_engine_storage), style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            stringResource(R.string.settings_engine_storage),
+                            style = MaterialTheme.typography.titleMedium
+                        )
                         Text(
                             text = stringResource(R.string.settings_engine_storage_desc),
                             style = MaterialTheme.typography.bodySmall,
@@ -282,7 +284,11 @@ fun SettingsScreen(
                                         .heightIn(min = 48.dp)
                                         .testTag("pick_output_folder_button")
                                 ) {
-                                    Icon(Icons.Filled.FolderOpen, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Icon(
+                                        Icons.Filled.FolderOpen,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp)
+                                    )
                                     Spacer(Modifier.width(6.dp))
                                     Text(stringResource(R.string.settings_output_folder_pick))
                                 }
@@ -298,7 +304,10 @@ fun SettingsScreen(
                         }
 
                         Text(
-                            text = stringResource(R.string.settings_free_space, container.storage.formatBytes(freeBytes)),
+                            text = stringResource(
+                                R.string.settings_free_space,
+                                container.storage.formatBytes(freeBytes)
+                            ),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -315,7 +324,10 @@ fun SettingsScreen(
                                 scope.launch {
                                     val msg = withContext(Dispatchers.IO) {
                                         val freed = container.storage.clearTempCache()
-                                        resources.getString(R.string.toast_temp_cleared, container.storage.formatBytes(freed))
+                                        resources.getString(
+                                            R.string.toast_temp_cleared,
+                                            container.storage.formatBytes(freed)
+                                        )
                                     }
                                     refreshStorageAndModels()
                                     Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
@@ -350,12 +362,25 @@ fun SettingsScreen(
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
                 ) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Icon(Icons.Filled.Memory, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                            Text(stringResource(R.string.settings_models_title), style = MaterialTheme.typography.titleMedium)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                Icons.Filled.Memory,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                            Text(
+                                stringResource(R.string.settings_models_title),
+                                style = MaterialTheme.typography.titleMedium
+                            )
                         }
                         Text(
-                            text = stringResource(R.string.settings_models_empty, container.storage.formatBytes(modelTotalBytes)),
+                            text = stringResource(
+                                R.string.settings_models_empty,
+                                container.storage.formatBytes(modelTotalBytes)
+                            ),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -372,9 +397,14 @@ fun SettingsScreen(
                                     Text(status.spec.name, style = MaterialTheme.typography.bodyMedium)
                                     Text(
                                         text = if (status.isDownloaded) {
-                                            stringResource(R.string.model_status_ready, container.storage.formatBytes(status.localSizeBytes))
+                                            stringResource(
+                                                R.string.model_status_ready,
+                                                container.storage.formatBytes(status.localSizeBytes)
+                                            )
                                         } else {
-                                            "${stringResource(R.string.model_status_missing)} • ${status.spec.sizeLabel}"
+                                            "${stringResource(
+                                                R.string.model_status_missing
+                                            )} • ${status.spec.sizeLabel}"
                                         },
                                         style = MonoTextStyle,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -461,7 +491,10 @@ fun SettingsScreen(
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = layout.cardBorderAlpha))
                 ) {
-                    Column(modifier = Modifier.padding(spacing.md), verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                    Column(
+                        modifier = Modifier.padding(spacing.md),
+                        verticalArrangement = Arrangement.spacedBy(spacing.sm)
+                    ) {
                         Text(
                             text = stringResource(R.string.settings_ai_gateway_title),
                             style = MaterialTheme.typography.titleMedium
@@ -514,7 +547,12 @@ fun SettingsScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                Icon(badgeIcon, contentDescription = null, tint = badgeFg, modifier = Modifier.size(16.dp))
+                                Icon(
+                                    badgeIcon,
+                                    contentDescription = null,
+                                    tint = badgeFg,
+                                    modifier = Modifier.size(16.dp)
+                                )
                                 Text(badgeLabel, style = MaterialTheme.typography.labelMedium, color = badgeFg)
                             }
                         }
@@ -576,7 +614,11 @@ fun SettingsScreen(
                                         .heightIn(min = 48.dp)
                                         .testTag("ai_gateway_retry_button")
                                 ) {
-                                    Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Icon(
+                                        Icons.Filled.Refresh,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp)
+                                    )
                                     Spacer(Modifier.width(6.dp))
                                     Text(stringResource(R.string.settings_ai_gateway_retry))
                                 }
@@ -654,7 +696,11 @@ fun SettingsScreen(
                             Text(
                                 text = aiStatus,
                                 style = MonoTextStyle,
-                                color = if (aiTestError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.secondary,
+                                color = if (aiTestError) {
+                                    MaterialTheme.colorScheme.error
+                                } else {
+                                    MaterialTheme.colorScheme.secondary
+                                },
                                 modifier = Modifier.testTag("ai_gateway_status_text")
                             )
                         }
@@ -668,7 +714,10 @@ fun SettingsScreen(
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
                 ) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text(stringResource(R.string.settings_security_workspace), style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            stringResource(R.string.settings_security_workspace),
+                            style = MaterialTheme.typography.titleMedium
+                        )
                         Text(
                             text = stringResource(R.string.settings_security_workspace_desc),
                             style = MaterialTheme.typography.bodySmall,
@@ -726,7 +775,10 @@ fun SettingsScreen(
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
                 ) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text(stringResource(R.string.settings_licenses_title), style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            stringResource(R.string.settings_licenses_title),
+                            style = MaterialTheme.typography.titleMedium
+                        )
                         Text(
                             text = stringResource(R.string.settings_licenses_desc),
                             style = MaterialTheme.typography.bodySmall,
@@ -751,4 +803,3 @@ fun SettingsScreen(
 }
 
 private data class Quadruple<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)
-

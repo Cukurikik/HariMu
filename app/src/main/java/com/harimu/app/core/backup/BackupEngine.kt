@@ -1,8 +1,5 @@
 package com.harimu.app.core.backup
 
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.encodeToString
-import kotlinx.serialization.json.Json
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.security.SecureRandom
@@ -14,6 +11,9 @@ import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.PBEKeySpec
 import javax.crypto.spec.SecretKeySpec
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 
 /**
  * Backup Workspace `.omni` (FASE 14, CORE-08).
@@ -57,11 +57,7 @@ object BackupEngine {
     )
 
     @Serializable
-    data class Counts(
-        val favorites: Int = 0,
-        val history: Int = 0,
-        val vaultKeys: Int = 0
-    )
+    data class Counts(val favorites: Int = 0, val history: Int = 0, val vaultKeys: Int = 0)
 
     data class Payload(
         val manifest: Manifest,
@@ -72,7 +68,10 @@ object BackupEngine {
         val migratedFrom: Int?
     )
 
-    private val json = Json { prettyPrint = true; ignoreUnknownKeys = true }
+    private val json = Json {
+        prettyPrint = true
+        ignoreUnknownKeys = true
+    }
 
     /** Bangun arsip `.omni`. [settingsJson] dsb. adalah JSON yang sudah dipotong ke [MAX_HISTORY]. */
     fun createArchive(
@@ -142,16 +141,15 @@ object BackupEngine {
     }
 
     /** v1 → v2: tidak ada pembelahan data, hanya penegasan versi + parameter KDF di manifes. */
-    private fun migrateManifest(manifest: Manifest): Manifest =
-        if (manifest.schemaVersion < SCHEMA_VERSION) {
-            manifest.copy(
-                schemaVersion = SCHEMA_VERSION,
-                kdf = manifest.kdf.ifBlank { "PBKDF2-HMAC-SHA256" },
-                kdfIterations = manifest.kdfIterations.takeIf { it > 0 } ?: KDF_ITERATIONS
-            )
-        } else {
-            manifest
-        }
+    private fun migrateManifest(manifest: Manifest): Manifest = if (manifest.schemaVersion < SCHEMA_VERSION) {
+        manifest.copy(
+            schemaVersion = SCHEMA_VERSION,
+            kdf = manifest.kdf.ifBlank { "PBKDF2-HMAC-SHA256" },
+            kdfIterations = manifest.kdfIterations.takeIf { it > 0 } ?: KDF_ITERATIONS
+        )
+    } else {
+        manifest
+    }
 
     private fun countEntries(jsonArray: String): Int {
         val element = runCatching { Json.parseToJsonElement(jsonArray) }.getOrNull()
@@ -180,15 +178,19 @@ object BackupEngine {
         return raw to false
     }
 
-    private fun decrypt(cipherText: ByteArray, password: String, salt: ByteArray, iv: ByteArray, iterations: Int): ByteArray {
-        return try {
-            val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply {
-                init(Cipher.DECRYPT_MODE, deriveKey(password, salt, iterations), GCMParameterSpec(GCM_TAG_BITS, iv))
-            }
-            cipher.doFinal(cipherText)
-        } catch (error: Exception) {
-            throw IllegalStateException("Kata sandi salah atau arsip .omni rusak", error)
+    private fun decrypt(
+        cipherText: ByteArray,
+        password: String,
+        salt: ByteArray,
+        iv: ByteArray,
+        iterations: Int
+    ): ByteArray = try {
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply {
+            init(Cipher.DECRYPT_MODE, deriveKey(password, salt, iterations), GCMParameterSpec(GCM_TAG_BITS, iv))
         }
+        cipher.doFinal(cipherText)
+    } catch (error: Exception) {
+        throw IllegalStateException("Kata sandi salah atau arsip .omni rusak", error)
     }
 
     fun deriveKey(password: String, salt: ByteArray, iterations: Int = KDF_ITERATIONS): SecretKeySpec {
@@ -259,6 +261,10 @@ object BackupEngine {
     }
 
     private val ALLOWED_ENTRIES = setOf(
-        "manifest.json", "settings.json", "favorites.json", "history.json", "vault_keys.json"
+        "manifest.json",
+        "settings.json",
+        "favorites.json",
+        "history.json",
+        "vault_keys.json"
     )
 }

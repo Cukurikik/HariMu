@@ -1,6 +1,5 @@
 package com.harimu.app.feature.studios
 
-import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -27,7 +26,6 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -45,7 +43,6 @@ import androidx.compose.material.icons.filled.DocumentScanner
 import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.FormatListNumbered
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.PictureAsPdf
@@ -124,10 +121,10 @@ import com.harimu.app.feature.toolscreen.openFile
 import com.harimu.app.feature.toolscreen.saveFile
 import com.harimu.app.feature.toolscreen.shareFile
 import com.harimu.app.feature.toolscreen.uploadToCloud
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -167,9 +164,10 @@ fun PdfStudioScreen(
     val mergePdfPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         if (uris.isNotEmpty()) vm.addMergePdfs(uris)
     }
-    val imagesToPdfPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(40)) { uris ->
-        if (uris.isNotEmpty()) vm.addImages(uris)
-    }
+    val imagesToPdfPicker =
+        rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(40)) { uris ->
+            if (uris.isNotEmpty()) vm.addImages(uris)
+        }
     val watermarkImagePicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         vm.setWatermarkImageUri(uri)
     }
@@ -209,7 +207,9 @@ fun PdfStudioScreen(
                 angleDeg = state.watermarkAngleDeg,
                 sizePct = state.watermarkSizePct
             )
-        } else null
+        } else {
+            null
+        }
     }
 
     val liveRedactionOverlay = remember(state.activeTab, state.redactPreview) {
@@ -219,7 +219,9 @@ fun PdfStudioScreen(
                 pageHits = preview.pageHits,
                 pageSizes = preview.pageSizes
             )
-        } else null
+        } else {
+            null
+        }
     }
 
     fun exportOutput(out: ToolOutputFile) {
@@ -337,13 +339,23 @@ fun PdfStudioScreen(
                             isEnglish = isEnglish,
                             onPickPrimary = { primaryPdfPicker.launch(arrayOf("application/pdf")) },
                             onPickMergePdfs = { mergePdfPicker.launch(arrayOf("application/pdf")) },
-                            onPickImages = { imagesToPdfPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-                            onPickWatermarkImage = { watermarkImagePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                            onPickImages = {
+                                imagesToPdfPicker.launch(
+                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                )
+                            },
+                            onPickWatermarkImage = {
+                                watermarkImagePicker.launch(
+                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                )
+                            },
                             onPickCompareA = { compareAPicker.launch(arrayOf("application/pdf")) },
                             onPickCompareB = { compareBPicker.launch(arrayOf("application/pdf")) },
                             onRequestAiStructure = {
                                 scope.launch {
-                                    val consent = runCatching { container.aiClient.hasUploadConsent() }.getOrDefault(false)
+                                    val consent = runCatching {
+                                        container.aiClient.hasUploadConsent()
+                                    }.getOrDefault(false)
                                     if (consent) vm.runAiStructureAnalysis(isEnglish) else showUploadConsent = true
                                 }
                             },
@@ -396,8 +408,16 @@ fun PdfStudioScreen(
                         isEnglish = isEnglish,
                         onPickPrimary = { primaryPdfPicker.launch(arrayOf("application/pdf")) },
                         onPickMergePdfs = { mergePdfPicker.launch(arrayOf("application/pdf")) },
-                        onPickImages = { imagesToPdfPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-                        onPickWatermarkImage = { watermarkImagePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                        onPickImages = {
+                            imagesToPdfPicker.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                            )
+                        },
+                        onPickWatermarkImage = {
+                            watermarkImagePicker.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                            )
+                        },
                         onPickCompareA = { compareAPicker.launch(arrayOf("application/pdf")) },
                         onPickCompareB = { compareBPicker.launch(arrayOf("application/pdf")) },
                         onRequestAiStructure = {
@@ -442,10 +462,7 @@ fun PdfStudioScreen(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun StudioTabBar(
-    activeTab: PdfStudioTab,
-    onSelectTab: (PdfStudioTab) -> Unit
-) {
+private fun StudioTabBar(activeTab: PdfStudioTab, onSelectTab: (PdfStudioTab) -> Unit) {
     val selectedIdx = PdfStudioTab.entries.indexOf(activeTab).coerceAtLeast(0)
     PrimaryScrollableTabRow(
         selectedTabIndex = selectedIdx,
@@ -509,7 +526,12 @@ private fun StudioDocumentPreviewPane(
                         .background(accent.copy(alpha = 0.14f)),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.Filled.PictureAsPdf, contentDescription = null, tint = safeAccent, modifier = Modifier.size(30.dp))
+                    Icon(
+                        Icons.Filled.PictureAsPdf,
+                        contentDescription = null,
+                        tint = safeAccent,
+                        modifier = Modifier.size(30.dp)
+                    )
                 }
                 Text(
                     text = stringResource(R.string.pdf_studio_empty_doc_title),
@@ -573,7 +595,11 @@ private fun StudioDocumentPreviewPane(
                     onValueChange = onUnlockPasswordChange,
                     label = { Text(stringResource(R.string.pdf_studio_unlock_hint)) },
                     singleLine = true,
-                    visualTransformation = if (pwdVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                    visualTransformation = if (pwdVisible) {
+                        VisualTransformation.None
+                    } else {
+                        PasswordVisualTransformation()
+                    },
                     trailingIcon = {
                         IconButton(onClick = { pwdVisible = !pwdVisible }) {
                             Icon(
@@ -751,7 +777,11 @@ private fun InspectAndOcrWorkspace(
                     stringResource(R.string.pdf_studio_ocr_need_download)
                 },
                 style = MaterialTheme.typography.bodySmall,
-                color = if (state.ocrDataInstalled) HariMuThemeTokens.semantic.success else HariMuThemeTokens.semantic.warning
+                color = if (state.ocrDataInstalled) {
+                    HariMuThemeTokens.semantic.success
+                } else {
+                    HariMuThemeTokens.semantic.warning
+                }
             )
             Text(
                 text = stringResource(R.string.pdf_studio_ocr_limit_note),
@@ -873,183 +903,213 @@ private fun PagesAndMergeWorkspace(
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)),
                 modifier = Modifier.fillMaxWidth()
             ) {
-            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = stringResource(R.string.pdf_studio_pages_section),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(if (isEnglish) "Reorder" else "Susun", style = MaterialTheme.typography.labelSmall)
+                            Switch(checked = reorderMode, onCheckedChange = { reorderMode = it })
+                        }
+                    }
+
+                    PdfPageStripOrganizer(
+                        pdfUri = state.primaryUri,
+                        storage = container.storage,
+                        selectedPages = state.selectedPages,
+                        pageOrder = state.pageOrder,
+                        reorderMode = reorderMode,
+                        onSelectedPagesChange = vm::setSelectedPages,
+                        onPageOrderChange = vm::setPageOrder,
+                        password = state.unlockPassword,
+                        previewRotationDeg = state.previewRotationDeg
+                    )
+
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        if (reorderMode) {
+                            Button(
+                                onClick = { vm.applyReorderPages(isEnglish) },
+                                enabled = hasDoc && !state.isRunning,
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("pdf_studio_reorder_run_btn")
+                            ) {
+                                Text(stringResource(R.string.pdf_studio_pages_apply_reorder))
+                            }
+                        } else {
+                            Button(
+                                onClick = { vm.extractSelectedPages(isEnglish) },
+                                enabled = hasDoc && !state.isRunning,
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("pdf_studio_extract_run_btn")
+                            ) {
+                                Icon(
+                                    Icons.Filled.ContentCut,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(stringResource(R.string.pdf_studio_pages_extract))
+                            }
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                vm.bumpRotationPreview(90)
+                                vm.rotatePages(
+                                    90,
+                                    applySelectedOnly = !reorderMode && state.selectedPages.isNotEmpty(),
+                                    isEnglish = isEnglish
+                                )
+                            },
+                            enabled = hasDoc && !state.isRunning,
+                            modifier = Modifier.minimumInteractiveComponentSize()
+                        ) {
+                            Icon(
+                                Icons.AutoMirrored.Filled.RotateRight,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Text(stringResource(R.string.pdf_studio_pages_rotate_90))
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                vm.bumpRotationPreview(180)
+                                vm.rotatePages(
+                                    180,
+                                    applySelectedOnly = !reorderMode && state.selectedPages.isNotEmpty(),
+                                    isEnglish = isEnglish
+                                )
+                            },
+                            enabled = hasDoc && !state.isRunning,
+                            modifier = Modifier.minimumInteractiveComponentSize()
+                        ) {
+                            Text(stringResource(R.string.pdf_studio_pages_rotate_180))
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                vm.bumpRotationPreview(270)
+                                vm.rotatePages(
+                                    270,
+                                    applySelectedOnly = !reorderMode && state.selectedPages.isNotEmpty(),
+                                    isEnglish = isEnglish
+                                )
+                            },
+                            enabled = hasDoc && !state.isRunning,
+                            modifier = Modifier.minimumInteractiveComponentSize()
+                        ) {
+                            Text(stringResource(R.string.pdf_studio_pages_rotate_270))
+                        }
+                    }
+
+                    // Split per N pages
                     Text(
-                        text = stringResource(R.string.pdf_studio_pages_section),
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.weight(1f)
+                        text = "${stringResource(R.string.pdf_studio_split_per_file)}: ${state.splitPerFile}",
+                        style = MonoTextStyle
                     )
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(if (isEnglish) "Reorder" else "Susun", style = MaterialTheme.typography.labelSmall)
-                        Switch(checked = reorderMode, onCheckedChange = { reorderMode = it })
+                    Slider(
+                        value = state.splitPerFile.toFloat(),
+                        onValueChange = { vm.setSplitPerFile(it.roundToInt()) },
+                        valueRange = 1f..30f
+                    )
+                    OutlinedButton(
+                        onClick = { vm.splitPrimaryPdf(isEnglish) },
+                        enabled = hasDoc && !state.isRunning,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(stringResource(R.string.pdf_studio_run_split))
                     }
                 }
+            }
+        }
 
-                PdfPageStripOrganizer(
-                    pdfUri = state.primaryUri,
-                    storage = container.storage,
-                    selectedPages = state.selectedPages,
-                    pageOrder = state.pageOrder,
-                    reorderMode = reorderMode,
-                    onSelectedPagesChange = vm::setSelectedPages,
-                    onPageOrderChange = vm::setPageOrder,
-                    password = state.unlockPassword,
-                    previewRotationDeg = state.previewRotationDeg
-                )
+        // Merge queue (PDF-01)
+        PdfMergeQueueCard(
+            items = state.mergeQueue,
+            storage = container.storage,
+            onAddClick = onPickMergePdfs,
+            onMoveUp = { idx -> vm.moveMergeItem(idx, -1) },
+            onMoveDown = { idx -> vm.moveMergeItem(idx, 1) },
+            onRemove = vm::removeMergeItem
+        )
+        Button(
+            onClick = { vm.mergeQueuedPdfs(isEnglish) },
+            enabled = state.mergeQueue.size >= 2 && !state.isRunning,
+            modifier = Modifier
+                .fillMaxWidth()
+                .minimumInteractiveComponentSize()
+                .testTag("pdf_studio_merge_run_btn")
+        ) {
+            Text(stringResource(R.string.pdf_studio_merge_run, state.mergeQueue.size))
+        }
 
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    if (reorderMode) {
-                        Button(
-                            onClick = { vm.applyReorderPages(isEnglish) },
-                            enabled = hasDoc && !state.isRunning,
-                            modifier = Modifier
-                                .minimumInteractiveComponentSize()
-                                .testTag("pdf_studio_reorder_run_btn")
-                        ) {
-                            Text(stringResource(R.string.pdf_studio_pages_apply_reorder))
-                        }
-                    } else {
-                        Button(
-                            onClick = { vm.extractSelectedPages(isEnglish) },
-                            enabled = hasDoc && !state.isRunning,
-                            modifier = Modifier
-                                .minimumInteractiveComponentSize()
-                                .testTag("pdf_studio_extract_run_btn")
-                        ) {
-                            Icon(Icons.Filled.ContentCut, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text(stringResource(R.string.pdf_studio_pages_extract))
-                        }
-                    }
-                    OutlinedButton(
-                        onClick = {
-                            vm.bumpRotationPreview(90)
-                            vm.rotatePages(90, applySelectedOnly = !reorderMode && state.selectedPages.isNotEmpty(), isEnglish = isEnglish)
-                        },
-                        enabled = hasDoc && !state.isRunning,
-                        modifier = Modifier.minimumInteractiveComponentSize()
-                    ) {
-                        Icon(Icons.AutoMirrored.Filled.RotateRight, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text(stringResource(R.string.pdf_studio_pages_rotate_90))
-                    }
-                    OutlinedButton(
-                        onClick = {
-                            vm.bumpRotationPreview(180)
-                            vm.rotatePages(180, applySelectedOnly = !reorderMode && state.selectedPages.isNotEmpty(), isEnglish = isEnglish)
-                        },
-                        enabled = hasDoc && !state.isRunning,
-                        modifier = Modifier.minimumInteractiveComponentSize()
-                    ) {
-                        Text(stringResource(R.string.pdf_studio_pages_rotate_180))
-                    }
-                    OutlinedButton(
-                        onClick = {
-                            vm.bumpRotationPreview(270)
-                            vm.rotatePages(270, applySelectedOnly = !reorderMode && state.selectedPages.isNotEmpty(), isEnglish = isEnglish)
-                        },
-                        enabled = hasDoc && !state.isRunning,
-                        modifier = Modifier.minimumInteractiveComponentSize()
-                    ) {
-                        Text(stringResource(R.string.pdf_studio_pages_rotate_270))
-                    }
-                }
-
-                // Split per N pages
+        // Images to PDF (PDF-08)
+        Card(
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = "${stringResource(R.string.pdf_studio_split_per_file)}: ${state.splitPerFile}",
-                    style = MonoTextStyle
+                    text = stringResource(R.string.pdf_studio_img2pdf_section),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold
                 )
-                Slider(
-                    value = state.splitPerFile.toFloat(),
-                    onValueChange = { vm.setSplitPerFile(it.roundToInt()) },
-                    valueRange = 1f..30f
-                )
-                OutlinedButton(
-                    onClick = { vm.splitPrimaryPdf(isEnglish) },
-                    enabled = hasDoc && !state.isRunning,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(stringResource(R.string.pdf_studio_run_split))
-                }
-            }
-        }
-    }
-
-    // Merge queue (PDF-01)
-    PdfMergeQueueCard(
-        items = state.mergeQueue,
-        storage = container.storage,
-        onAddClick = onPickMergePdfs,
-        onMoveUp = { idx -> vm.moveMergeItem(idx, -1) },
-        onMoveDown = { idx -> vm.moveMergeItem(idx, 1) },
-        onRemove = vm::removeMergeItem
-    )
-    Button(
-        onClick = { vm.mergeQueuedPdfs(isEnglish) },
-        enabled = state.mergeQueue.size >= 2 && !state.isRunning,
-        modifier = Modifier
-            .fillMaxWidth()
-            .minimumInteractiveComponentSize()
-            .testTag("pdf_studio_merge_run_btn")
-    ) {
-        Text(stringResource(R.string.pdf_studio_merge_run, state.mergeQueue.size))
-    }
-
-    // Images to PDF (PDF-08)
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                text = stringResource(R.string.pdf_studio_img2pdf_section),
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold
-            )
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("Fit" to (if (isEnglish) "Fit Image" else "Sesuai Gambar"), "A4" to "A4", "Letter" to "Letter").forEach { (key, label) ->
-                    FilterChip(
-                        selected = state.imagePageSizeMode == key,
-                        onClick = { vm.setImagePageSizeMode(key) },
-                        label = { Text(label) }
-                    )
-                }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(
-                    onClick = onPickImages,
-                    modifier = Modifier.weight(1f).minimumInteractiveComponentSize()
-                ) {
-                    Icon(Icons.Filled.AddPhotoAlternate, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.pdf_studio_img2pdf_add))
-                }
-                if (state.imageQueue.isNotEmpty()) {
-                    OutlinedButton(onClick = vm::clearImages, modifier = Modifier.minimumInteractiveComponentSize()) {
-                        Text(stringResource(R.string.pdf_picker_clear_pages))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(
+                        "Fit" to (if (isEnglish) "Fit Image" else "Sesuai Gambar"),
+                        "A4" to "A4",
+                        "Letter" to "Letter"
+                    ).forEach { (key, label) ->
+                        FilterChip(
+                            selected = state.imagePageSizeMode == key,
+                            onClick = { vm.setImagePageSizeMode(key) },
+                            label = { Text(label) }
+                        )
                     }
                 }
-            }
-            Button(
-                onClick = { vm.createPdfFromImages(isEnglish) },
-                enabled = state.imageQueue.isNotEmpty() && !state.isRunning,
-                modifier = Modifier.fillMaxWidth().minimumInteractiveComponentSize()
-            ) {
-                Text(stringResource(R.string.pdf_studio_img2pdf_run, state.imageQueue.size))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        onClick = onPickImages,
+                        modifier = Modifier.weight(1f).minimumInteractiveComponentSize()
+                    ) {
+                        Icon(Icons.Filled.AddPhotoAlternate, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(stringResource(R.string.pdf_studio_img2pdf_add))
+                    }
+                    if (state.imageQueue.isNotEmpty()) {
+                        OutlinedButton(
+                            onClick = vm::clearImages,
+                            modifier = Modifier.minimumInteractiveComponentSize()
+                        ) {
+                            Text(stringResource(R.string.pdf_picker_clear_pages))
+                        }
+                    }
+                }
+                Button(
+                    onClick = { vm.createPdfFromImages(isEnglish) },
+                    enabled = state.imageQueue.isNotEmpty() && !state.isRunning,
+                    modifier = Modifier.fillMaxWidth().minimumInteractiveComponentSize()
+                ) {
+                    Text(stringResource(R.string.pdf_studio_img2pdf_run, state.imageQueue.size))
+                }
             }
         }
-    }
     }
 }
 
@@ -1135,7 +1195,11 @@ private fun SecurityAndRedactWorkspace(
                 ) {
                     Icon(Icons.Filled.Lock, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.pdf_studio_run_encrypt), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        stringResource(R.string.pdf_studio_run_encrypt),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
                 OutlinedButton(
                     onClick = { vm.decryptPrimaryPdf(isEnglish) },
@@ -1147,7 +1211,11 @@ private fun SecurityAndRedactWorkspace(
                 ) {
                     Icon(Icons.Filled.LockOpen, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.pdf_studio_run_decrypt), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        stringResource(R.string.pdf_studio_run_decrypt),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
         }
@@ -1202,11 +1270,32 @@ private fun SecurityAndRedactWorkspace(
                 ),
                 style = MonoTextStyle
             )
-            Slider(value = state.watermarkOpacityPct.toFloat(), onValueChange = { vm.setWatermarkOpacity(it.roundToInt()) }, valueRange = 5f..100f)
+            Slider(
+                value = state.watermarkOpacityPct.toFloat(),
+                onValueChange = {
+                    vm.setWatermarkOpacity(it.roundToInt())
+                },
+                valueRange =
+                5f..100f
+            )
             if (!state.watermarkIsImage) {
-                Slider(value = state.watermarkAngleDeg.toFloat(), onValueChange = { vm.setWatermarkAngle(it.roundToInt()) }, valueRange = -90f..90f)
+                Slider(
+                    value = state.watermarkAngleDeg.toFloat(),
+                    onValueChange = {
+                        vm.setWatermarkAngle(it.roundToInt())
+                    },
+                    valueRange =
+                    -90f..90f
+                )
             }
-            Slider(value = state.watermarkSizePct.toFloat(), onValueChange = { vm.setWatermarkSize(it.roundToInt()) }, valueRange = 4f..30f)
+            Slider(
+                value = state.watermarkSizePct.toFloat(),
+                onValueChange = {
+                    vm.setWatermarkSize(it.roundToInt())
+                },
+                valueRange =
+                4f..30f
+            )
 
             Button(
                 onClick = { vm.applyWatermark(isEnglish) },
@@ -1263,16 +1352,31 @@ private fun SecurityAndRedactWorkspace(
                     .testTag("pdf_studio_redact_terms_input")
             )
             Text(stringResource(R.string.pdf_studio_compress_dpi_fmt, state.redactDpi), style = MonoTextStyle)
-            Slider(value = state.redactDpi.toFloat(), onValueChange = { vm.setRedactDpi(it.roundToInt()) }, valueRange = 100f..250f)
+            Slider(
+                value = state.redactDpi.toFloat(),
+                onValueChange = { vm.setRedactDpi(it.roundToInt()) },
+                valueRange =
+                100f..250f
+            )
 
             state.redactPreview?.let { preview ->
                 Surface(
                     shape = RoundedCornerShape(8.dp),
-                    color = if (preview.totalBoxes > 0) HariMuThemeTokens.semantic.warningContainer else MaterialTheme.colorScheme.surfaceContainerLow
+                    color = if (preview.totalBoxes >
+                        0
+                    ) {
+                        HariMuThemeTokens.semantic.warningContainer
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainerLow
+                    }
                 ) {
                     Text(
                         text = if (preview.totalBoxes > 0) {
-                            stringResource(R.string.pdf_studio_redact_hits_found, preview.totalBoxes, preview.pagesWithHits.size)
+                            stringResource(
+                                R.string.pdf_studio_redact_hits_found,
+                                preview.totalBoxes,
+                                preview.pagesWithHits.size
+                            )
                         } else {
                             stringResource(R.string.pdf_studio_redact_hits_none)
                         },
@@ -1293,18 +1397,29 @@ private fun SecurityAndRedactWorkspace(
                 ) {
                     Icon(Icons.Filled.Search, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text(stringResource(R.string.pdf_studio_redact_scan), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        stringResource(R.string.pdf_studio_redact_scan),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
                 Button(
                     onClick = { vm.runPermanentRedaction(isEnglish) },
                     enabled = docUnlocked && !state.isRunning && state.redactTermsText.isNotBlank(),
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError
+                    ),
                     modifier = Modifier
                         .weight(1f)
                         .minimumInteractiveComponentSize()
                         .testTag("pdf_studio_redact_apply_btn")
                 ) {
-                    Text(stringResource(R.string.pdf_studio_redact_apply), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        stringResource(R.string.pdf_studio_redact_apply),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
         }
@@ -1313,11 +1428,7 @@ private fun SecurityAndRedactWorkspace(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun FormsAndMetadataWorkspace(
-    state: PdfStudioUiState,
-    vm: PdfStudioViewModel,
-    isEnglish: Boolean
-) {
+private fun FormsAndMetadataWorkspace(state: PdfStudioUiState, vm: PdfStudioViewModel, isEnglish: Boolean) {
     val docUnlocked = state.primaryUri != null && state.inspection?.requiresPassword != true
 
     // Metadata Editor (PDF-19)
@@ -1331,12 +1442,24 @@ private fun FormsAndMetadataWorkspace(
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Icon(Icons.Filled.EditNote, contentDescription = null, tint = HariMuColors.GroupPdf)
-                Text(stringResource(R.string.pdf_studio_meta_section), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                Text(
+                    stringResource(R.string.pdf_studio_meta_section),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold
+                )
             }
-            OutlinedTextField(value = state.metaTitle, onValueChange = vm::setMetaTitle, label = { Text(if (isEnglish) "Title" else "Judul") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(value = state.metaAuthor, onValueChange = vm::setMetaAuthor, label = { Text(if (isEnglish) "Author" else "Penulis") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(value = state.metaSubject, onValueChange = vm::setMetaSubject, label = { Text(if (isEnglish) "Subject" else "Subjek") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(value = state.metaKeywords, onValueChange = vm::setMetaKeywords, label = { Text(if (isEnglish) "Keywords" else "Kata Kunci") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(value = state.metaTitle, onValueChange = vm::setMetaTitle, label = {
+                Text(if (isEnglish) "Title" else "Judul")
+            }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(value = state.metaAuthor, onValueChange = vm::setMetaAuthor, label = {
+                Text(if (isEnglish) "Author" else "Penulis")
+            }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(value = state.metaSubject, onValueChange = vm::setMetaSubject, label = {
+                Text(if (isEnglish) "Subject" else "Subjek")
+            }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(value = state.metaKeywords, onValueChange = vm::setMetaKeywords, label = {
+                Text(if (isEnglish) "Keywords" else "Kata Kunci")
+            }, singleLine = true, modifier = Modifier.fillMaxWidth())
             Button(
                 onClick = { vm.saveMetadata(isEnglish) },
                 enabled = docUnlocked && !state.isRunning,
@@ -1356,7 +1479,11 @@ private fun FormsAndMetadataWorkspace(
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Icon(Icons.Filled.FormatListNumbered, contentDescription = null, tint = HariMuColors.GroupPdf)
-                Text(stringResource(R.string.pdf_studio_pagenum_section), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                Text(
+                    stringResource(R.string.pdf_studio_pagenum_section),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold
+                )
             }
             OutlinedTextField(
                 value = state.pageNumPattern,
@@ -1383,8 +1510,22 @@ private fun FormsAndMetadataWorkspace(
                 stringResource(R.string.pdf_studio_pagenum_summary_fmt, state.pageNumStart, state.pageNumSizePct),
                 style = MonoTextStyle
             )
-            Slider(value = state.pageNumStart.toFloat(), onValueChange = { vm.setPageNumStart(it.roundToInt()) }, valueRange = 1f..50f)
-            Slider(value = state.pageNumSizePct.toFloat(), onValueChange = { vm.setPageNumSize(it.roundToInt()) }, valueRange = 2f..8f)
+            Slider(
+                value = state.pageNumStart.toFloat(),
+                onValueChange = {
+                    vm.setPageNumStart(it.roundToInt())
+                },
+                valueRange =
+                1f..50f
+            )
+            Slider(
+                value = state.pageNumSizePct.toFloat(),
+                onValueChange = {
+                    vm.setPageNumSize(it.roundToInt())
+                },
+                valueRange =
+                2f..8f
+            )
             Button(
                 onClick = { vm.applyPageNumbers(isEnglish) },
                 enabled = docUnlocked && !state.isRunning,
@@ -1402,7 +1543,11 @@ private fun FormsAndMetadataWorkspace(
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(stringResource(R.string.pdf_studio_form_section), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+            Text(
+                stringResource(R.string.pdf_studio_form_section),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold
+            )
             if (state.formValues.isEmpty()) {
                 Text(
                     text = stringResource(R.string.pdf_studio_form_empty),
@@ -1538,8 +1683,11 @@ private fun CompareAbWorkspace(
 
                 state.comparePreview?.let { preview ->
                     val statusLabel = stringResource(
-                        if (preview.changed) R.string.pdf_studio_compare_diff_yes
-                        else R.string.pdf_studio_compare_diff_no
+                        if (preview.changed) {
+                            R.string.pdf_studio_compare_diff_yes
+                        } else {
+                            R.string.pdf_studio_compare_diff_no
+                        }
                     )
                     Text(
                         text = stringResource(
@@ -1555,7 +1703,10 @@ private fun CompareAbWorkspace(
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         preview.bitmapA?.takeIf { !it.isRecycled }?.let { bmpA ->
                             Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(stringResource(R.string.pdf_studio_doc_a_label), style = MaterialTheme.typography.labelSmall)
+                                Text(
+                                    stringResource(R.string.pdf_studio_doc_a_label),
+                                    style = MaterialTheme.typography.labelSmall
+                                )
                                 Image(
                                     bitmap = bmpA.asImageBitmap(),
                                     contentDescription = stringResource(
@@ -1572,7 +1723,10 @@ private fun CompareAbWorkspace(
                         }
                         preview.bitmapB?.takeIf { !it.isRecycled }?.let { bmpB ->
                             Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(stringResource(R.string.pdf_studio_doc_b_label), style = MaterialTheme.typography.labelSmall)
+                                Text(
+                                    stringResource(R.string.pdf_studio_doc_b_label),
+                                    style = MaterialTheme.typography.labelSmall
+                                )
                                 Image(
                                     bitmap = bmpB.asImageBitmap(),
                                     contentDescription = stringResource(
@@ -1660,7 +1814,9 @@ private fun StudioResultAndProgressPane(
             onSave = firstOut?.let { _ -> onSave },
             onDelete = if (visibleOutputs.size == 1 && firstOut != null) {
                 { onDelete(firstOut) }
-            } else null,
+            } else {
+                null
+            },
             onUploadToCloud = firstOut?.let { _ -> onUpload },
             onCopyText = onCopy
         ),
@@ -1695,7 +1851,11 @@ private fun StudioResultAndProgressPane(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(stringResource(R.string.label_output), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                    Text(
+                        stringResource(R.string.label_output),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold
+                    )
                     IconButton(onClick = { onCopy(txt) }, modifier = Modifier.minimumInteractiveComponentSize()) {
                         Icon(Icons.Filled.ContentCopy, contentDescription = stringResource(R.string.action_copy))
                     }

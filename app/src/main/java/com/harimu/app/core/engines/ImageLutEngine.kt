@@ -2,7 +2,6 @@ package com.harimu.app.core.engines
 
 import android.graphics.Bitmap
 import kotlin.math.floor
-import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
@@ -57,8 +56,7 @@ class LutCube3D(
         return out
     }
 
-    private fun at(r: Int, g: Int, b: Int, channel: Int): Float =
-        data[(((b * size) + g) * size + r) * 3 + channel]
+    private fun at(r: Int, g: Int, b: Int, channel: Int): Float = data[(((b * size) + g) * size + r) * 3 + channel]
 }
 
 object ImageLutEngine {
@@ -139,7 +137,7 @@ object ImageLutEngine {
         require(size in 2..64) { "Ukuran strip LUT harus 2-64 (ditemukan $size)" }
         val expectedW = size * size
         require(strip.width >= expectedW && strip.height >= size) {
-            "Strip LUT harus minimal ${expectedW}×$size, gambar ${strip.width}×${strip.height}"
+            "Strip LUT harus minimal $expectedW×$size, gambar ${strip.width}×${strip.height}"
         }
         val data = FloatArray(size * size * size * 3)
         val row = IntArray(strip.width)

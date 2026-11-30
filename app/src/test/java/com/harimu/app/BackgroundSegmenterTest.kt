@@ -69,22 +69,14 @@ class BackgroundSegmenterTest {
         var basicCalls = 0
         val fakeFull = object : BackgroundSegmenter {
             override val engineKind = SegmentationEngineUsed.MLKIT_SUBJECT
-            override suspend fun segment(
-                context: Context,
-                source: Bitmap,
-                request: BackgroundRemovalRequest
-            ): Bitmap {
+            override suspend fun segment(context: Context, source: Bitmap, request: BackgroundRemovalRequest): Bitmap {
                 fullCalls++
                 return Bitmap.createBitmap(source.width, source.height, Bitmap.Config.ARGB_8888)
             }
         }
         val fakeBasic = object : BackgroundSegmenter {
             override val engineKind = SegmentationEngineUsed.BASIC_FLOOD_FILL
-            override suspend fun segment(
-                context: Context,
-                source: Bitmap,
-                request: BackgroundRemovalRequest
-            ): Bitmap {
+            override suspend fun segment(context: Context, source: Bitmap, request: BackgroundRemovalRequest): Bitmap {
                 basicCalls++
                 return BasicFloodFillSegmenter.segment(context, source, request)
             }
@@ -108,13 +100,8 @@ class BackgroundSegmenterTest {
     fun resilientSegmenterFallsBackToBasicWhenMlKitFails() = runBlocking {
         val failingFull = object : BackgroundSegmenter {
             override val engineKind = SegmentationEngineUsed.MLKIT_SUBJECT
-            override suspend fun segment(
-                context: Context,
-                source: Bitmap,
-                request: BackgroundRemovalRequest
-            ): Bitmap {
+            override suspend fun segment(context: Context, source: Bitmap, request: BackgroundRemovalRequest): Bitmap =
                 throw IllegalStateException("Play Services tidak tersedia")
-            }
         }
 
         val src = sampleScene()
@@ -138,11 +125,7 @@ class BackgroundSegmenterTest {
         var fullCalled = false
         val fakeFull = object : BackgroundSegmenter {
             override val engineKind = SegmentationEngineUsed.MLKIT_SUBJECT
-            override suspend fun segment(
-                context: Context,
-                source: Bitmap,
-                request: BackgroundRemovalRequest
-            ): Bitmap {
+            override suspend fun segment(context: Context, source: Bitmap, request: BackgroundRemovalRequest): Bitmap {
                 fullCalled = true
                 return source
             }
@@ -172,9 +155,7 @@ class BackgroundSegmenterTest {
                     context: Context,
                     source: Bitmap,
                     request: BackgroundRemovalRequest
-                ): Bitmap {
-                    throw CancellationException("Dibatalkan")
-                }
+                ): Bitmap = throw CancellationException("Dibatalkan")
             }
             val src = sampleScene()
             try {

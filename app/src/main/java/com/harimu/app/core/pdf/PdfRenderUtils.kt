@@ -97,12 +97,7 @@ object PdfRenderUtils {
         }
     }
 
-    fun pageCount(
-        context: Context,
-        storage: FileStorageManager,
-        uri: Uri,
-        password: String = ""
-    ): Int {
+    fun pageCount(context: Context, storage: FileStorageManager, uri: Uri, password: String = ""): Int {
         val temp = PdfVaultEngine.prepareRenderableTemp(context, storage, uri, password)
         try {
             ParcelFileDescriptor.open(temp, ParcelFileDescriptor.MODE_READ_ONLY).use { descriptor ->

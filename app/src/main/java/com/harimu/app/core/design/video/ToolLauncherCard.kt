@@ -7,8 +7,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -325,9 +323,9 @@ private fun ListItemCard(
 }
 
 enum class ToolLauncherVariant {
-    Standard,    // Full card with icon, title, description, engine badge
-    Compact,     // Square card for grid layouts
-    ListItem     // Horizontal list item
+    Standard, // Full card with icon, title, description, engine badge
+    Compact, // Square card for grid layouts
+    ListItem // Horizontal list item
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

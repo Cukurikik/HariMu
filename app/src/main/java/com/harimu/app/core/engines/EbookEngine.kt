@@ -14,7 +14,6 @@ import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
 import com.tom_roush.pdfbox.pdmodel.font.PDType1Font
 import com.tom_roush.pdfbox.pdmodel.graphics.image.PDImageXObject
 import com.tom_roush.pdfbox.util.Matrix
-import org.w3c.dom.Element
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -24,6 +23,7 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
 import javax.xml.parsers.DocumentBuilderFactory
+import org.w3c.dom.Element
 
 /**
  * Konversi e-book (FASE 13): EPUB dan arsip komik.
@@ -80,8 +80,10 @@ object EbookEngine {
                 require(chapters.any { it.isNotBlank() }) {
                     "EPUB tidak berisi teks yang bisa diekstrak (mungkin hanya gambar atau ber-DRM)."
                 }
-                val title = (doc?.getElementsByTagName("dc:title")?.item(0)?.textContent
-                    ?: doc?.getElementsByTagName("title")?.item(0)?.textContent ?: "")
+                val title = (
+                    doc?.getElementsByTagName("dc:title")?.item(0)?.textContent
+                        ?: doc?.getElementsByTagName("title")?.item(0)?.textContent ?: ""
+                    )
                     .trim().ifBlank { "EPUB" }
                 val author = (doc?.getElementsByTagName("dc:creator")?.item(0)?.textContent ?: "")
                     .trim()
@@ -194,7 +196,9 @@ object EbookEngine {
         appendLine("<html lang=\"id\"><head><meta charset=\"UTF-8\"/>")
         appendLine("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"/>")
         appendLine("<title>${escapeHtml(epub.title)}</title>")
-        appendLine("<style>body{font-family:serif;max-width:42rem;margin:2rem auto;padding:0 1rem;line-height:1.7}h1{font-size:1.6rem}</style>")
+        appendLine(
+            "<style>body{font-family:serif;max-width:42rem;margin:2rem auto;padding:0 1rem;line-height:1.7}h1{font-size:1.6rem}</style>"
+        )
         appendLine("</head><body>")
         appendLine("<h1>${escapeHtml(epub.title)}</h1>")
         if (epub.author.isNotBlank()) appendLine("<p><em>${escapeHtml(epub.author)}</em></p>")
@@ -318,8 +322,12 @@ object EbookEngine {
 
     fun isImageName(name: String): Boolean {
         val lower = name.lowercase()
-        return lower.endsWith(".jpg") || lower.endsWith(".jpeg") || lower.endsWith(".png") ||
-            lower.endsWith(".webp") || lower.endsWith(".gif") || lower.endsWith(".bmp")
+        return lower.endsWith(".jpg") ||
+            lower.endsWith(".jpeg") ||
+            lower.endsWith(".png") ||
+            lower.endsWith(".webp") ||
+            lower.endsWith(".gif") ||
+            lower.endsWith(".bmp")
     }
 
     /** Urutkan nama halaman secara alami: `page2` sebelum `page10` (murni, diuji unit). */
@@ -394,18 +402,21 @@ object EbookEngine {
         val mimetype = "application/epub+zip".toByteArray(Charsets.US_ASCII)
         ZipOutputStream(FileOutputStream(dest).buffered()).use { zip ->
             val crc = CRC32().apply { update(mimetype) }
-            zip.putNextEntry(ZipEntry("mimetype").apply {
-                method = ZipEntry.STORED
-                size = mimetype.size.toLong()
-                this.crc = crc.value
-            })
+            zip.putNextEntry(
+                ZipEntry("mimetype").apply {
+                    method = ZipEntry.STORED
+                    size = mimetype.size.toLong()
+                    this.crc = crc.value
+                }
+            )
             zip.write(mimetype)
             zip.closeEntry()
 
             val container = """<?xml version="1.0" encoding="UTF-8"?>
 <container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
   <rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles>
-</container>""".trimIndent()
+</container>
+            """.trimIndent()
             writeEntry(zip, "META-INF/container.xml", container.toByteArray())
 
             val manifest = StringBuilder()
@@ -415,7 +426,9 @@ object EbookEngine {
                 val id = "img${index + 1}"
                 val pageId = "page${index + 1}"
                 manifest.append("""    <item id="$id" href="$name" media-type="$mime"/>""").append('\n')
-                manifest.append("""    <item id="$pageId" href="page${index + 1}.xhtml" media-type="application/xhtml+xml"/>""").append('\n')
+                manifest.append(
+                    """    <item id="$pageId" href="page${index + 1}.xhtml" media-type="application/xhtml+xml"/>"""
+                ).append('\n')
                 spine.append("""    <itemref idref="$pageId"/>""").append('\n')
                 writeEntry(zip, "OEBPS/$name", bytes)
                 val xhtml = """<?xml version="1.0" encoding="UTF-8"?>

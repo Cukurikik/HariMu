@@ -25,9 +25,7 @@ data class SundaneseUiState(
     val fetchedAtMillis: Long? = null
 )
 
-class SundaneseViewModel(
-    private val repository: SundaneseRepository
-) : ViewModel() {
+class SundaneseViewModel(private val repository: SundaneseRepository) : ViewModel() {
 
     private val _state = MutableStateFlow(SundaneseUiState())
     val state: StateFlow<SundaneseUiState> = _state.asStateFlow()
@@ -71,7 +69,6 @@ class SundaneseViewModel(
 
     class Factory(private val container: AppContainer) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
-        override fun <T : ViewModel> create(modelClass: Class<T>): T =
-            SundaneseViewModel(container.sundanese) as T
+        override fun <T : ViewModel> create(modelClass: Class<T>): T = SundaneseViewModel(container.sundanese) as T
     }
 }

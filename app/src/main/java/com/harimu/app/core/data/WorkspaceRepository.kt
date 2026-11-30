@@ -3,6 +3,7 @@ package com.harimu.app.core.data
 import androidx.room.withTransaction
 import com.harimu.app.core.backup.BackupEngine
 import com.harimu.app.core.files.FileStorageManager
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -10,7 +11,6 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-import java.io.File
 
 @Serializable
 data class OmniManifest(
@@ -25,14 +25,16 @@ class WorkspaceRepository(
     private val settings: SettingsRepository,
     private val storage: FileStorageManager
 ) {
-    private val json = Json { prettyPrint = true; ignoreUnknownKeys = true }
+    private val json = Json {
+        prettyPrint = true
+        ignoreUnknownKeys = true
+    }
 
     val historyFlow: Flow<List<HistoryEntity>> = db.historyDao().observeAll()
     val favoriteIdsFlow: Flow<Set<String>> = db.favoriteDao().observeFavoriteIds().map { LinkedHashSet(it) }
     val vaultKeysFlow: Flow<List<VaultKeyEntity>> = db.vaultKeyDao().observeAll()
     val videoProjectsFlow: Flow<List<VideoProjectEntity>> = db.videoProjectDao().observeAll()
     val audioProjectsFlow: Flow<List<AudioProjectEntity>> = db.audioProjectDao().observeAll()
-
 
     suspend fun recordHistory(
         toolId: String,
@@ -143,7 +145,6 @@ class WorkspaceRepository(
 
     fun decodeAudioTracks(tracksJson: String): List<AudioTrackSpec> =
         runCatching { json.decodeFromString<List<AudioTrackSpec>>(tracksJson) }.getOrDefault(emptyList())
-
 
     /**
      * Ekspor backup .omni lewat [BackupEngine] (FASE 14, CORE-08): ZIP + manifest skema 2, enkripsi

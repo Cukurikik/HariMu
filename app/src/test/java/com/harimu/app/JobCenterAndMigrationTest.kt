@@ -32,7 +32,6 @@ import androidx.work.testing.WorkManagerTestInitHelper
 import com.harimu.app.core.cloud.CloudProvider
 import com.harimu.app.core.cloud.UploadQueue
 import com.harimu.app.core.data.AppDatabase
-import com.harimu.app.core.data.HistoryEntity
 import com.harimu.app.core.data.JobEntity
 import com.harimu.app.core.design.HariMuTheme
 import com.harimu.app.core.design.ThemeMode
@@ -48,6 +47,9 @@ import com.harimu.app.core.toolapi.ToolRegistry
 import com.harimu.app.core.toolapi.ToolResult
 import com.harimu.app.feature.history.HistoryScreen
 import com.harimu.app.feature.home.HomeScreen
+import java.io.File
+import java.util.Locale
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -66,9 +68,6 @@ import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowLooper
 import org.robolectric.shadows.ShadowStatFs
-import java.io.File
-import java.util.Locale
-import java.util.concurrent.TimeUnit
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], application = HariMuApp::class)
@@ -618,10 +617,9 @@ class JobCenterAndMigrationTest {
         return nodes
     }
 
-    private fun findByTag(nodes: List<SemanticsNode>, tag: String): SemanticsNode? =
-        nodes.firstOrNull { node ->
-            node.config.getOrNull(SemanticsProperties.TestTag) == tag
-        }
+    private fun findByTag(nodes: List<SemanticsNode>, tag: String): SemanticsNode? = nodes.firstOrNull { node ->
+        node.config.getOrNull(SemanticsProperties.TestTag) == tag
+    }
 
     private fun clickNode(node: SemanticsNode) {
         val action = node.config.getOrNull(SemanticsActions.OnClick)?.action

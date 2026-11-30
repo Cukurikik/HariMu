@@ -25,25 +25,13 @@ data class AudioExportSummary(
 sealed interface WaveformOverlaySpec {
     data object None : WaveformOverlaySpec
 
-    data class FadeEnvelope(
-        val fadeInSec: Float,
-        val fadeOutSec: Float
-    ) : WaveformOverlaySpec
+    data class FadeEnvelope(val fadeInSec: Float, val fadeOutSec: Float) : WaveformOverlaySpec
 
-    data class SilenceThreshold(
-        val thresholdDb: Float,
-        val minDurationSec: Float
-    ) : WaveformOverlaySpec
+    data class SilenceThreshold(val thresholdDb: Float, val minDurationSec: Float) : WaveformOverlaySpec
 
-    data class SplitMarkers(
-        val splitFractions: List<Float>,
-        val partsCount: Int
-    ) : WaveformOverlaySpec
+    data class SplitMarkers(val splitFractions: List<Float>, val partsCount: Int) : WaveformOverlaySpec
 
-    data class NoiseFloor(
-        val strengthPct: Float,
-        val noiseFloorDb: Float
-    ) : WaveformOverlaySpec
+    data class NoiseFloor(val strengthPct: Float, val noiseFloorDb: Float) : WaveformOverlaySpec
 }
 
 object AudioTimelineMath {
@@ -64,14 +52,11 @@ object AudioTimelineMath {
         HariMuColors.GroupPdf
     )
 
-    fun accentForTrack(index: Int): Color =
-        TRACK_ACCENTS[index.coerceAtLeast(0) % TRACK_ACCENTS.size]
+    fun accentForTrack(index: Int): Color = TRACK_ACCENTS[index.coerceAtLeast(0) % TRACK_ACCENTS.size]
 
-    fun dpPerSecond(zoomLevel: Float): Float =
-        BASE_DP_PER_SECOND * zoomLevel.coerceIn(0.5f, 5.0f)
+    fun dpPerSecond(zoomLevel: Float): Float = BASE_DP_PER_SECOND * zoomLevel.coerceIn(0.5f, 5.0f)
 
-    fun msToOffsetDp(ms: Long, zoomLevel: Float): Float =
-        (ms.coerceAtLeast(0L) / 1000f) * dpPerSecond(zoomLevel)
+    fun msToOffsetDp(ms: Long, zoomLevel: Float): Float = (ms.coerceAtLeast(0L) / 1000f) * dpPerSecond(zoomLevel)
 
     fun offsetDpToMs(dp: Float, zoomLevel: Float, maxDurationMs: Long = Long.MAX_VALUE): Long {
         val rawMs = ((dp.coerceAtLeast(0f) / dpPerSecond(zoomLevel)) * 1000f).roundToLong()
@@ -108,14 +93,10 @@ object AudioTimelineMath {
     }
 
     /**
-     * Slices full-source waveform peaks `[0f..1f]` to match the clip's `[trimStartMs..trimEndMs]`
+     * Slices full-source waveform peaks `[0f..1f]` to match the clip's `trimStartMs..trimEndMs`
      * window and scales visually by the clip gain without overflowing `1f`.
      */
-    fun slicePeaksForClip(
-        fullPeaks: List<Float>,
-        clip: AudioClipSpec,
-        targetBars: Int = 48
-    ): List<Float> {
+    fun slicePeaksForClip(fullPeaks: List<Float>, clip: AudioClipSpec, targetBars: Int = 48): List<Float> {
         if (fullPeaks.isEmpty() || targetBars <= 0) return emptyList()
         val dur = clip.durationMs.coerceAtLeast(1L).toFloat()
         val startFrac = (clip.trimStartMs.toFloat() / dur).coerceIn(0f, 0.98f)
@@ -163,9 +144,9 @@ object AudioTimelineMath {
     fun estimateAudioExportSizeBytes(durationMs: Long, format: String): Long {
         val sec = (durationMs.coerceAtLeast(1_000L) / 1000.0)
         val bytesPerSec = when (format.lowercase(Locale.US)) {
-            "mp3" -> 24_000.0     // 192 kbps
-            "flac" -> 96_000.0    // ~768 kbps lossless average
-            else -> 176_400.0     // 44.1 kHz * 2 ch * 16-bit PCM WAV
+            "mp3" -> 24_000.0 // 192 kbps
+            "flac" -> 96_000.0 // ~768 kbps lossless average
+            else -> 176_400.0 // 44.1 kHz * 2 ch * 16-bit PCM WAV
         }
         return (sec * bytesPerSec).roundToLong().coerceAtLeast(8_192L)
     }

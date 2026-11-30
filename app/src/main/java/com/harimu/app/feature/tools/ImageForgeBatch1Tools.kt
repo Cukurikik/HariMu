@@ -39,10 +39,6 @@ import com.harimu.app.core.toolapi.ToolOutputFile
 import com.harimu.app.core.toolapi.ToolParam
 import com.harimu.app.core.toolapi.ToolProgress
 import com.harimu.app.core.toolapi.ToolResult
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.flowOn
 import java.io.File
 import java.io.FileOutputStream
 import java.util.Locale
@@ -51,6 +47,10 @@ import java.util.zip.ZipOutputStream
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
 
 /**
  * Image Forge batch 1 (FASE 9): IMG-01, 03, 05, 06, 07, 08, 09, 10, 23, 24, 25, 26, 27, 28, 29, 30.
@@ -170,7 +170,13 @@ private fun cropProTool(): Tool = object : Tool {
     override val icon = Icons.Filled.Crop
     override val inputSpec = InputSpec.SingleImage
     override val params = listOf<ToolParam>(
-        ToolParam.DropdownParam("ratio", "Rasio Aspek", "Aspect Ratio", listOf("Bebas", "1:1", "16:9", "9:16", "4:3", "3:4", "3:2"), "1:1"),
+        ToolParam.DropdownParam(
+            "ratio",
+            "Rasio Aspek",
+            "Aspect Ratio",
+            listOf("Bebas", "1:1", "16:9", "9:16", "4:3", "3:4", "3:2"),
+            "1:1"
+        ),
         ToolParam.SliderParam("zoom", "Zoom (%)", "Zoom (%)", 100f, 400f, 100f, 5f, "%"),
         ToolParam.SliderParam("offsetX", "Geser Horizontal (%)", "Horizontal Offset (%)", -100f, 100f, 0f, 5f, "%"),
         ToolParam.SliderParam("offsetY", "Geser Vertikal (%)", "Vertical Offset (%)", -100f, 100f, 0f, 5f, "%"),
@@ -179,7 +185,12 @@ private fun cropProTool(): Tool = object : Tool {
     )
 
     override fun title(isEnglish: Boolean) = if (isEnglish) "Image Cropper Pro" else "Crop Gambar Pro"
-    override fun description(isEnglish: Boolean) = if (isEnglish) "Crop full-resolution with aspect ratio, zoom and offset, decoding only the needed region." else "Potong resolusi penuh dengan rasio, zoom, dan geser; hanya area hasil yang didekode."
+    override fun description(isEnglish: Boolean) = if (isEnglish) {
+        "Crop full-resolution with aspect ratio, zoom and offset, decoding only the needed " +
+            "region."
+    } else {
+        "Potong resolusi penuh dengan rasio, zoom, dan geser; hanya area hasil yang didekode."
+    }
 
     override suspend fun run(ctx: ToolContext, input: ToolInput): Flow<ToolProgress> = flow {
         val uri = input.uris.firstOrNull() ?: error("Pilih 1 gambar")
@@ -255,7 +266,12 @@ private fun rotateTool(): Tool = object : Tool {
     )
 
     override fun title(isEnglish: Boolean) = if (isEnglish) "Image Rotator" else "Putar Gambar"
-    override fun description(isEnglish: Boolean) = if (isEnglish) "Rotate 90/180/270 degrees at full resolution with EXIF orientation corrected first." else "Putar 90°/180°/270° pada resolusi penuh setelah orientasi EXIF dikoreksi."
+    override fun description(isEnglish: Boolean) = if (isEnglish) {
+        "Rotate 90/180/270 degrees at full resolution with EXIF orientation corrected " +
+            "first."
+    } else {
+        "Putar 90°/180°/270° pada resolusi penuh setelah orientasi EXIF dikoreksi."
+    }
 
     override suspend fun run(ctx: ToolContext, input: ToolInput): Flow<ToolProgress> = flow {
         val uri = input.uris.firstOrNull() ?: error("Pilih 1 gambar")
@@ -300,13 +316,30 @@ private fun canvasExpanderTool(): Tool = object : Tool {
     override val icon = Icons.Filled.AspectRatio
     override val inputSpec = InputSpec.SingleImage
     override val params = listOf<ToolParam>(
-        ToolParam.DropdownParam("aspect", "Rasio Kanvas", "Canvas Aspect", listOf("1:1", "4:5", "16:9", "9:16", "3:4"), "1:1"),
-        ToolParam.DropdownParam("mode", "Isi Latar", "Background Fill", listOf("Warna solid", "Blur latar"), "Blur latar"),
+        ToolParam.DropdownParam(
+            "aspect",
+            "Rasio Kanvas",
+            "Canvas Aspect",
+            listOf("1:1", "4:5", "16:9", "9:16", "3:4"),
+            "1:1"
+        ),
+        ToolParam.DropdownParam(
+            "mode",
+            "Isi Latar",
+            "Background Fill",
+            listOf("Warna solid", "Blur latar"),
+            "Blur latar"
+        ),
         ToolParam.TextParam("bgHex", "Warna Latar (#Hex)", "Background (#Hex)", "#13161F")
     )
 
     override fun title(isEnglish: Boolean) = if (isEnglish) "Canvas Expander" else "Perluas Kanvas"
-    override fun description(isEnglish: Boolean) = if (isEnglish) "Pad the photo to a target aspect ratio with solid colour or a blurred copy of itself." else "Tambahkan latar solid atau salinan blur foto agar pas rasio target tanpa memotong isi."
+    override fun description(isEnglish: Boolean) = if (isEnglish) {
+        "Pad the photo to a target aspect ratio with solid colour or a blurred copy of " +
+            "itself."
+    } else {
+        "Tambahkan latar solid atau salinan blur foto agar pas rasio target tanpa memotong isi."
+    }
 
     override suspend fun run(ctx: ToolContext, input: ToolInput): Flow<ToolProgress> = flow {
         val uri = input.uris.firstOrNull() ?: error("Pilih 1 gambar")
@@ -322,7 +355,7 @@ private fun canvasExpanderTool(): Tool = object : Tool {
         var out: Bitmap? = null
         val (outW, outH, dest) = try {
             val (targetW, targetH) = ImageGeometryMath.expandCanvasSize(source.width, source.height, ratio)
-            emit(ToolProgress.Running(60, "Menyusun kanvas ${targetW}×${targetH}..."))
+            emit(ToolProgress.Running(60, "Menyusun kanvas $targetW×$targetH..."))
             val background = ImageEngine.parseColorSafe(
                 input.getString("bgHex", "#13161F"),
                 Color.parseColor("#13161F")
@@ -365,7 +398,7 @@ private fun canvasExpanderTool(): Tool = object : Tool {
             ToolProgress.Done(
                 ToolResult(
                     outputs = listOf(ToolOutputFile(dest, "image/png", dest.name)),
-                    summary = "Kanvas ${outW}×${outH} (${ctx.storage.formatBytes(dest.length())})"
+                    summary = "Kanvas $outW×$outH (${ctx.storage.formatBytes(dest.length())})"
                 )
             )
         )
@@ -381,19 +414,96 @@ private fun perspectiveTool(): Tool = object : Tool {
     override val icon = Icons.Filled.Crop
     override val inputSpec = InputSpec.SingleImage
     override val params = listOf<ToolParam>(
-        ToolParam.SliderParam("tlX", "Kiri Atas X (%)", "Top-Left X (%)", 0f, 100f, PERSPECTIVE_DEFAULT_TL_X, 0.5f, "%"),
-        ToolParam.SliderParam("tlY", "Kiri Atas Y (%)", "Top-Left Y (%)", 0f, 100f, PERSPECTIVE_DEFAULT_TL_Y, 0.5f, "%"),
-        ToolParam.SliderParam("trX", "Kanan Atas X (%)", "Top-Right X (%)", 0f, 100f, PERSPECTIVE_DEFAULT_TR_X, 0.5f, "%"),
-        ToolParam.SliderParam("trY", "Kanan Atas Y (%)", "Top-Right Y (%)", 0f, 100f, PERSPECTIVE_DEFAULT_TR_Y, 0.5f, "%"),
-        ToolParam.SliderParam("brX", "Kanan Bawah X (%)", "Bottom-Right X (%)", 0f, 100f, PERSPECTIVE_DEFAULT_BR_X, 0.5f, "%"),
-        ToolParam.SliderParam("brY", "Kanan Bawah Y (%)", "Bottom-Right Y (%)", 0f, 100f, PERSPECTIVE_DEFAULT_BR_Y, 0.5f, "%"),
-        ToolParam.SliderParam("blX", "Kiri Bawah X (%)", "Bottom-Left X (%)", 0f, 100f, PERSPECTIVE_DEFAULT_BL_X, 0.5f, "%"),
-        ToolParam.SliderParam("blY", "Kiri Bawah Y (%)", "Bottom-Left Y (%)", 0f, 100f, PERSPECTIVE_DEFAULT_BL_Y, 0.5f, "%"),
+        ToolParam.SliderParam(
+            "tlX",
+            "Kiri Atas X (%)",
+            "Top-Left X (%)",
+            0f,
+            100f,
+            PERSPECTIVE_DEFAULT_TL_X,
+            0.5f,
+            "%"
+        ),
+        ToolParam.SliderParam(
+            "tlY",
+            "Kiri Atas Y (%)",
+            "Top-Left Y (%)",
+            0f,
+            100f,
+            PERSPECTIVE_DEFAULT_TL_Y,
+            0.5f,
+            "%"
+        ),
+        ToolParam.SliderParam(
+            "trX",
+            "Kanan Atas X (%)",
+            "Top-Right X (%)",
+            0f,
+            100f,
+            PERSPECTIVE_DEFAULT_TR_X,
+            0.5f,
+            "%"
+        ),
+        ToolParam.SliderParam(
+            "trY",
+            "Kanan Atas Y (%)",
+            "Top-Right Y (%)",
+            0f,
+            100f,
+            PERSPECTIVE_DEFAULT_TR_Y,
+            0.5f,
+            "%"
+        ),
+        ToolParam.SliderParam(
+            "brX",
+            "Kanan Bawah X (%)",
+            "Bottom-Right X (%)",
+            0f,
+            100f,
+            PERSPECTIVE_DEFAULT_BR_X,
+            0.5f,
+            "%"
+        ),
+        ToolParam.SliderParam(
+            "brY",
+            "Kanan Bawah Y (%)",
+            "Bottom-Right Y (%)",
+            0f,
+            100f,
+            PERSPECTIVE_DEFAULT_BR_Y,
+            0.5f,
+            "%"
+        ),
+        ToolParam.SliderParam(
+            "blX",
+            "Kiri Bawah X (%)",
+            "Bottom-Left X (%)",
+            0f,
+            100f,
+            PERSPECTIVE_DEFAULT_BL_X,
+            0.5f,
+            "%"
+        ),
+        ToolParam.SliderParam(
+            "blY",
+            "Kiri Bawah Y (%)",
+            "Bottom-Left Y (%)",
+            0f,
+            100f,
+            PERSPECTIVE_DEFAULT_BL_Y,
+            0.5f,
+            "%"
+        ),
         ToolParam.DropdownParam("format", "Format Simpan", "Save Format", listOf("PNG", "JPG"), "PNG")
     )
 
     override fun title(isEnglish: Boolean) = if (isEnglish) "Perspective Corrector" else "Koreksi Perspektif"
-    override fun description(isEnglish: Boolean) = if (isEnglish) "Drag four corners of the document and warp it back to a flat rectangle." else "Geser empat titik sudut dokumen lalu luruskan menjadi persegi lewat homografi."
+    override fun description(isEnglish: Boolean) = if (isEnglish) {
+        "Drag four corners of the document and warp it back to a flat " +
+            "rectangle."
+    } else {
+        "Geser empat titik sudut dokumen lalu luruskan menjadi persegi lewat homografi."
+    }
 
     override suspend fun run(ctx: ToolContext, input: ToolInput): Flow<ToolProgress> = flow {
         val uri = input.uris.firstOrNull() ?: error("Pilih 1 gambar")
@@ -420,7 +530,7 @@ private fun perspectiveTool(): Tool = object : Tool {
             val (targetW, targetH) = ImageGeometryMath.perspectiveOutputSize(quad)
             val values = ImageGeometryMath.perspectiveMatrixValues(quad, targetW, targetH)
                 ?: throw IllegalStateException("Homografi tidak dapat dihitung dari titik tersebut. Ubah posisi titik.")
-            emit(ToolProgress.Running(65, "Memetakan perspektif ke ${targetW}×${targetH}..."))
+            emit(ToolProgress.Running(65, "Memetakan perspektif ke $targetW×$targetH..."))
             val matrix = Matrix().apply { setValues(values) }
             warped = Bitmap.createBitmap(source, 0, 0, source.width, source.height, matrix, true)
             val outFile = ctx.storage.createOutputFile("IMG_PERSP", ImageFormatMatrix.extensionFor(entry.id))
@@ -434,7 +544,7 @@ private fun perspectiveTool(): Tool = object : Tool {
             ToolProgress.Done(
                 ToolResult(
                     outputs = listOf(ToolOutputFile(dest, ImageFormatMatrix.mimeTypeFor(entry.id), dest.name)),
-                    summary = "Perspektif dikoreksi → ${outW}×${outH} (${ctx.storage.formatBytes(dest.length())})"
+                    summary = "Perspektif dikoreksi → $outW×$outH (${ctx.storage.formatBytes(dest.length())})"
                 )
             )
         )
@@ -451,12 +561,23 @@ private fun straightenTool(): Tool = object : Tool {
     override val inputSpec = InputSpec.SingleImage
     override val params = listOf<ToolParam>(
         ToolParam.SliderParam("angle", "Koreksi Sudut (°)", "Angle Correction (°)", -25f, 25f, 3f, 0.5f, "°"),
-        ToolParam.DropdownParam("fill", "Tepi Kosong", "Empty Corners", listOf("Potong otomatis", "Warna latar"), "Potong otomatis"),
+        ToolParam.DropdownParam(
+            "fill",
+            "Tepi Kosong",
+            "Empty Corners",
+            listOf("Potong otomatis", "Warna latar"),
+            "Potong otomatis"
+        ),
         ToolParam.TextParam("bgHex", "Warna Latar (#Hex)", "Background (#Hex)", "#13161F")
     )
 
     override fun title(isEnglish: Boolean) = if (isEnglish) "Image Straightener" else "Pelurus Horizon"
-    override fun description(isEnglish: Boolean) = if (isEnglish) "Rotate by fine degrees and keep the largest rectangle without empty corners." else "Putar dengan sudut halus lalu ambil persegi terbesar tanpa sudut kosong."
+    override fun description(isEnglish: Boolean) = if (isEnglish) {
+        "Rotate by fine degrees and keep the largest rectangle without empty " +
+            "corners."
+    } else {
+        "Putar dengan sudut halus lalu ambil persegi terbesar tanpa sudut kosong."
+    }
 
     override suspend fun run(ctx: ToolContext, input: ToolInput): Flow<ToolProgress> = flow {
         val uri = input.uris.firstOrNull() ?: error("Pilih 1 gambar")
@@ -502,7 +623,11 @@ private fun straightenTool(): Tool = object : Tool {
             ToolProgress.Done(
                 ToolResult(
                     outputs = listOf(ToolOutputFile(dest, "image/png", dest.name)),
-                    summary = "Diluruskan ${String.format(Locale.US, "%.1f", angle)}° → $size (${ctx.storage.formatBytes(dest.length())})"
+                    summary = "Diluruskan ${String.format(
+                        Locale.US,
+                        "%.1f",
+                        angle
+                    )}° → $size (${ctx.storage.formatBytes(dest.length())})"
                 )
             )
         )
@@ -523,7 +648,12 @@ private fun autoCropTool(): Tool = object : Tool {
     )
 
     override fun title(isEnglish: Boolean) = if (isEnglish) "Smart Auto-Crop" else "Crop Otomatis Cerdas"
-    override fun description(isEnglish: Boolean) = if (isEnglish) "Local saliency heuristic finds the subject and crops around it, full resolution." else "Heuristik saliency lokal menemukan subjek lalu memotongnya pada resolusi penuh."
+    override fun description(isEnglish: Boolean) = if (isEnglish) {
+        "Local saliency heuristic finds the subject and crops around it, full " +
+            "resolution."
+    } else {
+        "Heuristik saliency lokal menemukan subjek lalu memotongnya pada resolusi penuh."
+    }
 
     override suspend fun run(ctx: ToolContext, input: ToolInput): Flow<ToolProgress> = flow {
         val uri = input.uris.firstOrNull() ?: error("Pilih 1 gambar")
@@ -574,7 +704,8 @@ private fun autoCropTool(): Tool = object : Tool {
             ToolProgress.Done(
                 ToolResult(
                     outputs = listOf(ToolOutputFile(dest, "image/png", dest.name)),
-                    summary = "Auto-crop ${padded.width}×${padded.height} dari ${info.displayWidth}×${info.displayHeight} " +
+                    summary =
+                    "Auto-crop ${padded.width}×${padded.height} dari ${info.displayWidth}×${info.displayHeight} " +
                         "(${ctx.storage.formatBytes(dest.length())}) • heuristik kontras lokal, bukan ML Kit"
                 )
             )
@@ -592,11 +723,21 @@ private fun alignmentTool(): Tool = object : Tool {
     override val inputSpec = InputSpec.MultipleImages
     override val params = listOf<ToolParam>(
         ToolParam.SliderParam("maxShift", "Geser Maks (%)", "Max Shift (%)", 1f, 20f, 6f, 1f, "%"),
-        ToolParam.ToggleParam("average", "Rata-rata progresif (kurangi noise)", "Progressive average (noise reduction)", true)
+        ToolParam.ToggleParam(
+            "average",
+            "Rata-rata progresif (kurangi noise)",
+            "Progressive average (noise reduction)",
+            true
+        )
     )
 
     override fun title(isEnglish: Boolean) = if (isEnglish) "Image Alignment" else "Penyelaras Gambar"
-    override fun description(isEnglish: Boolean) = if (isEnglish) "Align stacked shots by translation and merge them into one averaged frame." else "Selaraskan tumpukan foto lewat translasi lalu gabungkan menjadi satu frame rata-rata."
+    override fun description(isEnglish: Boolean) = if (isEnglish) {
+        "Align stacked shots by translation and merge them into one averaged " +
+            "frame."
+    } else {
+        "Selaraskan tumpukan foto lewat translasi lalu gabungkan menjadi satu frame rata-rata."
+    }
 
     override suspend fun run(ctx: ToolContext, input: ToolInput): Flow<ToolProgress> = flow {
         require(input.uris.size >= 2) { "Pilih minimal 2 gambar" }
@@ -666,11 +807,13 @@ private fun alignmentTool(): Tool = object : Tool {
             if (!canvasBitmap.isRecycled) canvasBitmap.recycle()
         }
         val report = buildString {
-            appendLine("Penyelarasan ${input.uris.size} gambar (grid ${alignSize}×${alignSize}, maks ${maxShiftPx}px)")
+            appendLine("Penyelarasan ${input.uris.size} gambar (grid $alignSize×$alignSize, maks ${maxShiftPx}px)")
             appendLine("Mode: ${if (average) "rata-rata progresif (alpha 1/k)" else "tumpuk 55% opacity"}")
             offsetList.forEachIndexed { index, offset ->
-                appendLine("Gambar ${index + 2}: dx=${(offset.first * scaleX).roundToInt()}px " +
-                    "dy=${(offset.second * scaleY).roundToInt()}px (grid ${offset.first}, ${offset.second})")
+                appendLine(
+                    "Gambar ${index + 2}: dx=${(offset.first * scaleX).roundToInt()}px " +
+                        "dy=${(offset.second * scaleY).roundToInt()}px (grid ${offset.first}, ${offset.second})"
+                )
             }
             appendLine("Translasi saja; rotasi/skala antar frame tidak dikoreksi.")
         }
@@ -679,7 +822,9 @@ private fun alignmentTool(): Tool = object : Tool {
                 ToolResult(
                     outputs = listOf(ToolOutputFile(dest, "image/png", dest.name)),
                     textOutput = report,
-                    summary = "Diselaraskan ${input.uris.size} gambar → ${fullW}×${fullH} (${ctx.storage.formatBytes(dest.length())})"
+                    summary = "Diselaraskan ${input.uris.size} gambar → $fullW×$fullH (${ctx.storage.formatBytes(
+                        dest.length()
+                    )})"
                 )
             )
         )
@@ -705,7 +850,12 @@ private fun multiCropTool(): Tool = object : Tool {
     )
 
     override fun title(isEnglish: Boolean) = if (isEnglish) "Multi-layer Crop" else "Crop Multi-Layer"
-    override fun description(isEnglish: Boolean) = if (isEnglish) "Export several crop regions from one photo into a single ZIP." else "Ekspor beberapa area crop dari satu foto sekaligus ke dalam satu ZIP."
+    override fun description(isEnglish: Boolean) = if (isEnglish) {
+        "Export several crop regions from one photo into a single " +
+            "ZIP."
+    } else {
+        "Ekspor beberapa area crop dari satu foto sekaligus ke dalam satu ZIP."
+    }
 
     override suspend fun run(ctx: ToolContext, input: ToolInput): Flow<ToolProgress> = flow {
         val uri = input.uris.firstOrNull() ?: error("Pilih 1 gambar")
@@ -742,7 +892,9 @@ private fun multiCropTool(): Tool = object : Tool {
             Batch1Support.zipEntry(
                 zip,
                 "regions.txt",
-                regions.joinToString("\n") { "${it.name}:x=${it.leftPct}% y=${it.topPct}% w=${it.widthPct}% h=${it.heightPct}%" }
+                regions.joinToString("\n") {
+                    "${it.name}:x=${it.leftPct}% y=${it.topPct}% w=${it.widthPct}% h=${it.heightPct}%"
+                }
                     .toByteArray()
             )
         }
@@ -750,7 +902,9 @@ private fun multiCropTool(): Tool = object : Tool {
             ToolProgress.Done(
                 ToolResult(
                     outputs = listOf(ToolOutputFile(dest, "application/zip", dest.name)),
-                    summary = "${regions.size} region diekspor (${ctx.storage.formatBytes(dest.length())}, total gambar ${Batch1Support.kb(totalBytes)})"
+                    summary = "${regions.size} region diekspor (${ctx.storage.formatBytes(
+                        dest.length()
+                    )}, total gambar ${Batch1Support.kb(totalBytes)})"
                 )
             )
         )
@@ -772,7 +926,13 @@ private fun formatConverterTool(): Tool = object : Tool {
     )
 
     override fun title(isEnglish: Boolean) = if (isEnglish) "Image Format Converter" else "Konverter Format Gambar"
-    override fun description(isEnglish: Boolean) = if (isEnglish) "Convert to any format the platform truly supports; unsupported targets are refused with the reason." else "Konversi ke format yang benar-benar didukung platform; target tak didukung ditolak dengan alasannya."
+    override fun description(isEnglish: Boolean) = if (isEnglish) {
+        "Convert to any format the platform truly supports; unsupported targets are refused with the " +
+            "reason."
+    } else {
+        "Konversi ke format yang benar-benar didukung platform; target tak didukung ditolak " +
+            "dengan alasannya."
+    }
 
     override suspend fun run(ctx: ToolContext, input: ToolInput): Flow<ToolProgress> = flow {
         val uri = input.uris.firstOrNull() ?: error("Pilih 1 gambar")
@@ -832,7 +992,12 @@ private fun iconPackTool(): Tool = object : Tool {
     )
 
     override fun title(isEnglish: Boolean) = if (isEnglish) "App Icon Pack Generator" else "Generator Paket Ikon"
-    override fun description(isEnglish: Boolean) = if (isEnglish) "Android legacy/round/adaptive, Play 512, iOS AppIcon set and favicons in one ZIP." else "Ikon Android legacy/round/adaptive, Play 512, set iOS AppIcon, dan favicon dalam satu ZIP."
+    override fun description(isEnglish: Boolean) = if (isEnglish) {
+        "Android legacy/round/adaptive, Play 512, iOS AppIcon set and favicons in one " +
+            "ZIP."
+    } else {
+        "Ikon Android legacy/round/adaptive, Play 512, set iOS AppIcon, dan favicon dalam satu ZIP."
+    }
 
     override suspend fun run(ctx: ToolContext, input: ToolInput): Flow<ToolProgress> = flow {
         val uri = input.uris.firstOrNull() ?: error("Pilih 1 gambar ikon")
@@ -877,8 +1042,10 @@ private fun iconPackTool(): Tool = object : Tool {
                 Batch1Support.zipEntry(
                     zip,
                     "values/ic_launcher_background.xml",
-                    ("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n" +
-                        "    <color name=\"ic_launcher_background\">$backgroundHex</color>\n</resources>\n").toByteArray()
+                    (
+                        "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n" +
+                            "    <color name=\"ic_launcher_background\">$backgroundHex</color>\n</resources>\n"
+                        ).toByteArray()
                 )
                 Batch1Support.zipEntry(
                     zip,
@@ -966,7 +1133,12 @@ private fun base64Tool(): Tool = object : Tool {
     )
 
     override fun title(isEnglish: Boolean) = if (isEnglish) "Base64 Encoder / Decoder" else "Encoder / Decoder Base64"
-    override fun description(isEnglish: Boolean) = if (isEnglish) "Turn an image into Base64 text, or rebuild a PNG from pasted Base64." else "Ubah gambar menjadi teks Base64, atau bangun PNG dari Base64 yang ditempel."
+    override fun description(isEnglish: Boolean) = if (isEnglish) {
+        "Turn an image into Base64 text, or rebuild a PNG from pasted " +
+            "Base64."
+    } else {
+        "Ubah gambar menjadi teks Base64, atau bangun PNG dari Base64 yang ditempel."
+    }
 
     override suspend fun run(ctx: ToolContext, input: ToolInput): Flow<ToolProgress> = flow {
         val decodeMode = input.getString("mode", "Encode").startsWith("Decode")
@@ -1000,7 +1172,12 @@ private fun base64Tool(): Tool = object : Tool {
                 readTextInputOrUri(ctx, input)
             }
             require(raw.isNotBlank()) {
-                if (ctx.isEnglish) "Paste Base64 data or select a Base64 text file first" else "Tempel data Base64 atau pilih berkas teks Base64 terlebih dahulu"
+                if (ctx.isEnglish) {
+                    "Paste Base64 data or select a Base64 text file " +
+                        "first"
+                } else {
+                    "Tempel data Base64 atau pilih berkas teks Base64 terlebih dahulu"
+                }
             }
             emit(ToolProgress.Running(40, if (ctx.isEnglish) "Decoding Base64..." else "Mendekode Base64..."))
             val dest = ctx.storage.createOutputFile("IMG_FROM_B64", "png")
@@ -1037,7 +1214,12 @@ private fun compressorTool(): Tool = object : Tool {
     )
 
     override fun title(isEnglish: Boolean) = if (isEnglish) "Smart Image Compressor" else "Kompresor Gambar Cerdas"
-    override fun description(isEnglish: Boolean) = if (isEnglish) "Compare quality vs size, then hit an optional KB target automatically." else "Bandingkan kualitas vs ukuran, lalu capai target KB otomatis bila diisi."
+    override fun description(isEnglish: Boolean) = if (isEnglish) {
+        "Compare quality vs size, then hit an optional KB target " +
+            "automatically."
+    } else {
+        "Bandingkan kualitas vs ukuran, lalu capai target KB otomatis bila diisi."
+    }
 
     override suspend fun run(ctx: ToolContext, input: ToolInput): Flow<ToolProgress> = flow {
         val uri = input.uris.firstOrNull() ?: error("Pilih 1 gambar")
@@ -1062,7 +1244,7 @@ private fun compressorTool(): Tool = object : Tool {
             }
             val targetKb = input.getString("targetKB", "").trim().toLongOrNull()
             if (targetKb != null && targetKb > 0) {
-                emit(ToolProgress.Running(55, "Mencari kualitas untuk ≤ ${targetKb} KB..."))
+                emit(ToolProgress.Running(55, "Mencari kualitas untuk ≤ $targetKb KB..."))
                 val limit = targetKb * 1024
                 var best: ByteArray? = null
                 var bestQuality = 20
@@ -1103,23 +1285,27 @@ private fun compressorTool(): Tool = object : Tool {
         val dest = ctx.storage.createOutputFile("IMG_COMP", ImageFormatMatrix.extensionFor(entry.id))
         dest.writeBytes(chosenBytes)
         val table = buildString {
-            appendLine("Pratinjau kualitas vs ukuran (${entry.id}, ${outW}×${outH})")
+            appendLine("Pratinjau kualitas vs ukuran (${entry.id}, $outW×$outH)")
             appendLine("Asli: ${if (info.byteSize > 0) ctx.storage.formatBytes(info.byteSize) else "tidak diketahui"}")
             appendLine("kualitas | ukuran | vs asli")
             rows.forEach { (quality, size, _) ->
-                appendLine("${quality.toString().padStart(3)}%     | ${Batch1Support.kb(size.toLong()).padStart(9)} | " +
-                    Batch1Support.savings(size.toLong(), info.byteSize))
+                appendLine(
+                    "${quality.toString().padStart(3)}%     | ${Batch1Support.kb(size.toLong()).padStart(9)} | " +
+                        Batch1Support.savings(size.toLong(), info.byteSize)
+                )
             }
-            appendLine("Dipilih: ${chosenQuality}% → ${Batch1Support.kb(chosenBytes.size.toLong())}" +
-                if (hitTarget) " (target ${targetKb} KB tercapai)" else "")
+            appendLine(
+                "Dipilih: $chosenQuality% → ${Batch1Support.kb(chosenBytes.size.toLong())}" +
+                    if (hitTarget) " (target $targetKb KB tercapai)" else ""
+            )
         }
         emit(
             ToolProgress.Done(
                 ToolResult(
                     outputs = listOf(ToolOutputFile(dest, ImageFormatMatrix.mimeTypeFor(entry.id), dest.name)),
                     textOutput = table,
-                    summary = "${entry.id} ${chosenQuality}% → ${ctx.storage.formatBytes(dest.length())}" +
-                        if (hitTarget) " (target ${targetKb} KB tercapai)" else ""
+                    summary = "${entry.id} $chosenQuality% → ${ctx.storage.formatBytes(dest.length())}" +
+                        if (hitTarget) " (target $targetKb KB tercapai)" else ""
                 )
             )
         )
@@ -1135,13 +1321,29 @@ private fun webOptimizerTool(): Tool = object : Tool {
     override val icon = Icons.Filled.Tune
     override val inputSpec = InputSpec.SingleImage
     override val params = listOf<ToolParam>(
-        ToolParam.TextParam("widths", "Lebar (px, pisah koma)", "Widths (px, comma separated)", "320,640,960,1280,1920"),
-        ToolParam.DropdownParam("format", "Format Keluaran", "Output Format", listOf("Keduanya", "WebP", "JPG"), "Keduanya"),
+        ToolParam.TextParam(
+            "widths",
+            "Lebar (px, pisah koma)",
+            "Widths (px, comma separated)",
+            "320,640,960,1280,1920"
+        ),
+        ToolParam.DropdownParam(
+            "format",
+            "Format Keluaran",
+            "Output Format",
+            listOf("Keduanya", "WebP", "JPG"),
+            "Keduanya"
+        ),
         ToolParam.SliderParam("quality", "Kualitas (%)", "Quality (%)", 40f, 95f, 78f, 5f, "%")
     )
 
     override fun title(isEnglish: Boolean) = if (isEnglish) "Web Image Optimizer" else "Optimizer Gambar Web"
-    override fun description(isEnglish: Boolean) = if (isEnglish) "Export a responsive WebP/JPG bundle with ready-to-paste srcset markup." else "Ekspor bundel WebP/JPG responsif lengkap dengan markup srcset siap tempel."
+    override fun description(isEnglish: Boolean) = if (isEnglish) {
+        "Export a responsive WebP/JPG bundle with ready-to-paste srcset " +
+            "markup."
+    } else {
+        "Ekspor bundel WebP/JPG responsif lengkap dengan markup srcset siap tempel."
+    }
 
     override suspend fun run(ctx: ToolContext, input: ToolInput): Flow<ToolProgress> = flow {
         val uri = input.uris.firstOrNull() ?: error("Pilih 1 gambar")
@@ -1178,7 +1380,7 @@ private fun webOptimizerTool(): Tool = object : Tool {
                         formats.forEach { format ->
                             val ext = if (format == "WEBP") "webp" else "jpg"
                             val bytes = ImageIO.encodeToBytes(scaled, format, quality)
-                            val fileName = "${baseName}-${width}.${ext}"
+                            val fileName = "$baseName-$width.$ext"
                             Batch1Support.zipEntry(zip, fileName, bytes)
                             manifest.appendLine("$fileName ${Batch1Support.kb(bytes.size.toLong())}")
                             count++
@@ -1187,19 +1389,22 @@ private fun webOptimizerTool(): Tool = object : Tool {
                         if (scaled !== source && !scaled.isRecycled) scaled.recycle()
                     }
                 }
-                val srcsetWebp = usable.joinToString(", ") { "$baseName-${it}.webp ${it}w" }
-                val srcsetJpg = usable.joinToString(", ") { "$baseName-${it}.jpg ${it}w" }
+                val srcsetWebp = usable.joinToString(", ") { "$baseName-$it.webp ${it}w" }
+                val srcsetJpg = usable.joinToString(", ") { "$baseName-$it.jpg ${it}w" }
                 val snippet = buildString {
                     appendLine("<!-- Responsive image (hasil IMG-27) -->")
                     appendLine("<picture>")
                     if ("WEBP" in formats) {
-                        appendLine("""  <source type="image/webp" srcset="$srcsetWebp" sizes="(max-width: 960px) 100vw, ${usable.max()}px">""")
+                        appendLine(
+                            """  <source type="image/webp" srcset="$srcsetWebp" sizes="(max-width: 960px) 100vw, ${usable.max()}px">"""
+                        )
                     }
+                    val maxHeight = (info.displayHeight.toFloat() * usable.max() / info.displayWidth).roundToInt()
                     appendLine(
                         """  <img src="$baseName-${usable.first()}.jpg" """ +
                             """srcset="$srcsetJpg" """ +
                             """sizes="(max-width: 960px) 100vw, ${usable.max()}px" """ +
-                            """width="${usable.max()}" height="${(info.displayHeight.toFloat() * usable.max() / info.displayWidth).roundToInt()}" """ +
+                            """width="${usable.max()}" height="$maxHeight" """ +
                             """loading="lazy" decoding="async" alt="">"""
                     )
                     appendLine("</picture>")
@@ -1208,9 +1413,11 @@ private fun webOptimizerTool(): Tool = object : Tool {
                 Batch1Support.zipEntry(
                     zip,
                     "manifest.txt",
-                    ("Sumber: ${info.displayWidth}×${info.displayHeight} ${info.formatLabel}\n" +
-                        "Lebar: ${usable.joinToString(", ")} px\n" +
-                        "Format: ${formats.joinToString(", ")}\nKualitas: $quality%\n\n" + manifest).toByteArray()
+                    (
+                        "Sumber: ${info.displayWidth}×${info.displayHeight} ${info.formatLabel}\n" +
+                            "Lebar: ${usable.joinToString(", ")} px\n" +
+                            "Format: ${formats.joinToString(", ")}\nKualitas: $quality%\n\n" + manifest
+                        ).toByteArray()
                 )
             }
         } finally {
@@ -1242,7 +1449,12 @@ private fun paletteTool(): Tool = object : Tool {
     )
 
     override fun title(isEnglish: Boolean) = if (isEnglish) "Color Palette Extractor" else "Ekstraktor Palet Warna"
-    override fun description(isEnglish: Boolean) = if (isEnglish) "Extract dominant hex colors with deterministic K-Means clustering." else "Ekstrak warna dominan (Hex) dengan klaster K-Means deterministik."
+    override fun description(isEnglish: Boolean) = if (isEnglish) {
+        "Extract dominant hex colors with deterministic K-Means " +
+            "clustering."
+    } else {
+        "Ekstrak warna dominan (Hex) dengan klaster K-Means deterministik."
+    }
 
     override suspend fun run(ctx: ToolContext, input: ToolInput): Flow<ToolProgress> = flow {
         val uri = input.uris.firstOrNull() ?: error("Pilih 1 gambar")
@@ -1250,7 +1462,10 @@ private fun paletteTool(): Tool = object : Tool {
         val source = ImageIO.decodePreview(ctx.appContext, uri, 320)
         var card: Bitmap? = null
         val (colors, dest) = try {
-            val (paletteColors, paletteCard) = ImageEngine.extractKMeansPalette(source, input.getFloat("count", 5f).toInt())
+            val (paletteColors, paletteCard) = ImageEngine.extractKMeansPalette(
+                source,
+                input.getFloat("count", 5f).toInt()
+            )
             card = paletteCard
             val outFile = ctx.storage.createOutputFile("PALETTE", "png")
             Batch1Support.encodeFile(paletteCard, outFile, "PNG")
@@ -1289,7 +1504,13 @@ private fun exifEditorTool(): Tool = object : Tool {
     )
 
     override fun title(isEnglish: Boolean) = if (isEnglish) "EXIF Editor & Stripper" else "Editor & Penghapus EXIF"
-    override fun description(isEnglish: Boolean) = if (isEnglish) "Inspect every tag, edit artist/copyright, and export a clean copy without re-encoding." else "Periksa seluruh tag, ubah artist/copyright, dan ekspor salinan bersih tanpa encode ulang."
+    override fun description(isEnglish: Boolean) = if (isEnglish) {
+        "Inspect every tag, edit artist/copyright, and export a clean copy without " +
+            "re-encoding."
+    } else {
+        "Periksa seluruh tag, ubah artist/copyright, dan ekspor salinan bersih tanpa encode " +
+            "ulang."
+    }
 
     override suspend fun run(ctx: ToolContext, input: ToolInput): Flow<ToolProgress> = flow {
         val uri = input.uris.firstOrNull() ?: error("Pilih 1 gambar")
@@ -1323,11 +1544,17 @@ private fun exifEditorTool(): Tool = object : Tool {
         val text = buildString {
             appendLine("File: ${ctx.storage.getDisplayName(uri) ?: "gambar"}")
             appendLine("Dimensi: ${info.displayWidth}×${info.displayHeight} (orientasi EXIF ${info.orientation})")
-            appendLine("Ukuran: ${if (info.byteSize > 0) ctx.storage.formatBytes(info.byteSize) else "tidak diketahui"}")
+            appendLine(
+                "Ukuran: ${if (info.byteSize > 0) ctx.storage.formatBytes(info.byteSize) else "tidak diketahui"}"
+            )
             appendLine("Format: ${info.formatLabel}")
             appendLine("--- Tag EXIF ---")
-            if (report.isEmpty()) appendLine("(tidak ada tag EXIF terbaca)") else report.forEach { (key, value) ->
-                appendLine("$key: $value")
+            if (report.isEmpty()) {
+                appendLine("(tidak ada tag EXIF terbaca)")
+            } else {
+                report.forEach { (key, value) ->
+                    appendLine("$key: $value")
+                }
             }
             appendLine("--- Aksi ---")
             appendLine("Hapus semua metadata: ${if (stripped) "berhasil" else "tidak dilakukan/gagal"}")
@@ -1357,8 +1584,14 @@ private fun sizeAnalyzerTool(): Tool = object : Tool {
     override val inputSpec = InputSpec.SingleImage
     override val params = emptyList<ToolParam>()
 
-    override fun title(isEnglish: Boolean) = if (isEnglish) "Image File Size Analyzer" else "Analisis Ukuran File Gambar"
-    override fun description(isEnglish: Boolean) = if (isEnglish) "Encode one photo into every supported format and report the real byte sizes." else "Encode satu foto ke setiap format yang didukung lalu laporkan ukuran byte sebenarnya."
+    override fun title(isEnglish: Boolean) =
+        if (isEnglish) "Image File Size Analyzer" else "Analisis Ukuran File Gambar"
+    override fun description(isEnglish: Boolean) = if (isEnglish) {
+        "Encode one photo into every supported format and report the real byte " +
+            "sizes."
+    } else {
+        "Encode satu foto ke setiap format yang didukung lalu laporkan ukuran byte sebenarnya."
+    }
 
     override suspend fun run(ctx: ToolContext, input: ToolInput): Flow<ToolProgress> = flow {
         val uri = input.uris.firstOrNull() ?: error("Pilih 1 gambar")
@@ -1378,7 +1611,7 @@ private fun sizeAnalyzerTool(): Tool = object : Tool {
         val rows = mutableListOf<Triple<String, Int, Long>>()
         val dimensions = try {
             candidates.forEachIndexed { index, (format, quality) ->
-                emit(ToolProgress.Running(30 + index * 60 / candidates.size, "Encode $format ${quality}%..."))
+                emit(ToolProgress.Running(30 + index * 60 / candidates.size, "Encode $format $quality%..."))
                 val size = ImageIO.encodeToBytes(source, format, quality).size.toLong()
                 rows += Triple(format, quality, size)
             }
@@ -1390,8 +1623,10 @@ private fun sizeAnalyzerTool(): Tool = object : Tool {
         val best = rows.minByOrNull { it.third }
         val text = buildString {
             appendLine("Analisis ukuran untuk ${ctx.storage.getDisplayName(uri) ?: "gambar"}")
-            appendLine("Sumber: ${info.displayWidth}×${info.displayHeight} ${info.formatLabel}, " +
-                (if (info.byteSize > 0) ctx.storage.formatBytes(info.byteSize) else "ukuran tidak diketahui"))
+            appendLine(
+                "Sumber: ${info.displayWidth}×${info.displayHeight} ${info.formatLabel}, " +
+                    (if (info.byteSize > 0) ctx.storage.formatBytes(info.byteSize) else "ukuran tidak diketahui")
+            )
             appendLine("Uji encode pada ${dimensions}px")
             appendLine()
             appendLine("Format | Kualitas | Ukuran | vs sumber")
@@ -1402,7 +1637,11 @@ private fun sizeAnalyzerTool(): Tool = object : Tool {
                 )
             }
             appendLine()
-            appendLine("Estimasi BMP (tidak di-encode): ${Batch1Support.kb(bmpEstimate)} (${info.displayWidth}×${info.displayHeight}×3+54)")
+            appendLine(
+                "Estimasi BMP (tidak di-encode): ${Batch1Support.kb(
+                    bmpEstimate
+                )} (${info.displayWidth}×${info.displayHeight}×3+54)"
+            )
             appendLine("Tidak diuji: HEIC/AVIF (tanpa encoder di Android), SVG/RAW/TIFF/PSD (tidak didukung).")
             appendLine("Terkecil: ${best?.first} ${best?.second}% → ${best?.let { Batch1Support.kb(it.third) }}")
         }

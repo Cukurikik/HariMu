@@ -21,7 +21,6 @@ import androidx.compose.material.icons.filled.CloudQueue
 import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.ErrorOutline
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.PauseCircleOutline
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Visibility
@@ -64,7 +63,6 @@ import com.harimu.app.core.toolapi.ToolOutputFile
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
-import java.util.Locale
 
 fun decodeJobOutputs(job: JobEntity): List<ToolOutputFile> {
     val decoded = ToolOutputCodec.decode(job.outputsJson).map { entry ->
@@ -106,12 +104,7 @@ fun decodeHistoryOutputs(item: HistoryEntity): List<ToolOutputFile> {
     )
 }
 
-fun formatElapsedDuration(
-    startedAt: Long,
-    completedAt: Long,
-    createdAt: Long,
-    isEnglish: Boolean
-): String {
+fun formatElapsedDuration(startedAt: Long, completedAt: Long, createdAt: Long, isEnglish: Boolean): String {
     val start = if (startedAt > 0L) startedAt else createdAt
     val end = if (completedAt > 0L) completedAt else System.currentTimeMillis()
     val elapsedMs = (end - start).coerceAtLeast(0L)
@@ -126,7 +119,7 @@ fun formatElapsedDuration(
             if (isEnglish) "${hrs}h ${remMins}m" else "${hrs}j ${remMins}m"
         }
         mins > 0L -> if (isEnglish) "${mins}m ${secs}s" else "${mins}m ${secs}d"
-        else -> if (isEnglish) "${secs}s" else "${secs} dtk"
+        else -> if (isEnglish) "${secs}s" else "$secs dtk"
     }
 }
 
@@ -211,11 +204,7 @@ fun JobStatusBadgeRow(
 }
 
 @Composable
-fun UploadTaskStatusRow(
-    task: UploadTask,
-    onRetry: (() -> Unit)? = null,
-    modifier: Modifier = Modifier
-) {
+fun UploadTaskStatusRow(task: UploadTask, onRetry: (() -> Unit)? = null, modifier: Modifier = Modifier) {
     val semantic = HariMuThemeTokens.semantic
     val (label, icon, container, content) = when (task.status) {
         UploadStatus.QUEUED -> UploadPalette(
@@ -461,8 +450,11 @@ fun JobExecutionCard(
                     }
                     val msg = job.errorMessage.ifBlank { job.progressMessage }.ifBlank {
                         stringResource(
-                            if (job.status == ToolJobWorker.STATUS_FAILED) R.string.job_status_failed
-                            else R.string.job_status_interrupted
+                            if (job.status == ToolJobWorker.STATUS_FAILED) {
+                                R.string.job_status_failed
+                            } else {
+                                R.string.job_status_interrupted
+                            }
                         )
                     }
                     Surface(
@@ -524,7 +516,12 @@ fun JobExecutionCard(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Icon(Icons.Filled.Warning, contentDescription = null, tint = semantic.onWarningContainer, modifier = Modifier.size(16.dp))
+                                Icon(
+                                    Icons.Filled.Warning,
+                                    contentDescription = null,
+                                    tint = semantic.onWarningContainer,
+                                    modifier = Modifier.size(16.dp)
+                                )
                                 Text(
                                     text = stringResource(R.string.job_file_missing),
                                     style = MaterialTheme.typography.bodySmall,
@@ -550,7 +547,9 @@ fun JobExecutionCard(
                     task = uploadTask,
                     onRetry = if (uploadTask.status == UploadStatus.FAILED && onRetryUpload != null) {
                         { onRetryUpload(uploadTask) }
-                    } else null
+                    } else {
+                        null
+                    }
                 )
             }
 
@@ -590,7 +589,11 @@ fun JobExecutionCard(
                             .minimumInteractiveComponentSize()
                             .testTag("open_tool_job_${job.jobId}")
                     ) {
-                        Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Icon(
+                            Icons.AutoMirrored.Filled.OpenInNew,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
                         Spacer(Modifier.width(4.dp))
                         Text(stringResource(R.string.job_action_open_tool))
                     }

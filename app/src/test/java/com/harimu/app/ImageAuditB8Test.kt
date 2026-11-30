@@ -40,6 +40,10 @@ import com.harimu.app.core.toolapi.ToolRegistry
 import com.harimu.app.core.toolapi.ToolResult
 import com.harimu.app.feature.studios.ImageMatrixViewModel
 import com.harimu.app.feature.toolscreen.FilterPreviewCard
+import java.io.File
+import java.io.FileOutputStream
+import java.util.Locale
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -53,10 +57,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowLooper
-import java.io.File
-import java.io.FileOutputStream
-import java.util.Locale
-import java.util.concurrent.TimeUnit
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], application = HariMuApp::class)
@@ -111,6 +111,7 @@ class ImageAuditB8Test {
         val bitmapsField = ImageMatrixViewModel::class.java.getDeclaredField("bitmaps").apply {
             isAccessible = true
         }
+
         @Suppress("UNCHECKED_CAST")
         val cachedAfterDelete = bitmapsField.get(vm) as Map<String, Bitmap>
         val retainedBitmap = cachedAfterDelete[uri.toString()]
@@ -170,7 +171,17 @@ class ImageAuditB8Test {
             // IMG-02 Smart Resizer (maxEdge > 0 and maxEdge == 0 scale)
             val resizeEdge = runTool("IMG-02", ctx, ToolInput(uris = listOf(srcUri), params = mapOf("maxEdge" to 120)))
             assertDimensions(resizeEdge.outputs.single().file, 120, 60)
-            val resizeScale = runTool("IMG-02", ctx, ToolInput(uris = listOf(srcUri), params = mapOf("maxEdge" to 0, "scale" to 50f)))
+            val resizeScale = runTool(
+                "IMG-02",
+                ctx,
+                ToolInput(
+                    uris = listOf(srcUri),
+                    params = mapOf(
+                        "maxEdge" to 0,
+                        "scale" to 50f
+                    )
+                )
+            )
             assertDimensions(resizeScale.outputs.single().file, 200, 100)
 
             // IMG-07 Straightener
@@ -182,7 +193,17 @@ class ImageAuditB8Test {
             assertTrue(align.outputs.single().file.length() > 0)
 
             // IMG-26 Compressor
-            val comp = runTool("IMG-26", ctx, ToolInput(uris = listOf(srcUri), params = mapOf("format" to "JPG", "targetKB" to 25f)))
+            val comp = runTool(
+                "IMG-26",
+                ctx,
+                ToolInput(
+                    uris = listOf(srcUri),
+                    params = mapOf(
+                        "format" to "JPG",
+                        "targetKB" to 25f
+                    )
+                )
+            )
             assertTrue(comp.outputs.single().file.length() > 0)
 
             // IMG-33 Filters
@@ -214,7 +235,13 @@ class ImageAuditB8Test {
             val gif = runTool(
                 "IMG-45",
                 ctx,
-                ToolInput(uris = listOf(Uri.fromFile(sq128a), Uri.fromFile(sq128b)), params = mapOf("fps" to 4f, "maxWidth" to 128f))
+                ToolInput(
+                    uris = listOf(Uri.fromFile(sq128a), Uri.fromFile(sq128b)),
+                    params = mapOf(
+                        "fps" to 4f,
+                        "maxWidth" to 128f
+                    )
+                )
             )
             val header = gif.outputs.single().file.inputStream().use {
                 val b = ByteArray(6)
@@ -261,7 +288,13 @@ class ImageAuditB8Test {
                 val beforeChip = findByTag(filterNodes, "filter_compare_before")!!
                 clickNode(beforeChip)
                 flushMainUi(activity)
-                assertEquals(true, findByTag(collectSemanticsNodes(activity.window.decorView), "filter_compare_before")?.config?.getOrNull(SemanticsProperties.Selected))
+                assertEquals(
+                    true,
+                    findByTag(
+                        collectSemanticsNodes(activity.window.decorView),
+                        "filter_compare_before"
+                    )?.config?.getOrNull(SemanticsProperties.Selected)
+                )
 
                 // 2. ImageLutPreviewCard (IMG-39) with real imageUri
                 setTestContent(activity, isEnglish = true) {
@@ -279,7 +312,13 @@ class ImageAuditB8Test {
                 assertNotNull(findByTag(lutNodes, "lut_before_after_toggle"))
                 clickNode(findByTag(lutNodes, "lut_compare_before")!!)
                 flushMainUi(activity)
-                assertEquals(true, findByTag(collectSemanticsNodes(activity.window.decorView), "lut_compare_before")?.config?.getOrNull(SemanticsProperties.Selected))
+                assertEquals(
+                    true,
+                    findByTag(
+                        collectSemanticsNodes(activity.window.decorView),
+                        "lut_compare_before"
+                    )?.config?.getOrNull(SemanticsProperties.Selected)
+                )
 
                 // 3. ImageResultPreview with output dimensions + Before/After toggle
                 setTestContent(activity, isEnglish = true) {
@@ -303,7 +342,13 @@ class ImageAuditB8Test {
 
                 clickNode(findByTag(resNodes, "result_compare_before")!!)
                 flushMainUi(activity)
-                assertEquals(true, findByTag(collectSemanticsNodes(activity.window.decorView), "result_compare_before")?.config?.getOrNull(SemanticsProperties.Selected))
+                assertEquals(
+                    true,
+                    findByTag(
+                        collectSemanticsNodes(activity.window.decorView),
+                        "result_compare_before"
+                    )?.config?.getOrNull(SemanticsProperties.Selected)
+                )
             } finally {
                 beforeFile.delete()
                 afterFile.delete()
@@ -474,10 +519,9 @@ class ImageAuditB8Test {
         }
     }
 
-    private fun findByTag(nodes: List<SemanticsNode>, tag: String): SemanticsNode? =
-        nodes.firstOrNull { node ->
-            node.config.getOrNull(SemanticsProperties.TestTag) == tag
-        }
+    private fun findByTag(nodes: List<SemanticsNode>, tag: String): SemanticsNode? = nodes.firstOrNull { node ->
+        node.config.getOrNull(SemanticsProperties.TestTag) == tag
+    }
 
     private fun clickNode(node: SemanticsNode) {
         val action = node.config.getOrNull(SemanticsActions.OnClick)?.action

@@ -22,6 +22,8 @@ import com.harimu.app.core.media.TransformerHandle
 import com.harimu.app.core.toolapi.ToolProgress
 import com.harimu.app.core.toolapi.ToolRegistry
 import com.harimu.app.feature.tools.InternalMediaTestTool
+import java.io.File
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -38,8 +40,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowStatFs
-import java.io.File
-import java.util.concurrent.atomic.AtomicBoolean
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], application = Application::class)
@@ -76,8 +76,14 @@ class MediaEngineTest {
 
     @Test
     fun progressParserExtractsTimeDurationAndPercent() {
-        assertEquals(83_450L, FfmpegProgressParser.parseTimeMsFromLog("frame=  42 fps=24.0 time=00:01:23.45 bitrate=99.7kbits/s"))
-        assertEquals(120_500L, FfmpegProgressParser.parseDurationMsFromLog("  Duration: 00:02:00.50, start: 0.000000, bitrate: 256 kb/s"))
+        assertEquals(
+            83_450L,
+            FfmpegProgressParser.parseTimeMsFromLog("frame=  42 fps=24.0 time=00:01:23.45 bitrate=99.7kbits/s")
+        )
+        assertEquals(
+            120_500L,
+            FfmpegProgressParser.parseDurationMsFromLog("  Duration: 00:02:00.50, start: 0.000000, bitrate: 256 kb/s")
+        )
         assertEquals(50, FfmpegProgressParser.computePercent(600.0, 1200L))
         assertEquals(99, FfmpegProgressParser.computePercent(5000.0, 1200L))
         assertEquals(0, FfmpegProgressParser.computePercent(600.0, 0L))
@@ -90,16 +96,29 @@ class MediaEngineTest {
         (1..8).forEach { collector.append("line-$it") }
         assertEquals(listOf("line-4", "line-5", "line-6", "line-7", "line-8"), collector.allLines())
 
-        val noSpace = MediaErrorMapper.mapFfmpegFailure(1, false, "av_interleaved_write_frame(): No space left on device", isEnglish = true)
+        val noSpace = MediaErrorMapper.mapFfmpegFailure(
+            1,
+            false,
+            "av_interleaved_write_frame(): No space left on device",
+            isEnglish = true
+        )
         assertTrue(noSpace.userMessage.contains("Storage is full"))
 
-        val invalid = MediaErrorMapper.mapFfmpegFailure(1, false, "moov atom not found\nInvalid data found when processing input", isEnglish = false)
+        val invalid = MediaErrorMapper.mapFfmpegFailure(
+            1,
+            false,
+            "moov atom not found\nInvalid data found when processing input",
+            isEnglish = false
+        )
         assertTrue(invalid.userMessage.contains("rusak"))
 
         val cancelled = MediaErrorMapper.mapFfmpegFailure(255, true, "", isEnglish = false)
         assertTrue(cancelled.userMessage.contains("dibatalkan"))
 
-        val m3 = MediaErrorMapper.mapMedia3Failure(IllegalStateException("Muxer does not support codec"), isEnglish = true)
+        val m3 = MediaErrorMapper.mapMedia3Failure(
+            IllegalStateException("Muxer does not support codec"),
+            isEnglish = true
+        )
         assertTrue(m3.userMessage.contains("Hardware muxer"))
     }
 
@@ -300,24 +319,26 @@ class MediaEngineTest {
                 }
             }
         }
-        val succeedingFfmpeg = MediaJob(runner = object : FfmpegSessionRunner {
-            override fun executeAsync(
-                arguments: List<String>,
-                onLog: (String) -> Unit,
-                onTimeMs: (Double) -> Unit,
-                onComplete: (Int?, Boolean, Boolean, String) -> Unit
-            ): FfmpegSessionHandle {
-                val inputPath = arguments[arguments.indexOf("-i") + 1]
-                val outputPath = arguments.last()
-                File(inputPath).copyTo(File(outputPath), overwrite = true)
-                onTimeMs(1200.0)
-                onComplete(0, true, false, "fallback remux ok")
-                return object : FfmpegSessionHandle {
-                    override val sessionId: Long = 303L
-                    override fun cancel() = Unit
+        val succeedingFfmpeg = MediaJob(
+            runner = object : FfmpegSessionRunner {
+                override fun executeAsync(
+                    arguments: List<String>,
+                    onLog: (String) -> Unit,
+                    onTimeMs: (Double) -> Unit,
+                    onComplete: (Int?, Boolean, Boolean, String) -> Unit
+                ): FfmpegSessionHandle {
+                    val inputPath = arguments[arguments.indexOf("-i") + 1]
+                    val outputPath = arguments.last()
+                    File(inputPath).copyTo(File(outputPath), overwrite = true)
+                    onTimeMs(1200.0)
+                    onComplete(0, true, false, "fallback remux ok")
+                    return object : FfmpegSessionHandle {
+                        override val sessionId: Long = 303L
+                        override fun cancel() = Unit
+                    }
                 }
             }
-        })
+        )
 
         val engine = Media3TransformerEngine(failingMedia3, succeedingFfmpeg)
         val events = engine.remuxMp4WithFallback(context, storage, Uri.fromFile(sampleVideo), isEnglish = true).toList()
@@ -353,20 +374,22 @@ class MediaEngineTest {
                 }
             }
         }
-        val unusedFfmpeg = MediaJob(runner = object : FfmpegSessionRunner {
-            override fun executeAsync(
-                arguments: List<String>,
-                onLog: (String) -> Unit,
-                onTimeMs: (Double) -> Unit,
-                onComplete: (Int?, Boolean, Boolean, String) -> Unit
-            ): FfmpegSessionHandle {
-                ffmpegInvoked.set(true)
-                return object : FfmpegSessionHandle {
-                    override val sessionId: Long = 404L
-                    override fun cancel() = Unit
+        val unusedFfmpeg = MediaJob(
+            runner = object : FfmpegSessionRunner {
+                override fun executeAsync(
+                    arguments: List<String>,
+                    onLog: (String) -> Unit,
+                    onTimeMs: (Double) -> Unit,
+                    onComplete: (Int?, Boolean, Boolean, String) -> Unit
+                ): FfmpegSessionHandle {
+                    ffmpegInvoked.set(true)
+                    return object : FfmpegSessionHandle {
+                        override val sessionId: Long = 404L
+                        override fun cancel() = Unit
+                    }
                 }
             }
-        })
+        )
 
         val engine = Media3TransformerEngine(slowMedia3, unusedFfmpeg)
         val received = mutableListOf<ToolProgress>()

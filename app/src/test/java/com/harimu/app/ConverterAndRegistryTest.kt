@@ -3,11 +3,11 @@ package com.harimu.app
 import com.harimu.app.core.engines.ConverterEngine
 import com.harimu.app.core.toolapi.ToolGroup
 import com.harimu.app.core.toolapi.ToolRegistry
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
 
 class ConverterAndRegistryTest {
 
@@ -57,9 +57,15 @@ class ConverterAndRegistryTest {
         buf.position(80)
         buf.putInt(1)
         repeat(3) { buf.putFloat(0f) } // normal
-        buf.putFloat(1f); buf.putFloat(2f); buf.putFloat(3f)
-        buf.putFloat(4f); buf.putFloat(5f); buf.putFloat(6f)
-        buf.putFloat(7f); buf.putFloat(8f); buf.putFloat(9f)
+        buf.putFloat(1f)
+        buf.putFloat(2f)
+        buf.putFloat(3f)
+        buf.putFloat(4f)
+        buf.putFloat(5f)
+        buf.putFloat(6f)
+        buf.putFloat(7f)
+        buf.putFloat(8f)
+        buf.putFloat(9f)
         buf.putShort(0)
         val obj = ConverterEngine.stlToObj(buf.array())
         assertTrue(obj.contains("v 1.0 2.0 3.0"))

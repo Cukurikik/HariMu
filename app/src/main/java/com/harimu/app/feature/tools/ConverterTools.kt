@@ -28,11 +28,7 @@ import kotlinx.coroutines.flow.flowOn
 
 private const val MAX_TEXT_CONVERTER_BYTES = 4 * 1024 * 1024
 
-internal fun readTextInputOrUri(
-    ctx: ToolContext,
-    input: ToolInput,
-    maxBytes: Int = MAX_TEXT_CONVERTER_BYTES
-): String {
+internal fun readTextInputOrUri(ctx: ToolContext, input: ToolInput, maxBytes: Int = MAX_TEXT_CONVERTER_BYTES): String {
     if (input.textInput.isNotBlank()) {
         require(input.textInput.toByteArray(Charsets.UTF_8).size <= maxBytes) {
             if (ctx.isEnglish) "Input exceeds 4 MB text limit." else "Masukan melebihi batas teks 4 MB."
@@ -51,7 +47,12 @@ internal fun readTextInputOrUri(
             if (n <= 0) break
             total += n
             require(total <= maxBytes) {
-                if (ctx.isEnglish) "File exceeds 4 MB text conversion limit." else "Berkas melebihi batas konversi teks 4 MB."
+                if (ctx.isEnglish) {
+                    "File exceeds 4 MB text conversion " +
+                        "limit."
+                } else {
+                    "Berkas melebihi batas konversi teks 4 MB."
+                }
             }
             out.write(buf, 0, n)
         }
@@ -62,7 +63,12 @@ internal fun readTextInputOrUri(
     }
     val looksBinary = bytes.take(4096).any { it == 0.toByte() }
     require(!looksBinary) {
-        if (ctx.isEnglish) "Selected file appears binary and cannot be converted as text." else "Berkas tampak biner dan tidak dapat dikonversi sebagai teks."
+        if (ctx.isEnglish) {
+            "Selected file appears binary and cannot be converted as " +
+                "text."
+        } else {
+            "Berkas tampak biner dan tidak dapat dikonversi sebagai teks."
+        }
     }
     return bytes.toString(Charsets.UTF_8)
 }
@@ -79,7 +85,12 @@ fun converterTools(): List<Tool> = listOf(
             ToolParam.SliderParam("scale", "Skala Render", "Render Scale", 1.0f, 3.0f, 2.0f, 0.5f, "x")
         )
         override fun title(isEnglish: Boolean) = if (isEnglish) "PDF to Image Matrix" else "PDF ke Gambar (.zip)"
-        override fun description(isEnglish: Boolean) = if (isEnglish) "Render all PDF pages to PNG/JPG inside a ZIP." else "Render setiap halaman PDF menjadi gambar PNG/JPG beresolusi tinggi."
+        override fun description(isEnglish: Boolean) = if (isEnglish) {
+            "Render all PDF pages to PNG/JPG inside a " +
+                "ZIP."
+        } else {
+            "Render setiap halaman PDF menjadi gambar PNG/JPG beresolusi tinggi."
+        }
         override suspend fun run(ctx: ToolContext, input: ToolInput): Flow<ToolProgress> = flow {
             val uri = input.uris.firstOrNull() ?: error(
                 if (ctx.isEnglish) "Select 1 PDF file" else "Pilih 1 file PDF"
@@ -87,7 +98,10 @@ fun converterTools(): List<Tool> = listOf(
             emit(ToolProgress.Running(40, if (ctx.isEnglish) "Rendering PDF pages..." else "Merender halaman PDF..."))
             val dest = ctx.storage.createOutputFile("PDF_IMGS", "zip")
             val (_, pages) = PdfEngine.pdfToImagesZip(
-                ctx.appContext, ctx.storage, uri, dest,
+                ctx.appContext,
+                ctx.storage,
+                uri,
+                dest,
                 input.getFloat("scale", 2.0f),
                 input.getString("fmt", "PNG")
             )
@@ -95,7 +109,12 @@ fun converterTools(): List<Tool> = listOf(
                 ToolProgress.Done(
                     ToolResult(
                         listOf(ToolOutputFile(dest, "application/zip", dest.name)),
-                        summary = if (ctx.isEnglish) "$pages pages rendered to ZIP" else "$pages halaman dirender ke ZIP"
+                        summary = if (ctx.isEnglish) {
+                            "$pages pages rendered to ZIP"
+                        } else {
+                            "$pages halaman dirender ke " +
+                                "ZIP"
+                        }
                     )
                 )
             )
@@ -109,11 +128,16 @@ fun converterTools(): List<Tool> = listOf(
         override val inputSpec = InputSpec.ZipFile
         override val params = listOf(
             ToolParam.TextParam(
-                "password", "Kata Sandi ZIP", "ZIP Password", "",
-                "Kosongkan bila tidak ada", "Leave empty if none"
+                "password",
+                "Kata Sandi ZIP",
+                "ZIP Password",
+                "",
+                "Kosongkan bila tidak ada",
+                "Leave empty if none"
             )
         )
-        override fun title(isEnglish: Boolean) = if (isEnglish) "Universal Archive Extractor" else "Ekstraktor Arsip Universal"
+        override fun title(isEnglish: Boolean) =
+            if (isEnglish) "Universal Archive Extractor" else "Ekstraktor Arsip Universal"
         override fun description(isEnglish: Boolean) = if (isEnglish) {
             "List and extract ZIP contents into a clean ZIP. Entry paths are sanitized (zip-slip) and size/ratio caps block zip bombs."
         } else {
@@ -123,14 +147,30 @@ fun converterTools(): List<Tool> = listOf(
             val uri = input.uris.firstOrNull() ?: error(
                 if (ctx.isEnglish) "Select 1 .zip file" else "Pilih file .zip"
             )
-            emit(ToolProgress.Running(40, if (ctx.isEnglish) "Validating and extracting ZIP entries…" else "Memvalidasi dan mengekstrak entri ZIP…"))
+            emit(
+                ToolProgress.Running(
+                    40,
+                    if (ctx.isEnglish) {
+                        "Validating and extracting ZIP " +
+                            "entries…"
+                    } else {
+                        "Memvalidasi dan mengekstrak entri ZIP…"
+                    }
+                )
+            )
             val dest = ctx.storage.createOutputFile("ZIP_EXTRACT", "zip")
             val result = ArchiveEngine.extractToZip(
-                ctx.appContext, ctx.storage, uri, dest,
-                input.getString("password", ""), ctx.storage.getDisplayName(uri)
+                ctx.appContext,
+                ctx.storage,
+                uri,
+                dest,
+                input.getString("password", ""),
+                ctx.storage.getDisplayName(uri)
             )
             val summaryText = if (ctx.isEnglish) {
-                "${result.extracted}/${result.entries.size} entries extracted (${ctx.storage.formatBytes(dest.length())})"
+                "${result.extracted}/${result.entries.size} entries extracted (${ctx.storage.formatBytes(
+                    dest.length()
+                )})"
             } else {
                 "${result.extracted}/${result.entries.size} entri diekstrak (${ctx.storage.formatBytes(dest.length())})"
             }
@@ -153,12 +193,23 @@ fun converterTools(): List<Tool> = listOf(
         override val inputSpec = InputSpec.AnyFile
         override val params = listOf(
             ToolParam.DropdownParam(
-                "mode", "Operasi", "Operation",
-                listOf("Enkripsi ZIP AES-256", "Dekripsi ZIP AES-256"), "Enkripsi ZIP AES-256"
+                "mode",
+                "Operasi",
+                "Operation",
+                listOf("Enkripsi ZIP AES-256", "Dekripsi ZIP AES-256"),
+                "Enkripsi ZIP AES-256"
             ),
-            ToolParam.TextParam("password", "Kata Sandi", "Password", "", "Minimal 8 karakter (enkripsi)", "Min 8 chars (encrypt)")
+            ToolParam.TextParam(
+                "password",
+                "Kata Sandi",
+                "Password",
+                "",
+                "Minimal 8 karakter (enkripsi)",
+                "Min 8 chars (encrypt)"
+            )
         )
-        override fun title(isEnglish: Boolean) = if (isEnglish) "AES-256 Encrypted Archive" else "Arsip Terenkripsi AES-256"
+        override fun title(isEnglish: Boolean) =
+            if (isEnglish) "AES-256 Encrypted Archive" else "Arsip Terenkripsi AES-256"
         override fun description(isEnglish: Boolean) = if (isEnglish) {
             "Create or open standard AES-256 ZIP archives (zip4j). The password is never stored in the output, name, or logs."
         } else {
@@ -194,13 +245,23 @@ fun converterTools(): List<Tool> = listOf(
                         )
                     )
                 } else {
-                    emit(ToolProgress.Running(50, if (ctx.isEnglish) "Decrypting AES-256 ZIP…" else "Mendekripsi ZIP AES-256…"))
+                    emit(
+                        ToolProgress.Running(
+                            50,
+                            if (ctx.isEnglish) "Decrypting AES-256 ZIP…" else "Mendekripsi ZIP AES-256…"
+                        )
+                    )
                     val count = ArchiveEngine.decryptZipToPlain(ctx.appContext, ctx.storage, uris.first(), pass, dest)
                     emit(
                         ToolProgress.Done(
                             ToolResult(
                                 listOf(ToolOutputFile(dest, "application/zip", dest.name)),
-                                summary = if (ctx.isEnglish) "$count entries decrypted to ZIP" else "$count entri didekripsi ke ZIP"
+                                summary = if (ctx.isEnglish) {
+                                    "$count entries decrypted to " +
+                                        "ZIP"
+                                } else {
+                                    "$count entri didekripsi ke ZIP"
+                                }
                             )
                         )
                     )
@@ -214,7 +275,12 @@ fun converterTools(): List<Tool> = listOf(
                     }
                 }
                 val dest = ctx.storage.createOutputFile("ENCRYPTED", "zip")
-                emit(ToolProgress.Running(50, if (ctx.isEnglish) "Encrypting AES-256 ZIP…" else "Mengenkripsi ZIP AES-256…"))
+                emit(
+                    ToolProgress.Running(
+                        50,
+                        if (ctx.isEnglish) "Encrypting AES-256 ZIP…" else "Mengenkripsi ZIP AES-256…"
+                    )
+                )
                 val count = ArchiveEngine.createAesZip(ctx.appContext, ctx.storage, uris, pass, dest)
                 emit(
                     ToolProgress.Done(
@@ -242,19 +308,44 @@ fun converterTools(): List<Tool> = listOf(
             "{\n  \"app\": \"HariMu\",\n  \"tools\": 55,\n  \"offline\": true\n}"
         )
         override val params = listOf(
-            ToolParam.DropdownParam("dir", "Arah Konversi", "Direction", listOf("JSON -> XML", "XML -> JSON"), "JSON -> XML")
+            ToolParam.DropdownParam(
+                "dir",
+                "Arah Konversi",
+                "Direction",
+                listOf("JSON -> XML", "XML -> JSON"),
+                "JSON -> XML"
+            )
         )
         override fun title(isEnglish: Boolean) = if (isEnglish) "JSON ⇄ XML Converter" else "Konverter JSON ⇄ XML"
-        override fun description(isEnglish: Boolean) = if (isEnglish) "Bidirectional JSON and XML conversion with indentation." else "Konversi dua arah JSON ke XML atau XML ke JSON secara rapi."
+        override fun description(isEnglish: Boolean) = if (isEnglish) {
+            "Bidirectional JSON and XML conversion with " +
+                "indentation."
+        } else {
+            "Konversi dua arah JSON ke XML atau XML ke JSON secara rapi."
+        }
         override suspend fun run(ctx: ToolContext, input: ToolInput): Flow<ToolProgress> = flow {
             val sourceText = readTextInputOrUri(ctx, input)
             val isJsonToXml = input.getString("dir", "JSON -> XML") == "JSON -> XML"
-            val resultText = if (isJsonToXml) ConverterEngine.jsonToXml(sourceText) else ConverterEngine.xmlToJson(sourceText)
+            val resultText = if (isJsonToXml) {
+                ConverterEngine.jsonToXml(
+                    sourceText
+                )
+            } else {
+                ConverterEngine.xmlToJson(sourceText)
+            }
             val ext = if (isJsonToXml) "xml" else "json"
             val dest = ctx.storage.createOutputFile("CONV", ext)
             dest.writeText(resultText)
             val msg = if (ctx.isEnglish) "Converted to ${ext.uppercase()}" else "Konversi ${ext.uppercase()} berhasil"
-            emit(ToolProgress.Done(ToolResult(listOf(ToolOutputFile(dest, "text/plain", dest.name)), textOutput = resultText, summary = msg)))
+            emit(
+                ToolProgress.Done(
+                    ToolResult(
+                        listOf(ToolOutputFile(dest, "text/plain", dest.name)),
+                        textOutput = resultText,
+                        summary = msg
+                    )
+                )
+            )
         }.flowOn(Dispatchers.IO)
     },
     object : Tool {
@@ -268,10 +359,21 @@ fun converterTools(): List<Tool> = listOf(
             "id,tool,engine\nVID-01,Trim Video,M3\nIMG-28,Palette,K-MEANS"
         )
         override val params = listOf(
-            ToolParam.DropdownParam("dir", "Arah Konversi", "Direction", listOf("CSV -> TSV", "TSV -> CSV"), "CSV -> TSV")
+            ToolParam.DropdownParam(
+                "dir",
+                "Arah Konversi",
+                "Direction",
+                listOf("CSV -> TSV", "TSV -> CSV"),
+                "CSV -> TSV"
+            )
         )
         override fun title(isEnglish: Boolean) = if (isEnglish) "CSV ⇄ TSV Converter" else "Konverter CSV ⇄ TSV"
-        override fun description(isEnglish: Boolean) = if (isEnglish) "RFC-4180 aware comma/tab table conversion." else "Konversi tabel CSV ke TSV atau TSV ke CSV dengan dukungan kutip."
+        override fun description(isEnglish: Boolean) = if (isEnglish) {
+            "RFC-4180 aware comma/tab table " +
+                "conversion."
+        } else {
+            "Konversi tabel CSV ke TSV atau TSV ke CSV dengan dukungan kutip."
+        }
         override suspend fun run(ctx: ToolContext, input: ToolInput): Flow<ToolProgress> = flow {
             val sourceText = readTextInputOrUri(ctx, input)
             val toTsv = input.getString("dir", "CSV -> TSV") == "CSV -> TSV"
@@ -280,7 +382,11 @@ fun converterTools(): List<Tool> = listOf(
             val dest = ctx.storage.createOutputFile("TABLE", ext)
             dest.writeText(out)
             val msg = if (ctx.isEnglish) "Converted to ${ext.uppercase()}" else "Konversi ${ext.uppercase()} selesai"
-            emit(ToolProgress.Done(ToolResult(listOf(ToolOutputFile(dest, "text/plain", dest.name)), textOutput = out, summary = msg)))
+            emit(
+                ToolProgress.Done(
+                    ToolResult(listOf(ToolOutputFile(dest, "text/plain", dest.name)), textOutput = out, summary = msg)
+                )
+            )
         }.flowOn(Dispatchers.IO)
     },
     object : Tool {
@@ -294,10 +400,21 @@ fun converterTools(): List<Tool> = listOf(
             "{\"harimu\":{\"version\":1,\"active\":true,\"groups\":[\"CORE\",\"VIDEO\",\"IMAGE\"]}}"
         )
         override val params = listOf(
-            ToolParam.DropdownParam("mode", "Mode Format", "Format Mode", listOf("Pretty JSON", "Minify JSON", "Pretty CSS"), "Pretty JSON")
+            ToolParam.DropdownParam(
+                "mode",
+                "Mode Format",
+                "Format Mode",
+                listOf("Pretty JSON", "Minify JSON", "Pretty CSS"),
+                "Pretty JSON"
+            )
         )
         override fun title(isEnglish: Boolean) = if (isEnglish) "Code & JSON Formatter" else "Formatter Kode & JSON"
-        override fun description(isEnglish: Boolean) = if (isEnglish) "Beautify or minify JSON and CSS with validation." else "Rapikan (pretty-print) atau minify JSON & CSS dengan validasi."
+        override fun description(isEnglish: Boolean) = if (isEnglish) {
+            "Beautify or minify JSON and CSS with " +
+                "validation."
+        } else {
+            "Rapikan (pretty-print) atau minify JSON & CSS dengan validasi."
+        }
         override suspend fun run(ctx: ToolContext, input: ToolInput): Flow<ToolProgress> = flow {
             val sourceText = readTextInputOrUri(ctx, input)
             val mode = input.getString("mode", "Pretty JSON")
@@ -306,7 +423,15 @@ fun converterTools(): List<Tool> = listOf(
             val dest = ctx.storage.createOutputFile("FMT", ext)
             dest.writeText(formatted)
             val msg = if (ctx.isEnglish) "$mode completed" else "$mode berhasil"
-            emit(ToolProgress.Done(ToolResult(listOf(ToolOutputFile(dest, "text/plain", dest.name)), textOutput = formatted, summary = msg)))
+            emit(
+                ToolProgress.Done(
+                    ToolResult(
+                        listOf(ToolOutputFile(dest, "text/plain", dest.name)),
+                        textOutput = formatted,
+                        summary = msg
+                    )
+                )
+            )
         }.flowOn(Dispatchers.IO)
     },
     object : Tool {
@@ -321,7 +446,12 @@ fun converterTools(): List<Tool> = listOf(
         )
         override val params = emptyList<ToolParam>()
         override fun title(isEnglish: Boolean) = if (isEnglish) "Markdown to HTML" else "Markdown ke HTML"
-        override fun description(isEnglish: Boolean) = if (isEnglish) "Convert Markdown text into a styled standalone HTML file." else "Konversi teks Markdown menjadi dokumen HTML lengkap siap buka."
+        override fun description(isEnglish: Boolean) = if (isEnglish) {
+            "Convert Markdown text into a styled standalone HTML " +
+                "file."
+        } else {
+            "Konversi teks Markdown menjadi dokumen HTML lengkap siap buka."
+        }
         override suspend fun run(ctx: ToolContext, input: ToolInput): Flow<ToolProgress> = flow {
             val sourceText = readTextInputOrUri(ctx, input)
             val html = ConverterEngine.markdownToHtml(sourceText)
@@ -332,7 +462,11 @@ fun converterTools(): List<Tool> = listOf(
             } else {
                 "HTML diekspor (${ctx.storage.formatBytes(dest.length())})"
             }
-            emit(ToolProgress.Done(ToolResult(listOf(ToolOutputFile(dest, "text/html", dest.name)), textOutput = html, summary = msg)))
+            emit(
+                ToolProgress.Done(
+                    ToolResult(listOf(ToolOutputFile(dest, "text/html", dest.name)), textOutput = html, summary = msg)
+                )
+            )
         }.flowOn(Dispatchers.IO)
     },
     object : Tool {
@@ -347,14 +481,27 @@ fun converterTools(): List<Tool> = listOf(
         )
         override val params = emptyList<ToolParam>()
         override fun title(isEnglish: Boolean) = if (isEnglish) "GeoJSON to KML" else "GeoJSON ke KML"
-        override fun description(isEnglish: Boolean) = if (isEnglish) "Convert Point, LineString & Polygon GeoJSON into Google Earth KML." else "Konversi koordinat GeoJSON menjadi file KML untuk peta."
+        override fun description(isEnglish: Boolean) = if (isEnglish) {
+            "Convert Point, LineString & Polygon GeoJSON into Google Earth " +
+                "KML."
+        } else {
+            "Konversi koordinat GeoJSON menjadi file KML untuk peta."
+        }
         override suspend fun run(ctx: ToolContext, input: ToolInput): Flow<ToolProgress> = flow {
             val sourceText = readTextInputOrUri(ctx, input)
             val kml = ConverterEngine.geoJsonToKml(sourceText)
             val dest = ctx.storage.createOutputFile("GEO_KML", "kml")
             dest.writeText(kml)
             val msg = if (ctx.isEnglish) "KML generated" else "KML dihasilkan"
-            emit(ToolProgress.Done(ToolResult(listOf(ToolOutputFile(dest, "application/vnd.google-earth.kml+xml", dest.name)), textOutput = kml, summary = msg)))
+            emit(
+                ToolProgress.Done(
+                    ToolResult(
+                        listOf(ToolOutputFile(dest, "application/vnd.google-earth.kml+xml", dest.name)),
+                        textOutput = kml,
+                        summary = msg
+                    )
+                )
+            )
         }.flowOn(Dispatchers.IO)
     },
     object : Tool {
@@ -365,7 +512,12 @@ fun converterTools(): List<Tool> = listOf(
         override val inputSpec = InputSpec.AnyFile
         override val params = emptyList<ToolParam>()
         override fun title(isEnglish: Boolean) = if (isEnglish) "STL to OBJ 3D Mesh" else "Konverter 3D STL ke OBJ"
-        override fun description(isEnglish: Boolean) = if (isEnglish) "Parse ASCII or binary STL 3D models into Wavefront OBJ." else "Konversi model 3D STL (ASCII maupun binary) menjadi Wavefront OBJ."
+        override fun description(isEnglish: Boolean) = if (isEnglish) {
+            "Parse ASCII or binary STL 3D models into Wavefront " +
+                "OBJ."
+        } else {
+            "Konversi model 3D STL (ASCII maupun binary) menjadi Wavefront OBJ."
+        }
         override suspend fun run(ctx: ToolContext, input: ToolInput): Flow<ToolProgress> = flow {
             val uri = input.uris.firstOrNull() ?: error(
                 if (ctx.isEnglish) "Select 1 .stl file" else "Pilih file .stl"
@@ -380,7 +532,15 @@ fun converterTools(): List<Tool> = listOf(
             } else {
                 "Model OBJ diekspor (${ctx.storage.formatBytes(dest.length())})"
             }
-            emit(ToolProgress.Done(ToolResult(listOf(ToolOutputFile(dest, "text/plain", dest.name)), textOutput = objText.take(2000), summary = msg)))
+            emit(
+                ToolProgress.Done(
+                    ToolResult(
+                        listOf(ToolOutputFile(dest, "text/plain", dest.name)),
+                        textOutput = objText.take(2000),
+                        summary = msg
+                    )
+                )
+            )
         }.flowOn(Dispatchers.IO)
     }
 )

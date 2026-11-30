@@ -21,6 +21,8 @@ import android.os.Build
 import android.os.Bundle
 import android.view.Surface
 import androidx.core.content.ContextCompat
+import java.io.File
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -30,8 +32,6 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import java.io.File
-import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Perekam layar (FASE 14, CORE-05).
@@ -77,7 +77,9 @@ class ScreenRecorderEngine(private val context: Context) {
     private var job: Job? = null
     private val paused = AtomicBoolean(false)
     private val stopRequested = AtomicBoolean(false)
+
     @Volatile private var running = false
+
     @Volatile private var videoCodecRef: MediaCodec? = null
 
     val isRunning: Boolean get() = running
@@ -99,8 +101,10 @@ class ScreenRecorderEngine(private val context: Context) {
         if (config.container == Container.WEBM && Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
             error("WebM membutuhkan Android 10 (API 29)")
         }
-        if (config.audioMode != AudioMode.NONE && ContextCompat.checkSelfPermission(
-                context, Manifest.permission.RECORD_AUDIO
+        if (config.audioMode != AudioMode.NONE &&
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.RECORD_AUDIO
             ) != PackageManager.PERMISSION_GRANTED
         ) {
             error("Izin mikrofon diperlukan untuk merekam audio")
@@ -113,12 +117,7 @@ class ScreenRecorderEngine(private val context: Context) {
         return file
     }
 
-    private suspend fun record(
-        projection: MediaProjection,
-        config: Config,
-        file: File,
-        listener: Listener
-    ) {
+    private suspend fun record(projection: MediaProjection, config: Config, file: File, listener: Listener) {
         val startedAt = System.currentTimeMillis()
         var videoCodec: MediaCodec? = null
         var audioCodec: MediaCodec? = null
@@ -151,8 +150,11 @@ class ScreenRecorderEngine(private val context: Context) {
 
             val outputMuxer = MediaMuxer(
                 file.absolutePath,
-                if (config.container == Container.WEBM) MediaMuxer.OutputFormat.MUXER_OUTPUT_WEBM
-                else MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4
+                if (config.container == Container.WEBM) {
+                    MediaMuxer.OutputFormat.MUXER_OUTPUT_WEBM
+                } else {
+                    MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4
+                }
             )
             muxer = outputMuxer
             virtualDisplay = projection.createVirtualDisplay(
@@ -247,7 +249,8 @@ class ScreenRecorderEngine(private val context: Context) {
                 if (muxerStarted && currentAudio != null && audioTrack >= 0) {
                     drainAudio(currentAudio, outputMuxer, audioTrack, 0)
                 }
-                if (!muxerStarted && videoTrack >= 0 &&
+                if (!muxerStarted &&
+                    videoTrack >= 0 &&
                     (config.audioMode == AudioMode.NONE || audioTrack >= 0)
                 ) {
                     outputMuxer.start()
@@ -322,7 +325,9 @@ class ScreenRecorderEngine(private val context: Context) {
         val mic = if (mode == AudioMode.MIC || mode == AudioMode.MIC_AND_INTERNAL) buildMicRecord() else null
         val internal = if (mode == AudioMode.INTERNAL || mode == AudioMode.MIC_AND_INTERNAL) {
             buildInternalRecord(projection)
-        } else null
+        } else {
+            null
+        }
         val first = mic ?: internal ?: error("Tidak ada sumber audio yang bisa dipakai")
         return first to if (first === mic) internal else null
     }
@@ -359,6 +364,7 @@ class ScreenRecorderEngine(private val context: Context) {
             AudioFormat.CHANNEL_IN_STEREO,
             AudioFormat.ENCODING_PCM_16BIT
         ).coerceAtLeast(8192)
+
         @SuppressLint("MissingPermission")
         val record = AudioRecord.Builder()
             .setAudioFormat(

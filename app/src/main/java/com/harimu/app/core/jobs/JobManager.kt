@@ -16,12 +16,12 @@ import com.harimu.app.core.toolapi.ToolInputCodec
 import com.harimu.app.core.toolapi.ToolOutputCodec
 import com.harimu.app.core.toolapi.ToolRegistry
 import com.harimu.app.core.toolapi.ToolResult
+import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
-import java.util.UUID
 
 class JobManager(
     private val context: Context,
@@ -351,11 +351,21 @@ class JobManager(
             }
             when (info?.state) {
                 WorkInfo.State.SUCCEEDED -> {
-                    val outPath = info.outputData.getString(ToolJobWorker.KEY_OUTPUT_PATH).orEmpty().ifBlank { job.outputPath }
-                    val outMime = info.outputData.getString(ToolJobWorker.KEY_OUTPUT_MIME).orEmpty().ifBlank { job.outputMime.ifBlank { "text/plain" } }
-                    val summary = info.outputData.getString(ToolJobWorker.KEY_SUMMARY).orEmpty().ifBlank { job.summary.ifBlank { job.toolTitle } }
-                    val outputsJson = info.outputData.getString(ToolJobWorker.KEY_OUTPUTS_JSON).orEmpty().ifBlank { job.outputsJson }
-                    val textOutput = info.outputData.getString(ToolJobWorker.KEY_TEXT_OUTPUT).orEmpty().ifBlank { job.textOutput }
+                    val outPath = info.outputData.getString(ToolJobWorker.KEY_OUTPUT_PATH).orEmpty().ifBlank {
+                        job.outputPath
+                    }
+                    val outMime = info.outputData.getString(ToolJobWorker.KEY_OUTPUT_MIME).orEmpty().ifBlank {
+                        job.outputMime.ifBlank { "text/plain" }
+                    }
+                    val summary = info.outputData.getString(ToolJobWorker.KEY_SUMMARY).orEmpty().ifBlank {
+                        job.summary.ifBlank { job.toolTitle }
+                    }
+                    val outputsJson = info.outputData.getString(ToolJobWorker.KEY_OUTPUTS_JSON).orEmpty().ifBlank {
+                        job.outputsJson
+                    }
+                    val textOutput = info.outputData.getString(ToolJobWorker.KEY_TEXT_OUTPUT).orEmpty().ifBlank {
+                        job.textOutput
+                    }
                     jobDao.updateCompletion(
                         jobId = job.jobId,
                         status = ToolJobWorker.STATUS_SUCCEEDED,
@@ -430,7 +440,9 @@ class JobManager(
                             errorMessage = expiredMsg,
                             isRetryable = false
                         )
-                    } else if (job.status == ToolJobWorker.STATUS_RUNNING || job.status == ToolJobWorker.STATUS_PREPARING) {
+                    } else if (job.status == ToolJobWorker.STATUS_RUNNING ||
+                        job.status == ToolJobWorker.STATUS_PREPARING
+                    ) {
                         runningIds.add(job.jobId)
                     } else {
                         queuedIds.add(job.jobId)

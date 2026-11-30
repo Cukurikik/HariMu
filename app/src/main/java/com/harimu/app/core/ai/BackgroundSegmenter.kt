@@ -12,13 +12,13 @@ import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.segmentation.subject.SubjectSegmentation
 import com.google.mlkit.vision.segmentation.subject.SubjectSegmenter
 import com.google.mlkit.vision.segmentation.subject.SubjectSegmenterOptions
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
-import kotlin.coroutines.resume
-import kotlin.coroutines.resumeWithException
 
 /** Mode pemilihan engine untuk penghapus latar (IMG-12, IMG-43, IMG-47). */
 enum class SegmentationMode(val labelId: String, val labelEn: String) {
@@ -82,18 +82,15 @@ interface BackgroundSegmenter {
 object BasicFloodFillSegmenter : BackgroundSegmenter {
     override val engineKind: SegmentationEngineUsed = SegmentationEngineUsed.BASIC_FLOOD_FILL
 
-    override suspend fun segment(
-        context: Context,
-        source: Bitmap,
-        request: BackgroundRemovalRequest
-    ): Bitmap = withContext(Dispatchers.Default) {
-        AiLocalEngines.removeBackground(
-            source = source,
-            tolerancePercent = request.tolerancePercent,
-            featherPx = request.featherPx,
-            backgroundColorHex = request.backgroundColorHex
-        )
-    }
+    override suspend fun segment(context: Context, source: Bitmap, request: BackgroundRemovalRequest): Bitmap =
+        withContext(Dispatchers.Default) {
+            AiLocalEngines.removeBackground(
+                source = source,
+                tolerancePercent = request.tolerancePercent,
+                featherPx = request.featherPx,
+                backgroundColorHex = request.backgroundColorHex
+            )
+        }
 }
 
 /**
@@ -103,11 +100,7 @@ object BasicFloodFillSegmenter : BackgroundSegmenter {
 object MlKitSubjectSegmenter : BackgroundSegmenter {
     override val engineKind: SegmentationEngineUsed = SegmentationEngineUsed.MLKIT_SUBJECT
 
-    override suspend fun segment(
-        context: Context,
-        source: Bitmap,
-        request: BackgroundRemovalRequest
-    ): Bitmap {
+    override suspend fun segment(context: Context, source: Bitmap, request: BackgroundRemovalRequest): Bitmap {
         val width = source.width
         val height = source.height
         require(width.toLong() * height <= AiLocalEngines.MAX_BLUR_PIXELS) {
@@ -242,15 +235,14 @@ private suspend fun ensureModuleInstalled(context: Context, client: SubjectSegme
     }
 }
 
-private suspend fun <T> Task<T>.awaitTask(): T =
-    suspendCancellableCoroutine { cont ->
-        addOnSuccessListener { result ->
-            if (cont.isActive) cont.resume(result)
-        }
-        addOnFailureListener { error ->
-            if (cont.isActive) cont.resumeWithException(error)
-        }
-        addOnCanceledListener {
-            if (cont.isActive) cont.cancel()
-        }
+private suspend fun <T> Task<T>.awaitTask(): T = suspendCancellableCoroutine { cont ->
+    addOnSuccessListener { result ->
+        if (cont.isActive) cont.resume(result)
     }
+    addOnFailureListener { error ->
+        if (cont.isActive) cont.resumeWithException(error)
+    }
+    addOnCanceledListener {
+        if (cont.isActive) cont.cancel()
+    }
+}

@@ -26,10 +26,7 @@ data class HistoryEntity(
 
 @Serializable
 @Entity(tableName = "favorites")
-data class FavoriteEntity(
-    @PrimaryKey val toolId: String,
-    val addedAt: Long = System.currentTimeMillis()
-)
+data class FavoriteEntity(@PrimaryKey val toolId: String, val addedAt: Long = System.currentTimeMillis())
 
 @Serializable
 @Entity(tableName = "vault_keys")
@@ -130,5 +127,3 @@ data class AudioProjectEntity(
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis()
 )
-
-

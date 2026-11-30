@@ -4,11 +4,11 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.util.Log
 import com.googlecode.tesseract.android.TessBaseAPI
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * OCR on-device memakai Tesseract4Android (Apache-2.0). Data bahasa (`*.traineddata`) diunduh
@@ -39,8 +39,7 @@ object PdfOcrEngine {
         LANGUAGES.firstOrNull { label.equals(it.labelId, true) || label.equals(it.labelEn, true) }?.code
             ?: if (LANGUAGES.any { it.code == label }) label else "eng"
 
-    fun dataDir(context: Context): File =
-        File(context.filesDir, "tessdata").apply { mkdirs() }
+    fun dataDir(context: Context): File = File(context.filesDir, "tessdata").apply { mkdirs() }
 
     fun installed(context: Context, code: String): Boolean {
         val file = File(dataDir(context), "$code.traineddata")
@@ -80,16 +79,22 @@ object PdfOcrEngine {
         try {
             if (connection.responseCode !in 200..299) {
                 error(
-                    if (isEnglish) "Failed to download $code (HTTP ${connection.responseCode})"
-                    else "Unduh $code gagal (HTTP ${connection.responseCode})"
+                    if (isEnglish) {
+                        "Failed to download $code (HTTP ${connection.responseCode})"
+                    } else {
+                        "Unduh $code gagal (HTTP ${connection.responseCode})"
+                    }
                 )
             }
             connection.inputStream.use { input ->
                 temp.outputStream().use { output -> input.copyTo(output, 64 * 1024) }
             }
             require(temp.length() > MIN_BYTES) {
-                if (isEnglish) "Invalid $code language data (${temp.length()} bytes). Check your connection."
-                else "Data bahasa $code tidak valid (${temp.length()} byte). Periksa koneksi."
+                if (isEnglish) {
+                    "Invalid $code language data (${temp.length()} bytes). Check your connection."
+                } else {
+                    "Data bahasa $code tidak valid (${temp.length()} byte). Periksa koneksi."
+                }
             }
             if (target.exists()) target.delete()
             require(temp.renameTo(target)) {
@@ -106,8 +111,11 @@ object PdfOcrEngine {
         val resolved = codes.ifEmpty { listOf("eng") }.distinct()
         val absent = missing(context, resolved)
         require(absent.isEmpty()) {
-            if (isEnglish) "Missing OCR data: ${absent.joinToString(", ")}. Download language data first."
-            else "Data OCR belum ada: ${absent.joinToString(", ")}. Jalankan unduhan data bahasa dahulu."
+            if (isEnglish) {
+                "Missing OCR data: ${absent.joinToString(", ")}. Download language data first."
+            } else {
+                "Data OCR belum ada: ${absent.joinToString(", ")}. Jalankan unduhan data bahasa dahulu."
+            }
         }
         val api = TessBaseAPI()
         try {
@@ -117,8 +125,11 @@ object PdfOcrEngine {
                 TessBaseAPI.OEM_LSTM_ONLY
             )
             check(ok) {
-                if (isEnglish) "OCR engine failed to initialize for ${resolved.joinToString("+")}"
-                else "Mesin OCR gagal diinisialisasi untuk ${resolved.joinToString("+")}"
+                if (isEnglish) {
+                    "OCR engine failed to initialize for ${resolved.joinToString("+")}"
+                } else {
+                    "Mesin OCR gagal diinisialisasi untuk ${resolved.joinToString("+")}"
+                }
             }
             api.setPageSegMode(TessBaseAPI.PageSegMode.PSM_AUTO)
             val width = bitmap.width

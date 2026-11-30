@@ -59,10 +59,10 @@ import com.harimu.app.core.media.FaceBlurDetector
 import com.harimu.app.core.media.FacePreviewSample
 import com.harimu.app.core.media.FfmpegProgressParser
 import com.harimu.app.core.media.MediaProbe
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlin.math.roundToInt
 
 @Composable
 fun RoiLogoPreviewCard(
@@ -130,7 +130,9 @@ fun RoiLogoPreviewCard(
             val bmp = frameBitmap
             val aspect = if (bmp != null && bmp.height > 0) {
                 (bmp.width.toFloat() / bmp.height.toFloat()).coerceIn(0.45f, 2.4f)
-            } else 16f / 9f
+            } else {
+                16f / 9f
+            }
 
             Box(
                 modifier = Modifier
@@ -179,10 +181,7 @@ fun RoiLogoPreviewCard(
 }
 
 @Composable
-fun FaceBlurPreviewCard(
-    videoUri: Uri,
-    modifier: Modifier = Modifier
-) {
+fun FaceBlurPreviewCard(videoUri: Uri, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var durationMs by remember(videoUri) { mutableStateOf(10_000L) }
@@ -278,15 +277,24 @@ fun FaceBlurPreviewCard(
                     Icon(Icons.Filled.FaceRetouchingOff, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        text = if (isScanning) stringResource(R.string.vid25_preview_scanning)
-                        else stringResource(R.string.vid25_preview_button)
+                        text = if (isScanning) {
+                            stringResource(R.string.vid25_preview_scanning)
+                        } else {
+                            stringResource(R.string.vid25_preview_button)
+                        }
                     )
                 }
 
                 val sample = previewSample
                 if (sample != null) {
                     val bmp = sample.bitmap
-                    val aspect = if (bmp.height > 0) (bmp.width.toFloat() / bmp.height.toFloat()).coerceIn(0.45f, 2.4f) else 16f / 9f
+                    val aspect = if (bmp.height >
+                        0
+                    ) {
+                        (bmp.width.toFloat() / bmp.height.toFloat()).coerceIn(0.45f, 2.4f)
+                    } else {
+                        16f / 9f
+                    }
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -329,7 +337,11 @@ fun FaceBlurPreviewCard(
                             stringResource(R.string.vid25_preview_none)
                         },
                         style = MaterialTheme.typography.bodySmall,
-                        color = if (sample.faces.isNotEmpty()) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.error
+                        color = if (sample.faces.isNotEmpty()) {
+                            MaterialTheme.colorScheme.secondary
+                        } else {
+                            MaterialTheme.colorScheme.error
+                        }
                     )
                 } else if (hasRunPreview) {
                     Text(

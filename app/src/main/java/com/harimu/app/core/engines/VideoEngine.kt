@@ -119,7 +119,7 @@ object VideoEngine {
                 val end = minOf(start + segMs, totalMs)
                 val partFile = storage.createTempFile("vpart_$idx", "mp4")
                 trimOrCopyTracks(context, uri, partFile, start, end, includeVideo = true, includeAudio = true)
-                zos.putNextEntry(ZipEntry("part_${idx}.mp4"))
+                zos.putNextEntry(ZipEntry("part_$idx.mp4"))
                 partFile.inputStream().use { it.copyTo(zos, 16 * 1024) }
                 zos.closeEntry()
                 partFile.delete()
@@ -129,11 +129,7 @@ object VideoEngine {
         return destZip to idx
     }
 
-    fun mergeVideos(
-        context: Context,
-        uris: List<Uri>,
-        destMp4: File
-    ): File {
+    fun mergeVideos(context: Context, uris: List<Uri>, destMp4: File): File {
         require(uris.size >= 2) { "Pilih minimal 2 video untuk digabung" }
         val firstExt = MediaExtractor().apply { setDataSource(context, uris.first(), null) }
         val muxer = MediaMuxer(destMp4.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
@@ -163,9 +159,11 @@ object VideoEngine {
                 for (i in 0 until ext.trackCount) {
                     val mime = ext.getTrackFormat(i).getString(MediaFormat.KEY_MIME) ?: continue
                     if (mime.startsWith("video/") && vIn < 0) {
-                        vIn = i; ext.selectTrack(i)
+                        vIn = i
+                        ext.selectTrack(i)
                     } else if (mime.startsWith("audio/") && aIn < 0 && audioOutTrack >= 0) {
-                        aIn = i; ext.selectTrack(i)
+                        aIn = i
+                        ext.selectTrack(i)
                     }
                 }
                 var maxClipPts = 0L
@@ -201,12 +199,7 @@ object VideoEngine {
         return destMp4
     }
 
-    fun muxVideoWithAudio(
-        context: Context,
-        videoUri: Uri,
-        audioUri: Uri,
-        destMp4: File
-    ): File {
+    fun muxVideoWithAudio(context: Context, videoUri: Uri, audioUri: Uri, destMp4: File): File {
         val vExt = MediaExtractor().apply { setDataSource(context, videoUri, null) }
         val aExt = MediaExtractor().apply { setDataSource(context, audioUri, null) }
         val muxer = MediaMuxer(destMp4.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
@@ -275,13 +268,7 @@ object VideoEngine {
         return destMp4
     }
 
-    fun extractFramesZip(
-        context: Context,
-        uri: Uri,
-        destZip: File,
-        intervalSec: Int,
-        maxFrames: Int
-    ): Pair<File, Int> {
+    fun extractFramesZip(context: Context, uri: Uri, destZip: File, intervalSec: Int, maxFrames: Int): Pair<File, Int> {
         val mmr = MediaMetadataRetriever()
         mmr.setDataSource(context, uri)
         val durationMs = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 5000L

@@ -15,10 +15,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AttachFile
 import androidx.compose.material.icons.filled.Close
@@ -27,7 +25,6 @@ import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -97,7 +94,7 @@ fun ToolFileSelector(
     onPickSecondaryAudio: (() -> Unit)? = null,
     onPickSecondaryImage: (() -> Unit)? = null,
     onPickSecondaryDocument: ((Array<String>) -> Unit)? = null,
-    onPickSecondaryMedia: (() -> Unit)? = null,
+    onPickSecondaryMedia: (() -> Unit)? = null
 ) {
     val spacing = HariMuThemeTokens.spacing
     val isMulti = when (inputSpec) {
@@ -126,7 +123,13 @@ fun ToolFileSelector(
 
         // Main file picker button
         HariMuPrimaryButton(
-            text = if (isMulti) stringResource(R.string.action_pick_files) else stringResource(R.string.action_pick_file),
+            text = if (isMulti) {
+                stringResource(
+                    R.string.action_pick_files
+                )
+            } else {
+                stringResource(R.string.action_pick_file)
+            },
             onClick = {
                 when (inputSpec) {
                     InputSpec.SingleImage -> onPickSingleImage?.invoke()
@@ -144,7 +147,9 @@ fun ToolFileSelector(
                     InputSpec.SinglePdf,
                     InputSpec.PdfAndImage -> onPickSingleDocument?.invoke(arrayOf("application/pdf"))
                     InputSpec.MultiplePdfs -> onPickMultipleDocuments?.invoke(arrayOf("application/pdf"))
-                    InputSpec.ZipFile -> onPickSingleDocument?.invoke(arrayOf("application/zip", "application/x-zip-compressed", "*/*"))
+                    InputSpec.ZipFile -> onPickSingleDocument?.invoke(
+                        arrayOf("application/zip", "application/x-zip-compressed", "*/*")
+                    )
                     InputSpec.AnyFile -> onPickMultipleDocuments?.invoke(arrayOf("*/*"))
                     else -> Unit
                 }
@@ -209,7 +214,9 @@ fun ToolFileSelector(
                 title = stringResource(R.string.action_pick_subtitle_file),
                 selectedName = secondaryName,
                 fallbackName = stringResource(R.string.fallback_subtitle_name),
-                onPickClick = { onPickSecondaryDocument?.invoke(arrayOf("application/x-subrip", "text/vtt", "text/plain", "*/*")) },
+                onPickClick = {
+                    onPickSecondaryDocument?.invoke(arrayOf("application/x-subrip", "text/vtt", "text/plain", "*/*"))
+                },
                 onClearClick = { onSecondaryUriSelected(null) },
                 icon = Icons.Filled.Description
             )
@@ -444,10 +451,7 @@ private fun ImagePreviewCard(
 }
 
 @Composable
-private fun VideoPreviewCard(
-    uri: Uri,
-    modifier: Modifier = Modifier
-) {
+private fun VideoPreviewCard(uri: Uri, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     var probe by remember(uri) { mutableStateOf<com.harimu.app.core.media.MediaProbeResult?>(null) }
@@ -462,7 +466,9 @@ private fun VideoPreviewCard(
 
     DisposableEffect(exoPlayer, lifecycleOwner) {
         val listener = object : androidx.media3.common.Player.Listener {
-            override fun onIsPlayingChanged(playing: Boolean) { isPlaying = playing }
+            override fun onIsPlayingChanged(playing: Boolean) {
+                isPlaying = playing
+            }
             override fun onPlaybackStateChanged(playbackState: Int) {
                 if (playbackState == androidx.media3.common.Player.STATE_READY) {
                     playerError = null
@@ -498,10 +504,15 @@ private fun VideoPreviewCard(
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
     ) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(text = stringResource(R.string.preview_video_title), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            Text(
+                text = stringResource(R.string.preview_video_title),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary
+            )
             probe?.let { p ->
+                val durationText = com.harimu.app.core.media.FfmpegProgressParser.formatDurationMs(p.durationMs)
                 Text(
-                    text = "${p.orientedWidth}×${p.orientedHeight} • ${com.harimu.app.core.media.FfmpegProgressParser.formatDurationMs(p.durationMs)}",
+                    text = "${p.orientedWidth}×${p.orientedHeight} • $durationText",
                     style = MonoTextStyle,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -555,10 +566,7 @@ private fun VideoPreviewCard(
 }
 
 @Composable
-private fun AudioPreviewCard(
-    uri: Uri,
-    modifier: Modifier = Modifier
-) {
+private fun AudioPreviewCard(uri: Uri, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     var probe by remember(uri) { mutableStateOf<com.harimu.app.core.media.MediaProbeResult?>(null) }
@@ -575,7 +583,9 @@ private fun AudioPreviewCard(
 
     DisposableEffect(exoPlayer, lifecycleOwner) {
         val listener = object : androidx.media3.common.Player.Listener {
-            override fun onIsPlayingChanged(playing: Boolean) { isPlaying = playing }
+            override fun onIsPlayingChanged(playing: Boolean) {
+                isPlaying = playing
+            }
             override fun onPlaybackStateChanged(playbackState: Int) {
                 val dur = exoPlayer.duration
                 if (dur > 0L) playerDurationMs = dur
@@ -611,10 +621,16 @@ private fun AudioPreviewCard(
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
     ) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(text = stringResource(R.string.preview_audio_title), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            Text(
+                text = stringResource(R.string.preview_audio_title),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary
+            )
             probe?.let { p ->
                 Text(
-                    text = "${com.harimu.app.core.media.FfmpegProgressParser.formatDurationMs(p.durationMs)} • ${p.audioSampleRateHz} Hz • ${p.audioCodec.uppercase()}",
+                    text = "${com.harimu.app.core.media.FfmpegProgressParser.formatDurationMs(
+                        p.durationMs
+                    )} • ${p.audioSampleRateHz} Hz • ${p.audioCodec.uppercase()}",
                     style = MonoTextStyle,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -643,7 +659,9 @@ private fun AudioPreviewCard(
                     )
                 }
                 Text(
-                    text = "${com.harimu.app.core.media.FfmpegProgressParser.formatDurationMs(currentPosMs)} / ${com.harimu.app.core.media.FfmpegProgressParser.formatDurationMs(totalDurationMs)}",
+                    text = "${com.harimu.app.core.media.FfmpegProgressParser.formatDurationMs(
+                        currentPosMs
+                    )} / ${com.harimu.app.core.media.FfmpegProgressParser.formatDurationMs(totalDurationMs)}",
                     style = MonoTextStyle,
                     color = MaterialTheme.colorScheme.onSurface
                 )
@@ -751,20 +769,24 @@ private fun DocumentFileInfoPreviewCard(
 }
 
 @Composable
-private fun TextPreviewCard(
-    text: String,
-    hint: String,
-    modifier: Modifier = Modifier
-) {
+private fun TextPreviewCard(text: String, hint: String, modifier: Modifier = Modifier) {
     Card(
         modifier = modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
     ) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(text = stringResource(R.string.preview_text_title), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            Text(
+                text = stringResource(R.string.preview_text_title),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary
+            )
             if (text.isBlank()) {
-                Text(text = hint, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    text = hint,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             } else {
                 BasicTextField(
                     value = text,

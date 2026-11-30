@@ -48,10 +48,7 @@ internal fun List<Region>.filterRegionName(query: String): List<Region> {
     return filter { it.name.lowercase().contains(needle) || it.id.contains(needle) }
 }
 
-class WeatherViewModel(
-    private val regions: RegionRepository,
-    private val weather: WeatherRepository
-) : ViewModel() {
+class WeatherViewModel(private val regions: RegionRepository, private val weather: WeatherRepository) : ViewModel() {
 
     private val _state = MutableStateFlow(WeatherUiState())
     val state: StateFlow<WeatherUiState> = _state.asStateFlow()

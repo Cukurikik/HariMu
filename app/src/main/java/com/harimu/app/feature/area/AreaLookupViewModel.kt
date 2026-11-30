@@ -30,9 +30,7 @@ data class AreaLookupUiState(
     val fetchedAtMillis: Long? = null
 )
 
-class AreaLookupViewModel(
-    private val repository: AreaLookupRepository
-) : ViewModel() {
+class AreaLookupViewModel(private val repository: AreaLookupRepository) : ViewModel() {
 
     private val _state = MutableStateFlow(AreaLookupUiState())
     val state: StateFlow<AreaLookupUiState> = _state.asStateFlow()
@@ -101,7 +99,6 @@ class AreaLookupViewModel(
 
     class Factory(private val container: AppContainer) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
-        override fun <T : ViewModel> create(modelClass: Class<T>): T =
-            AreaLookupViewModel(container.areaLookup) as T
+        override fun <T : ViewModel> create(modelClass: Class<T>): T = AreaLookupViewModel(container.areaLookup) as T
     }
 }

@@ -55,7 +55,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -78,10 +77,10 @@ import com.harimu.app.core.design.HariMuColors
 import com.harimu.app.core.design.HariMuThemeTokens
 import com.harimu.app.core.design.MonoTextStyle
 import com.harimu.app.core.security.VaultCryptoEngine
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
 
 private enum class PendingVaultAction { EXPORT_PEM, ENCRYPT_FILE, DECRYPT_FILE, SIGN_FILE, VERIFY_FILE }
 
@@ -96,11 +95,7 @@ private enum class PendingVaultAction { EXPORT_PEM, ENCRYPT_FILE, DECRYPT_FILE, 
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun KeyVaultScreen(
-    container: AppContainer,
-    isEnglish: Boolean,
-    onBack: () -> Unit
-) {
+fun KeyVaultScreen(container: AppContainer, isEnglish: Boolean, onBack: () -> Unit) {
     val context = LocalContext.current
     val clipboard = remember(context) {
         context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
@@ -121,9 +116,14 @@ fun KeyVaultScreen(
     var deleteConfirmEntity by remember { mutableStateOf<VaultKeyEntity?>(null) }
 
     val algorithms = listOf(
-        "AES-128", "AES-256",
-        "RSA-2048", "RSA-3072", "RSA-4096",
-        "ECDSA-P-256", "ECDSA-P-384", "ECDSA-P-521"
+        "AES-128",
+        "AES-256",
+        "RSA-2048",
+        "RSA-3072",
+        "RSA-4096",
+        "ECDSA-P-256",
+        "ECDSA-P-384",
+        "ECDSA-P-521"
     )
 
     fun keySize(label: String): Int = when {
@@ -148,31 +148,38 @@ fun KeyVaultScreen(
     }.getOrNull()
 
     val keyguard = remember { context.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager }
-    val credentialLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        val entity = pendingKey
-        if (result.resultCode == android.app.Activity.RESULT_OK && entity != null) {
-            runCatching { VaultCryptoEngine.exportPrivatePem(entity) }
-                .onSuccess { pem ->
-                    val clip = ClipData.newPlainText("private_pem", pem).apply {
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                            description.extras = PersistableBundle().apply {
-                                putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true)
+    val credentialLauncher =
+        rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            val entity = pendingKey
+            if (result.resultCode == android.app.Activity.RESULT_OK && entity != null) {
+                runCatching { VaultCryptoEngine.exportPrivatePem(entity) }
+                    .onSuccess { pem ->
+                        val clip = ClipData.newPlainText("private_pem", pem).apply {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                description.extras = PersistableBundle().apply {
+                                    putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true)
+                                }
                             }
                         }
+                        clipboard.setPrimaryClip(clip)
+                        status = if (isEnglish) {
+                            "Private PEM copied (marked sensitive). Store it safely — anyone with it controls this key."
+                        } else {
+                            "Private PEM disalin (ditandai sensitif). Simpan aman — siapa pun yang memilikinya menguasai kunci ini."
+                        }
                     }
-                    clipboard.setPrimaryClip(clip)
-                    status = if (isEnglish) {
-                        "Private PEM copied (marked sensitive). Store it safely — anyone with it controls this key."
+                    .onFailure { status = it.localizedMessage ?: "Ekspor gagal" }
+            } else if (result.resultCode != android.app.Activity.RESULT_OK) {
+                status =
+                    if (isEnglish) {
+                        "Export cancelled: authentication " +
+                            "required"
                     } else {
-                        "Private PEM disalin (ditandai sensitif). Simpan aman — siapa pun yang memilikinya menguasai kunci ini."
+                        "Ekspor dibatalkan: butuh autentikasi"
                     }
-                }
-                .onFailure { status = it.localizedMessage ?: "Ekspor gagal" }
-        } else if (result.resultCode != android.app.Activity.RESULT_OK) {
-            status = if (isEnglish) "Export cancelled: authentication required" else "Ekspor dibatalkan: butuh autentikasi"
+            }
+            pendingKey = null
         }
-        pendingKey = null
-    }
 
     fun requireAuthentication(action: PendingVaultAction, entity: VaultKeyEntity) {
         pendingKey = entity
@@ -190,7 +197,12 @@ fun KeyVaultScreen(
             @Suppress("DEPRECATION")
             val intent = keyguard.createConfirmDeviceCredentialIntent(
                 if (isEnglish) "Authenticate to export private key" else "Autentikasi untuk mengekspor private key",
-                if (isEnglish) "Your private key will be copied to the clipboard." else "Private key akan disalin ke papan klip."
+                if (isEnglish) {
+                    "Your private key will be copied to the " +
+                        "clipboard."
+                } else {
+                    "Private key akan disalin ke papan klip."
+                }
             )
             if (intent != null) {
                 credentialLauncher.launch(intent)
@@ -216,9 +228,13 @@ fun KeyVaultScreen(
                 runCatching {
                     val dir = File(context.cacheDir, "vault_out").apply { mkdirs() }
                     val generated = if (action == PendingVaultAction.ENCRYPT_FILE) {
-                        File(dir, "${source.name}.hmvlt").also { VaultCryptoEngine.encryptFileWithKeystore(source, it, entity) }
+                        File(dir, "${source.name}.hmvlt").also {
+                            VaultCryptoEngine.encryptFileWithKeystore(source, it, entity)
+                        }
                     } else {
-                        File(dir, source.name.removeSuffix(".hmvlt")).also { VaultCryptoEngine.decryptFileWithKeystore(source, it, entity) }
+                        File(dir, source.name.removeSuffix(".hmvlt")).also {
+                            VaultCryptoEngine.decryptFileWithKeystore(source, it, entity)
+                        }
                     }
                     output = generated
                     context.contentResolver.openOutputStream(uri)?.use { stream ->
@@ -318,7 +334,11 @@ fun KeyVaultScreen(
                                 runCatching {
                                     val text = local.readText(Charsets.UTF_8)
                                     val encoded = text.lineSequence()
-                                        .firstOrNull { it.isNotBlank() && !it.startsWith("HARIMU-SIG") && !it.contains("=") }
+                                        .firstOrNull {
+                                            it.isNotBlank() &&
+                                                !it.startsWith("HARIMU-SIG") &&
+                                                !it.contains("=")
+                                        }
                                         ?: text.substringAfterLast('\n').trim()
                                     val signature = Base64.decode(encoded, Base64.DEFAULT)
                                     VaultCryptoEngine.verifyBytes(entity, original, signature)
@@ -328,9 +348,19 @@ fun KeyVaultScreen(
                             }
                         }
                         status = if (ok) {
-                            if (isEnglish) "Signature valid for $pendingVerifyName" else "Tanda tangan sah untuk $pendingVerifyName"
+                            if (isEnglish) {
+                                "Signature valid for " +
+                                    "$pendingVerifyName"
+                            } else {
+                                "Tanda tangan sah untuk $pendingVerifyName"
+                            }
                         } else {
-                            if (isEnglish) "Signature invalid or file changed" else "Tanda tangan tidak sah atau berkas berubah"
+                            if (isEnglish) {
+                                "Signature invalid or file " +
+                                    "changed"
+                            } else {
+                                "Tanda tangan tidak sah atau berkas berubah"
+                            }
                         }
                         pendingOriginal = null
                         pendingVerifyName = ""
@@ -428,18 +458,26 @@ fun KeyVaultScreen(
                             }
                             Text(
                                 text = if (algorithm.startsWith("AES")) {
-                                    if (isEnglish) "AES keys never leave the AndroidKeyStore and are used for file encryption."
-                                    else "Kunci AES tidak pernah keluar dari AndroidKeyStore dan dipakai untuk enkripsi berkas."
+                                    if (isEnglish) {
+                                        "AES keys never leave the AndroidKeyStore and are used for file encryption."
+                                    } else {
+                                        "Kunci AES tidak pernah keluar dari AndroidKeyStore dan dipakai untuk enkripsi berkas."
+                                    }
                                 } else {
-                                    if (isEnglish) "RSA/ECDSA private keys are sealed with a Keystore master key; PEM export requires device authentication."
-                                    else "Private key RSA/ECDSA disegel dengan kunci master Keystore; ekspor PEM butuh autentikasi perangkat."
+                                    if (isEnglish) {
+                                        "RSA/ECDSA private keys are sealed with a Keystore master key; PEM export requires device authentication."
+                                    } else {
+                                        "Private key RSA/ECDSA disegel dengan kunci master Keystore; ekspor PEM butuh autentikasi perangkat."
+                                    }
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Button(
                                 onClick = {
-                                    val requestedAlias = alias.ifBlank { "harimu_${System.currentTimeMillis() % 100000}" }
+                                    val requestedAlias = alias.ifBlank {
+                                        "harimu_${System.currentTimeMillis() % 100000}"
+                                    }
                                     scope.launch(Dispatchers.IO) {
                                         val created = runCatching {
                                             VaultCryptoEngine.generateKey(
@@ -453,8 +491,11 @@ fun KeyVaultScreen(
                                             alias = ""
                                             status = created.fold(
                                                 onSuccess = {
-                                                    if (isEnglish) "Key ${it.alias} created (${it.algorithm})"
-                                                    else "Kunci ${it.alias} dibuat (${it.algorithm})"
+                                                    if (isEnglish) {
+                                                        "Key ${it.alias} created (${it.algorithm})"
+                                                    } else {
+                                                        "Kunci ${it.alias} dibuat (${it.algorithm})"
+                                                    }
                                                 },
                                                 onFailure = { it.localizedMessage ?: "Gagal membuat kunci" }
                                             )
@@ -514,22 +555,35 @@ fun KeyVaultScreen(
                             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
                         ) {
-                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Column(
+                                modifier = Modifier.padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        Icon(Icons.Filled.VerifiedUser, contentDescription = null, tint = HariMuColors.TealEmerald)
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Icon(
+                                            Icons.Filled.VerifiedUser,
+                                            contentDescription = null,
+                                            tint = HariMuColors.TealEmerald
+                                        )
                                         Text(item.alias, style = MaterialTheme.typography.titleMedium)
                                     }
                                     EngineBadge(engine = item.algorithm)
                                 }
                                 Text(
                                     text = stringResource(
-                                        if (item.keystoreBacked) R.string.key_vault_protection_keystore
-                                        else R.string.key_vault_protection_sealed
+                                        if (item.keystoreBacked) {
+                                            R.string.key_vault_protection_keystore
+                                        } else {
+                                            R.string.key_vault_protection_sealed
+                                        }
                                     ),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -542,7 +596,9 @@ fun KeyVaultScreen(
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     OutlinedButton(
                                         onClick = {
-                                            clipboard.setPrimaryClip(ClipData.newPlainText("public_pem", item.publicKeyPem))
+                                            clipboard.setPrimaryClip(
+                                                ClipData.newPlainText("public_pem", item.publicKeyPem)
+                                            )
                                             Toast.makeText(
                                                 context,
                                                 if (isEnglish) "Public key copied" else "Public key disalin",
@@ -681,8 +737,11 @@ fun KeyVaultScreen(
             text = {
                 Text(
                     stringResource(
-                        if (entity.keystoreBacked) R.string.key_vault_delete_confirm_body_aes
-                        else R.string.key_vault_delete_confirm_body_pair
+                        if (entity.keystoreBacked) {
+                            R.string.key_vault_delete_confirm_body_aes
+                        } else {
+                            R.string.key_vault_delete_confirm_body_pair
+                        }
                     )
                 )
             },

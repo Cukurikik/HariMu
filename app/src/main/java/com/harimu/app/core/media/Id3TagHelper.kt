@@ -7,8 +7,6 @@ import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.InputStream
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
 import java.nio.charset.Charset
 
 data class Id3Metadata(
@@ -29,8 +27,10 @@ data class Id3Metadata(
             year == other.year &&
             genre == other.genre &&
             coverMime == other.coverMime &&
-            ((coverBytes == null && other.coverBytes == null) ||
-                (coverBytes != null && other.coverBytes != null && coverBytes.contentEquals(other.coverBytes)))
+            (
+                (coverBytes == null && other.coverBytes == null) ||
+                    (coverBytes != null && other.coverBytes != null && coverBytes.contentEquals(other.coverBytes))
+                )
     }
 
     override fun hashCode(): Int {
@@ -82,13 +82,11 @@ object Id3TagHelper {
         out.write(value and 0xFF)
     }
 
-    fun readTags(context: Context, uri: Uri): Id3Metadata {
-        return runCatching {
-            context.contentResolver.openInputStream(uri)?.use { stream ->
-                readTagsFromStream(stream)
-            } ?: Id3Metadata()
-        }.getOrDefault(Id3Metadata())
-    }
+    fun readTags(context: Context, uri: Uri): Id3Metadata = runCatching {
+        context.contentResolver.openInputStream(uri)?.use { stream ->
+            readTagsFromStream(stream)
+        } ?: Id3Metadata()
+    }.getOrDefault(Id3Metadata())
 
     fun readTags(file: File): Id3Metadata {
         if (!file.exists()) return Id3Metadata()
@@ -173,11 +171,7 @@ object Id3TagHelper {
         )
     }
 
-    fun writeId3v23Mp3(
-        sourceMp3: File,
-        destMp3: File,
-        metadata: Id3Metadata
-    ) {
+    fun writeId3v23Mp3(sourceMp3: File, destMp3: File, metadata: Id3Metadata) {
         val frameBuffer = ByteArrayOutputStream()
         if (metadata.title.isNotBlank()) writeTextFrame(frameBuffer, "TIT2", metadata.title)
         if (metadata.artist.isNotBlank()) writeTextFrame(frameBuffer, "TPE1", metadata.artist)
@@ -356,19 +350,24 @@ object Id3TagHelper {
 
     fun buildFfmpegMetadataArgs(metadata: Id3Metadata): List<String> = buildList {
         if (metadata.title.isNotBlank()) {
-            add("-metadata"); add("title=${metadata.title}")
+            add("-metadata")
+            add("title=${metadata.title}")
         }
         if (metadata.artist.isNotBlank()) {
-            add("-metadata"); add("artist=${metadata.artist}")
+            add("-metadata")
+            add("artist=${metadata.artist}")
         }
         if (metadata.album.isNotBlank()) {
-            add("-metadata"); add("album=${metadata.album}")
+            add("-metadata")
+            add("album=${metadata.album}")
         }
         if (metadata.year.isNotBlank()) {
-            add("-metadata"); add("date=${metadata.year}")
+            add("-metadata")
+            add("date=${metadata.year}")
         }
         if (metadata.genre.isNotBlank()) {
-            add("-metadata"); add("genre=${metadata.genre}")
+            add("-metadata")
+            add("genre=${metadata.genre}")
         }
     }
 }

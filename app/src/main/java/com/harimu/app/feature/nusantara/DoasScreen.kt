@@ -2,7 +2,6 @@ package com.harimu.app.feature.nusantara
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -56,11 +55,7 @@ import com.harimu.app.core.design.utilities.copyUtilityText
 import com.harimu.app.core.nusantara.Doa
 
 @Composable
-fun DoasScreen(
-    container: AppContainer,
-    isEnglish: Boolean,
-    onBack: () -> Unit
-) {
+fun DoasScreen(container: AppContainer, isEnglish: Boolean, onBack: () -> Unit) {
     val vm: DoasViewModel = viewModel(factory = DoasViewModel.Factory(container))
     val state by vm.state.collectAsStateWithLifecycle()
     val spacing = HariMuThemeTokens.spacing
@@ -160,12 +155,7 @@ fun DoasScreen(
 }
 
 @Composable
-private fun DoaCard(
-    doa: Doa,
-    expanded: Boolean,
-    isEnglish: Boolean,
-    onToggle: () -> Unit
-) {
+private fun DoaCard(doa: Doa, expanded: Boolean, isEnglish: Boolean, onToggle: () -> Unit) {
     val context = LocalContext.current
     val toastCopied = stringResource(R.string.toast_copied)
 

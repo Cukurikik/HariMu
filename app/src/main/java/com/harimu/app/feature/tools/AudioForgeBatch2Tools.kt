@@ -1,7 +1,6 @@
 package com.harimu.app.feature.tools
 
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AudioFile
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.NoiseAware
 import androidx.compose.material.icons.filled.RecordVoiceOver
@@ -26,9 +25,7 @@ import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 
-fun audioForgeBatch2CoreTools(
-    mediaJob: MediaJob = MediaJob()
-): List<Tool> = listOf(
+fun audioForgeBatch2CoreTools(mediaJob: MediaJob = MediaJob()): List<Tool> = listOf(
     // AUD-01: Mastering Hub (Compressor + Limiter + Studio Presets)
     object : Tool {
         override val id = "AUD-01"
@@ -44,11 +41,43 @@ fun audioForgeBatch2CoreTools(
                 listOf("Studio Warm", "Vocal Broadcast", "Club Punch", "Acoustic Clear", "Custom"),
                 "Studio Warm"
             ),
-            ToolParam.SliderParam("thresholdDb", "Threshold Kompresor (dB)", "Compressor Threshold (dB)", -36f, -6f, -18f, 1f, "dB"),
+            ToolParam.SliderParam(
+                "thresholdDb",
+                "Threshold Kompresor (dB)",
+                "Compressor Threshold (dB)",
+                -36f,
+                -6f,
+                -18f,
+                1f,
+                "dB"
+            ),
             ToolParam.SliderParam("ratio", "Rasio Kompresor", "Compressor Ratio", 1.5f, 8.0f, 3.0f, 0.5f, ":1"),
-            ToolParam.SliderParam("ceilingDb", "Batas Limiter (dBTP)", "Limiter Ceiling (dBTP)", -3.0f, -0.1f, -1.0f, 0.1f, "dB"),
-            ToolParam.SliderParam("makeupDb", "Drive / Makeup Gain (dB)", "Drive / Makeup Gain (dB)", 0f, 10f, 3.0f, 0.5f, "dB"),
-            ToolParam.ToggleParam("warmthEnhance", "Aktifkan EQ Mastering & Lebar Stereo", "Apply Mastering EQ & Stereo Width", true)
+            ToolParam.SliderParam(
+                "ceilingDb",
+                "Batas Limiter (dBTP)",
+                "Limiter Ceiling (dBTP)",
+                -3.0f,
+                -0.1f,
+                -1.0f,
+                0.1f,
+                "dB"
+            ),
+            ToolParam.SliderParam(
+                "makeupDb",
+                "Drive / Makeup Gain (dB)",
+                "Drive / Makeup Gain (dB)",
+                0f,
+                10f,
+                3.0f,
+                0.5f,
+                "dB"
+            ),
+            ToolParam.ToggleParam(
+                "warmthEnhance",
+                "Aktifkan EQ Mastering & Lebar Stereo",
+                "Apply Mastering EQ & Stereo Width",
+                true
+            )
         )
 
         override fun title(isEnglish: Boolean) = if (isEnglish) "Mastering Hub" else "Mastering Hub"
@@ -59,7 +88,13 @@ fun audioForgeBatch2CoreTools(
         }
 
         override suspend fun run(ctx: ToolContext, input: ToolInput): Flow<ToolProgress> = flow {
-            val validation = AudioToolMath.validateAudioInputs(ctx.appContext, ctx.storage, input.uris, 1, ctx.isEnglish)
+            val validation = AudioToolMath.validateAudioInputs(
+                ctx.appContext,
+                ctx.storage,
+                input.uris,
+                1,
+                ctx.isEnglish
+            )
             if (!validation.valid) {
                 emit(ToolProgress.Failed(validation.errorMessage ?: "Invalid audio"))
                 return@flow
@@ -68,10 +103,31 @@ fun audioForgeBatch2CoreTools(
             val preset = input.getString("preset", "Studio Warm")
             val presetSpec = AudioBatch2Math.resolveMasteringPreset(preset)
             val usePresetDefaults = preset != "Custom" && !input.params.containsKey("thresholdDb")
-            val thresholdDb = if (usePresetDefaults) presetSpec.thresholdDb else input.getFloat("thresholdDb", presetSpec.thresholdDb)
+            val thresholdDb = if (usePresetDefaults) {
+                presetSpec.thresholdDb
+            } else {
+                input.getFloat(
+                    "thresholdDb",
+                    presetSpec.thresholdDb
+                )
+            }
             val ratio = if (usePresetDefaults) presetSpec.ratio else input.getFloat("ratio", presetSpec.ratio)
-            val ceilingDb = if (usePresetDefaults) presetSpec.ceilingDb else input.getFloat("ceilingDb", presetSpec.ceilingDb)
-            val makeupDb = if (usePresetDefaults) presetSpec.makeupDb else input.getFloat("makeupDb", presetSpec.makeupDb)
+            val ceilingDb = if (usePresetDefaults) {
+                presetSpec.ceilingDb
+            } else {
+                input.getFloat(
+                    "ceilingDb",
+                    presetSpec.ceilingDb
+                )
+            }
+            val makeupDb = if (usePresetDefaults) {
+                presetSpec.makeupDb
+            } else {
+                input.getFloat(
+                    "makeupDb",
+                    presetSpec.makeupDb
+                )
+            }
             val warmth = input.getBoolean("warmthEnhance", true)
 
             val filter = AudioBatch2Math.buildMasteringFilter(
@@ -98,8 +154,10 @@ fun audioForgeBatch2CoreTools(
                 ) { inputs, output ->
                     buildList {
                         add("-y")
-                        add("-i"); add(inputs.first().absolutePath)
-                        add("-af"); add(filter)
+                        add("-i")
+                        add(inputs.first().absolutePath)
+                        add("-af")
+                        add(filter)
                         add("-vn")
                         addAll(AudioToolMath.buildCodecOutputArgs(outSpec))
                         add(output.absolutePath)
@@ -124,7 +182,16 @@ fun audioForgeBatch2CoreTools(
                 listOf("Seimbang (afftdn)", "Suara Jernih (High-Pass + afftdn)", "Agresif (Noise Berat)"),
                 "Seimbang (afftdn)"
             ),
-            ToolParam.SliderParam("strength", "Kekuatan Reduksi (%)", "Reduction Strength (%)", 10f, 100f, 55f, 5f, "%"),
+            ToolParam.SliderParam(
+                "strength",
+                "Kekuatan Reduksi (%)",
+                "Reduction Strength (%)",
+                10f,
+                100f,
+                55f,
+                5f,
+                "%"
+            ),
             ToolParam.SliderParam("noiseFloorDb", "Lantai Derau (dB)", "Noise Floor (dB)", -80f, -20f, -45f, 1f, "dB")
         )
 
@@ -136,7 +203,13 @@ fun audioForgeBatch2CoreTools(
         }
 
         override suspend fun run(ctx: ToolContext, input: ToolInput): Flow<ToolProgress> = flow {
-            val validation = AudioToolMath.validateAudioInputs(ctx.appContext, ctx.storage, input.uris, 1, ctx.isEnglish)
+            val validation = AudioToolMath.validateAudioInputs(
+                ctx.appContext,
+                ctx.storage,
+                input.uris,
+                1,
+                ctx.isEnglish
+            )
             if (!validation.valid) {
                 emit(ToolProgress.Failed(validation.errorMessage ?: "Invalid audio"))
                 return@flow
@@ -163,8 +236,10 @@ fun audioForgeBatch2CoreTools(
                 ) { inputs, output ->
                     buildList {
                         add("-y")
-                        add("-i"); add(inputs.first().absolutePath)
-                        add("-af"); add(filter)
+                        add("-i")
+                        add(inputs.first().absolutePath)
+                        add("-af")
+                        add(filter)
                         add("-vn")
                         addAll(AudioToolMath.buildCodecOutputArgs(outSpec))
                         add(output.absolutePath)
@@ -193,8 +268,22 @@ fun audioForgeBatch2CoreTools(
                 ),
                 "Mode Cepat — Kanselasi Tengah (Instrumental)"
             ),
-            ToolParam.ToggleParam("preserveBass", "Pertahankan Bass Tengah (< 120 Hz)", "Preserve Center Bass (< 120 Hz)", true),
-            ToolParam.SliderParam("strength", "Kedalaman Kanselasi (%)", "Cancellation Depth (%)", 50f, 100f, 92f, 2f, "%")
+            ToolParam.ToggleParam(
+                "preserveBass",
+                "Pertahankan Bass Tengah (< 120 Hz)",
+                "Preserve Center Bass (< 120 Hz)",
+                true
+            ),
+            ToolParam.SliderParam(
+                "strength",
+                "Kedalaman Kanselasi (%)",
+                "Cancellation Depth (%)",
+                50f,
+                100f,
+                92f,
+                2f,
+                "%"
+            )
         )
 
         override fun title(isEnglish: Boolean) = if (isEnglish) "Vocal Remover" else "Penghapus Vokal"
@@ -205,7 +294,13 @@ fun audioForgeBatch2CoreTools(
         }
 
         override suspend fun run(ctx: ToolContext, input: ToolInput): Flow<ToolProgress> = flow {
-            val validation = AudioToolMath.validateAudioInputs(ctx.appContext, ctx.storage, input.uris, 1, ctx.isEnglish)
+            val validation = AudioToolMath.validateAudioInputs(
+                ctx.appContext,
+                ctx.storage,
+                input.uris,
+                1,
+                ctx.isEnglish
+            )
             if (!validation.valid) {
                 emit(ToolProgress.Failed(validation.errorMessage ?: "Invalid audio"))
                 return@flow
@@ -218,7 +313,17 @@ fun audioForgeBatch2CoreTools(
                     emit(ToolProgress.Failed(safety.blockingError ?: "Audio too long for RAM DSP"))
                     return@flow
                 }
-                emit(ToolProgress.Running(20, if (ctx.isEnglish) "Decoding PCM for mid/side split…" else "Mendekode PCM untuk pemisahan mid/side…"))
+                emit(
+                    ToolProgress.Running(
+                        20,
+                        if (ctx.isEnglish) {
+                            "Decoding PCM for mid/side " +
+                                "split…"
+                        } else {
+                            "Mendekode PCM untuk pemisahan mid/side…"
+                        }
+                    )
+                )
                 val dir = ctx.storage.createJobTempDir("aud04_${System.currentTimeMillis()}")
                 var zipFile: java.io.File? = null
                 try {
@@ -226,10 +331,29 @@ fun audioForgeBatch2CoreTools(
                         com.harimu.app.core.engines.AudioEngine.decodeToPcm(ctx.appContext, input.uris.first())
                     }
                     if (pcm.samples.isEmpty()) {
-                        emit(ToolProgress.Failed(if (ctx.isEnglish) "Audio is empty or could not be decoded." else "Audio kosong atau tidak dapat didekode."))
+                        emit(
+                            ToolProgress.Failed(
+                                if (ctx.isEnglish) {
+                                    "Audio is empty or could not be " +
+                                        "decoded."
+                                } else {
+                                    "Audio kosong atau tidak dapat didekode."
+                                }
+                            )
+                        )
                         return@flow
                     }
-                    emit(ToolProgress.Running(60, if (ctx.isEnglish) "Splitting mid and side channels…" else "Memisahkan kanal tengah dan sisi…"))
+                    emit(
+                        ToolProgress.Running(
+                            60,
+                            if (ctx.isEnglish) {
+                                "Splitting mid and side " +
+                                    "channels…"
+                            } else {
+                                "Memisahkan kanal tengah dan sisi…"
+                            }
+                        )
+                    )
                     val stems = kotlinx.coroutines.withContext(Dispatchers.Default) {
                         com.harimu.app.core.ai.AiLocalEngines.splitStems(pcm, dir)
                     }
@@ -247,10 +371,14 @@ fun audioForgeBatch2CoreTools(
                             ToolResult(
                                 outputs = listOf(ToolOutputFile(createdZip, "application/zip", createdZip.name)),
                                 summary = if (ctx.isEnglish) {
-                                    "2 WAV tracks (vocals + instrumental) • ${ctx.storage.formatBytes(createdZip.length())}\n" +
+                                    "2 WAV tracks (vocals + instrumental) • ${ctx.storage.formatBytes(
+                                        createdZip.length()
+                                    )}\n" +
                                         "Note: local mid/side DSP, not a Demucs model; best for center-panned vocals."
                                 } else {
-                                    "2 jalur WAV (vokal + instrumen) • ${ctx.storage.formatBytes(createdZip.length())}\n" +
+                                    "2 jalur WAV (vokal + instrumen) • ${ctx.storage.formatBytes(
+                                        createdZip.length()
+                                    )}\n" +
                                         "Catatan: mid/side DSP lokal, bukan model Demucs; hasil terbaik untuk vokal center-panned."
                                 }
                             )
@@ -288,9 +416,12 @@ fun audioForgeBatch2CoreTools(
                 ) { inputs, output ->
                     buildList {
                         add("-y")
-                        add("-i"); add(inputs.first().absolutePath)
-                        add("-filter_complex"); add(fc)
-                        add("-map"); add("[aout]")
+                        add("-i")
+                        add(inputs.first().absolutePath)
+                        add("-filter_complex")
+                        add(fc)
+                        add("-map")
+                        add("[aout]")
                         addAll(AudioToolMath.buildCodecOutputArgs(outSpec))
                         add(output.absolutePath)
                     }
@@ -307,8 +438,26 @@ fun audioForgeBatch2CoreTools(
         override val icon = Icons.Filled.SurroundSound
         override val inputSpec = InputSpec.SingleAudio
         override val params = listOf(
-            ToolParam.SliderParam("rotationHz", "Kecepatan Putar (Hz)", "Rotation Speed (Hz)", 0.05f, 1.0f, 0.15f, 0.05f, "Hz"),
-            ToolParam.SliderParam("depthPct", "Kedalaman Rotasi 360° (%)", "360° Spatial Depth (%)", 25f, 100f, 85f, 5f, "%"),
+            ToolParam.SliderParam(
+                "rotationHz",
+                "Kecepatan Putar (Hz)",
+                "Rotation Speed (Hz)",
+                0.05f,
+                1.0f,
+                0.15f,
+                0.05f,
+                "Hz"
+            ),
+            ToolParam.SliderParam(
+                "depthPct",
+                "Kedalaman Rotasi 360° (%)",
+                "360° Spatial Depth (%)",
+                25f,
+                100f,
+                85f,
+                5f,
+                "%"
+            ),
             ToolParam.ToggleParam("roomReverb", "Tambahkan Ruang Ambience 3D", "Add 3D Room Ambience", true)
         )
 
@@ -320,7 +469,13 @@ fun audioForgeBatch2CoreTools(
         }
 
         override suspend fun run(ctx: ToolContext, input: ToolInput): Flow<ToolProgress> = flow {
-            val validation = AudioToolMath.validateAudioInputs(ctx.appContext, ctx.storage, input.uris, 1, ctx.isEnglish)
+            val validation = AudioToolMath.validateAudioInputs(
+                ctx.appContext,
+                ctx.storage,
+                input.uris,
+                1,
+                ctx.isEnglish
+            )
             if (!validation.valid) {
                 emit(ToolProgress.Failed(validation.errorMessage ?: "Invalid audio"))
                 return@flow
@@ -347,8 +502,10 @@ fun audioForgeBatch2CoreTools(
                 ) { inputs, output ->
                     buildList {
                         add("-y")
-                        add("-i"); add(inputs.first().absolutePath)
-                        add("-af"); add(filter)
+                        add("-i")
+                        add(inputs.first().absolutePath)
+                        add("-af")
+                        add(filter)
                         add("-vn")
                         addAll(AudioToolMath.buildCodecOutputArgs(outSpec))
                         add(output.absolutePath)
@@ -366,7 +523,16 @@ fun audioForgeBatch2CoreTools(
         override val icon = Icons.Filled.WaterDrop
         override val inputSpec = InputSpec.AudioAndWatermarkAudio
         override val params = listOf(
-            ToolParam.SliderParam("intervalSec", "Interval Penanda (detik)", "Marker Interval (sec)", 3f, 60f, 10f, 1f, "s"),
+            ToolParam.SliderParam(
+                "intervalSec",
+                "Interval Penanda (detik)",
+                "Marker Interval (sec)",
+                3f,
+                60f,
+                10f,
+                1f,
+                "s"
+            ),
             ToolParam.SliderParam("volumePct", "Volume Penanda (%)", "Marker Volume (%)", 10f, 100f, 35f, 5f, "%"),
             ToolParam.DropdownParam(
                 "toneHz",
@@ -386,7 +552,13 @@ fun audioForgeBatch2CoreTools(
 
         override suspend fun run(ctx: ToolContext, input: ToolInput): Flow<ToolProgress> = flow {
             val urisToValidate = listOfNotNull(input.uris.firstOrNull(), input.secondaryUri)
-            val validation = AudioToolMath.validateAudioInputs(ctx.appContext, ctx.storage, urisToValidate, 1, ctx.isEnglish)
+            val validation = AudioToolMath.validateAudioInputs(
+                ctx.appContext,
+                ctx.storage,
+                urisToValidate,
+                1,
+                ctx.isEnglish
+            )
             if (!validation.valid) {
                 emit(ToolProgress.Failed(validation.errorMessage ?: "Invalid audio"))
                 return@flow
@@ -419,10 +591,13 @@ fun audioForgeBatch2CoreTools(
                     buildList {
                         add("-y")
                         inputs.forEach { file ->
-                            add("-i"); add(file.absolutePath)
+                            add("-i")
+                            add(file.absolutePath)
                         }
-                        add("-filter_complex"); add(fc)
-                        add("-map"); add("[aout]")
+                        add("-filter_complex")
+                        add(fc)
+                        add("-map")
+                        add("[aout]")
                         addAll(AudioToolMath.buildCodecOutputArgs(outSpec))
                         add(output.absolutePath)
                     }

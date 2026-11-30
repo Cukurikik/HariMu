@@ -94,11 +94,7 @@ data class HariMuControlTokens(
 )
 
 @Immutable
-data class HariMuMotionTokens(
-    val fastMs: Int = 150,
-    val standardMs: Int = 220,
-    val emphasizedMs: Int = 280
-)
+data class HariMuMotionTokens(val fastMs: Int = 150, val standardMs: Int = 220, val emphasizedMs: Int = 280)
 
 @Immutable
 data class HariMuSemanticColors(
@@ -125,8 +121,7 @@ data class HariMuSemanticColors(
      * Adjusts saturated tool-group accent colors so small text and icons retain
      * legible contrast over tinted badges in Light mode without muting Dark/AMOLED hues.
      */
-    fun contrastSafeAccent(accent: Color): Color =
-        if (isDark) accent else lerp(accent, Color(0xFF11141C), 0.34f)
+    fun contrastSafeAccent(accent: Color): Color = if (isDark) accent else lerp(accent, Color(0xFF11141C), 0.34f)
 }
 
 val LocalHariMuSpacing = staticCompositionLocalOf { HariMuSpacingTokens() }

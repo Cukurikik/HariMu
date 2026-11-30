@@ -179,13 +179,46 @@ class JobQueueAndManagerTest {
     fun recoverPendingJobsRestoresActiveAndQueuedLimitsAfterRestart() = runBlocking {
         // Simulate 3 interrupted jobs saved in Room before process death
         db.jobDao().upsert(
-            JobEntity("rec-1", "", "CORE-02", "Prompt Video", "CORE", true, ToolJobWorker.STATUS_RUNNING, 50, "50%", createdAt = 1L)
+            JobEntity(
+                "rec-1",
+                "",
+                "CORE-02",
+                "Prompt Video",
+                "CORE",
+                true,
+                ToolJobWorker.STATUS_RUNNING,
+                50,
+                "50%",
+                createdAt = 1L
+            )
         )
         db.jobDao().upsert(
-            JobEntity("rec-2", "", "VID-08", "Slow Mo", "VIDEO", true, ToolJobWorker.STATUS_QUEUED, 0, "Queued", createdAt = 2L)
+            JobEntity(
+                "rec-2",
+                "",
+                "VID-08",
+                "Slow Mo",
+                "VIDEO",
+                true,
+                ToolJobWorker.STATUS_QUEUED,
+                0,
+                "Queued",
+                createdAt = 2L
+            )
         )
         db.jobDao().upsert(
-            JobEntity("rec-3", "", "AUD-05", "Noise Gate", "AUDIO", true, ToolJobWorker.STATUS_QUEUED, 0, "Queued", createdAt = 3L)
+            JobEntity(
+                "rec-3",
+                "",
+                "AUD-05",
+                "Noise Gate",
+                "AUDIO",
+                true,
+                ToolJobWorker.STATUS_QUEUED,
+                0,
+                "Queued",
+                createdAt = 3L
+            )
         )
 
         jobManager.recoverPendingJobs()

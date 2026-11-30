@@ -31,7 +31,8 @@ object JobInputValidator {
             parts += if (isEnglish) "+ secondary file" else "+ berkas sekunder"
         }
         if (input.textInput.isNotBlank()) {
-            parts += if (isEnglish) "text (${input.textInput.length} chars)" else "teks (${input.textInput.length} karakter)"
+            parts +=
+                if (isEnglish) "text (${input.textInput.length} chars)" else "teks (${input.textInput.length} karakter)"
         }
         if (tool.isStub) {
             parts += if (isEnglish) "queued stub" else "simulasi antrean"
@@ -72,7 +73,8 @@ object JobInputValidator {
         return when (tool.inputSpec) {
             InputSpec.None -> true
             is InputSpec.TextInput ->
-                input.textInput.isNotBlank() || (input.uris.isNotEmpty() && input.uris.all { isUriReadable(context, it) })
+                input.textInput.isNotBlank() ||
+                    (input.uris.isNotEmpty() && input.uris.all { isUriReadable(context, it) })
             InputSpec.VideoAndAudio,
             InputSpec.VideoAndImage,
             InputSpec.VideoAndSubtitle,

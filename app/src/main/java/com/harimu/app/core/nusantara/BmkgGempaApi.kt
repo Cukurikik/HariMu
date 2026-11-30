@@ -23,9 +23,7 @@ interface EarthquakeApi {
     suspend fun recent(): List<Earthquake>
 }
 
-class HttpEarthquakeApi(
-    private val baseUrl: String = DEFAULT_BASE_URL
-) : EarthquakeApi {
+class HttpEarthquakeApi(private val baseUrl: String = DEFAULT_BASE_URL) : EarthquakeApi {
 
     override suspend fun latest(): Earthquake = BmkgGempaJson.parseLatest(
         NusantaraHttp.getText(url("autogempa.json"), SERVICE)
@@ -35,8 +33,7 @@ class HttpEarthquakeApi(
         NusantaraHttp.getText(url("gempaterkini.json"), SERVICE)
     )
 
-    private fun url(file: String): String =
-        NusantaraHttp.url(baseUrl, "DataMKG", "TEWS", file).toString()
+    private fun url(file: String): String = NusantaraHttp.url(baseUrl, "DataMKG", "TEWS", file).toString()
 
     companion object {
         const val DEFAULT_BASE_URL = "https://data.bmkg.go.id"
@@ -83,17 +80,13 @@ object BmkgGempaJson {
 }
 
 @Serializable
-private data class LatestEnvelope(
-    @SerialName("Infogempa") val info: LatestInfo = LatestInfo()
-)
+private data class LatestEnvelope(@SerialName("Infogempa") val info: LatestInfo = LatestInfo())
 
 @Serializable
 private data class LatestInfo(val gempa: GempaDto = GempaDto())
 
 @Serializable
-private data class RecentEnvelope(
-    @SerialName("Infogempa") val info: RecentInfo = RecentInfo()
-)
+private data class RecentEnvelope(@SerialName("Infogempa") val info: RecentInfo = RecentInfo())
 
 @Serializable
 private data class RecentInfo(val gempa: List<GempaDto> = emptyList())

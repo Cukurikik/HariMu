@@ -24,10 +24,7 @@ enum class CatalogSortOrder(val labelRes: Int) {
     TITLE_ASC(R.string.catalog_sort_az)
 }
 
-data class CatalogSection(
-    val group: ToolGroup,
-    val tools: List<Tool>
-)
+data class CatalogSection(val group: ToolGroup, val tools: List<Tool>)
 
 fun filterAndSortCatalogTools(
     query: String,
@@ -53,8 +50,7 @@ fun filterAndSortCatalogTools(
     }
 }
 
-fun groupCatalogTools(tools: List<Tool>): List<CatalogSection> =
-    ToolGroup.entries.mapNotNull { group ->
-        val groupTools = tools.filter { it.group == group }
-        if (groupTools.isEmpty()) null else CatalogSection(group = group, tools = groupTools)
-    }
+fun groupCatalogTools(tools: List<Tool>): List<CatalogSection> = ToolGroup.entries.mapNotNull { group ->
+    val groupTools = tools.filter { it.group == group }
+    if (groupTools.isEmpty()) null else CatalogSection(group = group, tools = groupTools)
+}

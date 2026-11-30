@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -58,7 +57,6 @@ import com.harimu.app.core.data.AudioTrackSpec
 import com.harimu.app.core.design.EngineBadge
 import com.harimu.app.core.design.HariMuColors
 import com.harimu.app.core.design.MonoTextStyle
-import java.util.Locale
 import kotlin.math.roundToLong
 
 /**
@@ -387,11 +385,7 @@ fun AudioClipInspector(
 }
 
 @Composable
-private fun AudioToolShortcutChip(
-    label: String,
-    icon: ImageVector,
-    onClick: () -> Unit
-) {
+private fun AudioToolShortcutChip(label: String, icon: ImageVector, onClick: () -> Unit) {
     Surface(
         shape = RoundedCornerShape(10.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHighest,

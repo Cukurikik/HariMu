@@ -120,7 +120,12 @@ fun AudioForgeToolPreviewSection(
         "AUD-05" -> AudioSpatial8DCard(params = params, isEnglish = isEnglish, modifier = modifier)
         "AUD-24" -> AudioEchoDiagramCard(params = params, isEnglish = isEnglish, modifier = modifier)
         "AUD-25" -> AudioReverbDiagramCard(params = params, isEnglish = isEnglish, modifier = modifier)
-        "AUD-18" -> AudioId3PreviewCard(params = params, coverUri = secondaryUri, isEnglish = isEnglish, modifier = modifier)
+        "AUD-18" -> AudioId3PreviewCard(
+            params = params,
+            coverUri = secondaryUri,
+            isEnglish = isEnglish,
+            modifier = modifier
+        )
         "AUD-28" -> AudioVisualizerPreviewCard(params = params, isEnglish = isEnglish, modifier = modifier)
         "AUD-03" -> AudioOverlaySummaryBanner(
             text = stringResource(
@@ -169,7 +174,12 @@ private fun AudioOverlaySummaryBanner(text: String, modifier: Modifier = Modifie
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Icon(Icons.Filled.GraphicEq, contentDescription = null, tint = HariMuColors.GroupAudio, modifier = Modifier.size(16.dp))
+            Icon(
+                Icons.Filled.GraphicEq,
+                contentDescription = null,
+                tint = HariMuColors.GroupAudio,
+                modifier = Modifier.size(16.dp)
+            )
             Text(text = text, style = MonoTextStyle, color = MaterialTheme.colorScheme.onSurface)
         }
     }
@@ -177,10 +187,7 @@ private fun AudioOverlaySummaryBanner(text: String, modifier: Modifier = Modifie
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun AudioMasteringCurveCard(
-    params: Map<String, Any>,
-    modifier: Modifier = Modifier
-) {
+fun AudioMasteringCurveCard(params: Map<String, Any>, modifier: Modifier = Modifier) {
     val presetName = params["preset"]?.toString() ?: "Studio Warm"
     val thresholdDb = (params["thresholdDb"] as? Number)?.toFloat() ?: -18f
     val ratio = (params["ratio"] as? Number)?.toFloat() ?: 3.0f
@@ -221,7 +228,8 @@ fun AudioMasteringCurveCard(
                 val minDb = -48f
                 val maxDb = 0f
                 fun dbToX(db: Float): Float = ((db - minDb) / (maxDb - minDb)).coerceIn(0f, 1f) * size.width
-                fun dbToY(db: Float): Float = size.height - ((db - minDb) / (maxDb - minDb)).coerceIn(0f, 1f) * size.height
+                fun dbToY(db: Float): Float =
+                    size.height - ((db - minDb) / (maxDb - minDb)).coerceIn(0f, 1f) * size.height
 
                 // Grid diagonal (1:1 unity)
                 drawLine(gridColor, Offset(0f, size.height), Offset(size.width, 0f), 1.5f)
@@ -262,11 +270,7 @@ fun AudioMasteringCurveCard(
 }
 
 @Composable
-fun AudioCompressionPreviewCard(
-    params: Map<String, Any>,
-    isEnglish: Boolean,
-    modifier: Modifier = Modifier
-) {
+fun AudioCompressionPreviewCard(params: Map<String, Any>, isEnglish: Boolean, modifier: Modifier = Modifier) {
     val bitrateLabel = params["bitrate"]?.toString() ?: "128k (Seimbang)"
     val formatLabel = params["format"]?.toString() ?: "MP3"
     val kbps = Regex("(\\d+)").find(bitrateLabel)?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 128
@@ -290,7 +294,13 @@ fun AudioCompressionPreviewCard(
                     style = MaterialTheme.typography.titleSmall
                 )
                 Text(
-                    text = String.format(Locale.US, "%s • %d kbps (~%.2f MB / min)", formatLabel, kbps, (kbps * 60.0) / 8192.0),
+                    text = String.format(
+                        Locale.US,
+                        "%s • %d kbps (~%.2f MB / min)",
+                        formatLabel,
+                        kbps,
+                        (kbps * 60.0) / 8192.0
+                    ),
                     style = MonoTextStyle,
                     color = MaterialTheme.colorScheme.primary
                 )
@@ -300,11 +310,7 @@ fun AudioCompressionPreviewCard(
 }
 
 @Composable
-fun AudioSpatial8DCard(
-    params: Map<String, Any>,
-    isEnglish: Boolean,
-    modifier: Modifier = Modifier
-) {
+fun AudioSpatial8DCard(params: Map<String, Any>, isEnglish: Boolean, modifier: Modifier = Modifier) {
     val rotationHz = (params["rotationHz"] as? Number)?.toFloat() ?: 0.15f
     val depthPct = (params["depthPct"] as? Number)?.toFloat() ?: 85f
     val roomReverb = params["roomReverb"] as? Boolean ?: true
@@ -328,7 +334,12 @@ fun AudioSpatial8DCard(
             Canvas(modifier = Modifier.size(84.dp)) {
                 val r = (min(size.width, size.height) * 0.42f) * (depthPct.coerceIn(20f, 100f) / 100f)
                 val center = Offset(size.width / 2f, size.height / 2f)
-                drawCircle(color = ringColor, radius = min(size.width, size.height) * 0.44f, center = center, style = Stroke(2f))
+                drawCircle(
+                    color = ringColor,
+                    radius = min(size.width, size.height) * 0.44f,
+                    center = center,
+                    style = Stroke(2f)
+                )
                 drawCircle(color = accent.copy(alpha = 0.7f), radius = r, center = center, style = Stroke(3.5f))
                 drawCircle(color = HariMuColors.TealEmerald, radius = 6.dp.toPx(), center = center)
                 val angle = -0.8f
@@ -336,9 +347,20 @@ fun AudioSpatial8DCard(
                 drawCircle(color = HariMuColors.ElectricOrange, radius = 5.dp.toPx(), center = orb)
             }
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Icon(Icons.Filled.SurroundSound, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp))
-                    Text(stringResource(R.string.audio_visual_spatial_title), style = MaterialTheme.typography.titleSmall)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        Icons.Filled.SurroundSound,
+                        contentDescription = null,
+                        tint = accent,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        stringResource(R.string.audio_visual_spatial_title),
+                        style = MaterialTheme.typography.titleSmall
+                    )
                 }
                 Text(
                     text = if (isEnglish) {
@@ -356,11 +378,7 @@ fun AudioSpatial8DCard(
 }
 
 @Composable
-fun AudioEchoDiagramCard(
-    params: Map<String, Any>,
-    isEnglish: Boolean,
-    modifier: Modifier = Modifier
-) {
+fun AudioEchoDiagramCard(params: Map<String, Any>, isEnglish: Boolean, modifier: Modifier = Modifier) {
     val delayMs = (params["delayMs"] as? Number)?.toInt() ?: 260
     val decay = (params["decay"] as? Number)?.toFloat() ?: 0.45f
     val taps = params["taps"]?.toString().orEmpty()
@@ -412,11 +430,7 @@ fun AudioEchoDiagramCard(
 }
 
 @Composable
-fun AudioReverbDiagramCard(
-    params: Map<String, Any>,
-    isEnglish: Boolean,
-    modifier: Modifier = Modifier
-) {
+fun AudioReverbDiagramCard(params: Map<String, Any>, isEnglish: Boolean, modifier: Modifier = Modifier) {
     val roomPreset = params["roomPreset"]?.toString() ?: "Aula Konser (Hall)"
     val roomSize = (params["roomSizePct"] as? Number)?.toFloat() ?: 60f
     val damping = (params["dampingPct"] as? Number)?.toFloat() ?: 40f
@@ -437,9 +451,9 @@ fun AudioReverbDiagramCard(
             }
             Text(
                 text = if (isEnglish) {
-                    "Room ${roomSize.toInt()}% • Wet ${wet.toInt()}% • HF LPF ${dampHz} Hz"
+                    "Room ${roomSize.toInt()}% • Wet ${wet.toInt()}% • HF LPF $dampHz Hz"
                 } else {
-                    "Ruang ${roomSize.toInt()}% • Gaung ${wet.toInt()}% • LPF ${dampHz} Hz"
+                    "Ruang ${roomSize.toInt()}% • Gaung ${wet.toInt()}% • LPF $dampHz Hz"
                 },
                 style = MonoTextStyle,
                 color = MaterialTheme.colorScheme.primary
@@ -449,12 +463,7 @@ fun AudioReverbDiagramCard(
 }
 
 @Composable
-fun AudioId3PreviewCard(
-    params: Map<String, Any>,
-    coverUri: Uri?,
-    isEnglish: Boolean,
-    modifier: Modifier = Modifier
-) {
+fun AudioId3PreviewCard(params: Map<String, Any>, coverUri: Uri?, isEnglish: Boolean, modifier: Modifier = Modifier) {
     val title = params["title"]?.toString().orEmpty().ifBlank {
         if (isEnglish) "Untitled Track" else "Judul Lagu"
     }
@@ -502,11 +511,28 @@ fun AudioId3PreviewCard(
                     }
                 }
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(artist, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                    Text(
+                        title,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        artist,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1
+                    )
                     val meta = listOf(album, year, genre).filter { it.isNotBlank() }.joinToString(" • ")
                     if (meta.isNotBlank()) {
-                        Text(meta, style = MonoTextStyle, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(
+                            meta,
+                            style = MonoTextStyle,
+                            color = MaterialTheme.colorScheme.primary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                 }
             }
@@ -515,11 +541,7 @@ fun AudioId3PreviewCard(
 }
 
 @Composable
-fun AudioVisualizerPreviewCard(
-    params: Map<String, Any>,
-    isEnglish: Boolean,
-    modifier: Modifier = Modifier
-) {
+fun AudioVisualizerPreviewCard(params: Map<String, Any>, isEnglish: Boolean, modifier: Modifier = Modifier) {
     val style = params["style"]?.toString() ?: "Gelombang Garis (Line Wave)"
     val colorTheme = params["colorTheme"]?.toString() ?: "Neon Sunset (Oranye & Cyan)"
     val resolution = params["resolution"]?.toString() ?: "1280x720 (HD 16:9)"
@@ -540,9 +562,20 @@ fun AudioVisualizerPreviewCard(
     ) {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Icon(Icons.Filled.Movie, contentDescription = null, tint = HariMuColors.GroupAudio, modifier = Modifier.size(18.dp))
-                    Text(stringResource(R.string.audio_visual_visualizer_title), style = MaterialTheme.typography.titleSmall)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        Icons.Filled.Movie,
+                        contentDescription = null,
+                        tint = HariMuColors.GroupAudio,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        stringResource(R.string.audio_visual_visualizer_title),
+                        style = MaterialTheme.typography.titleSmall
+                    )
                 }
                 EngineBadge(engine = "${spec.width}×${spec.height} • ${spec.fps}fps")
             }
@@ -578,7 +611,12 @@ fun AudioVisualizerPreviewCard(
                             "vectorscope" -> {
                                 val r = min(size.width, size.height) * 0.35f
                                 val center = Offset(size.width / 2f, size.height / 2f)
-                                drawCircle(color = c2.copy(alpha = 0.4f), radius = r, center = center, style = Stroke(2f))
+                                drawCircle(
+                                    color = c2.copy(alpha = 0.4f),
+                                    radius = r,
+                                    center = center,
+                                    style = Stroke(2f)
+                                )
                                 drawOval(
                                     color = c1,
                                     topLeft = Offset(center.x - r * 0.9f, center.y - r * 0.45f),
@@ -590,7 +628,8 @@ fun AudioVisualizerPreviewCard(
                                 val path = Path()
                                 for (i in 0..48) {
                                     val x = (i / 48f) * size.width
-                                    val y = midY + sin(i * 0.5f) * (size.height * 0.32f) * sin(i / 48f * Math.PI).toFloat()
+                                    val y =
+                                        midY + sin(i * 0.5f) * (size.height * 0.32f) * sin(i / 48f * Math.PI).toFloat()
                                     if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
                                 }
                                 drawPath(path, c1, style = Stroke(width = 4f, cap = StrokeCap.Round))
@@ -600,8 +639,11 @@ fun AudioVisualizerPreviewCard(
                 }
             }
             Text(
-                text = if (isEnglish) "Style: ${spec.styleId} • Scheme: ${spec.spectrumColorScheme}"
-                else "Gaya: ${spec.styleId} • Skema: ${spec.spectrumColorScheme}",
+                text = if (isEnglish) {
+                    "Style: ${spec.styleId} • Scheme: ${spec.spectrumColorScheme}"
+                } else {
+                    "Gaya: ${spec.styleId} • Skema: ${spec.spectrumColorScheme}"
+                },
                 style = MonoTextStyle,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -609,9 +651,8 @@ fun AudioVisualizerPreviewCard(
     }
 }
 
-private fun parseOxHexColor(oxHex: String, fallback: Color): Color =
-    runCatching {
-        val hex = oxHex.removePrefix("0x").removePrefix("#")
-        val value = hex.toLong(16)
-        Color(value or 0xFF000000L)
-    }.getOrDefault(fallback)
+private fun parseOxHexColor(oxHex: String, fallback: Color): Color = runCatching {
+    val hex = oxHex.removePrefix("0x").removePrefix("#")
+    val value = hex.toLong(16)
+    Color(value or 0xFF000000L)
+}.getOrDefault(fallback)

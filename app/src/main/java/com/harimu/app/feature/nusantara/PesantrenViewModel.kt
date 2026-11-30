@@ -41,9 +41,7 @@ internal fun List<PesantrenRegion>.filterPesantrenRegion(query: String): List<Pe
     return filter { it.name.lowercase().contains(needle) || it.id.contains(needle) }
 }
 
-class PesantrenViewModel(
-    private val repository: PesantrenRepository
-) : ViewModel() {
+class PesantrenViewModel(private val repository: PesantrenRepository) : ViewModel() {
 
     private val _state = MutableStateFlow(PesantrenUiState())
     val state: StateFlow<PesantrenUiState> = _state.asStateFlow()
@@ -153,7 +151,6 @@ class PesantrenViewModel(
 
     class Factory(private val container: AppContainer) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
-        override fun <T : ViewModel> create(modelClass: Class<T>): T =
-            PesantrenViewModel(container.pesantren) as T
+        override fun <T : ViewModel> create(modelClass: Class<T>): T = PesantrenViewModel(container.pesantren) as T
     }
 }

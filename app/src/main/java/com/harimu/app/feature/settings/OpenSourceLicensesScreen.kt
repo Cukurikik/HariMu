@@ -46,7 +46,8 @@ private data class LibraryLicenseEntry(
 
 private val OPEN_SOURCE_LICENSES = listOf(
     LibraryLicenseEntry(
-        component = "AndroidX (core-ktx, activity-compose, navigation-compose, room, datastore, exifinterface, lifecycle, work)",
+        component = "AndroidX (core-ktx, activity-compose, navigation-compose, room, datastore, exifinterface, " +
+            "lifecycle, work)",
         license = "Apache-2.0",
         usageId = "Komponen resmi Android Jetpack",
         usageEn = "Official Android Jetpack components"
@@ -82,7 +83,8 @@ private val OPEN_SOURCE_LICENSES = listOf(
         usageEn = "Locally bundled fonts from Google Fonts"
     ),
     LibraryLicenseEntry(
-        component = "Android Platform APIs (MediaExtractor, MediaMuxer, MediaCodec, PdfRenderer, PdfDocument, AudioRecord, TextToSpeech, AndroidKeyStore)",
+        component = "Android Platform APIs (MediaExtractor, MediaMuxer, MediaCodec, PdfRenderer, PdfDocument, " +
+            "AudioRecord, TextToSpeech, AndroidKeyStore)",
         license = "Android SDK / Apache-2.0",
         usageId = "Engine pemrosesan lokal bawaan sistem",
         usageEn = "Built-in Android local processing APIs"
@@ -102,14 +104,18 @@ private val OPEN_SOURCE_LICENSES = listOf(
     LibraryLicenseEntry(
         component = "PDFBox-Android (com.tom-roush:pdfbox-android:2.0.27.0)",
         license = "Apache-2.0",
-        usageId = "Operasi PDF pada objek asli: gabung, pisah, putar, ekstrak, watermark, metadata, enkripsi AES-256/128/RC4-128, AcroForm, dan ekstraksi teks",
-        usageEn = "Native-object PDF manipulation: merge, split, rotate, extract, watermark, metadata, AES-256/128/RC4-128 encryption, AcroForm, and text extraction"
+        usageId = "Operasi PDF pada objek asli: gabung, pisah, putar, ekstrak, watermark, metadata, enkripsi " +
+            "AES-256/128/RC4-128, AcroForm, dan ekstraksi teks",
+        usageEn = "Native-object PDF manipulation: merge, split, rotate, extract, watermark, metadata, " +
+            "AES-256/128/RC4-128 encryption, AcroForm, and text extraction"
     ),
     LibraryLicenseEntry(
         component = "Tesseract4Android (tesseract4android-openmp:4.8.0) + tessdata_fast",
         license = "Apache-2.0",
-        usageId = "OCR on-device (Tesseract 5 + OpenMP). Berkas tessdata_fast diunduh saat runtime ke filesDir/tessdata, tidak dibundel di APK",
-        usageEn = "On-device OCR (Tesseract 5 + OpenMP). tessdata_fast language files are downloaded at runtime to filesDir/tessdata, not bundled in APK"
+        usageId = "OCR on-device (Tesseract 5 + OpenMP). Berkas tessdata_fast diunduh saat runtime ke " +
+            "filesDir/tessdata, tidak dibundel di APK",
+        usageEn = "On-device OCR (Tesseract 5 + OpenMP). tessdata_fast language files are downloaded at runtime to " +
+            "filesDir/tessdata, not bundled in APK"
     ),
     LibraryLicenseEntry(
         component = "Google ML Kit Face Detection (com.google.mlkit:face-detection:16.1.7)",
@@ -120,8 +126,10 @@ private val OPEN_SOURCE_LICENSES = listOf(
     LibraryLicenseEntry(
         component = "Google ML Kit Subject Segmentation (play-services-mlkit-subject-segmentation)",
         license = "Apache-2.0 / Google APIs ToS",
-        usageId = "Segmentasi latar penuh on-device via Google Play Services untuk IMG-12, IMG-43, dan IMG-47 dengan fallback otomatis ke flood-fill Dasar",
-        usageEn = "On-device full background segmentation via Google Play Services for IMG-12, IMG-43, and IMG-47 with automatic fallback to Basic flood-fill"
+        usageId = "Segmentasi latar penuh on-device via Google Play Services untuk IMG-12, IMG-43, dan IMG-47 dengan " +
+            "fallback otomatis ke flood-fill Dasar",
+        usageEn = "On-device full background segmentation via Google Play Services for IMG-12, IMG-43, and IMG-47 " +
+            "with automatic fallback to Basic flood-fill"
     ),
     LibraryLicenseEntry(
         component = "AndroidSVG (com.caverock:androidsvg:1.4)",
@@ -177,10 +185,7 @@ private val LICENSE_POLICY_NOTES_EN = listOf(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun OpenSourceLicensesScreen(
-    isEnglish: Boolean,
-    onBack: () -> Unit
-) {
+fun OpenSourceLicensesScreen(isEnglish: Boolean, onBack: () -> Unit) {
     val policyNotes = if (isEnglish) LICENSE_POLICY_NOTES_EN else LICENSE_POLICY_NOTES_ID
     val spacing = HariMuThemeTokens.spacing
     val layout = HariMuThemeTokens.layout
@@ -244,7 +249,10 @@ fun OpenSourceLicensesScreen(
                 items(OPEN_SOURCE_LICENSES, key = { it.component }) { entry ->
                     Card(
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = layout.cardBorderAlpha))
+                        border = BorderStroke(
+                            1.dp,
+                            MaterialTheme.colorScheme.outline.copy(alpha = layout.cardBorderAlpha)
+                        )
                     ) {
                         Column(
                             modifier = Modifier.padding(14.dp),
@@ -277,7 +285,10 @@ fun OpenSourceLicensesScreen(
                 item {
                     Card(
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = layout.cardBorderAlpha))
+                        border = BorderStroke(
+                            1.dp,
+                            MaterialTheme.colorScheme.outline.copy(alpha = layout.cardBorderAlpha)
+                        )
                     ) {
                         Column(
                             modifier = Modifier.padding(14.dp),

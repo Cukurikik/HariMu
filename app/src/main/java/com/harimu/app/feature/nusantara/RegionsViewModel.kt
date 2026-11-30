@@ -39,9 +39,7 @@ data class RegionsUiState(
     val visibleDistricts: List<Region> get() = districts.filterRegionName(regionFilter)
 }
 
-class RegionsViewModel(
-    private val repository: RegionRepository
-) : ViewModel() {
+class RegionsViewModel(private val repository: RegionRepository) : ViewModel() {
 
     private val _state = MutableStateFlow(RegionsUiState())
     val state: StateFlow<RegionsUiState> = _state.asStateFlow()
@@ -182,7 +180,6 @@ class RegionsViewModel(
 
     class Factory(private val container: AppContainer) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
-        override fun <T : ViewModel> create(modelClass: Class<T>): T =
-            RegionsViewModel(container.regions) as T
+        override fun <T : ViewModel> create(modelClass: Class<T>): T = RegionsViewModel(container.regions) as T
     }
 }

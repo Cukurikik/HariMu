@@ -8,16 +8,16 @@ import com.harimu.app.core.files.FileStorageManager
 import com.harimu.app.core.toolapi.ToolOutputFile
 import com.harimu.app.core.toolapi.ToolProgress
 import com.harimu.app.core.toolapi.ToolResult
+import java.io.File
+import java.util.UUID
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.flowOn
-import java.io.File
-import java.util.UUID
-import java.util.concurrent.atomic.AtomicBoolean
-import java.util.concurrent.atomic.AtomicLong
 
 interface FfmpegSessionHandle {
     val sessionId: Long
@@ -69,9 +69,7 @@ object RealFfmpegSessionRunner : FfmpegSessionRunner {
     }
 }
 
-class MediaJob(
-    private val runner: FfmpegSessionRunner = RealFfmpegSessionRunner
-) {
+class MediaJob(private val runner: FfmpegSessionRunner = RealFfmpegSessionRunner) {
 
     fun runCommand(
         context: Context,
@@ -97,7 +95,12 @@ class MediaJob(
             trySend(ToolProgress.Queued)
 
             if (!storage.hasEnoughDiskSpace()) {
-                val msg = if (isEnglish) "Not enough free disk space." else "Ruang disk tidak cukup untuk memproses media."
+                val msg = if (isEnglish) {
+                    "Not enough free disk space."
+                } else {
+                    "Ruang disk tidak cukup untuk memproses " +
+                        "media."
+                }
                 MediaUriUtils.cleanupQuietly(outputFile, jobTempDir)
                 trySend(ToolProgress.Failed(msg))
                 close()
@@ -276,7 +279,9 @@ class MediaJob(
                     )
                     cont.resumeWith(
                         Result.success(
-                            Result.failure(IllegalStateException("${mapped.userMessage}\n${mapped.technicalDetail}".trim()))
+                            Result.failure(
+                                IllegalStateException("${mapped.userMessage}\n${mapped.technicalDetail}".trim())
+                            )
                         )
                     )
                 }
@@ -304,9 +309,12 @@ class MediaJob(
     ) { inputs, output ->
         listOf(
             "-y",
-            "-i", inputs.first().absolutePath,
-            "-c", "copy",
-            "-movflags", "+faststart",
+            "-i",
+            inputs.first().absolutePath,
+            "-c",
+            "copy",
+            "-movflags",
+            "+faststart",
             output.absolutePath
         )
     }

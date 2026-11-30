@@ -37,12 +37,12 @@ import com.harimu.app.core.toolapi.ToolParam
 import com.harimu.app.core.toolapi.ToolProgress
 import com.harimu.app.core.toolapi.ToolResult
 import com.tom_roush.pdfbox.pdmodel.encryption.InvalidPasswordException
+import java.io.File
+import java.util.zip.ZipFile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
-import java.io.File
-import java.util.zip.ZipFile
 
 /**
  * PDF Vault (FASE 12) — 21 tool katalog dengan engine PDFBox-Android + Tesseract4Android.
@@ -102,14 +102,24 @@ private class PdfVaultTool(
 }
 
 private fun pagesParam(default: String = "") = ToolParam.TextParam(
-    "pages", "Halaman (mis. 1-3,5)", "Pages (e.g. 1-3,5)", default
+    "pages",
+    "Halaman (mis. 1-3,5)",
+    "Pages (e.g. 1-3,5)",
+    default
 )
 
-private fun slider(key: String, labelId: String, labelEn: String, min: Float, max: Float, default: Float, unit: String = "") =
-    ToolParam.SliderParam(key, labelId, labelEn, min, max, default, 1f, unit)
+private fun slider(
+    key: String,
+    labelId: String,
+    labelEn: String,
+    min: Float,
+    max: Float,
+    default: Float,
+    unit: String = ""
+) = ToolParam.SliderParam(key, labelId, labelEn, min, max, default, 1f, unit)
 
-private fun pdfOf(input: ToolInput, isEnglish: Boolean): android.net.Uri =
-    input.uris.firstOrNull() ?: error(if (isEnglish) "Select a PDF file first" else "Pilih satu berkas PDF terlebih dahulu")
+private fun pdfOf(input: ToolInput, isEnglish: Boolean): android.net.Uri = input.uris.firstOrNull()
+    ?: error(if (isEnglish) "Select a PDF file first" else "Pilih satu berkas PDF terlebih dahulu")
 
 private fun fileSummary(ctx: ToolContext, file: File): String =
     "${file.name} • ${ctx.storage.formatBytes(file.length())}"
@@ -125,8 +135,19 @@ private suspend fun ensureOcrLanguages(
     val codes = labels.map { PdfOcrEngine.codeFromLabel(it) }.distinct()
     val missing = PdfOcrEngine.missing(ctx.appContext, codes)
     if (missing.isNotEmpty()) {
-        progress(20, if (isEnglish) "Downloading OCR data: ${missing.joinToString(", ")}" else "Mengunduh data OCR: ${missing.joinToString(", ")}")
-        PdfOcrEngine.ensureTrainedData(ctx.appContext, codes, isEnglish = isEnglish) { pct, msg -> progress(20 + pct / 4, msg) }
+        progress(
+            20,
+            if (isEnglish) {
+                "Downloading OCR data: ${missing.joinToString(
+                    ", "
+                )}"
+            } else {
+                "Mengunduh data OCR: ${missing.joinToString(", ")}"
+            }
+        )
+        PdfOcrEngine.ensureTrainedData(ctx.appContext, codes, isEnglish = isEnglish) { pct, msg ->
+            progress(20 + pct / 4, msg)
+        }
         if (isEnglish) progress(45, "OCR data ready")
     }
     return codes
@@ -149,7 +170,12 @@ fun pdfVaultTools(): List<Tool> = listOf(
             }
             progress(
                 30,
-                if (ctx.isEnglish) "Merging ${input.uris.size} documents..." else "Menggabungkan ${input.uris.size} dokumen..."
+                if (ctx.isEnglish) {
+                    "Merging ${input.uris.size} " +
+                        "documents..."
+                } else {
+                    "Menggabungkan ${input.uris.size} dokumen..."
+                }
             )
             val dest = ctx.storage.createOutputFile("PDF_MERGE", "pdf")
             val pages = PdfVaultEngine.merge(ctx.appContext, ctx.storage, input.uris, dest)
@@ -176,7 +202,10 @@ fun pdfVaultTools(): List<Tool> = listOf(
             progress(30, if (ctx.isEnglish) "Splitting pages..." else "Memisahkan halaman...")
             val dest = ctx.storage.createOutputFile("PDF_SPLIT", "zip")
             val (_, parts) = PdfVaultEngine.split(
-                ctx.appContext, ctx.storage, pdfOf(input, ctx.isEnglish), dest,
+                ctx.appContext,
+                ctx.storage,
+                pdfOf(input, ctx.isEnglish),
+                dest,
                 input.getFloat("perSplit", 1f).toInt()
             )
             ToolResult(
@@ -212,9 +241,9 @@ fun pdfVaultTools(): List<Tool> = listOf(
             ToolResult(
                 outputs = listOf(ToolOutputFile(dest, "application/pdf", dest.name)),
                 summary = if (ctx.isEnglish) {
-                    "$count pages rotated ${angle}°"
+                    "$count pages rotated $angle°"
                 } else {
-                    "$count halaman diputar ${angle}°"
+                    "$count halaman diputar $angle°"
                 }
             )
         }
@@ -225,8 +254,12 @@ fun pdfVaultTools(): List<Tool> = listOf(
         inputSpec = InputSpec.SinglePdf,
         params = listOf(
             ToolParam.TextParam(
-                "order", "Urutan Halaman", "Page Order",
-                "", "1,3,2", "1,3,2"
+                "order",
+                "Urutan Halaman",
+                "Page Order",
+                "",
+                "1,3,2",
+                "1,3,2"
             )
         ),
         titleId = "Susun Ulang Halaman",
@@ -270,7 +303,12 @@ fun pdfVaultTools(): List<Tool> = listOf(
             val total = PdfVaultEngine.pageCount(ctx.appContext, ctx.storage, uri)
             val pages = PdfVaultEngine.parsePageRange(input.getString("pages", ""), total)
             require(pages.isNotEmpty()) {
-                if (ctx.isEnglish) "No valid pages specified. Example: 1-3,7" else "Tidak ada halaman valid. Contoh: 1-3,7"
+                if (ctx.isEnglish) {
+                    "No valid pages specified. Example: " +
+                        "1-3,7"
+                } else {
+                    "Tidak ada halaman valid. Contoh: 1-3,7"
+                }
             }
             progress(
                 40,
@@ -294,8 +332,11 @@ fun pdfVaultTools(): List<Tool> = listOf(
         inputSpec = InputSpec.SinglePdf,
         params = listOf(
             ToolParam.DropdownParam(
-                "target", "Format Tujuan", "Target Format",
-                listOf("Word (.docx)", "Excel (.xlsx)", "PowerPoint (.pptx)"), "Word (.docx)"
+                "target",
+                "Format Tujuan",
+                "Target Format",
+                listOf("Word (.docx)", "Excel (.xlsx)", "PowerPoint (.pptx)"),
+                "Word (.docx)"
             )
         ),
         engineLabel = "LIB",
@@ -313,11 +354,20 @@ fun pdfVaultTools(): List<Tool> = listOf(
                 target.startsWith("PowerPoint") -> {
                     progress(
                         25,
-                        if (ctx.isEnglish) "Rendering $pages pages for slides..." else "Merender $pages halaman untuk slide..."
+                        if (ctx.isEnglish) {
+                            "Rendering $pages pages for " +
+                                "slides..."
+                        } else {
+                            "Merender $pages halaman untuk slide..."
+                        }
                     )
                     val bitmaps = mutableListOf<android.graphics.Bitmap>()
                     try {
-                        PdfRenderUtils.renderPages(ctx.appContext, ctx.storage, uri, dpi = 110, maxPages = 60) { _, rendered, _ ->
+                        PdfRenderUtils.renderPages(ctx.appContext, ctx.storage, uri, dpi = 110, maxPages = 60) {
+                                _,
+                                rendered,
+                                _
+                            ->
                             bitmaps.add(rendered.bitmap)
                             true
                         }
@@ -355,7 +405,10 @@ fun pdfVaultTools(): List<Tool> = listOf(
                     }
                     val pageTexts = raw.split('\u000C')
                     val isExcel = target.startsWith("Excel")
-                    val dest = ctx.storage.createOutputFile(if (isExcel) "PDF_TO_XLSX" else "PDF_TO_DOCX", if (isExcel) "xlsx" else "docx")
+                    val dest = ctx.storage.createOutputFile(
+                        if (isExcel) "PDF_TO_XLSX" else "PDF_TO_DOCX",
+                        if (isExcel) "xlsx" else "docx"
+                    )
                     val info = if (isExcel) {
                         val rows = OfficeConvertEngine.pdfToXlsx(pageTexts, dest)
                         if (ctx.isEnglish) "$rows text rows" else "$rows baris teks"
@@ -367,8 +420,11 @@ fun pdfVaultTools(): List<Tool> = listOf(
                         outputs = listOf(
                             ToolOutputFile(
                                 dest,
-                                if (isExcel) "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-                                else "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                                if (isExcel) {
+                                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                                } else {
+                                    "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                                },
                                 dest.name
                             )
                         ),
@@ -389,13 +445,18 @@ fun pdfVaultTools(): List<Tool> = listOf(
         params = emptyList(),
         titleId = "Word ke PDF (Dasar)",
         titleEn = "Word to PDF (Basic)",
-        descId = "Versi Dasar on-device: membaca paragraf teks dari .docx. Gambar, tabel bergaya, dan header/footer tidak ikut.",
-        descEn = "Basic on-device: reads text paragraphs from .docx. Images, styled tables, and headers/footers are skipped.",
+        descId = "Versi Dasar on-device: membaca paragraf teks dari .docx. Gambar, tabel bergaya, dan header/footer " +
+            "tidak ikut.",
+        descEn = "Basic on-device: reads text paragraphs from .docx. Images, styled tables, and headers/footers are " +
+            "skipped.",
         block = { ctx, input, progress ->
             val uri = input.uris.firstOrNull() ?: error(
                 if (ctx.isEnglish) "Select a .docx file" else "Pilih berkas .docx"
             )
-            progress(20, if (ctx.isEnglish) "Validating Word (.docx) container..." else "Memeriksa wadah Word (.docx)...")
+            progress(
+                20,
+                if (ctx.isEnglish) "Validating Word (.docx) container..." else "Memeriksa wadah Word (.docx)..."
+            )
             val temp = ctx.storage.copyUriToTemp(uri, "docx_in", "docx")
             try {
                 val isValidDocx = runCatching {
@@ -430,8 +491,11 @@ fun pdfVaultTools(): List<Tool> = listOf(
         inputSpec = InputSpec.MultipleImages,
         params = listOf(
             ToolParam.DropdownParam(
-                "size", "Ukuran Halaman", "Page Size",
-                listOf("Sesuai Gambar", "A4", "Letter"), "Sesuai Gambar"
+                "size",
+                "Ukuran Halaman",
+                "Page Size",
+                listOf("Sesuai Gambar", "A4", "Letter"),
+                "Sesuai Gambar"
             )
         ),
         titleId = "Gambar ke PDF",
@@ -444,7 +508,12 @@ fun pdfVaultTools(): List<Tool> = listOf(
             }
             progress(
                 35,
-                if (ctx.isEnglish) "Building PDF from ${input.uris.size} images..." else "Menyusun ${input.uris.size} gambar..."
+                if (ctx.isEnglish) {
+                    "Building PDF from ${input.uris.size} " +
+                        "images..."
+                } else {
+                    "Menyusun ${input.uris.size} gambar..."
+                }
             )
             val sizeMode = when (input.getString("size", "Sesuai Gambar")) {
                 "A4" -> "A4"
@@ -473,19 +542,25 @@ fun pdfVaultTools(): List<Tool> = listOf(
         ),
         titleId = "Kompres PDF",
         titleEn = "Compress PDF",
-        descId = "Kecilkan PDF dengan rasterisasi ulang halaman (teks menjadi gambar). Ukuran sebelum/sesudah ditampilkan.",
+        descId = "Kecilkan PDF dengan rasterisasi ulang halaman (teks menjadi gambar). Ukuran sebelum/sesudah " +
+            "ditampilkan.",
         descEn = "Shrink a PDF by re-rasterizing pages (text becomes image). Before/after sizes are shown.",
         block = { ctx, input, progress ->
             progress(30, if (ctx.isEnglish) "Rasterizing pages..." else "Merasterisasi halaman...")
             val dest = ctx.storage.createOutputFile("PDF_COMPRESS", "pdf")
             val report = PdfVaultEngine.compress(
-                ctx.appContext, ctx.storage, pdfOf(input, ctx.isEnglish), dest,
+                ctx.appContext,
+                ctx.storage,
+                pdfOf(input, ctx.isEnglish),
+                dest,
                 input.getFloat("dpi", 150f).toInt(),
                 input.getFloat("quality", 70f).toInt()
             )
             val savedPct = if (report.beforeBytes > 0) {
                 ((report.beforeBytes - report.afterBytes) * 100.0 / report.beforeBytes).toInt()
-            } else 0
+            } else {
+                0
+            }
             ToolResult(
                 outputs = listOf(ToolOutputFile(dest, "application/pdf", dest.name)),
                 summary = if (ctx.isEnglish) {
@@ -512,8 +587,10 @@ fun pdfVaultTools(): List<Tool> = listOf(
         ),
         titleId = "Enkripsi PDF",
         titleEn = "Encrypt PDF",
-        descId = "Lindungi PDF dengan AES-256, AES-128, atau RC4-128. Password pengguna membuka dokumen, pemilik mengatur izin.",
-        descEn = "Protect a PDF with AES-256, AES-128, or RC4-128. User password opens the document; owner controls permissions.",
+        descId = "Lindungi PDF dengan AES-256, AES-128, atau RC4-128. Password pengguna membuka dokumen, pemilik " +
+            "mengatur izin.",
+        descEn = "Protect a PDF with AES-256, AES-128, or RC4-128. User password opens the document; owner controls " +
+            "permissions.",
         block = { ctx, input, progress ->
             val userPwd = input.getString("userPwd", "")
             val ownerPwd = input.getString("ownerPwd", "")
@@ -529,7 +606,16 @@ fun pdfVaultTools(): List<Tool> = listOf(
             val preferAes = keyAlgo != "RC4-128"
             progress(40, if (ctx.isEnglish) "Applying encryption..." else "Menerapkan enkripsi...")
             val dest = ctx.storage.createOutputFile("PDF_ENCRYPT", "pdf")
-            val pages = PdfVaultEngine.encrypt(ctx.appContext, ctx.storage, pdfOf(input, ctx.isEnglish), dest, userPwd, ownerPwd, keyBits, preferAes)
+            val pages = PdfVaultEngine.encrypt(
+                ctx.appContext,
+                ctx.storage,
+                pdfOf(input, ctx.isEnglish),
+                dest,
+                userPwd,
+                ownerPwd,
+                keyBits,
+                preferAes
+            )
             ToolResult(
                 outputs = listOf(ToolOutputFile(dest, "application/pdf", dest.name)),
                 summary = if (ctx.isEnglish) {
@@ -553,7 +639,11 @@ fun pdfVaultTools(): List<Tool> = listOf(
             progress(40, if (ctx.isEnglish) "Removing encryption..." else "Membuka enkripsi...")
             val dest = ctx.storage.createOutputFile("PDF_DECRYPT", "pdf")
             val pages = PdfVaultEngine.decrypt(
-                ctx.appContext, ctx.storage, pdfOf(input, ctx.isEnglish), dest, input.getString("password", "")
+                ctx.appContext,
+                ctx.storage,
+                pdfOf(input, ctx.isEnglish),
+                dest,
+                input.getString("password", "")
             )
             ToolResult(
                 outputs = listOf(ToolOutputFile(dest, "application/pdf", dest.name)),
@@ -585,11 +675,20 @@ fun pdfVaultTools(): List<Tool> = listOf(
             val dest = ctx.storage.createOutputFile("PDF_WATERMARK", "pdf")
             val pages = if (mode == "Gambar") {
                 val imageUri = input.secondaryUri ?: error(
-                    if (ctx.isEnglish) "Select a watermark image in the second field" else "Pilih gambar watermark pada kolom kedua"
+                    if (ctx.isEnglish) {
+                        "Select a watermark image in the second " +
+                            "field"
+                    } else {
+                        "Pilih gambar watermark pada kolom kedua"
+                    }
                 )
                 progress(45, if (ctx.isEnglish) "Applying image watermark..." else "Menempelkan watermark gambar...")
                 PdfVaultEngine.addImageWatermark(
-                    ctx.appContext, ctx.storage, pdfOf(input, ctx.isEnglish), imageUri, dest,
+                    ctx.appContext,
+                    ctx.storage,
+                    pdfOf(input, ctx.isEnglish),
+                    imageUri,
+                    dest,
                     input.getFloat("opacity", 25f).toInt(),
                     input.getFloat("size", 10f).toInt().coerceAtLeast(10)
                 )
@@ -599,7 +698,11 @@ fun pdfVaultTools(): List<Tool> = listOf(
                 }
                 progress(45, if (ctx.isEnglish) "Applying text watermark..." else "Menempelkan watermark teks...")
                 PdfVaultEngine.addTextWatermark(
-                    ctx.appContext, ctx.storage, pdfOf(input, ctx.isEnglish), dest, text,
+                    ctx.appContext,
+                    ctx.storage,
+                    pdfOf(input, ctx.isEnglish),
+                    dest,
+                    text,
                     input.getFloat("opacity", 25f).toInt(),
                     input.getFloat("angle", -35f).toInt(),
                     input.getFloat("size", 10f).toInt()
@@ -607,7 +710,9 @@ fun pdfVaultTools(): List<Tool> = listOf(
             }
             val modeLabel = if (ctx.isEnglish) {
                 if (mode == "Gambar") "image" else "text"
-            } else mode
+            } else {
+                mode
+            }
             ToolResult(
                 outputs = listOf(ToolOutputFile(dest, "application/pdf", dest.name)),
                 summary = if (ctx.isEnglish) {
@@ -625,12 +730,19 @@ fun pdfVaultTools(): List<Tool> = listOf(
         params = emptyList(),
         titleId = "Hapus Watermark (objek)",
         titleEn = "Remove Watermark (objects)",
-        descId = "Menghapus watermark berbentuk anotasi/layer terpisah. Watermark yang menyatu ke konten tidak bisa dihapus — batas ini nyata.",
-        descEn = "Removes watermark annotations/optional-content layers. Watermarks burned into page content cannot be removed — a real limit.",
+        descId = "Menghapus watermark berbentuk anotasi/layer terpisah. Watermark yang menyatu ke konten tidak bisa " +
+            "dihapus — batas ini nyata.",
+        descEn = "Removes watermark annotations/optional-content layers. Watermarks burned into page content cannot " +
+            "be removed — a real limit.",
         block = { ctx, input, progress ->
             progress(40, if (ctx.isEnglish) "Scanning annotations and layers..." else "Memindai anotasi dan layer...")
             val dest = ctx.storage.createOutputFile("PDF_UNWATERMARK", "pdf")
-            val removed = PdfVaultEngine.removeWatermarkObjects(ctx.appContext, ctx.storage, pdfOf(input, ctx.isEnglish), dest)
+            val removed = PdfVaultEngine.removeWatermarkObjects(
+                ctx.appContext,
+                ctx.storage,
+                pdfOf(input, ctx.isEnglish),
+                dest
+            )
             ToolResult(
                 outputs = listOf(ToolOutputFile(dest, "application/pdf", dest.name)),
                 summary = if (removed == 0) {
@@ -642,7 +754,9 @@ fun pdfVaultTools(): List<Tool> = listOf(
                     }
                 } else {
                     if (ctx.isEnglish) {
-                        "$removed watermark objects (annotations/layers) removed • ${ctx.storage.formatBytes(dest.length())}"
+                        "$removed watermark objects (annotations/layers) removed • ${ctx.storage.formatBytes(
+                            dest.length()
+                        )}"
                     } else {
                         "$removed objek watermark (anotasi/layer) dihapus • ${ctx.storage.formatBytes(dest.length())}"
                     }
@@ -660,23 +774,39 @@ fun pdfVaultTools(): List<Tool> = listOf(
         ),
         titleId = "Redaksi Permanen",
         titleEn = "Permanent Redaction",
-        descId = "Menghapus konten di area istilah secara permanen (halaman diratakan, teks hilang) lalu memverifikasi hasil dengan ekstraksi teks.",
-        descEn = "Permanently removes content under term areas (page flattened, text gone), then verifies by extracting text from the result.",
+        descId = "Menghapus konten di area istilah secara permanen (halaman diratakan, teks hilang) lalu " +
+            "memverifikasi hasil dengan ekstraksi teks.",
+        descEn = "Permanently removes content under term areas (page flattened, text gone), then verifies by " +
+            "extracting text from the result.",
         block = { ctx, input, progress ->
             val terms = input.getString("terms", "")
                 .split(',', ';', '\n')
                 .map { it.trim() }
                 .filter { it.isNotEmpty() }
             require(terms.isNotEmpty()) {
-                if (ctx.isEnglish) "Enter at least one term to redact" else "Isi minimal satu istilah yang ingin dihapus"
+                if (ctx.isEnglish) {
+                    "Enter at least one term to " +
+                        "redact"
+                } else {
+                    "Isi minimal satu istilah yang ingin dihapus"
+                }
             }
             progress(
                 35,
-                if (ctx.isEnglish) "Locating terms and flattening pages..." else "Mencari istilah dan meratakan halaman..."
+                if (ctx.isEnglish) {
+                    "Locating terms and flattening " +
+                        "pages..."
+                } else {
+                    "Mencari istilah dan meratakan halaman..."
+                }
             )
             val dest = ctx.storage.createOutputFile("PDF_REDACT", "pdf")
             val report = PdfVaultEngine.redact(
-                ctx.appContext, ctx.storage, pdfOf(input, ctx.isEnglish), dest, terms,
+                ctx.appContext,
+                ctx.storage,
+                pdfOf(input, ctx.isEnglish),
+                dest,
+                terms,
                 input.getFloat("dpi", 150f).toInt()
             )
             val verifyNote = if (ctx.isEnglish) {
@@ -695,10 +825,12 @@ fun pdfVaultTools(): List<Tool> = listOf(
             ToolResult(
                 outputs = listOf(ToolOutputFile(dest, "application/pdf", dest.name)),
                 summary = if (ctx.isEnglish) {
-                    "${report.boxes} regions redacted across ${report.pages} pages; ${report.remainingTextChars} extracted chars. " +
+                    "${report.boxes} regions redacted across ${report.pages} pages; ${report.remainingTextChars} " +
+                        "extracted chars. " +
                         verifyNote + " ${ctx.storage.formatBytes(dest.length())}"
                 } else {
-                    "${report.boxes} area ditutup pada ${report.pages} halaman; sisa teks ${report.remainingTextChars} karakter. " +
+                    "${report.boxes} area ditutup pada ${report.pages} halaman; sisa teks " +
+                        "${report.remainingTextChars} karakter. " +
                         verifyNote + " ${ctx.storage.formatBytes(dest.length())}"
                 }
             )
@@ -719,7 +851,8 @@ fun pdfVaultTools(): List<Tool> = listOf(
         descEn = "On-device OCR for scanned PDFs (8 languages; language data is downloaded on first use).",
         block = { ctx, input, progress ->
             val uri = pdfOf(input, ctx.isEnglish)
-            val codes = ensureOcrLanguages(ctx, listOf(input.getString("language", "Indonesia")), ctx.isEnglish, progress)
+            val codes =
+                ensureOcrLanguages(ctx, listOf(input.getString("language", "Indonesia")), ctx.isEnglish, progress)
             val total = PdfRenderUtils.pageCount(ctx.appContext, ctx.storage, uri)
             require(total > 0) { if (ctx.isEnglish) "PDF has no pages" else "PDF tidak punya halaman" }
             val builder = StringBuilder()
@@ -753,8 +886,11 @@ fun pdfVaultTools(): List<Tool> = listOf(
         inputSpec = InputSpec.MultipleImages,
         params = listOf(
             ToolParam.DropdownParam(
-                "language", "Bahasa OCR", "OCR Language",
-                LANGUAGE_LABELS_ID + "Indonesia + Inggris", "Indonesia"
+                "language",
+                "Bahasa OCR",
+                "OCR Language",
+                LANGUAGE_LABELS_ID + "Indonesia + Inggris",
+                "Indonesia"
             )
         ),
         engineLabel = "OCR",
@@ -775,7 +911,12 @@ fun pdfVaultTools(): List<Tool> = listOf(
                 input.uris.forEachIndexed { index, uri ->
                     progress(
                         50 + index * 40 / input.uris.size,
-                        if (ctx.isEnglish) "OCR image ${index + 1}/${input.uris.size}..." else "OCR gambar ${index + 1}/${input.uris.size}..."
+                        if (ctx.isEnglish) {
+                            "OCR image " +
+                                "${index + 1}/${input.uris.size}..."
+                        } else {
+                            "OCR gambar ${index + 1}/${input.uris.size}..."
+                        }
                     )
                     val bitmap = com.harimu.app.core.engines.ImageEngine.decodeBitmapSafe(ctx.appContext, uri, 2400)
                     bitmaps.add(bitmap)
@@ -786,9 +927,13 @@ fun pdfVaultTools(): List<Tool> = listOf(
                 ToolResult(
                     outputs = listOf(ToolOutputFile(dest, "application/pdf", dest.name)),
                     summary = if (ctx.isEnglish) {
-                        "$pages pages with OCR text layer (${codes.joinToString("+")}) • ${ctx.storage.formatBytes(dest.length())}"
+                        "$pages pages with OCR text layer (${codes.joinToString(
+                            "+"
+                        )}) • ${ctx.storage.formatBytes(dest.length())}"
                     } else {
-                        "$pages halaman dengan lapisan teks OCR (${codes.joinToString("+")}) • ${ctx.storage.formatBytes(dest.length())}"
+                        "$pages halaman dengan lapisan teks OCR (${codes.joinToString(
+                            "+"
+                        )}) • ${ctx.storage.formatBytes(dest.length())}"
                     }
                 )
             } finally {
@@ -805,18 +950,30 @@ fun pdfVaultTools(): List<Tool> = listOf(
         requiresNetwork = true,
         titleId = "AI Document Recognition",
         titleEn = "AI Document Recognition",
-        descId = "Kenali struktur dokumen (judul, bagian, tabel, daftar) lewat AI Gateway. Butuh URL gateway + kredensial di Pengaturan.",
-        descEn = "Recognize document structure (title, sections, tables, lists) via the AI Gateway. Requires a gateway URL and credentials in Settings.",
+        descId = "Kenali struktur dokumen (judul, bagian, tabel, daftar) lewat AI Gateway. Butuh URL gateway + " +
+            "kredensial di Pengaturan.",
+        descEn = "Recognize document structure (title, sections, tables, lists) via the AI Gateway. Requires a " +
+            "gateway URL and credentials in Settings.",
         block = { ctx, input, progress ->
             val ai = ctx.ai ?: error(
-                if (ctx.isEnglish) "AI client is unavailable in this context" else "Klien AI tidak tersedia pada konteks ini"
+                if (ctx.isEnglish) {
+                    "AI client is unavailable in this " +
+                        "context"
+                } else {
+                    "Klien AI tidak tersedia pada konteks ini"
+                }
             )
             val maxPages = input.getFloat("maxPages", 2f).toInt()
             val password = input.getString("password", "")
             progress(20, if (ctx.isEnglish) "Rendering pages for analysis..." else "Merender halaman untuk analisis...")
             val images = mutableListOf<ByteArray>()
             PdfRenderUtils.renderPages(
-                ctx.appContext, ctx.storage, pdfOf(input, ctx.isEnglish), dpi = 130, maxPages = maxPages, password = password
+                ctx.appContext,
+                ctx.storage,
+                pdfOf(input, ctx.isEnglish),
+                dpi = 130,
+                maxPages = maxPages,
+                password = password
             ) { _, rendered, _ ->
                 try {
                     val buffer = java.io.ByteArrayOutputStream()
@@ -832,7 +989,9 @@ fun pdfVaultTools(): List<Tool> = listOf(
             }
             val prompt = buildString {
                 append("Ekstrak struktur dokumen ini sebagai JSON ringkas: ")
-                append("{\"judul\":\"...\",\"ringkasan\":\"...\",\"bagian\":[\"...\"],\"tabel\":[{\"judul\":\"...\",\"kolom\":[\"...\"]}],")
+                append(
+                    "{\"judul\":\"...\",\"ringkasan\":\"...\",\"bagian\":[\"...\"],\"tabel\":[{\"judul\":\"...\",\"kolom\":[\"...\"]}],"
+                )
                 append("\"daftar\":[\"...\"],\"entitas\":{\"tanggal\":[\"...\"],\"nominal\":[\"...\"]}}. ")
                 append("Jangan mengarang isi; tulis null bila tidak ada. Balas JSON saja.")
             }
@@ -841,7 +1000,12 @@ fun pdfVaultTools(): List<Tool> = listOf(
             images.forEachIndexed { index, bytes ->
                 progress(
                     40 + index * 40 / images.size,
-                    if (ctx.isEnglish) "Analyzing page ${index + 1}/${images.size}..." else "Menganalisis halaman ${index + 1}/${images.size}..."
+                    if (ctx.isEnglish) {
+                        "Analyzing page " +
+                            "${index + 1}/${images.size}..."
+                    } else {
+                        "Menganalisis halaman ${index + 1}/${images.size}..."
+                    }
                 )
                 val result = ai.analyzeImage(bytes, "image/jpeg", prompt)
                 mock = mock || result.mock
@@ -871,8 +1035,11 @@ fun pdfVaultTools(): List<Tool> = listOf(
         params = listOf(
             ToolParam.TextParam("pattern", "Pola Nomor", "Number Pattern", "{n} / {total}"),
             ToolParam.DropdownParam(
-                "position", "Posisi", "Position",
-                listOf("Tengah Bawah", "Kanan Bawah", "Kiri Bawah", "Kanan Atas"), "Tengah Bawah"
+                "position",
+                "Posisi",
+                "Position",
+                listOf("Tengah Bawah", "Kanan Bawah", "Kiri Bawah", "Kanan Atas"),
+                "Tengah Bawah"
             ),
             slider("start", "Mulai Dari", "Start At", 1f, 100f, 1f),
             slider("size", "Ukuran Font", "Font Size", 2f, 8f, 4f, "%")
@@ -885,7 +1052,10 @@ fun pdfVaultTools(): List<Tool> = listOf(
             progress(40, if (ctx.isEnglish) "Adding page numbers..." else "Menambahkan nomor halaman...")
             val dest = ctx.storage.createOutputFile("PDF_NUMBERS", "pdf")
             val pages = PdfVaultEngine.addPageNumbers(
-                ctx.appContext, ctx.storage, pdfOf(input, ctx.isEnglish), dest,
+                ctx.appContext,
+                ctx.storage,
+                pdfOf(input, ctx.isEnglish),
+                dest,
                 input.getString("pattern", "{n} / {total}").ifBlank { "{n}" },
                 input.getFloat("start", 1f).toInt(),
                 input.getString("position", "Tengah Bawah"),
@@ -960,7 +1130,11 @@ fun pdfVaultTools(): List<Tool> = listOf(
             progress(30, if (ctx.isEnglish) "Comparing text and pages..." else "Membandingkan teks dan halaman...")
             val zip = ctx.storage.createOutputFile("PDF_DIFF_IMG", "zip")
             val report = PdfVaultEngine.compare(
-                ctx.appContext, ctx.storage, input.uris[0], input.uris[1], zip
+                ctx.appContext,
+                ctx.storage,
+                input.uris[0],
+                input.uris[1],
+                zip
             )
             val textFile = ctx.storage.createOutputFile("PDF_DIFF_REPORT", "txt")
             val body = buildString {
@@ -1012,7 +1186,9 @@ fun pdfVaultTools(): List<Tool> = listOf(
                 "values",
                 "Nilai Form (nama=nilai, pisah |)",
                 "Form Values (name=value, separated by |)",
-                "", "nama=Andi|tanggal=24/11/2026", "name=Alex|date=2026-11-24"
+                "",
+                "nama=Andi|tanggal=24/11/2026",
+                "name=Alex|date=2026-11-24"
             )
         ),
         titleId = "Isi Form PDF (AcroForm)",

@@ -3,17 +3,9 @@ package com.harimu.app.core.nusantara
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-data class PesantrenRegion(
-    val id: String,
-    val name: String
-)
+data class PesantrenRegion(val id: String, val name: String)
 
-data class Pesantren(
-    val name: String,
-    val registrationNumber: String,
-    val address: String,
-    val cleric: String
-)
+data class Pesantren(val name: String, val registrationNumber: String, val address: String, val cleric: String)
 
 /**
  * Data source data pesantren Kemenag (api-pesantren-indonesia, tanpa kunci).
@@ -25,30 +17,25 @@ interface PesantrenApi {
     suspend fun pesantren(regencyId: String): List<Pesantren>
 }
 
-class HttpPesantrenApi(
-    private val baseUrl: String = DEFAULT_BASE_URL
-) : PesantrenApi {
+class HttpPesantrenApi(private val baseUrl: String = DEFAULT_BASE_URL) : PesantrenApi {
 
-    override suspend fun provinces(): List<PesantrenRegion> =
-        PesantrenJson.parseRegions(
-            NusantaraHttp.getText(NusantaraHttp.url(baseUrl, "provinsi.json").toString(), SERVICE)
-        )
+    override suspend fun provinces(): List<PesantrenRegion> = PesantrenJson.parseRegions(
+        NusantaraHttp.getText(NusantaraHttp.url(baseUrl, "provinsi.json").toString(), SERVICE)
+    )
 
-    override suspend fun regencies(provinceId: String): List<PesantrenRegion> =
-        PesantrenJson.parseRegions(
-            NusantaraHttp.getText(
-                NusantaraHttp.url(baseUrl, "kabupaten", "${provinceId.trim()}.json").toString(),
-                SERVICE
-            )
+    override suspend fun regencies(provinceId: String): List<PesantrenRegion> = PesantrenJson.parseRegions(
+        NusantaraHttp.getText(
+            NusantaraHttp.url(baseUrl, "kabupaten", "${provinceId.trim()}.json").toString(),
+            SERVICE
         )
+    )
 
-    override suspend fun pesantren(regencyId: String): List<Pesantren> =
-        PesantrenJson.parsePesantren(
-            NusantaraHttp.getText(
-                NusantaraHttp.url(baseUrl, "pesantren", "${regencyId.trim()}.json").toString(),
-                SERVICE
-            )
+    override suspend fun pesantren(regencyId: String): List<Pesantren> = PesantrenJson.parsePesantren(
+        NusantaraHttp.getText(
+            NusantaraHttp.url(baseUrl, "pesantren", "${regencyId.trim()}.json").toString(),
+            SERVICE
         )
+    )
 
     companion object {
         const val DEFAULT_BASE_URL = "https://api-pesantren-indonesia.vercel.app"

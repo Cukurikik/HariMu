@@ -43,12 +43,7 @@ import androidx.compose.ui.unit.dp
 import com.harimu.app.R
 
 @Composable
-fun ProgressSheet(
-    percent: Int?,
-    message: String,
-    onCancel: () -> Unit,
-    modifier: Modifier = Modifier
-) {
+fun ProgressSheet(percent: Int?, message: String, onCancel: () -> Unit, modifier: Modifier = Modifier) {
     HariMuSectionCard(
         modifier = modifier,
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -261,19 +256,11 @@ fun EmptyState(
 }
 
 @Composable
-fun EmptyStateCard(
-    icon: ImageVector,
-    title: String,
-    subtitle: String,
-    modifier: Modifier = Modifier
-) = EmptyState(icon = icon, title = title, subtitle = subtitle, modifier = modifier)
+fun EmptyStateCard(icon: ImageVector, title: String, subtitle: String, modifier: Modifier = Modifier) =
+    EmptyState(icon = icon, title = title, subtitle = subtitle, modifier = modifier)
 
 @Composable
-fun ErrorState(
-    message: String,
-    onRetry: (() -> Unit)? = null,
-    modifier: Modifier = Modifier
-) {
+fun ErrorState(message: String, onRetry: (() -> Unit)? = null, modifier: Modifier = Modifier) {
     val spacing = HariMuThemeTokens.spacing
     HariMuSectionCard(
         modifier = modifier,

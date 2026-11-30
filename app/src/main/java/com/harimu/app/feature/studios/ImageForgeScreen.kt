@@ -58,10 +58,7 @@ import com.harimu.app.core.toolapi.ToolGroup
 import com.harimu.app.core.toolapi.ToolRegistry
 import com.harimu.app.feature.toolscreen.ToolScreen
 
-enum class ImageForgeCategory(
-    val titleRes: Int,
-    val icon: ImageVector
-) {
+enum class ImageForgeCategory(val titleRes: Int, val icon: ImageVector) {
     STUDIO_COMPOSITOR(R.string.image_forge_cat_studio, Icons.Filled.Tune),
     GEOMETRY_CROP(R.string.image_forge_cat_geometry, Icons.Filled.Crop),
     COLOR_TYPOGRAPHY(R.string.image_forge_cat_color_film, Icons.Filled.Palette),

@@ -8,10 +8,17 @@ import kotlinx.serialization.json.JsonPrimitive
 
 @Serializable
 enum class CloudProvider {
-    @SerialName("s3_r2") S3_R2,
-    @SerialName("google_drive") GOOGLE_DRIVE,
-    @SerialName("dropbox") DROPBOX,
-    @SerialName("custom_rest") CUSTOM_REST;
+    @SerialName("s3_r2")
+    S3_R2,
+
+    @SerialName("google_drive")
+    GOOGLE_DRIVE,
+
+    @SerialName("dropbox")
+    DROPBOX,
+
+    @SerialName("custom_rest")
+    CUSTOM_REST;
 
     fun label(isEnglish: Boolean): String = when (this) {
         S3_R2 -> "S3 / R2 (SigV4)"
@@ -64,8 +71,10 @@ data class CloudConfig(
     val customHeadersJson: String = "{}"
 ) {
     fun isConfigured(): Boolean = when (provider) {
-        CloudProvider.S3_R2 -> endpoint.isNotBlank() && bucket.isNotBlank() &&
-            accessKeyId.isNotBlank() && secretAccessKey.isNotBlank()
+        CloudProvider.S3_R2 -> endpoint.isNotBlank() &&
+            bucket.isNotBlank() &&
+            accessKeyId.isNotBlank() &&
+            secretAccessKey.isNotBlank()
         CloudProvider.GOOGLE_DRIVE -> driveClientId.isNotBlank() &&
             (driveAccessToken.isNotBlank() || driveRefreshToken.isNotBlank())
         CloudProvider.DROPBOX -> dropboxAppKey.isNotBlank() &&
@@ -95,17 +104,32 @@ data class CloudConfig(
             val cleanEndpoint = endpoint.trim()
             when {
                 !cleanEndpoint.startsWith("https://") && !cleanEndpoint.startsWith("http://") ->
-                    if (isEnglish) "S3/R2 endpoint must start with https:// or http://" else "Endpoint S3/R2 harus diawali https:// atau http://"
+                    if (isEnglish) {
+                        "S3/R2 endpoint must start with https:// or " +
+                            "http://"
+                    } else {
+                        "Endpoint S3/R2 harus diawali https:// atau http://"
+                    }
                 bucket.isBlank() ->
                     if (isEnglish) "Bucket name cannot be empty." else "Nama bucket tidak boleh kosong."
                 accessKeyId.isBlank() || secretAccessKey.isBlank() ->
-                    if (isEnglish) "Access Key ID and Secret Access Key are required." else "Access Key ID dan Secret Access Key wajib diisi."
+                    if (isEnglish) {
+                        "Access Key ID and Secret Access Key are " +
+                            "required."
+                    } else {
+                        "Access Key ID dan Secret Access Key wajib diisi."
+                    }
                 else -> null
             }
         }
         CloudProvider.GOOGLE_DRIVE -> when {
             driveClientId.isBlank() ->
-                if (isEnglish) "Google Drive OAuth Client ID is required." else "Client ID OAuth Google Drive wajib diisi."
+                if (isEnglish) {
+                    "Google Drive OAuth Client ID is " +
+                        "required."
+                } else {
+                    "Client ID OAuth Google Drive wajib diisi."
+                }
             driveAccessToken.isBlank() && driveRefreshToken.isBlank() ->
                 if (isEnglish) "Connect Google Drive OAuth first." else "Hubungkan OAuth Google Drive terlebih dahulu."
             else -> null
@@ -122,13 +146,33 @@ data class CloudConfig(
             val method = customMethod.trim().uppercase()
             when {
                 !cleanUrl.startsWith("https://") && !cleanUrl.startsWith("http://") ->
-                    if (isEnglish) "REST URL must start with https:// or http://" else "URL REST harus diawali https:// atau http://"
+                    if (isEnglish) {
+                        "REST URL must start with https:// or " +
+                            "http://"
+                    } else {
+                        "URL REST harus diawali https:// atau http://"
+                    }
                 method !in listOf("POST", "PUT", "PATCH") ->
-                    if (isEnglish) "REST method must be POST, PUT, or PATCH." else "Metode REST harus POST, PUT, atau PATCH."
+                    if (isEnglish) {
+                        "REST method must be POST, PUT, or " +
+                            "PATCH."
+                    } else {
+                        "Metode REST harus POST, PUT, atau PATCH."
+                    }
                 customFieldName.isBlank() ->
-                    if (isEnglish) "Multipart file field name cannot be empty." else "Nama field berkas multipart tidak boleh kosong."
+                    if (isEnglish) {
+                        "Multipart file field name cannot be " +
+                            "empty."
+                    } else {
+                        "Nama field berkas multipart tidak boleh kosong."
+                    }
                 customHeadersJson.isNotBlank() && !isValidHeaderJson(customHeadersJson) ->
-                    if (isEnglish) "Headers JSON must be a valid JSON object of strings." else "Headers JSON harus berupa objek JSON dengan nilai string."
+                    if (isEnglish) {
+                        "Headers JSON must be a valid JSON object of " +
+                            "strings."
+                    } else {
+                        "Headers JSON harus berupa objek JSON dengan nilai string."
+                    }
                 else -> null
             }
         }
@@ -144,10 +188,14 @@ data class CloudConfig(
         CloudProvider.S3_R2 -> "${bucket.ifBlank { "?" }} @ ${endpoint.ifBlank { "?" }}"
         CloudProvider.GOOGLE_DRIVE -> if (driveRefreshToken.isNotBlank()) {
             if (isEnglish) "Google Drive (refresh token stored)" else "Google Drive (refresh token tersimpan)"
-        } else "Google Drive"
+        } else {
+            "Google Drive"
+        }
         CloudProvider.DROPBOX -> if (dropboxRefreshToken.isNotBlank()) {
             if (isEnglish) "Dropbox (refresh token stored)" else "Dropbox (refresh token tersimpan)"
-        } else "Dropbox"
+        } else {
+            "Dropbox"
+        }
         CloudProvider.CUSTOM_REST -> "$customMethod ${customUrl.ifBlank { "?" }}"
     }
 

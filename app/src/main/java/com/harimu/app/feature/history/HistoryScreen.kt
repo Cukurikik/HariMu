@@ -25,7 +25,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CloudQueue
 import androidx.compose.material.icons.filled.CloudUpload
@@ -98,12 +97,12 @@ import com.harimu.app.feature.toolscreen.retryCloudUpload
 import com.harimu.app.feature.toolscreen.saveFile
 import com.harimu.app.feature.toolscreen.shareFile
 import com.harimu.app.feature.toolscreen.uploadToCloud
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 enum class JobCenterFilter {
     ALL,
@@ -113,15 +112,9 @@ enum class JobCenterFilter {
     UPLOADS
 }
 
-private data class DetailTarget(
-    val jobId: String? = null,
-    val history: HistoryEntity? = null
-)
+private data class DetailTarget(val jobId: String? = null, val history: HistoryEntity? = null)
 
-private data class ResolvedHistoryFiles(
-    val existing: List<ToolOutputFile> = emptyList(),
-    val resolved: Boolean = false
-)
+private data class ResolvedHistoryFiles(val existing: List<ToolOutputFile> = emptyList(), val resolved: Boolean = false)
 
 @Composable
 fun HistoryScreen(
@@ -201,11 +194,15 @@ fun HistoryScreen(
         if (query.isBlank()) finishedJobs else finishedJobs.filter { it.matchesQuery(query) }
     }
     val filteredUploads = remember(uploadTasks, query) {
-        if (query.isBlank()) uploadTasks else uploadTasks.filter {
-            it.displayName.lowercase().contains(query) ||
-                it.provider.name.lowercase().contains(query) ||
-                it.status.name.lowercase().contains(query) ||
-                it.lastError.lowercase().contains(query)
+        if (query.isBlank()) {
+            uploadTasks
+        } else {
+            uploadTasks.filter {
+                it.displayName.lowercase().contains(query) ||
+                    it.provider.name.lowercase().contains(query) ||
+                    it.status.name.lowercase().contains(query) ||
+                    it.lastError.lowercase().contains(query)
+            }
         }
     }
 
@@ -371,7 +368,11 @@ fun HistoryScreen(
                                     .minimumInteractiveComponentSize()
                                     .testTag("job_clear_finished")
                             ) {
-                                Icon(Icons.Filled.DeleteSweep, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Icon(
+                                    Icons.Filled.DeleteSweep,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
                                 Spacer(Modifier.width(4.dp))
                                 Text(stringResource(R.string.job_clear_finished))
                             }
@@ -434,7 +435,11 @@ fun HistoryScreen(
                                     .minimumInteractiveComponentSize()
                                     .testTag("clear_history_button")
                             ) {
-                                Icon(Icons.Filled.DeleteSweep, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Icon(
+                                    Icons.Filled.DeleteSweep,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
                                 Spacer(Modifier.width(4.dp))
                                 Text(stringResource(R.string.action_clear))
                             }
@@ -442,9 +447,10 @@ fun HistoryScreen(
                     }
 
                     items(filteredHistory, key = { "hist_${it.id}" }) { item ->
-                        val outputs = remember(item.id, item.outputsJson, item.outputPath, item.outputName, item.mimeType) {
-                            decodeHistoryOutputs(item)
-                        }
+                        val outputs =
+                            remember(item.id, item.outputsJson, item.outputPath, item.outputName, item.mimeType) {
+                                decodeHistoryOutputs(item)
+                            }
                         val resolvedFiles by produceState(
                             initialValue = ResolvedHistoryFiles(),
                             key1 = item.id,
@@ -463,7 +469,11 @@ fun HistoryScreen(
                         HistoryItemCard(
                             item = item,
                             primaryOut = primaryOut,
-                            hasMissingFile = resolvedFiles.resolved && outputs.isNotEmpty() && resolvedFiles.existing.isEmpty() && item.textOutput.isBlank(),
+                            hasMissingFile =
+                            resolvedFiles.resolved &&
+                                outputs.isNotEmpty() &&
+                                resolvedFiles.existing.isEmpty() &&
+                                item.textOutput.isBlank(),
                             uploadTask = matchedUpload,
                             dateFormatter = dateFormatter,
                             storageFormat = { container.storage.formatBytes(it) },
@@ -517,7 +527,9 @@ fun HistoryScreen(
                             dateFormatter = dateFormatter,
                             onRetry = if (ToolJobWorker.isAttentionStatus(job.status) && retryable) {
                                 { scope.launch { container.jobManager.retryJob(job.jobId, isEnglish) } }
-                            } else null,
+                            } else {
+                                null
+                            },
                             onRetryUpload = { task -> retryCloudUpload(task, container, scope, context, isEnglish) },
                             onOpenTool = { onOpenTool(job.toolId, job.jobId) },
                             onOpenDetails = { detailTarget = DetailTarget(jobId = job.jobId) },
@@ -527,9 +539,12 @@ fun HistoryScreen(
                 }
 
                 val showEmptyAll = selectedFilter == JobCenterFilter.ALL &&
-                    filteredActiveJobs.isEmpty() && filteredAttentionJobs.isEmpty() && filteredHistory.isEmpty()
+                    filteredActiveJobs.isEmpty() &&
+                    filteredAttentionJobs.isEmpty() &&
+                    filteredHistory.isEmpty()
                 val showEmptyHistory = selectedFilter == JobCenterFilter.HISTORY &&
-                    filteredHistory.isEmpty() && filteredFinishedJobs.isEmpty()
+                    filteredHistory.isEmpty() &&
+                    filteredFinishedJobs.isEmpty()
                 if (showEmptyAll || showEmptyHistory) {
                     item(key = "empty_history") {
                         EmptyState(
@@ -591,7 +606,9 @@ fun HistoryScreen(
                             task = task,
                             onRetry = if (task.status == UploadStatus.FAILED) {
                                 { retryCloudUpload(task, container, scope, context, isEnglish) }
-                            } else null,
+                            } else {
+                                null
+                            },
                             modifier = Modifier.testTag("upload_task_${task.id}")
                         )
                     }
@@ -664,7 +681,13 @@ private fun JobCenterOverviewRow(
             OverviewStatTile(
                 count = attentionCount,
                 label = stringResource(R.string.job_overview_attention),
-                accent = if (attentionCount > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                accent = if (attentionCount >
+                    0
+                ) {
+                    MaterialTheme.colorScheme.error
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
                 tag = "job_stat_attention",
                 onClick = { onSelectFilter(JobCenterFilter.ATTENTION) },
                 modifier = Modifier.weight(1f)
@@ -796,7 +819,12 @@ private fun HistoryItemCard(
             }
 
             if (item.summary.isNotBlank()) {
-                Text(item.summary, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(
+                    item.summary,
+                    style = MaterialTheme.typography.bodyMedium,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
             val meta = buildString {
                 append("$timeStr • ${storageFormat(item.fileSizeBytes)}")
@@ -815,7 +843,12 @@ private fun HistoryItemCard(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(Icons.Filled.Warning, contentDescription = null, tint = semantic.onWarningContainer, modifier = Modifier.size(16.dp))
+                        Icon(
+                            Icons.Filled.Warning,
+                            contentDescription = null,
+                            tint = semantic.onWarningContainer,
+                            modifier = Modifier.size(16.dp)
+                        )
                         Text(
                             text = stringResource(R.string.job_file_missing),
                             style = MaterialTheme.typography.bodySmall,
@@ -830,7 +863,9 @@ private fun HistoryItemCard(
                     task = uploadTask,
                     onRetry = if (uploadTask.status == UploadStatus.FAILED) {
                         { onRetryUpload(uploadTask) }
-                    } else null
+                    } else {
+                        null
+                    }
                 )
             }
 
@@ -844,7 +879,11 @@ private fun HistoryItemCard(
                         onClick = { onOpen(primaryOut) },
                         modifier = Modifier.minimumInteractiveComponentSize()
                     ) {
-                        Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Icon(
+                            Icons.AutoMirrored.Filled.OpenInNew,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
                         Spacer(Modifier.width(4.dp))
                         Text(stringResource(R.string.action_open), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
@@ -868,7 +907,10 @@ private fun HistoryItemCard(
                         onClick = { onUpload(primaryOut) },
                         modifier = Modifier.minimumInteractiveComponentSize()
                     ) {
-                        Icon(Icons.Filled.CloudUpload, contentDescription = stringResource(R.string.action_upload_cloud))
+                        Icon(
+                            Icons.Filled.CloudUpload,
+                            contentDescription = stringResource(R.string.action_upload_cloud)
+                        )
                     }
                 }
                 TextButton(
@@ -884,17 +926,15 @@ private fun HistoryItemCard(
     }
 }
 
-private fun JobEntity.matchesQuery(q: String): Boolean =
-    toolId.lowercase().contains(q) ||
-        toolTitle.lowercase().contains(q) ||
-        jobId.lowercase().contains(q) ||
-        inputSummary.lowercase().contains(q) ||
-        summary.lowercase().contains(q) ||
-        errorMessage.lowercase().contains(q)
+private fun JobEntity.matchesQuery(q: String): Boolean = toolId.lowercase().contains(q) ||
+    toolTitle.lowercase().contains(q) ||
+    jobId.lowercase().contains(q) ||
+    inputSummary.lowercase().contains(q) ||
+    summary.lowercase().contains(q) ||
+    errorMessage.lowercase().contains(q)
 
-private fun HistoryEntity.matchesQuery(q: String): Boolean =
-    toolId.lowercase().contains(q) ||
-        toolTitle.lowercase().contains(q) ||
-        outputName.lowercase().contains(q) ||
-        summary.lowercase().contains(q) ||
-        jobId.lowercase().contains(q)
+private fun HistoryEntity.matchesQuery(q: String): Boolean = toolId.lowercase().contains(q) ||
+    toolTitle.lowercase().contains(q) ||
+    outputName.lowercase().contains(q) ||
+    summary.lowercase().contains(q) ||
+    jobId.lowercase().contains(q)

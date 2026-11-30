@@ -1,5 +1,9 @@
 package com.harimu.app.core.prayer
 
+import java.io.IOException
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -8,10 +12,6 @@ import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import java.io.IOException
-import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-import java.util.concurrent.TimeUnit
 
 /** Satu kota/kabupaten yang dikenali layanan jadwal sholat. */
 data class PrayerCity(val id: String, val name: String)
@@ -35,11 +35,8 @@ data class PrayerSchedule(
 
 enum class PrayerErrorKind { EMPTY_QUERY, CITY_NOT_FOUND, HTTP, INVALID_RESPONSE, NETWORK }
 
-class PrayerTimesException(
-    val kind: PrayerErrorKind,
-    val httpCode: Int = 0,
-    cause: Throwable? = null
-) : Exception(kind.name, cause)
+class PrayerTimesException(val kind: PrayerErrorKind, val httpCode: Int = 0, cause: Throwable? = null) :
+    Exception(kind.name, cause)
 
 /** Pesan siap tampil untuk setiap jenis kegagalan (tanpa pernah mengarang jadwal). */
 fun PrayerTimesException.userMessage(isEnglish: Boolean): String = when (kind) {
@@ -90,15 +87,13 @@ class HttpPrayerTimesApi(
 
     private val rootUrl = baseUrl.trimEnd('/')
 
-    override suspend fun findCities(keyword: String): List<PrayerCity> =
-        PrayerTimesJson.parseCities(
-            get("v2", "sholat", "kota", "cari", keyword.trim())
-        )
+    override suspend fun findCities(keyword: String): List<PrayerCity> = PrayerTimesJson.parseCities(
+        get("v2", "sholat", "kota", "cari", keyword.trim())
+    )
 
-    override suspend fun schedule(cityId: String, date: LocalDate): PrayerSchedule =
-        PrayerTimesJson.parseSchedule(
-            get("v2", "sholat", "jadwal", cityId, date.format(DateTimeFormatter.ISO_LOCAL_DATE))
-        )
+    override suspend fun schedule(cityId: String, date: LocalDate): PrayerSchedule = PrayerTimesJson.parseSchedule(
+        get("v2", "sholat", "jadwal", cityId, date.format(DateTimeFormatter.ISO_LOCAL_DATE))
+    )
 
     private suspend fun get(vararg segments: String): String = withContext(Dispatchers.IO) {
         val url: HttpUrl = "$rootUrl/".toHttpUrl().newBuilder().apply {
@@ -175,22 +170,13 @@ object PrayerTimesJson {
 }
 
 @Serializable
-private data class CitiesResponse(
-    val status: Boolean = false,
-    val data: List<CityDto> = emptyList()
-)
+private data class CitiesResponse(val status: Boolean = false, val data: List<CityDto> = emptyList())
 
 @Serializable
-private data class CityDto(
-    val id: String = "",
-    val lokasi: String = ""
-)
+private data class CityDto(val id: String = "", val lokasi: String = "")
 
 @Serializable
-private data class ScheduleResponse(
-    val status: Boolean = false,
-    val data: ScheduleDataDto? = null
-)
+private data class ScheduleResponse(val status: Boolean = false, val data: ScheduleDataDto? = null)
 
 @Serializable
 private data class ScheduleDataDto(

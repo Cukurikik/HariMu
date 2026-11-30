@@ -1,10 +1,12 @@
 package com.harimu.app.core.toolapi
 
+import android.net.Uri
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.add
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.floatOrNull
 import kotlinx.serialization.json.intOrNull
@@ -13,8 +15,6 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
-import kotlinx.serialization.json.booleanOrNull
-import android.net.Uri
 
 /**
  * Serialisasi [ToolInput] ke JSON untuk diteruskan ke WorkManager (`Data` hanya mendukung tipe
@@ -25,7 +25,10 @@ import android.net.Uri
  */
 object ToolInputCodec {
 
-    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+    private val json = Json {
+        ignoreUnknownKeys = true
+        encodeDefaults = true
+    }
 
     fun encode(input: ToolInput): String = buildJsonObject {
         putJsonArray("uris") { input.uris.forEach { add(it.toString()) } }
@@ -74,7 +77,10 @@ object ToolInputCodec {
 /** Output yang dikembalikan worker; cukup JSON karena `Data` dibatasi 10 KB. */
 object ToolOutputCodec {
 
-    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+    private val json = Json {
+        ignoreUnknownKeys = true
+        encodeDefaults = true
+    }
 
     data class Entry(val path: String, val mimeType: String, val displayName: String)
 

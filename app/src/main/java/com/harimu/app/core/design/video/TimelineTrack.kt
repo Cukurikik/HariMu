@@ -66,9 +66,9 @@ import com.harimu.app.core.data.EditorClipSpec
 import com.harimu.app.core.design.HariMuColors
 import com.harimu.app.core.design.MonoTextStyle
 import com.harimu.app.core.media.VideoEditorMath
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -281,10 +281,11 @@ private fun TimelineClipItem(
             .heightIn(min = 100.dp)
             .clickable(onClick = onSelect),
         colors = CardDefaults.cardColors(
-            containerColor = if (isSelected)
+            containerColor = if (isSelected) {
                 MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
-            else
+            } else {
                 MaterialTheme.colorScheme.surface
+            }
         ),
         border = BorderStroke(
             if (isSelected) 2.dp else 1.dp,
@@ -477,10 +478,7 @@ private fun TimelineClipItem(
 }
 
 @Composable
-private fun TimeRuler(
-    modifier: Modifier = Modifier,
-    totalDurationMs: Long
-) {
+private fun TimeRuler(modifier: Modifier = Modifier, totalDurationMs: Long) {
     val totalSeconds = (totalDurationMs / 1000L).coerceAtLeast(1L)
     val majorInterval = when {
         totalSeconds <= 20 -> 5L
@@ -537,11 +535,7 @@ private fun TimeRuler(
     }
 }
 
-private fun extractClipThumbnail(
-    context: android.content.Context,
-    uri: android.net.Uri,
-    trimStartMs: Long
-): Bitmap? {
+private fun extractClipThumbnail(context: android.content.Context, uri: android.net.Uri, trimStartMs: Long): Bitmap? {
     val mmr = MediaMetadataRetriever()
     return try {
         mmr.setDataSource(context, uri)
@@ -592,7 +586,7 @@ private fun getClipColor(index: Int): Color {
         Color(0xFFEF4444), // Red
         Color(0xFF8B5CF6), // Violet
         Color(0xFF06B6D4), // Cyan
-        Color(0xFFF97316), // Orange
+        Color(0xFFF97316) // Orange
     )
     return colors[index % colors.size]
 }

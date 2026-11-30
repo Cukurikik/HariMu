@@ -3,7 +3,6 @@ package com.harimu.app.feature.toolscreen
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -123,7 +122,10 @@ fun WaveformView(
                 }
             }
             is WaveformOverlaySpec.NoiseFloor -> {
-                val band = (size.height * 0.18f * (overlaySpec.strengthPct / 100f)).coerceIn(4.dp.toPx(), size.height * 0.3f)
+                val band = (size.height * 0.18f * (overlaySpec.strengthPct / 100f)).coerceIn(
+                    4.dp.toPx(),
+                    size.height * 0.3f
+                )
                 drawRect(
                     color = thresholdColor.copy(alpha = 0.22f),
                     topLeft = Offset(0f, midY - band),

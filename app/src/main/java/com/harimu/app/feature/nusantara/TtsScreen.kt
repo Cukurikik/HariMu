@@ -44,11 +44,7 @@ import com.harimu.app.core.nusantara.TtsAnswer
 private val TTS_PRESETS = listOf("tidak", "ibukota", "lawan")
 
 @Composable
-fun TtsScreen(
-    container: AppContainer,
-    isEnglish: Boolean,
-    onBack: () -> Unit
-) {
+fun TtsScreen(container: AppContainer, isEnglish: Boolean, onBack: () -> Unit) {
     val vm: TtsViewModel = viewModel(factory = TtsViewModel.Factory(container))
     val state by vm.state.collectAsStateWithLifecycle()
     val spacing = HariMuThemeTokens.spacing

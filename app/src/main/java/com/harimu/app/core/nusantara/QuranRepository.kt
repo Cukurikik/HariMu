@@ -1,15 +1,11 @@
 package com.harimu.app.core.nusantara
 
 /** Repository Al-Qur'an: daftar surah dan rincian ayat per surah. */
-class QuranRepository(
-    private val api: QuranApi = HttpQuranApi()
-) {
+class QuranRepository(private val api: QuranApi = HttpQuranApi()) {
 
-    suspend fun surahs(): Result<List<QuranSurah>> =
-        NusantaraHttp.run(SERVICE) { api.surahs() }
+    suspend fun surahs(): Result<List<QuranSurah>> = NusantaraHttp.run(SERVICE) { api.surahs() }
 
-    suspend fun surah(number: Int): Result<QuranSurahDetail> =
-        NusantaraHttp.run(SERVICE) { api.surah(number) }
+    suspend fun surah(number: Int): Result<QuranSurahDetail> = NusantaraHttp.run(SERVICE) { api.surah(number) }
 
     companion object {
         private const val SERVICE = HttpQuranApi.SERVICE

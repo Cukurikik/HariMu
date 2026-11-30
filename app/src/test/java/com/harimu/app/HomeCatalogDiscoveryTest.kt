@@ -31,11 +31,11 @@ import com.harimu.app.feature.catalog.CatalogSortOrder
 import com.harimu.app.feature.catalog.filterAndSortCatalogTools
 import com.harimu.app.feature.catalog.groupCatalogTools
 import com.harimu.app.feature.favorites.FavoritesScreen
-import com.harimu.app.feature.home.HomeScreen
+import java.util.Locale
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -46,8 +46,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowLooper
-import java.util.Locale
-import java.util.concurrent.TimeUnit
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], application = HariMuApp::class)
@@ -327,7 +325,10 @@ class HomeCatalogDiscoveryTest {
                 findByTag(nodes, "catalog_search_input") != null &&
                     findByTag(nodes, "tool_card_VID-01") != null
             }
-            assertNotNull("Expected Catalog search & filter state retained across recreation", findByTag(restoredNodes, "tool_card_VID-01"))
+            assertNotNull(
+                "Expected Catalog search & filter state retained across recreation",
+                findByTag(restoredNodes, "tool_card_VID-01")
+            )
             val searchText = findByTag(restoredNodes, "catalog_search_input")
                 ?.config?.getOrNull(SemanticsProperties.EditableText)?.text
             assertEquals("Trim", searchText)
@@ -477,15 +478,13 @@ class HomeCatalogDiscoveryTest {
         }
     }
 
-    private fun collectAllText(nodes: List<SemanticsNode>): List<String> =
-        nodes.flatMap { node ->
-            node.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text }
-        }
+    private fun collectAllText(nodes: List<SemanticsNode>): List<String> = nodes.flatMap { node ->
+        node.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text }
+    }
 
-    private fun findByTag(nodes: List<SemanticsNode>, tag: String): SemanticsNode? =
-        nodes.firstOrNull { node ->
-            node.config.getOrNull(SemanticsProperties.TestTag) == tag
-        }
+    private fun findByTag(nodes: List<SemanticsNode>, tag: String): SemanticsNode? = nodes.firstOrNull { node ->
+        node.config.getOrNull(SemanticsProperties.TestTag) == tag
+    }
 
     private fun clickNode(node: SemanticsNode) {
         val action = node.config.getOrNull(SemanticsActions.OnClick)?.action

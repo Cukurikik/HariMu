@@ -38,9 +38,7 @@ data class FootballUiState(
     }
 }
 
-class FootballViewModel(
-    private val repository: FootballRepository
-) : ViewModel() {
+class FootballViewModel(private val repository: FootballRepository) : ViewModel() {
 
     private val _state = MutableStateFlow(FootballUiState())
     val state: StateFlow<FootballUiState> = _state.asStateFlow()
@@ -121,7 +119,6 @@ class FootballViewModel(
 
     class Factory(private val container: AppContainer) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
-        override fun <T : ViewModel> create(modelClass: Class<T>): T =
-            FootballViewModel(container.football) as T
+        override fun <T : ViewModel> create(modelClass: Class<T>): T = FootballViewModel(container.football) as T
     }
 }

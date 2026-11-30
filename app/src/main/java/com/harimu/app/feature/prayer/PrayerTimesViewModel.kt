@@ -9,6 +9,9 @@ import com.harimu.app.core.prayer.PrayerSchedule
 import com.harimu.app.core.prayer.PrayerTimesException
 import com.harimu.app.core.prayer.PrayerTimesRepository
 import com.harimu.app.core.prayer.userMessage
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -17,9 +20,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.time.LocalDate
-import java.time.LocalTime
-import java.time.format.DateTimeFormatter
 
 data class PrayerTimesUiState(
     val cityQuery: String = "Jakarta",
@@ -92,8 +92,7 @@ class PrayerTimesViewModel(
 
     class Factory(private val container: AppContainer) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
-        override fun <T : ViewModel> create(modelClass: Class<T>): T =
-            PrayerTimesViewModel(container.prayerTimes) as T
+        override fun <T : ViewModel> create(modelClass: Class<T>): T = PrayerTimesViewModel(container.prayerTimes) as T
     }
 }
 

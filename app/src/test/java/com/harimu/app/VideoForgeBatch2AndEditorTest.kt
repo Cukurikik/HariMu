@@ -36,6 +36,8 @@ import com.harimu.app.core.toolapi.ToolProgress
 import com.harimu.app.core.toolapi.ToolRegistry
 import com.harimu.app.feature.tools.videoForgeBatch2ExtraTools
 import com.harimu.app.feature.tools.videoForgeBatch2Tools
+import java.io.File
+import java.io.FileOutputStream
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
@@ -53,8 +55,6 @@ import org.robolectric.shadows.ShadowMediaExtractor
 import org.robolectric.shadows.ShadowMediaMetadataRetriever
 import org.robolectric.shadows.ShadowStatFs
 import org.robolectric.shadows.util.DataSource
-import java.io.File
-import java.io.FileOutputStream
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], application = Application::class)
@@ -109,9 +109,17 @@ class VideoForgeBatch2AndEditorTest {
         includeAudio: Boolean
     ) {
         val ds = DataSource.toDataSource(context, uri)
-        ShadowMediaMetadataRetriever.addMetadata(ds, MediaMetadataRetriever.METADATA_KEY_DURATION, durationMs.toString())
+        ShadowMediaMetadataRetriever.addMetadata(
+            ds,
+            MediaMetadataRetriever.METADATA_KEY_DURATION,
+            durationMs.toString()
+        )
         ShadowMediaMetadataRetriever.addMetadata(ds, MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH, width.toString())
-        ShadowMediaMetadataRetriever.addMetadata(ds, MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT, height.toString())
+        ShadowMediaMetadataRetriever.addMetadata(
+            ds,
+            MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT,
+            height.toString()
+        )
         ShadowMediaMetadataRetriever.addMetadata(ds, MediaMetadataRetriever.METADATA_KEY_BITRATE, "5000000")
 
         val videoFormat = MediaFormat.createVideoFormat("video/avc", width, height).apply {
@@ -293,9 +301,37 @@ class VideoForgeBatch2AndEditorTest {
         registerShadowVideoMetadata(uriC, durationMs = 4_000L, width = 1280, height = 720, includeAudio = true)
 
         val clips = listOf(
-            EditorClipSpec("c1", uriA.toString(), "clip_a.mp4", 6_000L, trimStartMs = 1_000L, trimEndMs = 5_000L, speed = 2.0f, rotationDeg = 0),
-            EditorClipSpec("c2", uriB.toString(), "clip_b.mp4", 8_000L, trimStartMs = 0L, trimEndMs = 4_000L, speed = 0.5f, rotationDeg = 90),
-            EditorClipSpec("c3", uriC.toString(), "clip_c.mp4", 4_000L, trimStartMs = 500L, trimEndMs = 3_500L, speed = 1.0f, rotationDeg = 180, muteAudio = true)
+            EditorClipSpec(
+                "c1",
+                uriA.toString(),
+                "clip_a.mp4",
+                6_000L,
+                trimStartMs = 1_000L,
+                trimEndMs = 5_000L,
+                speed = 2.0f,
+                rotationDeg = 0
+            ),
+            EditorClipSpec(
+                "c2",
+                uriB.toString(),
+                "clip_b.mp4",
+                8_000L,
+                trimStartMs = 0L,
+                trimEndMs = 4_000L,
+                speed = 0.5f,
+                rotationDeg = 90
+            ),
+            EditorClipSpec(
+                "c3",
+                uriC.toString(),
+                "clip_c.mp4",
+                4_000L,
+                trimStartMs = 500L,
+                trimEndMs = 3_500L,
+                speed = 1.0f,
+                rotationDeg = 180,
+                muteAudio = true
+            )
         )
         assertEquals(13_000L, VideoEditorMath.totalTimelineDurationMs(clips))
 
@@ -316,23 +352,25 @@ class VideoForgeBatch2AndEditorTest {
         assertEquals(1, workspace.videoProjectsFlow.first().size)
 
         val executedCommands = mutableListOf<List<String>>()
-        val fakeFfmpeg = MediaJob(runner = object : FfmpegSessionRunner {
-            override fun executeAsync(
-                arguments: List<String>,
-                onLog: (String) -> Unit,
-                onTimeMs: (Double) -> Unit,
-                onComplete: (Int?, Boolean, Boolean, String) -> Unit
-            ): FfmpegSessionHandle {
-                executedCommands.add(arguments)
-                sampleA.copyTo(File(arguments.last()), overwrite = true)
-                onTimeMs(500.0)
-                onComplete(0, true, false, "ok")
-                return object : FfmpegSessionHandle {
-                    override val sessionId: Long = 9L
-                    override fun cancel() = Unit
+        val fakeFfmpeg = MediaJob(
+            runner = object : FfmpegSessionRunner {
+                override fun executeAsync(
+                    arguments: List<String>,
+                    onLog: (String) -> Unit,
+                    onTimeMs: (Double) -> Unit,
+                    onComplete: (Int?, Boolean, Boolean, String) -> Unit
+                ): FfmpegSessionHandle {
+                    executedCommands.add(arguments)
+                    sampleA.copyTo(File(arguments.last()), overwrite = true)
+                    onTimeMs(500.0)
+                    onComplete(0, true, false, "ok")
+                    return object : FfmpegSessionHandle {
+                        override val sessionId: Long = 9L
+                        override fun cancel() = Unit
+                    }
                 }
             }
-        })
+        )
         val fakeMedia3 = Media3TransformerEngine(
             transformerBackend = object : TransformerBackend {
                 override fun startExport(
@@ -346,7 +384,9 @@ class VideoForgeBatch2AndEditorTest {
                     sampleA.copyTo(outputFile, overwrite = true)
                     onProgress(90)
                     onCompleted()
-                    return object : TransformerHandle { override fun cancel() = Unit }
+                    return object : TransformerHandle {
+                        override fun cancel() = Unit
+                    }
                 }
             },
             ffmpegJob = fakeFfmpeg
@@ -377,23 +417,25 @@ class VideoForgeBatch2AndEditorTest {
         val srtUri = Uri.fromFile(srtFile)
 
         val commands = mutableListOf<List<String>>()
-        val fakeFfmpeg = MediaJob(runner = object : FfmpegSessionRunner {
-            override fun executeAsync(
-                arguments: List<String>,
-                onLog: (String) -> Unit,
-                onTimeMs: (Double) -> Unit,
-                onComplete: (Int?, Boolean, Boolean, String) -> Unit
-            ): FfmpegSessionHandle {
-                commands.add(arguments)
-                sample.copyTo(File(arguments.last()), overwrite = true)
-                onTimeMs(500.0)
-                onComplete(0, true, false, "ok")
-                return object : FfmpegSessionHandle {
-                    override val sessionId: Long = 10L
-                    override fun cancel() = Unit
+        val fakeFfmpeg = MediaJob(
+            runner = object : FfmpegSessionRunner {
+                override fun executeAsync(
+                    arguments: List<String>,
+                    onLog: (String) -> Unit,
+                    onTimeMs: (Double) -> Unit,
+                    onComplete: (Int?, Boolean, Boolean, String) -> Unit
+                ): FfmpegSessionHandle {
+                    commands.add(arguments)
+                    sample.copyTo(File(arguments.last()), overwrite = true)
+                    onTimeMs(500.0)
+                    onComplete(0, true, false, "ok")
+                    return object : FfmpegSessionHandle {
+                        override val sessionId: Long = 10L
+                        override fun cancel() = Unit
+                    }
                 }
             }
-        })
+        )
         val fakeMedia3 = Media3TransformerEngine(
             transformerBackend = object : TransformerBackend {
                 override fun startExport(
@@ -407,28 +449,43 @@ class VideoForgeBatch2AndEditorTest {
                     sample.copyTo(outputFile, overwrite = true)
                     onProgress(85)
                     onCompleted()
-                    return object : TransformerHandle { override fun cancel() = Unit }
+                    return object : TransformerHandle {
+                        override fun cancel() = Unit
+                    }
                 }
             },
             ffmpegJob = fakeFfmpeg
         )
 
-        val tools = (videoForgeBatch2Tools(fakeMedia3, fakeFfmpeg) +
-            videoForgeBatch2ExtraTools(fakeMedia3, fakeFfmpeg)).associateBy { it.id }
+        val tools = (
+            videoForgeBatch2Tools(fakeMedia3, fakeFfmpeg) +
+                videoForgeBatch2ExtraTools(fakeMedia3, fakeFfmpeg)
+            ).associateBy { it.id }
         val ctx = ToolContext(context, storage, isEnglish = true)
 
         // VID-11 Stabilize -> deshake
-        assertTrue(tools.getValue("VID-11").run(ctx, ToolInput(uris = listOf(videoUri))).toList().last() is ToolProgress.Done)
+        assertTrue(
+            tools.getValue("VID-11").run(ctx, ToolInput(uris = listOf(videoUri))).toList().last() is ToolProgress.Done
+        )
         assertTrue(commands.last().any { it.contains("deshake=") })
 
         // VID-14 Remove Logo -> crop + gblur + overlay
-        assertTrue(tools.getValue("VID-14").run(ctx, ToolInput(uris = listOf(videoUri))).toList().last() is ToolProgress.Done)
+        assertTrue(
+            tools.getValue("VID-14").run(ctx, ToolInput(uris = listOf(videoUri))).toList().last() is ToolProgress.Done
+        )
         assertTrue(commands.last().any { it.contains("gblur=") && it.contains("overlay=") })
 
         // VID-15 Add Text (timed) -> FFmpeg overlay=enable
         val vid15Done = tools.getValue("VID-15").run(
             ctx,
-            ToolInput(uris = listOf(videoUri), params = mapOf("caption" to "HariMu", "startSec" to 1.0f, "endSec" to 3.0f))
+            ToolInput(
+                uris = listOf(videoUri),
+                params = mapOf(
+                    "caption" to "HariMu",
+                    "startSec" to 1.0f,
+                    "endSec" to 3.0f
+                )
+            )
         ).toList().last()
         assertTrue(vid15Done is ToolProgress.Done)
         assertTrue(commands.last().any { it.contains("between(t,1.00,3.00)") })
@@ -437,30 +494,53 @@ class VideoForgeBatch2AndEditorTest {
         val audioFile = File(context.cacheDir, "bgm.m4a").apply { writeBytes(byteArrayOf(1, 2, 3, 4)) }
         val vid16Done = tools.getValue("VID-16").run(
             ctx,
-            ToolInput(uris = listOf(videoUri), secondaryUri = Uri.fromFile(audioFile), params = mapOf("offsetSec" to 1.5f))
+            ToolInput(
+                uris = listOf(videoUri),
+                secondaryUri = Uri.fromFile(audioFile),
+                params = mapOf(
+                    "offsetSec" to 1.5f
+                )
+            )
         ).toList().last()
         assertTrue(vid16Done is ToolProgress.Done)
         assertTrue(commands.last().any { it.contains("adelay=1500|1500") })
 
         // VID-17 Add Image
         assertTrue(
-            tools.getValue("VID-17").run(ctx, ToolInput(uris = listOf(videoUri), secondaryUri = imgUri)).toList().last() is ToolProgress.Done
+            tools.getValue(
+                "VID-17"
+            ).run(ctx, ToolInput(uris = listOf(videoUri), secondaryUri = imgUri)).toList().last() is ToolProgress.Done
         )
 
         // VID-23 Subtitles -> ass filter
         assertTrue(
-            tools.getValue("VID-23").run(ctx, ToolInput(uris = listOf(videoUri), secondaryUri = srtUri)).toList().last() is ToolProgress.Done
+            tools.getValue(
+                "VID-23"
+            ).run(ctx, ToolInput(uris = listOf(videoUri), secondaryUri = srtUri)).toList().last() is ToolProgress.Done
         )
         assertTrue(commands.last().any { it.contains("ass=") })
 
         // VID-26 Color Grading
         assertTrue(
-            tools.getValue("VID-26").run(ctx, ToolInput(uris = listOf(videoUri), params = mapOf("preset" to "Vivid Pop"))).toList().last() is ToolProgress.Done
+            tools.getValue(
+                "VID-26"
+            ).run(
+                ctx,
+                ToolInput(uris = listOf(videoUri), params = mapOf("preset" to "Vivid Pop"))
+            ).toList().last() is ToolProgress.Done
         )
 
         // VID-27 Transitions
         assertTrue(
-            tools.getValue("VID-27").run(ctx, ToolInput(uris = listOf(videoUri, videoUri), params = mapOf("transition" to "wipeleft"))).toList().last() is ToolProgress.Done
+            tools.getValue("VID-27").run(
+                ctx,
+                ToolInput(
+                    uris = listOf(videoUri, videoUri),
+                    params = mapOf(
+                        "transition" to "wipeleft"
+                    )
+                )
+            ).toList().last() is ToolProgress.Done
         )
         assertTrue(commands.last().any { it.contains("xfade=transition=wipeleft") })
 
@@ -472,12 +552,22 @@ class VideoForgeBatch2AndEditorTest {
 
         // VID-29 Stop Motion
         assertTrue(
-            tools.getValue("VID-29").run(ctx, ToolInput(uris = listOf(imgUri, imgUri), params = mapOf("fps" to 8f))).toList().last() is ToolProgress.Done
+            tools.getValue(
+                "VID-29"
+            ).run(
+                ctx,
+                ToolInput(uris = listOf(imgUri, imgUri), params = mapOf("fps" to 8f))
+            ).toList().last() is ToolProgress.Done
         )
 
         // VID-30 Time Lapse
         assertTrue(
-            tools.getValue("VID-30").run(ctx, ToolInput(uris = listOf(videoUri), params = mapOf("speedFactor" to "16x"))).toList().last() is ToolProgress.Done
+            tools.getValue(
+                "VID-30"
+            ).run(
+                ctx,
+                ToolInput(uris = listOf(videoUri), params = mapOf("speedFactor" to "16x"))
+            ).toList().last() is ToolProgress.Done
         )
         assertTrue(commands.last().any { it.contains("setpts=0.06250*PTS") })
     }

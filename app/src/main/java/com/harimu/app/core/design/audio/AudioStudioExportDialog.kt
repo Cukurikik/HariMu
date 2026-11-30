@@ -161,7 +161,9 @@ fun AudioStudioExportDialog(
                         }
 
                         Card(
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                            colors = CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                            ),
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                         ) {
                             Column(
@@ -190,7 +192,10 @@ fun AudioStudioExportDialog(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
-                                    Text(stringResource(R.string.audio_export_est_duration), style = MaterialTheme.typography.bodySmall)
+                                    Text(
+                                        stringResource(R.string.audio_export_est_duration),
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
                                     Text(
                                         text = AudioTimelineMath.formatDurationMs(mixSummary.totalDurationMs),
                                         style = MonoTextStyle
@@ -200,7 +205,10 @@ fun AudioStudioExportDialog(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
-                                    Text(stringResource(R.string.audio_export_est_size), style = MaterialTheme.typography.bodySmall)
+                                    Text(
+                                        stringResource(R.string.audio_export_est_size),
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
                                     Text(
                                         text = formatExportBytes(estimatedSizeBytes),
                                         style = MonoTextStyle,
@@ -229,7 +237,11 @@ fun AudioStudioExportDialog(
                                     .height(48.dp)
                                     .testTag("audio_export_start_btn")
                             ) {
-                                Icon(Icons.Filled.FileDownload, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Icon(
+                                    Icons.Filled.FileDownload,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
                                 Spacer(Modifier.width(8.dp))
                                 Text(stringResource(R.string.audio_export_start_btn))
                             }

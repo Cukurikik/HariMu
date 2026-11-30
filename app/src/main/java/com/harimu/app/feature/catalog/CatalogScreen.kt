@@ -41,7 +41,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -157,7 +156,10 @@ fun CatalogScreen(
                                 .testTag("catalog_back_button")
                                 .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                         ) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.cd_back))
+                            Icon(
+                                Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = stringResource(R.string.cd_back)
+                            )
                         }
                     }
                 }
@@ -213,7 +215,9 @@ fun CatalogScreen(
                             border = FilterChipDefaults.filterChipBorder(
                                 enabled = true,
                                 selected = selectedGroup == group,
-                                borderColor = MaterialTheme.colorScheme.outline.copy(alpha = HariMuThemeTokens.borders.subtleAlpha),
+                                borderColor = MaterialTheme.colorScheme.outline.copy(
+                                    alpha = HariMuThemeTokens.borders.subtleAlpha
+                                ),
                                 selectedBorderColor = safeAccent.copy(alpha = 0.7f)
                             ),
                             modifier = Modifier
@@ -335,7 +339,13 @@ fun CatalogScreen(
                                 icon = Icons.Filled.SearchOff,
                                 title = stringResource(R.string.catalog_empty_title),
                                 subtitle = stringResource(R.string.catalog_empty_desc),
-                                actionLabel = if (hasActiveFilters) stringResource(R.string.catalog_reset_filters) else null,
+                                actionLabel = if (hasActiveFilters) {
+                                    stringResource(
+                                        R.string.catalog_reset_filters
+                                    )
+                                } else {
+                                    null
+                                },
                                 onAction = if (hasActiveFilters) ({ resetFilters() }) else null,
                                 actionTestTag = "catalog_reset_filters_button"
                             )
@@ -378,11 +388,7 @@ fun CatalogScreen(
 }
 
 @Composable
-private fun CatalogSectionHeader(
-    group: ToolGroup,
-    count: Int,
-    onSelectGroup: () -> Unit
-) {
+private fun CatalogSectionHeader(group: ToolGroup, count: Int, onSelectGroup: () -> Unit) {
     val accent = group.accentColor()
     val safeAccent = HariMuThemeTokens.semantic.contrastSafeAccent(accent)
     val spacing = HariMuThemeTokens.spacing

@@ -5,9 +5,7 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.harimu.app.core.data.EditorClipSpec
 import com.harimu.app.core.media.VideoEditorMath
-import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -150,8 +148,8 @@ class VideoEditorComponentsTest {
             uriString = "file:///test.mp4",
             displayName = "Test Clip",
             durationMs = 30_000L, // 30 seconds
-            trimStartMs = 5_000L,  // 5s
-            trimEndMs = 25_000L,   // 25s
+            trimStartMs = 5_000L, // 5s
+            trimEndMs = 25_000L, // 25s
             speed = 1.5f,
             rotationDeg = 90,
             muteAudio = true
@@ -215,7 +213,7 @@ class VideoEditorComponentsTest {
             "VID-27", // transitions
             "VID-28", // chroma key
             "VID-29", // stop motion
-            "VID-30"  // time lapse
+            "VID-30" // time lapse
         )
 
         assertEquals(13, vidToolsRequiringUnsupportedOps.size)

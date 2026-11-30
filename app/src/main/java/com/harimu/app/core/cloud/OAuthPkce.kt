@@ -30,16 +30,14 @@ object OAuthPkce {
 
     data class AuthRequest(val url: String, val codeVerifier: String, val state: String)
 
-    fun verifier(random: ByteArray = ByteArray(48).also { SecureRandom().nextBytes(it) }): String =
-        base64Url(random)
+    fun verifier(random: ByteArray = ByteArray(48).also { SecureRandom().nextBytes(it) }): String = base64Url(random)
 
     fun challengeS256(verifier: String): String {
         val digest = MessageDigest.getInstance("SHA-256").digest(verifier.toByteArray(Charsets.US_ASCII))
         return base64Url(digest)
     }
 
-    fun base64Url(bytes: ByteArray): String =
-        Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
+    fun base64Url(bytes: ByteArray): String = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
 
     fun driveAuthRequest(clientId: String, verifier: String = verifier(), state: String = newState()): AuthRequest {
         require(clientId.isNotBlank()) { "Client ID Google Drive kosong" }

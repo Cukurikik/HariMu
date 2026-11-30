@@ -35,7 +35,6 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getAllSemanticsNodes
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.dp
 import com.harimu.app.core.design.AppTypography
 import com.harimu.app.core.design.EmptyState
 import com.harimu.app.core.design.ErrorState
@@ -60,6 +59,8 @@ import com.harimu.app.core.design.ResultCard
 import com.harimu.app.core.design.StatusTone
 import com.harimu.app.core.design.ThemeMode
 import com.harimu.app.core.design.ToolCard
+import java.util.Locale
+import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -70,8 +71,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowLooper
-import java.util.Locale
-import java.util.concurrent.TimeUnit
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], application = HariMuApp::class)
@@ -292,7 +291,11 @@ class DesignSystemComponentTest {
             val dialog = org.robolectric.shadows.ShadowDialog.getLatestDialog()
             assertNotNull("Expected ModelDownloadDialog to be shown", dialog)
             val dialogDecor = dialog!!.window!!.decorView
-            layoutView(dialogDecor, activity.resources.displayMetrics.widthPixels, activity.resources.displayMetrics.heightPixels)
+            layoutView(
+                dialogDecor,
+                activity.resources.displayMetrics.widthPixels,
+                activity.resources.displayMetrics.heightPixels
+            )
             val dialogNodes = collectSemanticsNodes(dialogDecor, mergingEnabled = true)
             val downloadBtn = dialogNodes.firstOrNull { node ->
                 node.config.getOrNull(SemanticsActions.OnClick) != null &&
@@ -392,10 +395,7 @@ class DesignSystemComponentTest {
         }
     }
 
-    private fun collectSemanticsNodes(
-        rootView: View,
-        mergingEnabled: Boolean = false
-    ): List<SemanticsNode> {
+    private fun collectSemanticsNodes(rootView: View, mergingEnabled: Boolean = false): List<SemanticsNode> {
         val roots = mutableListOf<androidx.compose.ui.node.RootForTest>()
         fun walk(view: View) {
             if (view is androidx.compose.ui.node.RootForTest) roots += view

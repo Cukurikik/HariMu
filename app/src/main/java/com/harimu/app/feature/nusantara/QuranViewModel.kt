@@ -31,9 +31,7 @@ data class QuranUiState(
     val visible: List<QuranSurah> get() = surahs.filterSurahs(query)
 }
 
-class QuranViewModel(
-    private val repository: QuranRepository
-) : ViewModel() {
+class QuranViewModel(private val repository: QuranRepository) : ViewModel() {
 
     private val _state = MutableStateFlow(QuranUiState())
     val state: StateFlow<QuranUiState> = _state.asStateFlow()
@@ -99,7 +97,6 @@ class QuranViewModel(
 
     class Factory(private val container: AppContainer) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
-        override fun <T : ViewModel> create(modelClass: Class<T>): T =
-            QuranViewModel(container.quran) as T
+        override fun <T : ViewModel> create(modelClass: Class<T>): T = QuranViewModel(container.quran) as T
     }
 }

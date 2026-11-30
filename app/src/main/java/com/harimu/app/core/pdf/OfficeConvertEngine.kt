@@ -156,13 +156,16 @@ object OfficeConvertEngine {
         val slideOverrides = StringBuilder()
         val presentationSlides = StringBuilder()
         val presentationRels = StringBuilder(
-            """<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster" Target="slideMasters/slideMaster1.xml"/>""" +
+            """<Relationship """ +
+                """Id="rId1" """ +
+                """Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster" """ +
+                """Target="slideMasters/slideMaster1.xml"/>""" +
                 """<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme" Target="theme/theme1.xml"/>"""
         )
         bitmaps.forEachIndexed { index, bitmap ->
             val slideNumber = index + 1
             val relId = "rId${index + 3}"
-            val mediaName = "image${slideNumber}.jpeg"
+            val mediaName = "image$slideNumber.jpeg"
             val buffer = ByteArrayOutputStream()
             bitmap.compress(Bitmap.CompressFormat.JPEG, 85, buffer)
             entries.add("ppt/media/$mediaName" to buffer.toByteArray())
@@ -293,7 +296,7 @@ object OfficeConvertEngine {
             font.getStringWidth(value) / 1000f * fontSize
         }.getOrDefault(value.length * fontSize * 0.5f)
         words.forEach { word ->
-            val candidate = if (current.isEmpty()) word else "${current} $word"
+            val candidate = if (current.isEmpty()) word else "$current $word"
             if (widthOf(candidate) <= maxWidth || current.isEmpty()) {
                 current.clear()
                 current.append(candidate)

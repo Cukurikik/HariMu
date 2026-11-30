@@ -21,10 +21,7 @@ import com.arthenica.ffmpegkit.ReturnCode
  */
 object FfmpegCapabilities {
 
-    data class Snapshot(
-        val encoders: Set<String>,
-        val filters: Set<String>
-    ) {
+    data class Snapshot(val encoders: Set<String>, val filters: Set<String>) {
         /** False bila kedua daftar kosong (probe gagal / output tidak terbaca). */
         val known: Boolean get() = encoders.isNotEmpty() || filters.isNotEmpty()
     }

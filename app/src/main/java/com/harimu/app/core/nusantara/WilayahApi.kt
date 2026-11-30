@@ -16,9 +16,7 @@ interface RegionApi {
     suspend fun villages(districtId: String): List<Region>
 }
 
-class HttpRegionApi(
-    private val baseUrl: String = DEFAULT_BASE_URL
-) : RegionApi {
+class HttpRegionApi(private val baseUrl: String = DEFAULT_BASE_URL) : RegionApi {
 
     override suspend fun provinces(): List<Region> = fetch("provinces.json")
 
@@ -44,17 +42,13 @@ class HttpRegionApi(
 /** Pemetaan JSON wilayah; id bersifat hierarkis sehingga bisa dipakai sebagai `adm4` BMKG. */
 object WilayahJson {
 
-    fun parse(body: String): List<Region> =
-        decodeNusantara<List<RegionDto>>(body, HttpRegionApi.SERVICE)
-            .mapNotNull { dto ->
-                val id = dto.id.trim()
-                val name = dto.name.trim()
-                if (id.isBlank() || name.isBlank()) null else Region(id, name)
-            }
+    fun parse(body: String): List<Region> = decodeNusantara<List<RegionDto>>(body, HttpRegionApi.SERVICE)
+        .mapNotNull { dto ->
+            val id = dto.id.trim()
+            val name = dto.name.trim()
+            if (id.isBlank() || name.isBlank()) null else Region(id, name)
+        }
 }
 
 @Serializable
-private data class RegionDto(
-    val id: String = "",
-    val name: String = ""
-)
+private data class RegionDto(val id: String = "", val name: String = "")

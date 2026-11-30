@@ -25,6 +25,8 @@ import com.harimu.app.core.design.HariMuTheme
 import com.harimu.app.core.design.ThemeMode
 import com.harimu.app.core.design.utilities.UtilityScreenScaffold
 import com.harimu.app.feature.studios.VoiceRecorderScreen
+import java.util.Locale
+import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -36,8 +38,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowLooper
-import java.util.Locale
-import java.util.concurrent.TimeUnit
 
 /**
  * B15 cross-screen integration: every screen chrome is served by one component so title
@@ -112,11 +112,7 @@ class B15CrossScreenConsistencyTest {
     private fun headingNode(nodes: List<SemanticsNode>): SemanticsNode? =
         nodes.firstOrNull { node -> node.config.getOrNull(SemanticsProperties.Heading) != null }
 
-    private fun assertMinTouchTarget(
-        node: SemanticsNode,
-        density: Float,
-        minDp: Float = 48f
-    ) {
+    private fun assertMinTouchTarget(node: SemanticsNode, density: Float, minDp: Float = 48f) {
         val bounds = node.boundsInRoot
         val heightDp = (bounds.bottom - bounds.top) / density
         val widthDp = (bounds.right - bounds.left) / density
@@ -137,11 +133,7 @@ class B15CrossScreenConsistencyTest {
         }
     }
 
-    private fun setTestContent(
-        activity: MainActivity,
-        isEnglish: Boolean,
-        content: @Composable () -> Unit
-    ) {
+    private fun setTestContent(activity: MainActivity, isEnglish: Boolean, content: @Composable () -> Unit) {
         activity.setContent {
             val baseContext = LocalContext.current
             val baseConfig = LocalConfiguration.current

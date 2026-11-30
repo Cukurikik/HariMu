@@ -26,9 +26,7 @@ data class EarthquakeUiState(
     val fetchedAtMillis: Long? = null
 )
 
-class EarthquakeViewModel(
-    private val repository: EarthquakeRepository
-) : ViewModel() {
+class EarthquakeViewModel(private val repository: EarthquakeRepository) : ViewModel() {
 
     private val _state = MutableStateFlow(EarthquakeUiState())
     val state: StateFlow<EarthquakeUiState> = _state.asStateFlow()
@@ -64,8 +62,7 @@ class EarthquakeViewModel(
 
     class Factory(private val container: AppContainer) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
-        override fun <T : ViewModel> create(modelClass: Class<T>): T =
-            EarthquakeViewModel(container.earthquakes) as T
+        override fun <T : ViewModel> create(modelClass: Class<T>): T = EarthquakeViewModel(container.earthquakes) as T
     }
 }
 

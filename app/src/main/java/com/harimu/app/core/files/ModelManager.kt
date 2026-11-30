@@ -2,19 +2,15 @@ package com.harimu.app.core.files
 
 import android.content.Context
 import com.harimu.app.core.toolapi.ModelSpec
+import java.io.File
+import java.security.MessageDigest
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import java.io.File
-import java.security.MessageDigest
-import java.util.concurrent.TimeUnit
 
-data class LocalModelStatus(
-    val spec: ModelSpec,
-    val isDownloaded: Boolean,
-    val localSizeBytes: Long
-)
+data class LocalModelStatus(val spec: ModelSpec, val isDownloaded: Boolean, val localSizeBytes: Long)
 
 object ModelRegistry {
     val u2NetSeg = ModelSpec(
@@ -81,8 +77,7 @@ class ModelManager(private val context: Context) {
         )
     }
 
-    fun totalDownloadedBytes(): Long =
-        modelsDir.walkTopDown().filter { it.isFile }.sumOf { it.length() }
+    fun totalDownloadedBytes(): Long = modelsDir.walkTopDown().filter { it.isFile }.sumOf { it.length() }
 
     fun deleteModel(modelId: String): Boolean {
         val file = modelFile(modelId)
@@ -141,7 +136,9 @@ class ModelManager(private val context: Context) {
                 if (!actual.equals(spec.sha256, ignoreCase = true)) {
                     temp.delete()
                     throw IllegalStateException(
-                        "Checksum model tidak cocok (diharapkan ${spec.sha256.take(12)}…, didapat ${actual.take(12)}…). " +
+                        "Checksum model tidak cocok (diharapkan ${spec.sha256.take(
+                            12
+                        )}…, didapat ${actual.take(12)}…). " +
                             "Berkas dihapus."
                     )
                 }

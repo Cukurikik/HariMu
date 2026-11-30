@@ -3,7 +3,6 @@ package com.harimu.app.core.recording
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.hypot
-import kotlin.math.ln
 import kotlin.math.log10
 import kotlin.math.max
 import kotlin.math.min
@@ -81,8 +80,12 @@ object SpectrumAnalyzer {
         for (i in 0 until n) {
             val j = bitReverse[i]
             if (j > i) {
-                val tr = real[i]; real[i] = real[j]; real[j] = tr
-                val ti = imag[i]; imag[i] = imag[j]; imag[j] = ti
+                val tr = real[i]
+                real[i] = real[j]
+                real[j] = tr
+                val ti = imag[i]
+                imag[i] = imag[j]
+                imag[j] = ti
             }
         }
         var length = 2

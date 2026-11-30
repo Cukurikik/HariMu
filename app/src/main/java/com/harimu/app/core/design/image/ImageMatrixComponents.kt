@@ -14,10 +14,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -58,7 +56,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -101,12 +98,18 @@ import com.harimu.app.core.design.ResultCard
 import com.harimu.app.core.engines.ImageEngine
 import com.harimu.app.core.engines.MatrixLayer
 import com.harimu.app.core.engines.MatrixLayerKind
-import com.harimu.app.core.engines.MatrixLayerMath
 import com.harimu.app.core.toolapi.ToolProgress
 import kotlin.math.roundToInt
 
 private val quickColorHexes = listOf(
-    "#FFFFFF", "#11141C", "#000000", "#06B6D4", "#FF6B2C", "#10B981", "#FBBF24", "#EF4444"
+    "#FFFFFF",
+    "#11141C",
+    "#000000",
+    "#06B6D4",
+    "#FF6B2C",
+    "#10B981",
+    "#FBBF24",
+    "#EF4444"
 )
 
 @Composable
@@ -140,7 +143,7 @@ fun ImageMatrixCheckerboardBox(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "${canvasW}×${canvasH} px",
+                    text = "$canvasW×$canvasH px",
                     style = MonoTextStyle,
                     color = safeAccent
                 )
@@ -402,7 +405,10 @@ fun ImageMatrixLayerRow(
                     onClick = onDuplicate,
                     modifier = Modifier.minimumInteractiveComponentSize()
                 ) {
-                    Icon(Icons.Filled.ContentCopy, contentDescription = stringResource(R.string.cd_image_layer_duplicate))
+                    Icon(
+                        Icons.Filled.ContentCopy,
+                        contentDescription = stringResource(R.string.cd_image_layer_duplicate)
+                    )
                 }
                 IconButton(
                     onClick = onDelete,
@@ -786,7 +792,9 @@ fun ImageMatrixExportDialog(
                                         .testTag("matrix_export_fmt_$fmt"),
                                     colors = FilterChipDefaults.filterChipColors(
                                         selectedContainerColor = HariMuColors.GroupImage.copy(alpha = 0.2f),
-                                        selectedLabelColor = HariMuThemeTokens.semantic.contrastSafeAccent(HariMuColors.GroupImage)
+                                        selectedLabelColor = HariMuThemeTokens.semantic.contrastSafeAccent(
+                                            HariMuColors.GroupImage
+                                        )
                                     )
                                 )
                             }
@@ -803,7 +811,9 @@ fun ImageMatrixExportDialog(
                         }
 
                         Card(
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                            colors = CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                            ),
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                         ) {
                             Text(
@@ -833,7 +843,11 @@ fun ImageMatrixExportDialog(
                                     .height(48.dp)
                                     .testTag("matrix_export_start_btn")
                             ) {
-                                Icon(Icons.Filled.FileDownload, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Icon(
+                                    Icons.Filled.FileDownload,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
                                 Spacer(Modifier.width(8.dp))
                                 Text(stringResource(R.string.image_matrix_export_start))
                             }
@@ -860,10 +874,7 @@ fun ImageMatrixExportDialog(
 }
 
 @Composable
-private fun ColorSwatchStrip(
-    selectedHex: String,
-    onSelect: (String) -> Unit
-) {
+private fun ColorSwatchStrip(selectedHex: String, onSelect: (String) -> Unit) {
     Row(
         modifier = Modifier.horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(2.dp),

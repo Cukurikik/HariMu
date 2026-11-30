@@ -8,7 +8,6 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -136,9 +135,10 @@ fun UniversalConverterScreen(
     val multiFilePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         if (uris.isNotEmpty()) vm.addFiles(uris)
     }
-    val multiMediaPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(20)) { uris ->
-        if (uris.isNotEmpty()) vm.addFiles(uris)
-    }
+    val multiMediaPicker =
+        rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(20)) { uris ->
+            if (uris.isNotEmpty()) vm.addFiles(uris)
+        }
     val textFilePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let { vm.loadTextFromUri(it, isEnglish) }
     }
@@ -239,7 +239,11 @@ fun UniversalConverterScreen(
                             .verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
-                        ConverterHeroHeader(activeJobCount = activeCount, queuedJobCount = queuedCount, isEnglish = isEnglish)
+                        ConverterHeroHeader(
+                            activeJobCount = activeCount,
+                            queuedJobCount = queuedCount,
+                            isEnglish = isEnglish
+                        )
                         ConverterModeSwitcher(mode = state.mode, onSelectMode = vm::setMode)
                         if (state.mode == ConverterScreenMode.WORKBENCH) {
                             ConverterWorkbenchPane(
@@ -248,9 +252,15 @@ fun UniversalConverterScreen(
                                 vm = vm,
                                 onPickFiles = { multiFilePicker.launch(arrayOf("*/*")) },
                                 onPickMedia = {
-                                    multiMediaPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
+                                    multiMediaPicker.launch(
+                                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
+                                    )
                                 },
-                                onLoadTextFromFile = { textFilePicker.launch(arrayOf("text/*", "application/json", "application/xml", "*/*")) },
+                                onLoadTextFromFile = {
+                                    textFilePicker.launch(
+                                        arrayOf("text/*", "application/json", "application/xml", "*/*")
+                                    )
+                                },
                                 onRun = ::triggerEnqueue,
                                 onOpenAdvancedTool = onOpenTool
                             )
@@ -312,7 +322,11 @@ fun UniversalConverterScreen(
                         .testTag("converter_screen"),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    ConverterHeroHeader(activeJobCount = activeCount, queuedJobCount = queuedCount, isEnglish = isEnglish)
+                    ConverterHeroHeader(
+                        activeJobCount = activeCount,
+                        queuedJobCount = queuedCount,
+                        isEnglish = isEnglish
+                    )
                     ConverterModeSwitcher(mode = state.mode, onSelectMode = vm::setMode)
                     if (state.mode == ConverterScreenMode.WORKBENCH) {
                         ConverterWorkbenchPane(
@@ -321,9 +335,13 @@ fun UniversalConverterScreen(
                             vm = vm,
                             onPickFiles = { multiFilePicker.launch(arrayOf("*/*")) },
                             onPickMedia = {
-                                multiMediaPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
+                                multiMediaPicker.launch(
+                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
+                                )
                             },
-                            onLoadTextFromFile = { textFilePicker.launch(arrayOf("text/*", "application/json", "application/xml", "*/*")) },
+                            onLoadTextFromFile = {
+                                textFilePicker.launch(arrayOf("text/*", "application/json", "application/xml", "*/*"))
+                            },
                             onRun = ::triggerEnqueue,
                             onOpenAdvancedTool = onOpenTool
                         )
@@ -371,10 +389,7 @@ fun UniversalConverterScreen(
 }
 
 @Composable
-private fun ConverterModeSwitcher(
-    mode: ConverterScreenMode,
-    onSelectMode: (ConverterScreenMode) -> Unit
-) {
+private fun ConverterModeSwitcher(mode: ConverterScreenMode, onSelectMode: (ConverterScreenMode) -> Unit) {
     val accent = HariMuColors.GroupConverter
     val safeAccent = HariMuThemeTokens.semantic.contrastSafeAccent(accent)
 
@@ -581,15 +596,16 @@ private fun ConverterWorkflowsPane(
         val matchingTools = remember(workflow, searchQuery, isEnglish, allConverterTools) {
             val q = searchQuery.trim().lowercase()
             allConverterTools.filter { tool ->
-                tool.id in workflow.toolIds && (
-                    q.isBlank() ||
-                        tool.id.lowercase().contains(q) ||
-                        tool.title(isEnglish).lowercase().contains(q) ||
-                        tool.description(isEnglish).lowercase().contains(q) ||
-                        workflow.title(isEnglish).lowercase().contains(q) ||
-                        workflow.subtitle(isEnglish).lowercase().contains(q) ||
-                        ConverterWorkflow.searchKeywordsForTool(tool.id).contains(q)
-                    )
+                tool.id in workflow.toolIds &&
+                    (
+                        q.isBlank() ||
+                            tool.id.lowercase().contains(q) ||
+                            tool.title(isEnglish).lowercase().contains(q) ||
+                            tool.description(isEnglish).lowercase().contains(q) ||
+                            workflow.title(isEnglish).lowercase().contains(q) ||
+                            workflow.subtitle(isEnglish).lowercase().contains(q) ||
+                            ConverterWorkflow.searchKeywordsForTool(tool.id).contains(q)
+                        )
             }
         }
         if (matchingTools.isNotEmpty()) {

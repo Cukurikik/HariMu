@@ -4,6 +4,13 @@ import android.content.Context
 import android.net.Uri
 import com.github.junrar.Archive
 import com.harimu.app.core.files.FileStorageManager
+import java.io.File
+import java.io.FileOutputStream
+import java.io.InputStream
+import java.util.Locale
+import java.util.zip.ZipEntry
+import java.util.zip.ZipInputStream
+import java.util.zip.ZipOutputStream
 import net.lingala.zip4j.ZipFile as Zip4jFile
 import net.lingala.zip4j.model.ZipParameters
 import net.lingala.zip4j.model.enums.AesKeyStrength
@@ -12,13 +19,6 @@ import net.lingala.zip4j.model.enums.EncryptionMethod
 import org.apache.commons.compress.archivers.sevenz.SevenZFile
 import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
 import org.apache.commons.compress.compressors.gzip.GzipCompressorInputStream
-import java.io.File
-import java.io.FileOutputStream
-import java.io.InputStream
-import java.util.Locale
-import java.util.zip.ZipEntry
-import java.util.zip.ZipInputStream
-import java.util.zip.ZipOutputStream
 
 /**
  * Engine arsip universal (FASE 13).
@@ -74,11 +74,25 @@ object ArchiveEngine {
                 appendLine("Entri diekstrak: $extracted")
             }
             if (skipped.isNotEmpty()) {
-                appendLine(if (isEnglish) "Skipped (unsafe/oversized): ${skipped.size}" else "Dilewati (tidak aman/terlalu besar): ${skipped.size}")
+                appendLine(
+                    if (isEnglish) {
+                        "Skipped (unsafe/oversized): " +
+                            "${skipped.size}"
+                    } else {
+                        "Dilewati (tidak aman/terlalu besar): ${skipped.size}"
+                    }
+                )
                 skipped.take(10).forEach { appendLine("  - $it") }
             }
             if (truncated) {
-                appendLine(if (isEnglish) "Note: listing truncated at $MAX_ENTRIES entries." else "Catatan: daftar dipotong pada $MAX_ENTRIES entri.")
+                appendLine(
+                    if (isEnglish) {
+                        "Note: listing truncated at $MAX_ENTRIES " +
+                            "entries."
+                    } else {
+                        "Catatan: daftar dipotong pada $MAX_ENTRIES entri."
+                    }
+                )
             }
             appendLine()
             entries.take(60).forEach { entry ->
@@ -86,7 +100,14 @@ object ArchiveEngine {
                 appendLine("${entry.name}  ($size)")
             }
             if (entries.size > 60) {
-                appendLine(if (isEnglish) "… and ${entries.size - 60} more entries" else "… dan ${entries.size - 60} entri lainnya")
+                appendLine(
+                    if (isEnglish) {
+                        "… and ${entries.size - 60} more " +
+                            "entries"
+                    } else {
+                        "… dan ${entries.size - 60} entri lainnya"
+                    }
+                )
             }
         }
     }
@@ -122,8 +143,16 @@ object ArchiveEngine {
             return when {
                 header.size >= 2 && header[0] == 'P'.code.toByte() && header[1] == 'K'.code.toByte() -> Kind.ZIP
                 header.size >= 2 && header[0] == 0x1F.toByte() && header[1] == 0x8B.toByte() -> Kind.TAR_GZ
-                header.size >= 6 && header.copyOfRange(0, 6).contentEquals(byteArrayOf(0x37, 0x7A, 0xBC.toByte(), 0xAF.toByte(), 0x27, 0x1C)) -> Kind.SEVEN_Z
-                header.size >= 4 && header.copyOfRange(0, 4).contentEquals("Rar!".toByteArray(Charsets.US_ASCII)) -> Kind.RAR
+                header.size >= 6 &&
+                    header.copyOfRange(
+                        0,
+                        6
+                    ).contentEquals(byteArrayOf(0x37, 0x7A, 0xBC.toByte(), 0xAF.toByte(), 0x27, 0x1C)) -> Kind.SEVEN_Z
+                header.size >= 4 &&
+                    header.copyOfRange(
+                        0,
+                        4
+                    ).contentEquals("Rar!".toByteArray(Charsets.US_ASCII)) -> Kind.RAR
                 else -> null
             }
         }
@@ -202,8 +231,11 @@ object ArchiveEngine {
             entries.add(entry)
             val reason = when {
                 declaredSize > MAX_ENTRY_BYTES -> "entri >128 MB"
-                declaredSize > 0 && compressedSize > 0 &&
-                    declaredSize.toDouble() / compressedSize.toDouble() > MAX_COMPRESSION_RATIO -> "rasio kompresi >200x (indikasi zip bomb)"
+                declaredSize > 0 &&
+                    compressedSize > 0 &&
+                    declaredSize.toDouble() / compressedSize.toDouble() > MAX_COMPRESSION_RATIO ->
+                    "rasio kompresi " +
+                        ">200x (indikasi zip bomb)"
                 totalBytes + declaredSize.coerceAtLeast(0) > MAX_TOTAL_BYTES -> "total >512 MB"
                 else -> null
             }
@@ -213,7 +245,6 @@ object ArchiveEngine {
             }
             return true
         }
-
     }
 
     private fun copyBounded(input: InputStream, out: ZipOutputStream, entryName: String, budget: Budget): Long {
@@ -231,7 +262,13 @@ object ArchiveEngine {
         return written
     }
 
-    private fun extractZip(context: Context, storage: FileStorageManager, uri: Uri, destZip: File, password: String): Result {
+    private fun extractZip(
+        context: Context,
+        storage: FileStorageManager,
+        uri: Uri,
+        destZip: File,
+        password: String
+    ): Result {
         // ZipInputStream Java tidak bisa mendekripsi; pakai zip4j lalu ulangi sebagai ZIP biasa.
         if (password.isNotBlank()) {
             val plain = storage.createTempFile("zipdec", "zip")
@@ -270,7 +307,14 @@ object ArchiveEngine {
                 }
             }
         }
-        return Result(Kind.ZIP, budget.entries.toList(), budget.extracted, budget.skipped.toList(), budget.totalBytes, budget.truncated)
+        return Result(
+            Kind.ZIP,
+            budget.entries.toList(),
+            budget.extracted,
+            budget.skipped.toList(),
+            budget.totalBytes,
+            budget.truncated
+        )
     }
 
     private fun extractTarGz(context: Context, storage: FileStorageManager, uri: Uri, destZip: File): Result {
@@ -300,10 +344,23 @@ object ArchiveEngine {
                 }
             }
         }
-        return Result(Kind.TAR_GZ, budget.entries.toList(), budget.extracted, budget.skipped.toList(), budget.totalBytes, budget.truncated)
+        return Result(
+            Kind.TAR_GZ,
+            budget.entries.toList(),
+            budget.extracted,
+            budget.skipped.toList(),
+            budget.totalBytes,
+            budget.truncated
+        )
     }
 
-    private fun extract7z(context: Context, storage: FileStorageManager, uri: Uri, destZip: File, password: String): Result {
+    private fun extract7z(
+        context: Context,
+        storage: FileStorageManager,
+        uri: Uri,
+        destZip: File,
+        password: String
+    ): Result {
         val budget = Budget()
         val temp = storage.copyUriToTemp(uri, "archive7z", "7z")
         try {
@@ -326,7 +383,11 @@ object ArchiveEngine {
                                 if (read <= 0) break
                                 written += read
                                 if (written > MAX_ENTRY_BYTES) error("Entri $name melebihi batas 128 MB")
-                                if (budget.totalBytes + written > MAX_TOTAL_BYTES) error("Total ekstraksi melebihi batas 512 MB")
+                                if (budget.totalBytes + written >
+                                    MAX_TOTAL_BYTES
+                                ) {
+                                    error("Total ekstraksi melebihi batas 512 MB")
+                                }
                                 zos.write(buffer, 0, read)
                             }
                             budget.totalBytes += written
@@ -341,10 +402,23 @@ object ArchiveEngine {
         } finally {
             temp.delete()
         }
-        return Result(Kind.SEVEN_Z, budget.entries.toList(), budget.extracted, budget.skipped.toList(), budget.totalBytes, budget.truncated)
+        return Result(
+            Kind.SEVEN_Z,
+            budget.entries.toList(),
+            budget.extracted,
+            budget.skipped.toList(),
+            budget.totalBytes,
+            budget.truncated
+        )
     }
 
-    private fun extractRar(context: Context, storage: FileStorageManager, uri: Uri, destZip: File, password: String): Result {
+    private fun extractRar(
+        context: Context,
+        storage: FileStorageManager,
+        uri: Uri,
+        destZip: File,
+        password: String
+    ): Result {
         val budget = Budget()
         val temp = storage.copyUriToTemp(uri, "archiverar", "rar")
         try {
@@ -378,7 +452,14 @@ object ArchiveEngine {
         } finally {
             temp.delete()
         }
-        return Result(Kind.RAR, budget.entries.toList(), budget.extracted, budget.skipped.toList(), budget.totalBytes, budget.truncated)
+        return Result(
+            Kind.RAR,
+            budget.entries.toList(),
+            budget.extracted,
+            budget.skipped.toList(),
+            budget.totalBytes,
+            budget.truncated
+        )
     }
 
     // ------------------------------------------------------------- ZIP AES-256

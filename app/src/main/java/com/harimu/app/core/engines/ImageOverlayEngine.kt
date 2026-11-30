@@ -379,6 +379,5 @@ object ImageOverlayEngine {
     fun glowRadiusFor(longEdge: Int, percent: Float): Int =
         (longEdge * percent.coerceIn(0f, 20f) / 100f).roundToInt().coerceAtLeast(1)
 
-    fun distanceToCenter(width: Int, height: Int): Float =
-        hypot(width / 2.0, height / 2.0).toFloat()
+    fun distanceToCenter(width: Int, height: Int): Float = hypot(width / 2.0, height / 2.0).toFloat()
 }

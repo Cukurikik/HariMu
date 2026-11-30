@@ -5,13 +5,12 @@ import android.net.Uri
 import com.harimu.app.core.data.AudioTrackSpec
 import com.harimu.app.core.files.FileStorageManager
 import com.harimu.app.core.toolapi.ToolProgress
-import kotlinx.coroutines.flow.Flow
-import java.io.File
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
+import kotlinx.coroutines.flow.Flow
 
 object AudioStudioEngine {
 
@@ -30,9 +29,13 @@ object AudioStudioEngine {
 
         val hasSolo = tracks.any { it.solo && !it.mute }
         val activeTracks = tracks.filter { track ->
-            if (track.mute) false
-            else if (hasSolo) track.solo
-            else true
+            if (track.mute) {
+                false
+            } else if (hasSolo) {
+                track.solo
+            } else {
+                true
+            }
         }
 
         val allClipsWithTrack = activeTracks.flatMap { track ->
@@ -44,12 +47,25 @@ object AudioStudioEngine {
 
         if (allClipsWithTrack.isEmpty()) {
             return kotlinx.coroutines.flow.flow {
-                emit(ToolProgress.Failed(if (isEnglish) "No active audio clips to export." else "Tidak ada klip audio aktif untuk diekspor."))
+                emit(
+                    ToolProgress.Failed(
+                        if (isEnglish) {
+                            "No active audio clips to " +
+                                "export."
+                        } else {
+                            "Tidak ada klip audio aktif untuk diekspor."
+                        }
+                    )
+                )
             }
         }
         if (!storage.hasEnoughDiskSpace()) {
             return kotlinx.coroutines.flow.flow {
-                emit(ToolProgress.Failed(if (isEnglish) "Not enough free disk space." else "Ruang disk tidak cukup untuk ekspor audio."))
+                emit(
+                    ToolProgress.Failed(
+                        if (isEnglish) "Not enough free disk space." else "Ruang disk tidak cukup untuk ekspor audio."
+                    )
+                )
             }
         }
 
@@ -81,7 +97,11 @@ object AudioStudioEngine {
 
             allClipsWithTrack.forEachIndexed { index, (track, clip, trackVol) ->
                 val startSec = String.format(Locale.US, "%.3f", clip.trimStartMs.coerceAtLeast(0L) / 1000.0)
-                val durSec = String.format(Locale.US, "%.3f", (clip.trimEndMs - clip.trimStartMs).coerceAtLeast(250L) / 1000.0)
+                val durSec = String.format(
+                    Locale.US,
+                    "%.3f",
+                    (clip.trimEndMs - clip.trimStartMs).coerceAtLeast(250L) / 1000.0
+                )
                 val delayMs = clip.offsetMs.coerceAtLeast(0L)
 
                 val gainLinear = 10.0.pow((clip.gainDb.coerceIn(-24f, 24f) / 20.0)).toFloat()
@@ -115,7 +135,9 @@ object AudioStudioEngine {
             val filterComplex = if (mixCount == 1) {
                 "${filterParts.first()};[a0]alimiter=limit=0.95:attack=5:release=50:level=disabled[outa]"
             } else {
-                "${filterParts.joinToString(";")};${mixInputs}amix=inputs=$mixCount:duration=longest:dropout_transition=0:normalize=0,alimiter=limit=0.95:attack=5:release=50:level=disabled[outa]"
+                "${filterParts.joinToString(
+                    ";"
+                )};${mixInputs}amix=inputs=$mixCount:duration=longest:dropout_transition=0:normalize=0,alimiter=limit=0.95:attack=5:release=50:level=disabled[outa]"
             }
 
             args.add("-filter_complex")

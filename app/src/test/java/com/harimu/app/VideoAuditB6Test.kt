@@ -28,7 +28,7 @@ import com.harimu.app.feature.tools.videoForgeBatch1ExtraTools
 import com.harimu.app.feature.tools.videoForgeBatch2Tools
 import com.harimu.app.feature.toolscreen.ToolWorkspaceValidator
 import com.harimu.app.feature.toolscreen.WorkspaceStage
-import kotlinx.coroutines.Dispatchers
+import java.io.File
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -45,7 +45,6 @@ import org.robolectric.shadows.ShadowMediaExtractor
 import org.robolectric.shadows.ShadowMediaMetadataRetriever
 import org.robolectric.shadows.ShadowStatFs
 import org.robolectric.shadows.util.DataSource
-import java.io.File
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], application = Application::class)
@@ -84,10 +83,22 @@ class VideoAuditB6Test {
         includeAudio: Boolean = true
     ) {
         val ds = DataSource.toDataSource(context, uri)
-        ShadowMediaMetadataRetriever.addMetadata(ds, MediaMetadataRetriever.METADATA_KEY_DURATION, durationMs.toString())
+        ShadowMediaMetadataRetriever.addMetadata(
+            ds,
+            MediaMetadataRetriever.METADATA_KEY_DURATION,
+            durationMs.toString()
+        )
         ShadowMediaMetadataRetriever.addMetadata(ds, MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH, width.toString())
-        ShadowMediaMetadataRetriever.addMetadata(ds, MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT, height.toString())
-        ShadowMediaMetadataRetriever.addMetadata(ds, MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION, rotationDeg.toString())
+        ShadowMediaMetadataRetriever.addMetadata(
+            ds,
+            MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT,
+            height.toString()
+        )
+        ShadowMediaMetadataRetriever.addMetadata(
+            ds,
+            MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION,
+            rotationDeg.toString()
+        )
         ShadowMediaMetadataRetriever.addMetadata(ds, MediaMetadataRetriever.METADATA_KEY_BITRATE, "4000000")
 
         val vFmt = MediaFormat.createVideoFormat("video/avc", width, height).apply {
@@ -108,25 +119,27 @@ class VideoAuditB6Test {
         media3FailsOnTag: Set<String> = emptySet()
     ): Pair<Media3TransformerEngine, MediaJob> {
         val sample = sampleVideoFile()
-        val fakeFfmpeg = MediaJob(runner = object : FfmpegSessionRunner {
-            override fun executeAsync(
-                arguments: List<String>,
-                onLog: (String) -> Unit,
-                onTimeMs: (Double) -> Unit,
-                onComplete: (Int?, Boolean, Boolean, String) -> Unit
-            ): FfmpegSessionHandle {
-                recordedCommands.add(arguments)
-                val outPath = arguments.last()
-                File(outPath).parentFile?.mkdirs()
-                sample.copyTo(File(outPath), overwrite = true)
-                onTimeMs(500.0)
-                onComplete(0, true, false, "ok")
-                return object : FfmpegSessionHandle {
-                    override val sessionId: Long = 10L
-                    override fun cancel() = Unit
+        val fakeFfmpeg = MediaJob(
+            runner = object : FfmpegSessionRunner {
+                override fun executeAsync(
+                    arguments: List<String>,
+                    onLog: (String) -> Unit,
+                    onTimeMs: (Double) -> Unit,
+                    onComplete: (Int?, Boolean, Boolean, String) -> Unit
+                ): FfmpegSessionHandle {
+                    recordedCommands.add(arguments)
+                    val outPath = arguments.last()
+                    File(outPath).parentFile?.mkdirs()
+                    sample.copyTo(File(outPath), overwrite = true)
+                    onTimeMs(500.0)
+                    onComplete(0, true, false, "ok")
+                    return object : FfmpegSessionHandle {
+                        override val sessionId: Long = 10L
+                        override fun cancel() = Unit
+                    }
                 }
             }
-        })
+        )
         val fakeMedia3 = Media3TransformerEngine(
             transformerBackend = object : TransformerBackend {
                 override fun startExport(
@@ -145,7 +158,9 @@ class VideoAuditB6Test {
                         onProgress(100)
                         onCompleted()
                     }
-                    return object : TransformerHandle { override fun cancel() = Unit }
+                    return object : TransformerHandle {
+                        override fun cancel() = Unit
+                    }
                 }
             },
             ffmpegJob = fakeFfmpeg
@@ -218,7 +233,14 @@ class VideoAuditB6Test {
         }
         val rotatedUri = Uri.fromFile(rotatedFile)
         // Coded 1920x1080 with 90-degree rotation => display size is portrait 1080x1920
-        registerShadowVideo(rotatedUri, durationMs = 15_000L, width = 1920, height = 1080, rotationDeg = 90, includeAudio = true)
+        registerShadowVideo(
+            rotatedUri,
+            durationMs = 15_000L,
+            width = 1920,
+            height = 1080,
+            rotationDeg = 90,
+            includeAudio = true
+        )
 
         val cmds = mutableListOf<List<String>>()
         val (fakeMedia3, fakeFfmpeg) = fakeMediaEngines(cmds, media3FailsOnTag = setOf("VID_RESIZE", "VID_CROP"))
@@ -228,7 +250,8 @@ class VideoAuditB6Test {
 
         // VID-04 Resize to 720p portrait -> 720x1280
         val resizeRes = coreTools.getValue("VID-04").run(
-            ctx, ToolInput(uris = listOf(rotatedUri), params = mapOf("res" to "720p"))
+            ctx,
+            ToolInput(uris = listOf(rotatedUri), params = mapOf("res" to "720p"))
         ).toList().last()
         assertTrue(resizeRes is ToolProgress.Done)
         assertTrue(cmds.last().any { it.contains("scale=720:1280") })
@@ -245,7 +268,10 @@ class VideoAuditB6Test {
         assertTrue(delogoRes is ToolProgress.Done)
         // 80% of orientedHeight 1920 is 1536 (> 1080 coded height)
         val filterArg = cmds.last().joinToString(" ")
-        assertTrue("Expected portrait ROI y > 1080 in $filterArg", filterArg.contains("crop=") && filterArg.contains(":1536"))
+        assertTrue(
+            "Expected portrait ROI y > 1080 in $filterArg",
+            filterArg.contains("crop=") && filterArg.contains(":1536")
+        )
 
         // VideoEditorEngine portrait canvas export + mixed-codec concat fallback
         cmds.clear()
@@ -278,7 +304,10 @@ class VideoAuditB6Test {
         ).toList()
         assertTrue("Expected editor export Done, got ${exportEvents.last()}", exportEvents.last() is ToolProgress.Done)
         val mergeCmd = cmds.last().joinToString(" ")
-        assertTrue("Expected portrait 720:1280 concat fallback", mergeCmd.contains("720:1280") && mergeCmd.contains("concat=n=2:v=1:a=1"))
+        assertTrue(
+            "Expected portrait 720:1280 concat fallback",
+            mergeCmd.contains("720:1280") && mergeCmd.contains("concat=n=2:v=1:a=1")
+        )
     }
 
     @Test
@@ -297,12 +326,14 @@ class VideoAuditB6Test {
         val ctx = ToolContext(context, storage, isEnglish = true)
 
         val trimFail = coreTools.getValue("VID-01").run(
-            ctx, ToolInput(uris = listOf(uri), params = mapOf("startSec" to 12f, "endSec" to 15f))
+            ctx,
+            ToolInput(uris = listOf(uri), params = mapOf("startSec" to 12f, "endSec" to 15f))
         ).toList().last()
         assertTrue(trimFail is ToolProgress.Failed)
 
         val gifFail = extraTools.getValue("VID-06").run(
-            ctx, ToolInput(uris = listOf(uri), params = mapOf("startSec" to 11f, "maxSec" to 5f))
+            ctx,
+            ToolInput(uris = listOf(uri), params = mapOf("startSec" to 11f, "maxSec" to 5f))
         ).toList().last()
         assertTrue(gifFail is ToolProgress.Failed)
 
@@ -323,7 +354,8 @@ class VideoAuditB6Test {
         val longUri = Uri.fromFile(longFile)
         registerShadowVideo(longUri, durationMs = 600_000L, width = 1280, height = 720, includeAudio = false)
         val splitTooMany = extraTools.getValue("VID-21").run(
-            ctx, ToolInput(uris = listOf(longUri), params = mapOf("segSec" to 3f))
+            ctx,
+            ToolInput(uris = listOf(longUri), params = mapOf("segSec" to 3f))
         ).toList().last()
         assertTrue(splitTooMany is ToolProgress.Failed)
     }

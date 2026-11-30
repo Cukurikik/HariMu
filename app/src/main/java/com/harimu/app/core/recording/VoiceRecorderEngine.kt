@@ -13,14 +13,6 @@ import android.media.MediaMuxer
 import android.media.MediaRecorder
 import android.os.Build
 import androidx.core.content.ContextCompat
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.isActive
-import kotlinx.coroutines.launch
 import java.io.File
 import java.io.RandomAccessFile
 import java.util.concurrent.atomic.AtomicBoolean
@@ -29,6 +21,14 @@ import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.log10
 import kotlin.math.sin
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 
 /**
  * Perekam suara PCM + FFT 40 pita (CORE-06).
@@ -283,7 +283,10 @@ class VoiceRecorderEngine(private val context: Context) {
                 }
                 outIdx >= 0 -> {
                     val buf = codec.getOutputBuffer(outIdx)
-                    if (started && track >= 0 && buf != null && info.size > 0 &&
+                    if (started &&
+                        track >= 0 &&
+                        buf != null &&
+                        info.size > 0 &&
                         (info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0
                     ) {
                         buf.position(info.offset)
@@ -299,28 +302,43 @@ class VoiceRecorderEngine(private val context: Context) {
         }
     }
 
-    private fun writeWavHeader(
-        raf: RandomAccessFile,
-        totalAudioBytes: Long,
-        sampleRate: Int,
-        channels: Int
-    ) {
+    private fun writeWavHeader(raf: RandomAccessFile, totalAudioBytes: Long, sampleRate: Int, channels: Int) {
         val byteRate = sampleRate * channels * 2
         val totalDataLen = totalAudioBytes + 36
         raf.seek(0)
         val header = ByteArray(44)
-        header[0] = 'R'.code.toByte(); header[1] = 'I'.code.toByte(); header[2] = 'F'.code.toByte(); header[3] = 'F'.code.toByte()
+        header[0] = 'R'.code.toByte()
+        header[1] = 'I'.code.toByte()
+        header[2] = 'F'.code.toByte()
+        header[3] =
+            'F'.code.toByte()
         writeIntLE(header, 4, totalDataLen.toInt())
-        header[8] = 'W'.code.toByte(); header[9] = 'A'.code.toByte(); header[10] = 'V'.code.toByte(); header[11] = 'E'.code.toByte()
-        header[12] = 'f'.code.toByte(); header[13] = 'm'.code.toByte(); header[14] = 't'.code.toByte(); header[15] = ' '.code.toByte()
+        header[8] = 'W'.code.toByte()
+        header[9] = 'A'.code.toByte()
+        header[10] = 'V'.code.toByte()
+        header[11] =
+            'E'.code.toByte()
+        header[12] = 'f'.code.toByte()
+        header[13] = 'm'.code.toByte()
+        header[14] = 't'.code.toByte()
+        header[15] =
+            ' '.code.toByte()
         writeIntLE(header, 16, 16)
-        header[20] = 1; header[21] = 0 // PCM
-        header[22] = channels.toByte(); header[23] = 0
+        header[20] = 1
+        header[21] = 0 // PCM
+        header[22] = channels.toByte()
+        header[23] = 0
         writeIntLE(header, 24, sampleRate)
         writeIntLE(header, 28, byteRate)
-        header[32] = (channels * 2).toByte(); header[33] = 0
-        header[34] = 16; header[35] = 0
-        header[36] = 'd'.code.toByte(); header[37] = 'a'.code.toByte(); header[38] = 't'.code.toByte(); header[39] = 'a'.code.toByte()
+        header[32] = (channels * 2).toByte()
+        header[33] = 0
+        header[34] = 16
+        header[35] = 0
+        header[36] = 'd'.code.toByte()
+        header[37] = 'a'.code.toByte()
+        header[38] = 't'.code.toByte()
+        header[39] =
+            'a'.code.toByte()
         writeIntLE(header, 40, totalAudioBytes.toInt())
         raf.write(header, 0, 44)
     }
@@ -369,8 +387,12 @@ class VoiceRecorderEngine(private val context: Context) {
                 }
                 j = j xor bit
                 if (i < j) {
-                    val tr = re[i]; re[i] = re[j]; re[j] = tr
-                    val ti = im[i]; im[i] = im[j]; im[j] = ti
+                    val tr = re[i]
+                    re[i] = re[j]
+                    re[j] = tr
+                    val ti = im[i]
+                    im[i] = im[j]
+                    im[j] = ti
                 }
             }
             var len = 2

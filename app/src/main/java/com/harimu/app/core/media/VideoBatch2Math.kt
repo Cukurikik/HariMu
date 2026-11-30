@@ -19,38 +19,21 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 data class ColorGradeConfig(
-    val brightness: Float = 0f,     // -0.5 .. 0.5
-    val contrast: Float = 1f,       // 0.5 .. 2.0
-    val saturation: Float = 1f,     // 0.0 .. 2.0
-    val temperature: Float = 0f,    // -1.0 (cool) .. 1.0 (warm)
+    val brightness: Float = 0f, // -0.5 .. 0.5
+    val contrast: Float = 1f, // 0.5 .. 2.0
+    val saturation: Float = 1f, // 0.0 .. 2.0
+    val temperature: Float = 0f, // -1.0 (cool) .. 1.0 (warm)
     val grayscale: Boolean = false,
     val lutName: String = "None"
 )
 
-data class FaceBox(
-    val left: Int,
-    val top: Int,
-    val width: Int,
-    val height: Int,
-    val trackingId: Int? = null
-)
+data class FaceBox(val left: Int, val top: Int, val width: Int, val height: Int, val trackingId: Int? = null)
 
-data class TimedFaces(
-    val timeMs: Long,
-    val faces: List<FaceBox>
-)
+data class TimedFaces(val timeMs: Long, val faces: List<FaceBox>)
 
-data class BlurredTrackWindow(
-    val startMs: Long,
-    val endMs: Long,
-    val box: FaceBox
-)
+data class BlurredTrackWindow(val startMs: Long, val endMs: Long, val box: FaceBox)
 
-data class TransitionClipInfo(
-    val path: String,
-    val durationMs: Long,
-    val hasAudio: Boolean
-)
+data class TransitionClipInfo(val path: String, val durationMs: Long, val hasAudio: Boolean)
 
 object VideoBatch2Math {
 
@@ -70,14 +53,7 @@ object VideoBatch2Math {
     }
 
     // VID-14: ROI clamp & blur/pixelate filter (LGPL avgblur/gblur/scale+overlay, since delogo/boxblur are GPL)
-    fun clampRoiRect(
-        srcWidth: Int,
-        srcHeight: Int,
-        xPct: Float,
-        yPct: Float,
-        wPct: Float,
-        hPct: Float
-    ): CropGeometry {
+    fun clampRoiRect(srcWidth: Int, srcHeight: Int, xPct: Float, yPct: Float, wPct: Float, hPct: Float): CropGeometry {
         val safeSrcW = VideoToolMath.makeEven(srcWidth.coerceAtLeast(16))
         val safeSrcH = VideoToolMath.makeEven(srcHeight.coerceAtLeast(16))
 
@@ -208,7 +184,8 @@ object VideoBatch2Math {
 
         return if (videoHasAudio && mixWithOriginal) {
             val origChain = "[0:a]volume=${String.format(Locale.US, "%.2f", origVol)}[a_orig]"
-            val filter = "$origChain;$addedChain;[a_orig][a_new]amix=inputs=2:duration=first:dropout_transition=2:normalize=0[aout]"
+            val filter = "$origChain;" +
+                "$addedChain;[a_orig][a_new]amix=inputs=2:duration=first:dropout_transition=2:normalize=0[aout]"
             filter to "[aout]"
         } else {
             "$addedChain;[a_new]anull[aout]" to "[aout]"
@@ -286,7 +263,16 @@ object VideoBatch2Math {
             val t = config.temperature.coerceIn(-1f, 1f)
             val rs = t * 0.22f
             val bs = -t * 0.22f
-            parts.add(String.format(Locale.US, "colorbalance=rs=%.3f:bs=%.3f:rm=%.3f:bm=%.3f", rs, bs, rs * 0.7f, bs * 0.7f))
+            parts.add(
+                String.format(
+                    Locale.US,
+                    "colorbalance=rs=%.3f:bs=%.3f:rm=%.3f:bm=%.3f",
+                    rs,
+                    bs,
+                    rs * 0.7f,
+                    bs * 0.7f
+                )
+            )
         }
         return parts.joinToString(",")
     }
@@ -381,7 +367,9 @@ object VideoBatch2Math {
 
         val sb = StringBuilder()
         clips.forEachIndexed { idx, _ ->
-            sb.append("[$idx:v]scale=$safeW:$safeH:force_original_aspect_ratio=decrease,pad=$safeW:$safeH:(ow-iw)/2:(oh-ih)/2,fps=30,format=yuv420p,setsar=1[v$idx];")
+            sb.append(
+                "[$idx:v]scale=$safeW:$safeH:force_original_aspect_ratio=decrease,pad=$safeW:$safeH:(ow-iw)/2:(oh-ih)/2,fps=30,format=yuv420p,setsar=1[v$idx];"
+            )
             if (allHaveAudio) {
                 sb.append("[$idx:a]aformat=sample_rates=44100:channel_layouts=stereo[a$idx];")
             }
@@ -397,7 +385,12 @@ object VideoBatch2Math {
                 String.format(
                     Locale.US,
                     "%s[v%d]xfade=transition=%s:duration=%.3f:offset=%.3f%s;",
-                    prevV, i, transitionName, dSec, offset, outV
+                    prevV,
+                    i,
+                    transitionName,
+                    dSec,
+                    offset,
+                    outV
                 )
             )
             prevV = outV
@@ -407,7 +400,10 @@ object VideoBatch2Math {
                     String.format(
                         Locale.US,
                         "%s[a%d]acrossfade=d=%.3f:c1=tri:c2=tri%s;",
-                        prevA, i, dSec, outA
+                        prevA,
+                        i,
+                        dSec,
+                        outA
                     )
                 )
                 prevA = outA
@@ -420,7 +416,11 @@ object VideoBatch2Math {
     // VID-28: Green Screen (Chroma Key)
     fun mapChromaKeyHex(colorOption: String): String = when {
         colorOption.contains("Biru", ignoreCase = true) || colorOption.contains("Blue", ignoreCase = true) -> "0x0000FF"
-        colorOption.contains("Putih", ignoreCase = true) || colorOption.contains("White", ignoreCase = true) -> "0xFFFFFF"
+        colorOption.contains(
+            "Putih",
+            ignoreCase = true
+        ) ||
+            colorOption.contains("White", ignoreCase = true) -> "0xFFFFFF"
         colorOption.startsWith("#") && colorOption.length == 7 -> "0x${colorOption.substring(1)}"
         else -> "0x00FF00"
     }
@@ -450,7 +450,7 @@ object VideoBatch2Math {
             val scalePad = "scale=$safeW:$safeH:force_original_aspect_ratio=increase,crop=$safeW:$safeH"
             if (backgroundIsVideo) "[1:v]$scalePad[bg]" else "[1:v]$scalePad[bg]"
         } else {
-            "color=c=$fallbackBgHex:s=${safeW}x${safeH}[bg]"
+            "color=c=$fallbackBgHex:s=${safeW}x$safeH[bg]"
         }
         return "$fgPart;$bgPart;[bg][fg]overlay=shortest=1:format=auto[vout]"
     }
@@ -494,7 +494,10 @@ object VideoBatch2Math {
                 val padX = (rawW * paddingRatio).roundToInt()
                 val padY = (rawH * paddingRatio).roundToInt()
 
-                val left = VideoToolMath.makeEven(((box.left * scaleX).roundToInt() - padX).coerceIn(0, safeSrcW - 16), 0)
+                val left = VideoToolMath.makeEven(
+                    ((box.left * scaleX).roundToInt() - padX).coerceIn(0, safeSrcW - 16),
+                    0
+                )
                 val top = VideoToolMath.makeEven(((box.top * scaleY).roundToInt() - padY).coerceIn(0, safeSrcH - 16), 0)
                 val right = ((box.left * scaleX).roundToInt() + rawW + padX).coerceIn(left + 16, safeSrcW)
                 val bottom = ((box.top * scaleY).roundToInt() + rawH + padY).coerceIn(top + 16, safeSrcH)
@@ -506,17 +509,27 @@ object VideoBatch2Math {
                 // Merge with last window if consecutive in time and high overlap / same trackingId
                 val matchIdx = rawWindows.indexOfLast { prev ->
                     abs(prev.endMs - startMs) <= 200L &&
-                        ((mapped.trackingId != null && prev.box.trackingId == mapped.trackingId) ||
-                            computeIoU(prev.box, mapped) >= 0.45f)
+                        (
+                            (mapped.trackingId != null && prev.box.trackingId == mapped.trackingId) ||
+                                computeIoU(prev.box, mapped) >= 0.45f
+                            )
                 }
                 if (matchIdx >= 0) {
                     val prev = rawWindows[matchIdx]
                     val mergedBox = FaceBox(
                         left = VideoToolMath.makeEven(min(prev.box.left, mapped.left), 0),
                         top = VideoToolMath.makeEven(min(prev.box.top, mapped.top), 0),
-                        width = VideoToolMath.makeEven(max(prev.box.left + prev.box.width, mapped.left + mapped.width) - min(prev.box.left, mapped.left), 16)
+                        width = VideoToolMath.makeEven(
+                            max(prev.box.left + prev.box.width, mapped.left + mapped.width) -
+                                min(prev.box.left, mapped.left),
+                            16
+                        )
                             .coerceAtMost(safeSrcW - min(prev.box.left, mapped.left)),
-                        height = VideoToolMath.makeEven(max(prev.box.top + prev.box.height, mapped.top + mapped.height) - min(prev.box.top, mapped.top), 16)
+                        height = VideoToolMath.makeEven(
+                            max(prev.box.top + prev.box.height, mapped.top + mapped.height) -
+                                min(prev.box.top, mapped.top),
+                            16
+                        )
                             .coerceAtMost(safeSrcH - min(prev.box.top, mapped.top)),
                         trackingId = mapped.trackingId ?: prev.box.trackingId
                     )
@@ -540,11 +553,7 @@ object VideoBatch2Math {
         return if (union <= 0) 0f else inter.toFloat() / union.toFloat()
     }
 
-    fun buildFaceBlurFilterGraph(
-        windows: List<BlurredTrackWindow>,
-        pixelate: Boolean,
-        blurStrength: Int
-    ): String {
+    fun buildFaceBlurFilterGraph(windows: List<BlurredTrackWindow>, pixelate: Boolean, blurStrength: Int): String {
         if (windows.isEmpty()) return "null"
         val sb = StringBuilder()
         var currentLabel = "[0:v]"
@@ -564,7 +573,9 @@ object VideoBatch2Math {
             val nextLabel = if (idx == windows.lastIndex) "[vout]" else "[vf$idx]"
             sb.append("${currentLabel}split[base$idx][src$idx];")
             sb.append("[src$idx]crop=${box.width}:${box.height}:${box.left}:${box.top},$roiFilter[blur$idx];")
-            sb.append("[base$idx][blur$idx]overlay=${box.left}:${box.top}:enable='between(t,$startSec,$endSec)'$nextLabel;")
+            sb.append(
+                "[base$idx][blur$idx]overlay=${box.left}:${box.top}:enable='between(t,$startSec,$endSec)'$nextLabel;"
+            )
             currentLabel = nextLabel
         }
         return sb.toString().trimEnd(';')

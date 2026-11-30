@@ -257,7 +257,6 @@ object VaultCryptoEngine {
         return Base64.decode(clean, Base64.DEFAULT)
     }
 
-    private fun sha256Fingerprint(bytes: ByteArray): String =
-        MessageDigest.getInstance("SHA-256").digest(bytes)
-            .joinToString(":") { "%02X".format(it) }
+    private fun sha256Fingerprint(bytes: ByteArray): String = MessageDigest.getInstance("SHA-256").digest(bytes)
+        .joinToString(":") { "%02X".format(it) }
 }

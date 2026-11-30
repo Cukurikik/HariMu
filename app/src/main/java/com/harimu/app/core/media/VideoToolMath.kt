@@ -10,19 +10,11 @@ import kotlin.math.abs
 import kotlin.math.pow
 import kotlin.math.roundToInt
 
-data class CropGeometry(
-    val width: Int,
-    val height: Int,
-    val x: Int,
-    val y: Int
-) {
+data class CropGeometry(val width: Int, val height: Int, val x: Int, val y: Int) {
     fun toFfmpegFilter(): String = "crop=$width:$height:$x:$y"
 }
 
-data class TargetDimensions(
-    val width: Int,
-    val height: Int
-)
+data class TargetDimensions(val width: Int, val height: Int)
 
 data class SafetyAssessment(
     val allowed: Boolean,
@@ -124,12 +116,7 @@ object VideoToolMath {
         return stages.joinToString(",")
     }
 
-    fun calculateTargetVideoBitrateBps(
-        sourceBitrateBps: Long,
-        crf: Int,
-        width: Int,
-        height: Int
-    ): Long {
+    fun calculateTargetVideoBitrateBps(sourceBitrateBps: Long, crf: Int, width: Int, height: Int): Long {
         val safeCrf = crf.coerceIn(18, 35)
         val pixels = (width.coerceAtLeast(320).toLong() * height.coerceAtLeast(240).toLong()).toDouble()
         val ref1080pPixels = 1920.0 * 1080.0
@@ -202,27 +189,25 @@ object VideoToolMath {
         return chunks
     }
 
-    fun assessReverseSafety(durationMs: Long, isEnglish: Boolean): SafetyAssessment {
-        return when {
-            durationMs > 180_000L -> SafetyAssessment(
-                allowed = false,
-                blockingError = if (isEnglish) {
-                    "Video is longer than 3 minutes (${durationMs / 1000}s). Reverse buffers uncompressed frames in memory; please trim to <= 3 minutes first with VID-01."
-                } else {
-                    "Durasi video melebihi 3 menit (${durationMs / 1000} dtk). Reverse memuat frame tak terkompresi di memori; potong dulu ke <= 3 menit dengan VID-01."
-                }
-            )
-            durationMs > 20_000L -> SafetyAssessment(
-                allowed = true,
-                useSegmentedMode = true,
-                warningMessage = if (isEnglish) {
-                    "Video > 20s: using 12s segmented reverse mode to keep memory safe."
-                } else {
-                    "Video > 20 dtk: memakai mode reverse tersegmentasi per 12 detik agar RAM aman."
-                }
-            )
-            else -> SafetyAssessment(allowed = true, useSegmentedMode = false)
-        }
+    fun assessReverseSafety(durationMs: Long, isEnglish: Boolean): SafetyAssessment = when {
+        durationMs > 180_000L -> SafetyAssessment(
+            allowed = false,
+            blockingError = if (isEnglish) {
+                "Video is longer than 3 minutes (${durationMs / 1000}s). Reverse buffers uncompressed frames in memory; please trim to <= 3 minutes first with VID-01."
+            } else {
+                "Durasi video melebihi 3 menit (${durationMs / 1000} dtk). Reverse memuat frame tak terkompresi di memori; potong dulu ke <= 3 menit dengan VID-01."
+            }
+        )
+        durationMs > 20_000L -> SafetyAssessment(
+            allowed = true,
+            useSegmentedMode = true,
+            warningMessage = if (isEnglish) {
+                "Video > 20s: using 12s segmented reverse mode to keep memory safe."
+            } else {
+                "Video > 20 dtk: memakai mode reverse tersegmentasi per 12 detik agar RAM aman."
+            }
+        )
+        else -> SafetyAssessment(allowed = true, useSegmentedMode = false)
     }
 
     fun assessLoopSafety(durationMs: Long, loops: Int, isEnglish: Boolean): SafetyAssessment {
@@ -249,12 +234,7 @@ object VideoToolMath {
         }
     }
 
-    fun validateTrimRange(
-        startMs: Long,
-        endMs: Long,
-        durationMs: Long,
-        isEnglish: Boolean
-    ): String? {
+    fun validateTrimRange(startMs: Long, endMs: Long, durationMs: Long, isEnglish: Boolean): String? {
         if (startMs < 0L) {
             return if (isEnglish) "Start time cannot be negative." else "Waktu mulai tidak boleh negatif."
         }
@@ -266,7 +246,12 @@ object VideoToolMath {
             }
         }
         if (endMs in 0L until Long.MAX_VALUE && endMs <= startMs) {
-            return if (isEnglish) "End time must be greater than start time." else "Waktu selesai harus lebih besar dari waktu mulai."
+            return if (isEnglish) {
+                "End time must be greater than start " +
+                    "time."
+            } else {
+                "Waktu selesai harus lebih besar dari waktu mulai."
+            }
         }
         return null
     }
@@ -328,7 +313,12 @@ object VideoToolMath {
         if (!storage.hasEnoughDiskSpace()) {
             return VideoValidationResult(
                 valid = false,
-                errorMessage = if (isEnglish) "Not enough free disk space." else "Ruang disk tidak cukup untuk memproses video."
+                errorMessage = if (isEnglish) {
+                    "Not enough free disk space."
+                } else {
+                    "Ruang disk tidak cukup untuk " +
+                        "memproses video."
+                }
             )
         }
 

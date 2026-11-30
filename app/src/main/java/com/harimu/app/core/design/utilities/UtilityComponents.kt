@@ -449,11 +449,7 @@ fun UtilityBreadcrumbBar(
 }
 
 @Composable
-fun UtilityResultHeader(
-    countText: String,
-    modifier: Modifier = Modifier,
-    trailing: (@Composable () -> Unit)? = null
-) {
+fun UtilityResultHeader(countText: String, modifier: Modifier = Modifier, trailing: (@Composable () -> Unit)? = null) {
     Row(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,

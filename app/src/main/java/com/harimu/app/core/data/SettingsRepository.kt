@@ -29,8 +29,7 @@ data class AppSettings(
     val aiGatewayUrl: String = "",
     val aiUploadConsent: Boolean = false
 ) {
-    fun resolvedThemeMode(): ThemeMode =
-        ThemeMode.entries.firstOrNull { it.name == themeMode } ?: ThemeMode.DARK
+    fun resolvedThemeMode(): ThemeMode = ThemeMode.entries.firstOrNull { it.name == themeMode } ?: ThemeMode.DARK
 }
 
 class SettingsRepository(private val context: Context) {
@@ -141,8 +140,7 @@ class SettingsRepository(private val context: Context) {
         }
     }
 
-    suspend fun aiUploadConsent(): Boolean =
-        context.dataStore.data.first()[Keys.AI_UPLOAD_CONSENT] ?: false
+    suspend fun aiUploadConsent(): Boolean = context.dataStore.data.first()[Keys.AI_UPLOAD_CONSENT] ?: false
 
     suspend fun setAiUploadConsent(granted: Boolean) {
         context.dataStore.edit { it[Keys.AI_UPLOAD_CONSENT] = granted }

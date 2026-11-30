@@ -2,16 +2,13 @@ package com.harimu.app.core.design
 
 import android.content.Context
 import android.net.Uri
-import android.os.Build
 import android.provider.MediaStore
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.runtime.Composable
 import com.harimu.app.core.toolapi.InputSpec
-import com.harimu.app.core.toolapi.ToolInput
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.util.Locale
 
 /**
  * MIME type definitions and utilities for file selection.
@@ -27,7 +24,19 @@ object ToolMimeTypes {
     const val IMAGE_HEIF = "image/heif"
     const val IMAGE_AVIF = "image/avif"
     const val IMAGE_SVG = "image/svg+xml"
-    val IMAGE_ALL = arrayOf(IMAGE_JPEG, IMAGE_PNG, IMAGE_WEBP, IMAGE_GIF, IMAGE_BMP, IMAGE_HEIC, IMAGE_HEIF, IMAGE_AVIF, IMAGE_SVG, "image/*")
+    val IMAGE_ALL =
+        arrayOf(
+            IMAGE_JPEG,
+            IMAGE_PNG,
+            IMAGE_WEBP,
+            IMAGE_GIF,
+            IMAGE_BMP,
+            IMAGE_HEIC,
+            IMAGE_HEIF,
+            IMAGE_AVIF,
+            IMAGE_SVG,
+            "image/*"
+        )
 
     // Videos
     const val VIDEO_MP4 = "video/mp4"
@@ -95,7 +104,10 @@ object ToolMimeTypes {
     fun forInputSpec(spec: InputSpec): Array<String> = when (spec) {
         InputSpec.SingleImage, InputSpec.MultipleImages -> IMAGE_ALL
         InputSpec.SingleVideo, InputSpec.MultipleVideos,
-        InputSpec.VideoAndAudio, InputSpec.VideoAndImage, InputSpec.VideoAndSubtitle, InputSpec.VideoAndMedia -> VIDEO_ALL
+        InputSpec.VideoAndAudio,
+        InputSpec.VideoAndImage,
+        InputSpec.VideoAndSubtitle,
+        InputSpec.VideoAndMedia -> VIDEO_ALL
         InputSpec.SingleAudio, InputSpec.MultipleAudios,
         InputSpec.AudioAndImage, InputSpec.AudioAndWatermarkAudio -> AUDIO_ALL
         InputSpec.SinglePdf, InputSpec.MultiplePdfs, InputSpec.PdfAndImage -> arrayOf(PDF)
@@ -126,7 +138,11 @@ object ToolMimeTypes {
 
         val contentResolver = context.contentResolver
         val mimeType = contentResolver.getType(uri)?.lowercase(Locale.ROOT) ?: ""
-        return mimeTypes.any { it == "*/*" || it == mimeType || (it.endsWith("/*") && mimeType.startsWith(it.dropLast(1))) }
+        return mimeTypes.any {
+            it == "*/*" ||
+                it == mimeType ||
+                (it.endsWith("/*") && mimeType.startsWith(it.dropLast(1)))
+        }
     }
 
     /**
@@ -168,8 +184,9 @@ object ToolPickContracts {
     fun singleDocument(mimeTypes: Array<String> = ToolMimeTypes.ALL_FILES): ActivityResultContracts.OpenDocument =
         ActivityResultContracts.OpenDocument()
 
-    fun multipleDocuments(mimeTypes: Array<String> = ToolMimeTypes.ALL_FILES): ActivityResultContracts.OpenMultipleDocuments =
-        ActivityResultContracts.OpenMultipleDocuments()
+    fun multipleDocuments(
+        mimeTypes: Array<String> = ToolMimeTypes.ALL_FILES
+    ): ActivityResultContracts.OpenMultipleDocuments = ActivityResultContracts.OpenMultipleDocuments()
 
     /**
      * Creates the appropriate PickVisualMedia request for an InputSpec.
@@ -189,19 +206,50 @@ object ToolPickContracts {
     /**
      * Creates the appropriate document picker contract for an InputSpec.
      */
-    fun createDocumentContract(spec: InputSpec, allowMultiple: Boolean = false): ActivityResultContract<*, *> = when (spec) {
-        InputSpec.SingleAudio,
-        InputSpec.AudioAndImage,
-        InputSpec.AudioAndWatermarkAudio -> if (allowMultiple) multipleDocuments(ToolMimeTypes.AUDIO_ALL) else singleDocument(ToolMimeTypes.AUDIO_ALL)
-        InputSpec.SinglePdf,
-        InputSpec.PdfAndImage -> if (allowMultiple) multipleDocuments(arrayOf(ToolMimeTypes.PDF)) else singleDocument(arrayOf(ToolMimeTypes.PDF))
-        InputSpec.MultiplePdfs -> multipleDocuments(arrayOf(ToolMimeTypes.PDF))
-        InputSpec.ZipFile -> if (allowMultiple) multipleDocuments(ToolMimeTypes.ARCHIVE_ALL) else singleDocument(ToolMimeTypes.ARCHIVE_ALL)
-        InputSpec.VideoAndSubtitle -> if (allowMultiple) multipleDocuments(ToolMimeTypes.SUBTITLE_ALL) else singleDocument(ToolMimeTypes.SUBTITLE_ALL)
-        InputSpec.VideoAndMedia -> if (allowMultiple) multipleDocuments(arrayOf("image/*", "video/*")) else singleDocument(arrayOf("image/*", "video/*"))
-        InputSpec.AnyFile -> if (allowMultiple) multipleDocuments() else singleDocument()
-        else -> if (allowMultiple) multipleDocuments() else singleDocument()
-    }
+    fun createDocumentContract(spec: InputSpec, allowMultiple: Boolean = false): ActivityResultContract<*, *> =
+        when (spec) {
+            InputSpec.SingleAudio,
+            InputSpec.AudioAndImage,
+            InputSpec.AudioAndWatermarkAudio -> if (allowMultiple) {
+                multipleDocuments(
+                    ToolMimeTypes.AUDIO_ALL
+                )
+            } else {
+                singleDocument(ToolMimeTypes.AUDIO_ALL)
+            }
+            InputSpec.SinglePdf,
+            InputSpec.PdfAndImage -> if (allowMultiple) {
+                multipleDocuments(
+                    arrayOf(ToolMimeTypes.PDF)
+                )
+            } else {
+                singleDocument(arrayOf(ToolMimeTypes.PDF))
+            }
+            InputSpec.MultiplePdfs -> multipleDocuments(arrayOf(ToolMimeTypes.PDF))
+            InputSpec.ZipFile -> if (allowMultiple) {
+                multipleDocuments(
+                    ToolMimeTypes.ARCHIVE_ALL
+                )
+            } else {
+                singleDocument(ToolMimeTypes.ARCHIVE_ALL)
+            }
+            InputSpec.VideoAndSubtitle -> if (allowMultiple) {
+                multipleDocuments(
+                    ToolMimeTypes.SUBTITLE_ALL
+                )
+            } else {
+                singleDocument(ToolMimeTypes.SUBTITLE_ALL)
+            }
+            InputSpec.VideoAndMedia -> if (allowMultiple) {
+                multipleDocuments(
+                    arrayOf("image/*", "video/*")
+                )
+            } else {
+                singleDocument(arrayOf("image/*", "video/*"))
+            }
+            InputSpec.AnyFile -> if (allowMultiple) multipleDocuments() else singleDocument()
+            else -> if (allowMultiple) multipleDocuments() else singleDocument()
+        }
 }
 
 /**
@@ -222,9 +270,15 @@ object ToolFileValidation {
             try {
                 // Check MIME type
                 val mimeType = contentResolver.getType(uri)?.lowercase(Locale.ROOT) ?: ""
-                val mimeMatch = expectedMimeTypes.any { it == "*/*" || it == mimeType || (it.endsWith("/*") && mimeType.startsWith(it.dropLast(1))) }
+                val mimeMatch = expectedMimeTypes.any {
+                    it == "*/*" ||
+                        it == mimeType ||
+                        (it.endsWith("/*") && mimeType.startsWith(it.dropLast(1)))
+                }
                 if (!mimeMatch) {
-                    return@withContext ValidationResult.Invalid("File type not supported. Expected: ${expectedMimeTypes.joinToString(", ")}")
+                    return@withContext ValidationResult.Invalid(
+                        "File type not supported. Expected: ${expectedMimeTypes.joinToString(", ")}"
+                    )
                 }
 
                 // Check file size
@@ -233,7 +287,9 @@ object ToolFileValidation {
                     if (it.moveToFirst()) {
                         val size = it.getLong(it.getColumnIndexOrThrow(MediaStore.MediaColumns.SIZE))
                         if (size > maxSizeBytes) {
-                            return@withContext ValidationResult.Invalid("File too large: ${formatBytes(size)} (max: ${formatBytes(maxSizeBytes)})")
+                            return@withContext ValidationResult.Invalid(
+                                "File too large: ${formatBytes(size)} (max: ${formatBytes(maxSizeBytes)})"
+                            )
                         }
                     }
                 }
@@ -248,10 +304,7 @@ object ToolFileValidation {
         }
     }
 
-    data class ValidationResult(
-        val isValid: Boolean,
-        val errorMessage: String? = null
-    ) {
+    data class ValidationResult(val isValid: Boolean, val errorMessage: String? = null) {
         companion object {
             val Valid = ValidationResult(true)
             fun Invalid(error: String) = ValidationResult(false, error)

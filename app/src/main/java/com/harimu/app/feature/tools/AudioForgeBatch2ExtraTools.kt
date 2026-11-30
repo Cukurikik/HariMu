@@ -16,16 +16,14 @@ import com.harimu.app.core.toolapi.ToolGroup
 import com.harimu.app.core.toolapi.ToolInput
 import com.harimu.app.core.toolapi.ToolParam
 import com.harimu.app.core.toolapi.ToolProgress
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
-import kotlin.math.roundToInt
 
-fun audioForgeBatch2ExtraTools(
-    mediaJob: MediaJob = MediaJob()
-): List<Tool> = listOf(
+fun audioForgeBatch2ExtraTools(mediaJob: MediaJob = MediaJob()): List<Tool> = listOf(
     // AUD-22: Audio Enhancer
     object : Tool {
         override val id = "AUD-22"
@@ -41,7 +39,16 @@ fun audioForgeBatch2ExtraTools(
                 listOf("Vokal & Podcast", "Musik Seimbang", "Bass & Kejernihan", "Rekaman Jauh"),
                 "Vokal & Podcast"
             ),
-            ToolParam.SliderParam("clarity", "Kejernihan / Kehadiran (%)", "Clarity / Presence (%)", 0f, 100f, 60f, 5f, "%"),
+            ToolParam.SliderParam(
+                "clarity",
+                "Kejernihan / Kehadiran (%)",
+                "Clarity / Presence (%)",
+                0f,
+                100f,
+                60f,
+                5f,
+                "%"
+            ),
             ToolParam.SliderParam("warmth", "Kehangatan Bass (%)", "Bass Warmth (%)", 0f, 100f, 40f, 5f, "%"),
             ToolParam.ToggleParam("autoLevel", "Ratakan Dinamika Otomatis", "Auto-Level Dynamics", true)
         )
@@ -54,7 +61,13 @@ fun audioForgeBatch2ExtraTools(
         }
 
         override suspend fun run(ctx: ToolContext, input: ToolInput): Flow<ToolProgress> = flow {
-            val validation = AudioToolMath.validateAudioInputs(ctx.appContext, ctx.storage, input.uris, 1, ctx.isEnglish)
+            val validation = AudioToolMath.validateAudioInputs(
+                ctx.appContext,
+                ctx.storage,
+                input.uris,
+                1,
+                ctx.isEnglish
+            )
             if (!validation.valid) {
                 emit(ToolProgress.Failed(validation.errorMessage ?: "Invalid audio"))
                 return@flow
@@ -82,8 +95,10 @@ fun audioForgeBatch2ExtraTools(
                 ) { inputs, output ->
                     buildList {
                         add("-y")
-                        add("-i"); add(inputs.first().absolutePath)
-                        add("-af"); add(filter)
+                        add("-i")
+                        add(inputs.first().absolutePath)
+                        add("-af")
+                        add(filter)
                         add("-vn")
                         addAll(AudioToolMath.buildCodecOutputArgs(outSpec))
                         add(output.absolutePath)
@@ -121,7 +136,13 @@ fun audioForgeBatch2ExtraTools(
         }
 
         override suspend fun run(ctx: ToolContext, input: ToolInput): Flow<ToolProgress> = flow {
-            val validation = AudioToolMath.validateAudioInputs(ctx.appContext, ctx.storage, input.uris, 1, ctx.isEnglish)
+            val validation = AudioToolMath.validateAudioInputs(
+                ctx.appContext,
+                ctx.storage,
+                input.uris,
+                1,
+                ctx.isEnglish
+            )
             if (!validation.valid) {
                 emit(ToolProgress.Failed(validation.errorMessage ?: "Invalid audio"))
                 return@flow
@@ -149,8 +170,10 @@ fun audioForgeBatch2ExtraTools(
                 ) { inputs, output ->
                     buildList {
                         add("-y")
-                        add("-i"); add(inputs.first().absolutePath)
-                        add("-af"); add(filter)
+                        add("-i")
+                        add(inputs.first().absolutePath)
+                        add("-af")
+                        add(filter)
                         add("-vn")
                         addAll(AudioToolMath.buildCodecOutputArgs(outSpec))
                         add(output.absolutePath)
@@ -176,7 +199,16 @@ fun audioForgeBatch2ExtraTools(
                 "Aula Konser (Hall)"
             ),
             ToolParam.SliderParam("roomSizePct", "Ukuran Ruang (%)", "Room Size (%)", 20f, 100f, 60f, 5f, "%"),
-            ToolParam.SliderParam("dampingPct", "Redaman Frekuensi Tinggi (%)", "High-Freq Damping (%)", 10f, 90f, 40f, 5f, "%"),
+            ToolParam.SliderParam(
+                "dampingPct",
+                "Redaman Frekuensi Tinggi (%)",
+                "High-Freq Damping (%)",
+                10f,
+                90f,
+                40f,
+                5f,
+                "%"
+            ),
             ToolParam.SliderParam("wetPct", "Campuran Gaung (%)", "Reverb Wet Mix (%)", 15f, 85f, 45f, 5f, "%")
         )
 
@@ -188,7 +220,13 @@ fun audioForgeBatch2ExtraTools(
         }
 
         override suspend fun run(ctx: ToolContext, input: ToolInput): Flow<ToolProgress> = flow {
-            val validation = AudioToolMath.validateAudioInputs(ctx.appContext, ctx.storage, input.uris, 1, ctx.isEnglish)
+            val validation = AudioToolMath.validateAudioInputs(
+                ctx.appContext,
+                ctx.storage,
+                input.uris,
+                1,
+                ctx.isEnglish
+            )
             if (!validation.valid) {
                 emit(ToolProgress.Failed(validation.errorMessage ?: "Invalid audio"))
                 return@flow
@@ -216,8 +254,10 @@ fun audioForgeBatch2ExtraTools(
                 ) { inputs, output ->
                     buildList {
                         add("-y")
-                        add("-i"); add(inputs.first().absolutePath)
-                        add("-af"); add(filter)
+                        add("-i")
+                        add(inputs.first().absolutePath)
+                        add("-af")
+                        add(filter)
                         add("-vn")
                         addAll(AudioToolMath.buildCodecOutputArgs(outSpec))
                         add(output.absolutePath)
@@ -270,7 +310,8 @@ fun audioForgeBatch2ExtraTools(
             ToolParam.DropdownParam("fps", "Frame Rate", "Frame Rate", listOf("24 fps", "30 fps"), "30 fps")
         )
 
-        override fun title(isEnglish: Boolean) = if (isEnglish) "Audio Visualizer (MP4)" else "Audio Visualizer (Video MP4)"
+        override fun title(isEnglish: Boolean) =
+            if (isEnglish) "Audio Visualizer (MP4)" else "Audio Visualizer (Video MP4)"
         override fun description(isEnglish: Boolean) = if (isEnglish) {
             "Render animated audio waveforms, spectrums, or CQT visuals directly to an MP4 video."
         } else {
@@ -278,7 +319,13 @@ fun audioForgeBatch2ExtraTools(
         }
 
         override suspend fun run(ctx: ToolContext, input: ToolInput): Flow<ToolProgress> = flow {
-            val validation = AudioToolMath.validateAudioInputs(ctx.appContext, ctx.storage, input.uris, 1, ctx.isEnglish)
+            val validation = AudioToolMath.validateAudioInputs(
+                ctx.appContext,
+                ctx.storage,
+                input.uris,
+                1,
+                ctx.isEnglish
+            )
             if (!validation.valid) {
                 emit(ToolProgress.Failed(validation.errorMessage ?: "Invalid audio"))
                 return@flow
@@ -305,17 +352,27 @@ fun audioForgeBatch2ExtraTools(
                 ) { inputs, output ->
                     buildList {
                         add("-y")
-                        add("-i"); add(inputs.first().absolutePath)
-                        add("-filter_complex"); add(fc)
-                        add("-map"); add("[vout]")
-                        add("-map"); add("0:a")
-                        add("-c:v"); add("mpeg4")
-                        add("-q:v"); add("3")
-                        add("-pix_fmt"); add("yuv420p")
-                        add("-c:a"); add("aac")
-                        add("-b:a"); add("192k")
+                        add("-i")
+                        add(inputs.first().absolutePath)
+                        add("-filter_complex")
+                        add(fc)
+                        add("-map")
+                        add("[vout]")
+                        add("-map")
+                        add("0:a")
+                        add("-c:v")
+                        add("mpeg4")
+                        add("-q:v")
+                        add("3")
+                        add("-pix_fmt")
+                        add("yuv420p")
+                        add("-c:a")
+                        add("aac")
+                        add("-b:a")
+                        add("192k")
                         add("-shortest")
-                        add("-movflags"); add("+faststart")
+                        add("-movflags")
+                        add("+faststart")
                         add(output.absolutePath)
                     }
                 }

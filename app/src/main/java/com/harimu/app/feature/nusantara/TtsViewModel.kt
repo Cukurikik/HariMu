@@ -26,9 +26,7 @@ data class TtsUiState(
     val answers get() = result?.answers.orEmpty()
 }
 
-class TtsViewModel(
-    private val repository: TtsRepository
-) : ViewModel() {
+class TtsViewModel(private val repository: TtsRepository) : ViewModel() {
 
     private val _state = MutableStateFlow(TtsUiState())
     val state: StateFlow<TtsUiState> = _state.asStateFlow()
@@ -71,7 +69,6 @@ class TtsViewModel(
 
     class Factory(private val container: AppContainer) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
-        override fun <T : ViewModel> create(modelClass: Class<T>): T =
-            TtsViewModel(container.tts) as T
+        override fun <T : ViewModel> create(modelClass: Class<T>): T = TtsViewModel(container.tts) as T
     }
 }

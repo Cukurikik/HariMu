@@ -6,12 +6,7 @@ import kotlin.math.ln
 import kotlin.math.pow
 import kotlin.math.roundToInt
 
-data class EqPresetSpec(
-    val id: String,
-    val labelId: String,
-    val labelEn: String,
-    val gainsDb: List<Float>
-)
+data class EqPresetSpec(val id: String, val labelId: String, val labelEn: String, val gainsDb: List<Float>)
 
 data class EqParityReport(
     val using10BandDynamicsProcessing: Boolean,
@@ -62,12 +57,42 @@ object AudioBatch2Math {
 
     val EQ_10_PRESETS: List<EqPresetSpec> = listOf(
         EqPresetSpec("flat", "Flat", "Flat", listOf(0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f)),
-        EqPresetSpec("bass", "Bass Boost", "Bass Boost", listOf(6.0f, 5.5f, 4.0f, 2.0f, 0.5f, 0f, 0f, 0.5f, 1.0f, 1.0f)),
-        EqPresetSpec("vocal", "Kehadiran Vokal", "Vocal Presence", listOf(-2.0f, -1.5f, -0.5f, 0.5f, 1.5f, 3.0f, 4.5f, 4.0f, 2.0f, 0.5f)),
-        EqPresetSpec("treble", "Treble Cerah", "Treble Sparkle", listOf(0f, 0f, 0f, 0f, 0.5f, 1.0f, 2.5f, 4.5f, 5.5f, 6.0f)),
-        EqPresetSpec("acoustic", "Akustik", "Acoustic", listOf(2.5f, 2.0f, 1.5f, 0.5f, 1.0f, 1.5f, 2.5f, 3.0f, 2.5f, 1.5f)),
-        EqPresetSpec("electronic", "Elektronik", "Electronic", listOf(5.0f, 4.0f, 2.0f, 0f, -1.5f, 0.5f, 1.5f, 3.0f, 4.5f, 5.0f)),
-        EqPresetSpec("podcast", "Podcast Jernih", "Podcast Clear", listOf(-4.0f, -2.5f, -1.0f, 0.5f, 1.0f, 2.5f, 4.0f, 3.5f, 1.5f, -0.5f)),
+        EqPresetSpec(
+            "bass",
+            "Bass Boost",
+            "Bass Boost",
+            listOf(6.0f, 5.5f, 4.0f, 2.0f, 0.5f, 0f, 0f, 0.5f, 1.0f, 1.0f)
+        ),
+        EqPresetSpec(
+            "vocal",
+            "Kehadiran Vokal",
+            "Vocal Presence",
+            listOf(-2.0f, -1.5f, -0.5f, 0.5f, 1.5f, 3.0f, 4.5f, 4.0f, 2.0f, 0.5f)
+        ),
+        EqPresetSpec(
+            "treble",
+            "Treble Cerah",
+            "Treble Sparkle",
+            listOf(0f, 0f, 0f, 0f, 0.5f, 1.0f, 2.5f, 4.5f, 5.5f, 6.0f)
+        ),
+        EqPresetSpec(
+            "acoustic",
+            "Akustik",
+            "Acoustic",
+            listOf(2.5f, 2.0f, 1.5f, 0.5f, 1.0f, 1.5f, 2.5f, 3.0f, 2.5f, 1.5f)
+        ),
+        EqPresetSpec(
+            "electronic",
+            "Elektronik",
+            "Electronic",
+            listOf(5.0f, 4.0f, 2.0f, 0f, -1.5f, 0.5f, 1.5f, 3.0f, 4.5f, 5.0f)
+        ),
+        EqPresetSpec(
+            "podcast",
+            "Podcast Jernih",
+            "Podcast Clear",
+            listOf(-4.0f, -2.5f, -1.0f, 0.5f, 1.0f, 2.5f, 4.0f, 3.5f, 1.5f, -0.5f)
+        ),
         EqPresetSpec("rock", "Rock", "Rock", listOf(4.5f, 3.5f, 2.0f, 0.5f, -1.0f, -0.5f, 1.5f, 3.0f, 4.0f, 4.5f))
     )
 
@@ -99,10 +124,9 @@ object AudioBatch2Math {
         return if (filters.isEmpty()) "anull" else filters.joinToString(",")
     }
 
-    fun normalizeBandGains(gainsDb: List<Float>): List<Float> =
-        List(EQ_10_BAND_FREQS_HZ.size) { idx ->
-            gainsDb.getOrElse(idx) { 0f }.coerceIn(-12f, 12f)
-        }
+    fun normalizeBandGains(gainsDb: List<Float>): List<Float> = List(EQ_10_BAND_FREQS_HZ.size) { idx ->
+        gainsDb.getOrElse(idx) { 0f }.coerceIn(-12f, 12f)
+    }
 
     fun interpolateGainAtFreqDb(gainsDb: List<Float>, targetFreqHz: Int): Float {
         val safeGains = normalizeBandGains(gainsDb)
@@ -302,11 +326,7 @@ object AudioBatch2Math {
         }.joinToString(",")
     }
 
-    fun buildNoiseReductionFilter(
-        strengthPct: Float,
-        noiseFloorDb: Float,
-        mode: String
-    ): String {
+    fun buildNoiseReductionFilter(strengthPct: Float, noiseFloorDb: Float, mode: String): String {
         val s = strengthPct.coerceIn(10f, 100f)
         val nrDb = 6f + ((s - 10f) / 90f) * 39f // 6..45 dB reduction
         val nf = noiseFloorDb.coerceIn(-80f, -20f)
@@ -322,11 +342,7 @@ object AudioBatch2Math {
         }.joinToString(",")
     }
 
-    fun validateVocalRemoverInput(
-        probe: MediaProbeResult,
-        mode: String,
-        isEnglish: Boolean
-    ): String? {
+    fun validateVocalRemoverInput(probe: MediaProbeResult, mode: String, isEnglish: Boolean): String? {
         val clean = mode.lowercase(Locale.US)
         if (clean.contains("ai") || clean.contains("demucs")) {
             return if (isEnglish) {
@@ -345,11 +361,7 @@ object AudioBatch2Math {
         return null
     }
 
-    fun buildVocalRemoverFilterComplex(
-        mode: String,
-        preserveBass: Boolean,
-        strengthPct: Float
-    ): String {
+    fun buildVocalRemoverFilterComplex(mode: String, preserveBass: Boolean, strengthPct: Float): String {
         val clean = mode.lowercase(Locale.US)
         val alpha = (strengthPct.coerceIn(50f, 100f) / 100f)
         if (clean.contains("vokal") || clean.contains("acapella")) {
@@ -371,11 +383,7 @@ object AudioBatch2Math {
         }
     }
 
-    fun build8dAudioFilter(
-        rotationHz: Float,
-        depthPct: Float,
-        roomReverb: Boolean
-    ): String {
+    fun build8dAudioFilter(rotationHz: Float, depthPct: Float, roomReverb: Boolean): String {
         val hz = rotationHz.coerceIn(0.05f, 1.5f)
         val amount = (depthPct.coerceIn(20f, 100f) / 100f)
         return buildList {
@@ -425,11 +433,7 @@ object AudioBatch2Math {
         )
     }
 
-    fun buildCustomWatermarkFilterComplex(
-        intervalSec: Float,
-        volumePct: Float,
-        totalDurationMs: Long
-    ): String {
+    fun buildCustomWatermarkFilterComplex(intervalSec: Float, volumePct: Float, totalDurationMs: Long): String {
         val safeInterval = intervalSec.coerceIn(2f, 120f)
         val vol = (volumePct.coerceIn(5f, 100f) / 100f)
         val durSec = (totalDurationMs.coerceAtLeast(1_000L) / 1000.0)
@@ -445,12 +449,7 @@ object AudioBatch2Math {
         )
     }
 
-    fun buildEnhancerFilter(
-        profile: String,
-        clarityPct: Float,
-        warmthPct: Float,
-        autoLevel: Boolean
-    ): String {
+    fun buildEnhancerFilter(profile: String, clarityPct: Float, warmthPct: Float, autoLevel: Boolean): String {
         val clarityNorm = clarityPct.coerceIn(0f, 100f) / 100f
         val warmthNorm = warmthPct.coerceIn(0f, 100f) / 100f
         val clean = profile.lowercase(Locale.US)
@@ -476,12 +475,7 @@ object AudioBatch2Math {
         }.joinToString(",")
     }
 
-    fun buildEchoFilter(
-        delayMs: Int,
-        decay: Float,
-        tapsMode: String,
-        wetMix: Float
-    ): String {
+    fun buildEchoFilter(delayMs: Int, decay: Float, tapsMode: String, wetMix: Float): String {
         val d1 = delayMs.coerceIn(50, 1200)
         val dec1 = decay.coerceIn(0.1f, 0.8f)
         val outGain = wetMix.coerceIn(0.25f, 1.0f)
@@ -510,12 +504,7 @@ object AudioBatch2Math {
         )
     }
 
-    fun buildReverbFilter(
-        roomPreset: String,
-        roomSizePct: Float,
-        dampingPct: Float,
-        wetPct: Float
-    ): String {
+    fun buildReverbFilter(roomPreset: String, roomSizePct: Float, dampingPct: Float, wetPct: Float): String {
         val clean = roomPreset.lowercase(Locale.US)
         val sizeScale = (roomSizePct.coerceIn(20f, 100f) / 60f)
         val baseScale = when {
@@ -531,9 +520,23 @@ object AudioBatch2Math {
 
         fun scaledMs(base: Int): Int = (base * baseScale).roundToInt().coerceIn(12, 650)
         val earlyDelays = "${scaledMs(19)}|${scaledMs(31)}|${scaledMs(47)}|${scaledMs(67)}"
-        val earlyDecays = String.format(Locale.US, "%.2f|%.2f|%.2f|%.2f", 0.55f * wet, 0.45f * wet, 0.38f * wet, 0.30f * wet)
+        val earlyDecays = String.format(
+            Locale.US,
+            "%.2f|%.2f|%.2f|%.2f",
+            0.55f * wet,
+            0.45f * wet,
+            0.38f * wet,
+            0.30f * wet
+        )
         val lateDelays = "${scaledMs(97)}|${scaledMs(139)}|${scaledMs(193)}|${scaledMs(257)}"
-        val lateDecays = String.format(Locale.US, "%.2f|%.2f|%.2f|%.2f", 0.42f * wet, 0.34f * wet, 0.26f * wet, 0.18f * wet)
+        val lateDecays = String.format(
+            Locale.US,
+            "%.2f|%.2f|%.2f|%.2f",
+            0.42f * wet,
+            0.34f * wet,
+            0.26f * wet,
+            0.18f * wet
+        )
 
         return String.format(
             Locale.US,
@@ -602,17 +605,25 @@ object AudioBatch2Math {
             "spectrum" -> String.format(
                 Locale.US,
                 "[0:a]aformat=channel_layouts=stereo,showspectrum=s=%dx%d:mode=combined:color=%s:scale=log:slide=scroll,fps=%d,format=yuv420p[vout]",
-                w, h, spec.spectrumColorScheme, fps
+                w,
+                h,
+                spec.spectrumColorScheme,
+                fps
             )
             "cqt" -> String.format(
                 Locale.US,
                 "[0:a]aformat=channel_layouts=stereo,showcqt=s=%dx%d:r=%d:axis_h=0:bar_g=2:sono_g=4,format=yuv420p[vout]",
-                w, h, fps
+                w,
+                h,
+                fps
             )
             "vectorscope" -> String.format(
                 Locale.US,
                 "color=c=%s:s=%dx%d:r=%d[bg];" +
-                    "[0:a]aformat=channel_layouts=stereo,avectorscope=s=%dx%d:r=%d:mode=lissajous:draw=line:scale=lin:zoom=1.2[vis];" +
+                    "[0:" +
+                    "a]aformat=" +
+                    "channel_layouts=" +
+                    "stereo,avectorscope=s=%dx%d:r=%d:mode=lissajous:draw=line:scale=lin:zoom=1.2[vis];" +
                     "[bg][vis]overlay=shortest=1:format=auto,format=yuv420p[vout]",
                 spec.bgHex, w, h, fps, w, h, fps
             )

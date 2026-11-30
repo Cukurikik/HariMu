@@ -201,7 +201,7 @@ class FileStorageManager(private val context: Context) {
                 .ifBlank { "TOOL" }
             val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date(timestampMillis))
             val cleanExt = extension.trim().trimStart('.').ifBlank { "bin" }
-            return "HariMu_${cleanTag}_${stamp}.$cleanExt"
+            return "HariMu_${cleanTag}_$stamp.$cleanExt"
         }
 
         fun companionFormatBytes(bytes: Long): String {

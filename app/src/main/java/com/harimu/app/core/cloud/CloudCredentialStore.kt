@@ -2,13 +2,13 @@ package com.harimu.app.core.cloud
 
 import android.content.Context
 import com.harimu.app.core.security.SecretBox
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-import java.io.File
 
 /**
  * Penyimpanan konfigurasi cloud (CORE-09). Seluruh [CloudConfig] — termasuk access key, secret,
@@ -20,7 +20,11 @@ import java.io.File
 class CloudCredentialStore(private val context: Context) {
 
     private val file = File(context.filesDir, "cloud/credentials.bin")
-    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; prettyPrint = false }
+    private val json = Json {
+        ignoreUnknownKeys = true
+        encodeDefaults = true
+        prettyPrint = false
+    }
     private val mutex = Mutex()
 
     suspend fun load(): CloudConfig = withContext(Dispatchers.IO) {

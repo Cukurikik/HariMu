@@ -184,8 +184,11 @@ fun AudioTimelineTrackRow(
             .height(78.dp)
             .clickable(onClick = onSelectTrack)
             .background(
-                if (isSelected) trackColor.copy(alpha = 0.09f)
-                else MaterialTheme.colorScheme.surface
+                if (isSelected) {
+                    trackColor.copy(alpha = 0.09f)
+                } else {
+                    MaterialTheme.colorScheme.surface
+                }
             )
             .border(
                 width = if (isSelected) 1.dp else 0.5.dp,
@@ -200,8 +203,11 @@ fun AudioTimelineTrackRow(
                 .width(AUDIO_TRACK_HEADER_WIDTH)
                 .fillMaxHeight()
                 .background(
-                    if (isSelected) MaterialTheme.colorScheme.surfaceContainerHigh
-                    else MaterialTheme.colorScheme.surfaceContainerLow
+                    if (isSelected) {
+                        MaterialTheme.colorScheme.surfaceContainerHigh
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainerLow
+                    }
                 ),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -223,7 +229,11 @@ fun AudioTimelineTrackRow(
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    color = if (isMutedOut) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
+                    color = if (isMutedOut) {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    }
                 )
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -378,7 +388,9 @@ private fun AudioTimelineClipCard(
                 val durText = AudioTimelineMath.formatDurationMs(AudioTimelineMath.effectiveClipDurationMs(clip))
                 val gainText = if (abs(clip.gainDb) >= 0.1f) {
                     String.format(Locale.US, " %+.0fdB", clip.gainDb)
-                } else ""
+                } else {
+                    ""
+                }
                 Text(
                     text = "$durText$gainText",
                     style = MaterialTheme.typography.labelSmall,

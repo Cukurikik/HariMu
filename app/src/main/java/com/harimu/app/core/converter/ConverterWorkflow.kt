@@ -107,10 +107,8 @@ enum class ConverterWorkflow(
 
         fun searchKeywordsForTool(toolId: String): String = TOOL_FORMAT_KEYWORDS[toolId].orEmpty()
 
-        fun workflowForTool(toolId: String): ConverterWorkflow? =
-            entries.firstOrNull { toolId in it.toolIds }
+        fun workflowForTool(toolId: String): ConverterWorkflow? = entries.firstOrNull { toolId in it.toolIds }
 
-        fun allMappedToolIds(): Set<String> =
-            entries.flatMap { it.toolIds }.toSet()
+        fun allMappedToolIds(): Set<String> = entries.flatMap { it.toolIds }.toSet()
     }
 }

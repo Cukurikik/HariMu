@@ -11,7 +11,6 @@ import android.graphics.LinearGradient
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Rect
-import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
@@ -20,7 +19,6 @@ import android.os.Build
 import android.util.Base64
 import androidx.exifinterface.media.ExifInterface
 import com.harimu.app.core.files.FileStorageManager
-import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
 import java.util.zip.ZipEntry
@@ -31,7 +29,6 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
-import kotlin.math.sqrt
 
 object ImageEngine {
 
@@ -66,15 +63,9 @@ object ImageEngine {
         return applyExifOrientation(raw, orientation)
     }
 
-    private fun applyExifOrientation(bmp: Bitmap, orientation: Int): Bitmap =
-        ImageIO.applyOrientation(bmp, orientation)
+    private fun applyExifOrientation(bmp: Bitmap, orientation: Int): Bitmap = ImageIO.applyOrientation(bmp, orientation)
 
-    fun saveBitmap(
-        bitmap: Bitmap,
-        dest: File,
-        format: String = "PNG",
-        quality: Int = 92
-    ): File {
+    fun saveBitmap(bitmap: Bitmap, dest: File, format: String = "PNG", quality: Int = 92): File {
         val upper = format.uppercase()
         if (upper == "PDF") {
             val doc = PdfDocument()
@@ -255,13 +246,7 @@ object ImageEngine {
         return out
     }
 
-    fun addWatermark(
-        src: Bitmap,
-        text: String,
-        opacityPercent: Int,
-        position: String,
-        tiled: Boolean
-    ): Bitmap {
+    fun addWatermark(src: Bitmap, text: String, opacityPercent: Int, position: String, tiled: Boolean): Bitmap {
         val out = src.copy(Bitmap.Config.ARGB_8888, true)
         val canvas = Canvas(out)
         val alpha = ((opacityPercent.coerceIn(5, 100) / 100f) * 255).roundToInt()
@@ -330,38 +315,36 @@ object ImageEngine {
         return out
     }
 
-    fun createReflectionEffect(src: Bitmap, mode: String): Bitmap {
-        return if (mode == "Cermin Horizontal") {
-            val halfW = (src.width / 2).coerceAtLeast(1)
-            val out = Bitmap.createBitmap(src.width, src.height, Bitmap.Config.ARGB_8888)
-            val canvas = Canvas(out)
-            val leftPart = Bitmap.createBitmap(src, 0, 0, halfW, src.height)
-            var mirrored: Bitmap? = null
-            try {
-                val m = Matrix().apply { postScale(-1f, 1f) }
-                mirrored = Bitmap.createBitmap(leftPart, 0, 0, leftPart.width, leftPart.height, m, true)
-                canvas.drawBitmap(leftPart, 0f, 0f, null)
-                canvas.drawBitmap(mirrored, halfW.toFloat(), 0f, null)
-                out
-            } finally {
-                if (!leftPart.isRecycled) leftPart.recycle()
-                mirrored?.takeIf { !it.isRecycled }?.recycle()
-            }
-        } else {
-            val reflH = (src.height * 0.45f).roundToInt().coerceAtLeast(1)
-            val out = Bitmap.createBitmap(src.width, src.height + reflH, Bitmap.Config.ARGB_8888)
-            val canvas = Canvas(out)
-            canvas.drawColor(Color.parseColor("#0F1219"))
-            canvas.drawBitmap(src, 0f, 0f, null)
-            val m = Matrix().apply { postScale(1f, -1f) }
-            val flipped = Bitmap.createBitmap(src, 0, src.height - reflH, src.width, reflH, m, true)
-            try {
-                val reflPaint = Paint().apply { alpha = 120 }
-                canvas.drawBitmap(flipped, 0f, src.height.toFloat(), reflPaint)
-                out
-            } finally {
-                if (!flipped.isRecycled) flipped.recycle()
-            }
+    fun createReflectionEffect(src: Bitmap, mode: String): Bitmap = if (mode == "Cermin Horizontal") {
+        val halfW = (src.width / 2).coerceAtLeast(1)
+        val out = Bitmap.createBitmap(src.width, src.height, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(out)
+        val leftPart = Bitmap.createBitmap(src, 0, 0, halfW, src.height)
+        var mirrored: Bitmap? = null
+        try {
+            val m = Matrix().apply { postScale(-1f, 1f) }
+            mirrored = Bitmap.createBitmap(leftPart, 0, 0, leftPart.width, leftPart.height, m, true)
+            canvas.drawBitmap(leftPart, 0f, 0f, null)
+            canvas.drawBitmap(mirrored, halfW.toFloat(), 0f, null)
+            out
+        } finally {
+            if (!leftPart.isRecycled) leftPart.recycle()
+            mirrored?.takeIf { !it.isRecycled }?.recycle()
+        }
+    } else {
+        val reflH = (src.height * 0.45f).roundToInt().coerceAtLeast(1)
+        val out = Bitmap.createBitmap(src.width, src.height + reflH, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(out)
+        canvas.drawColor(Color.parseColor("#0F1219"))
+        canvas.drawBitmap(src, 0f, 0f, null)
+        val m = Matrix().apply { postScale(1f, -1f) }
+        val flipped = Bitmap.createBitmap(src, 0, src.height - reflH, src.width, reflH, m, true)
+        try {
+            val reflPaint = Paint().apply { alpha = 120 }
+            canvas.drawBitmap(flipped, 0f, src.height.toFloat(), reflPaint)
+            out
+        } finally {
+            if (!flipped.isRecycled) flipped.recycle()
         }
     }
 
@@ -371,7 +354,11 @@ object ImageEngine {
         val (c1, c2, txtColor) = when (themeStyle) {
             "Sunset Amber" -> Triple(Color.parseColor("#1D1128"), Color.parseColor("#FF6B2C"), Color.WHITE)
             "Teal Obsidian" -> Triple(Color.parseColor("#0C121D"), Color.parseColor("#007D6E"), Color.WHITE)
-            "Editorial Paper" -> Triple(Color.parseColor("#FAF6EE"), Color.parseColor("#EAE1D0"), Color.parseColor("#18181B"))
+            "Editorial Paper" -> Triple(
+                Color.parseColor("#FAF6EE"),
+                Color.parseColor("#EAE1D0"),
+                Color.parseColor("#18181B")
+            )
             else -> Triple(Color.parseColor("#111827"), Color.parseColor("#1E293B"), Color.WHITE)
         }
         val bgPaint = Paint().apply {

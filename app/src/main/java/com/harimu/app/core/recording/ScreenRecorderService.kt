@@ -23,6 +23,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import com.harimu.app.MainActivity
 import com.harimu.app.R
+import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -32,7 +33,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
-import java.io.File
 
 object ScreenRecordingController {
     private val _state = MutableStateFlow(RecordingUiState())
@@ -113,6 +113,7 @@ class ScreenRecorderService : Service() {
         when (intent?.action) {
             ACTION_START -> {
                 val resultCode = intent.getIntExtra(EXTRA_RESULT_CODE, 0)
+
                 @Suppress("DEPRECATION")
                 val data: Intent? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     intent.getParcelableExtra(EXTRA_RESULT_DATA, Intent::class.java)
@@ -172,23 +173,29 @@ class ScreenRecorderService : Service() {
         val engine = ScreenRecorderEngine(applicationContext)
         ScreenRecordingController.engine = engine
         ScreenRecordingController.projection = projection
-        engine.listenerPaused = { ScreenRecordingController.update(ScreenRecordingController.state.value.copy(paused = true)) }
-        engine.listenerResumed = { ScreenRecordingController.update(ScreenRecordingController.state.value.copy(paused = false)) }
+        engine.listenerPaused =
+            { ScreenRecordingController.update(ScreenRecordingController.state.value.copy(paused = true)) }
+        engine.listenerResumed =
+            { ScreenRecordingController.update(ScreenRecordingController.state.value.copy(paused = false)) }
         ScreenRecordingController.update(RecordingUiState(running = true))
         runCatching {
-            engine.start(projection, config, object : ScreenRecorderEngine.Listener {
-                override fun onFinished(file: File, durationMs: Long) {
-                    ScreenRecordingController.update(
-                        RecordingUiState(running = false, output = file, elapsedMs = durationMs)
-                    )
-                    overlay?.hide()
-                }
+            engine.start(
+                projection,
+                config,
+                object : ScreenRecorderEngine.Listener {
+                    override fun onFinished(file: File, durationMs: Long) {
+                        ScreenRecordingController.update(
+                            RecordingUiState(running = false, output = file, elapsedMs = durationMs)
+                        )
+                        overlay?.hide()
+                    }
 
-                override fun onError(message: String) {
-                    ScreenRecordingController.update(RecordingUiState(running = false, error = message))
-                    overlay?.hide()
+                    override fun onError(message: String) {
+                        ScreenRecordingController.update(RecordingUiState(running = false, error = message))
+                        overlay?.hide()
+                    }
                 }
-            })
+            )
         }.onFailure { error ->
             ScreenRecordingController.update(
                 RecordingUiState(running = false, error = error.message ?: "Perekaman layar gagal")
@@ -200,8 +207,11 @@ class ScreenRecorderService : Service() {
             overlay = RecordingOverlay(
                 context = this,
                 onToggle = {
-                    if (ScreenRecordingController.state.value.paused) ScreenRecordingController.resume()
-                    else ScreenRecordingController.pause()
+                    if (ScreenRecordingController.state.value.paused) {
+                        ScreenRecordingController.resume()
+                    } else {
+                        ScreenRecordingController.pause()
+                    }
                 },
                 onStop = { ScreenRecordingController.stop() }
             ).also { it.show() }
@@ -219,16 +229,20 @@ class ScreenRecorderService : Service() {
 
     private fun buildNotification(paused: Boolean): Notification {
         val openIntent = PendingIntent.getActivity(
-            this, 0, Intent(this, MainActivity::class.java),
+            this,
+            0,
+            Intent(this, MainActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
         val toggleIntent = PendingIntent.getService(
-            this, 1,
+            this,
+            1,
             Intent(this, ScreenRecorderService::class.java).setAction(if (paused) ACTION_RESUME else ACTION_PAUSE),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
         val stopIntent = PendingIntent.getService(
-            this, 2,
+            this,
+            2,
             Intent(this, ScreenRecorderService::class.java).setAction(ACTION_STOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
@@ -249,7 +263,11 @@ class ScreenRecorderService : Service() {
         val manager = getSystemService(NotificationManager::class.java)
         if (manager.getNotificationChannel(CHANNEL_ID) == null) {
             manager.createNotificationChannel(
-                NotificationChannel(CHANNEL_ID, getString(R.string.recording_channel_name), NotificationManager.IMPORTANCE_LOW)
+                NotificationChannel(
+                    CHANNEL_ID,
+                    getString(R.string.recording_channel_name),
+                    NotificationManager.IMPORTANCE_LOW
+                )
                     .apply { description = getString(R.string.recording_channel_desc) }
             )
         }
@@ -293,11 +311,7 @@ class ScreenRecorderService : Service() {
 }
 
 /** Tombol mengambang opsional (butuh izin "tampil di atas aplikasi lain"). */
-class RecordingOverlay(
-    private val context: Context,
-    private val onToggle: () -> Unit,
-    private val onStop: () -> Unit
-) {
+class RecordingOverlay(private val context: Context, private val onToggle: () -> Unit, private val onStop: () -> Unit) {
     private val manager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
     private var view: View? = null
 

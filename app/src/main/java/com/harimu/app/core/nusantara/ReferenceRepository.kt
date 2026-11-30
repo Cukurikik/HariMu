@@ -1,15 +1,11 @@
 package com.harimu.app.core.nusantara
 
 /** Repository referensi statis: unduh sekali, lalu pencarian dilakukan di perangkat. */
-class ReferenceRepository(
-    private val api: ReferenceApi = HttpReferenceApi()
-) {
+class ReferenceRepository(private val api: ReferenceApi = HttpReferenceApi()) {
 
-    suspend fun heroes(): Result<List<Hero>> =
-        NusantaraHttp.run(SERVICE) { api.heroes().sortedBy { it.name } }
+    suspend fun heroes(): Result<List<Hero>> = NusantaraHttp.run(SERVICE) { api.heroes().sortedBy { it.name } }
 
-    suspend fun volcanoes(): Result<List<Volcano>> =
-        NusantaraHttp.run(SERVICE) { api.volcanoes().sortedBy { it.name } }
+    suspend fun volcanoes(): Result<List<Volcano>> = NusantaraHttp.run(SERVICE) { api.volcanoes().sortedBy { it.name } }
 
     companion object {
         private const val SERVICE = HttpReferenceApi.SERVICE

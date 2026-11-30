@@ -9,6 +9,11 @@ import com.harimu.app.core.cloud.UploadRetryPolicy
 import com.harimu.app.core.cloud.UploadStatus
 import com.harimu.app.core.cloud.UploadTask
 import com.harimu.app.core.recording.SpectrumAnalyzer
+import java.io.ByteArrayOutputStream
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+import kotlin.math.PI
+import kotlin.math.sin
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
@@ -16,11 +21,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.ByteArrayOutputStream
-import java.util.zip.ZipEntry
-import java.util.zip.ZipOutputStream
-import kotlin.math.PI
-import kotlin.math.sin
 
 /** FASE 14 — pengujian murni-Kotlin untuk CORE-05…CORE-09 (tanpa Android framework). */
 class CoreToolsPhase14Test {
@@ -125,8 +125,10 @@ class CoreToolsPhase14Test {
         }
         val bands = SpectrumAnalyzer.analyze(samples, sampleRate)
         assertEquals(SpectrumAnalyzer.BANDS, bands.size)
-        val expectedBand = ((kotlin.math.ln(toneHz / 40.0) / kotlin.math.ln(16_000.0 / 40.0)) *
-            SpectrumAnalyzer.BANDS).toInt()
+        val expectedBand = (
+            (kotlin.math.ln(toneHz / 40.0) / kotlin.math.ln(16_000.0 / 40.0)) *
+                SpectrumAnalyzer.BANDS
+            ).toInt()
         val peakBand = bands.indices.maxByOrNull { bands[it] } ?: 0
         assertTrue("peak band $peakBand should be near $expectedBand", kotlin.math.abs(peakBand - expectedBand) <= 2)
         assertTrue("peak should be strong", bands[peakBand] > 0.5f)

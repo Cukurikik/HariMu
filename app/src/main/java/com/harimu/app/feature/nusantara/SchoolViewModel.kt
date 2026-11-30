@@ -30,9 +30,7 @@ data class SchoolUiState(
 )
 
 /** Pencarian sekolah per nama; halaman berikutnya ditambahkan ke daftar yang sama. */
-class SchoolViewModel(
-    private val repository: SchoolRepository
-) : ViewModel() {
+class SchoolViewModel(private val repository: SchoolRepository) : ViewModel() {
 
     private val _state = MutableStateFlow(SchoolUiState())
     val state: StateFlow<SchoolUiState> = _state.asStateFlow()
@@ -109,8 +107,7 @@ class SchoolViewModel(
 
     class Factory(private val container: AppContainer) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
-        override fun <T : ViewModel> create(modelClass: Class<T>): T =
-            SchoolViewModel(container.schools) as T
+        override fun <T : ViewModel> create(modelClass: Class<T>): T = SchoolViewModel(container.schools) as T
     }
 
     companion object {

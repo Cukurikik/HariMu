@@ -27,10 +27,12 @@ import com.harimu.app.core.toolapi.ToolProgress
 import com.harimu.app.core.toolapi.ToolRegistry
 import com.harimu.app.feature.tools.audioForgeBatch2CoreTools
 import com.harimu.app.feature.tools.audioForgeBatch2ExtraTools
+import java.io.File
+import kotlin.math.PI
+import kotlin.math.sin
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -43,9 +45,6 @@ import org.robolectric.shadows.ShadowMediaExtractor
 import org.robolectric.shadows.ShadowMediaMetadataRetriever
 import org.robolectric.shadows.ShadowStatFs
 import org.robolectric.shadows.util.DataSource
-import java.io.File
-import kotlin.math.PI
-import kotlin.math.sin
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], application = Application::class)
@@ -74,7 +73,11 @@ class AudioForgeBatch2Test {
 
     private fun registerShadowAudio(uri: Uri, durationMs: Long = 10_000L, sampleRate: Int = 44_100, channels: Int = 2) {
         val ds = DataSource.toDataSource(context, uri)
-        ShadowMediaMetadataRetriever.addMetadata(ds, MediaMetadataRetriever.METADATA_KEY_DURATION, durationMs.toString())
+        ShadowMediaMetadataRetriever.addMetadata(
+            ds,
+            MediaMetadataRetriever.METADATA_KEY_DURATION,
+            durationMs.toString()
+        )
         ShadowMediaMetadataRetriever.addMetadata(ds, MediaMetadataRetriever.METADATA_KEY_BITRATE, "192000")
         val fmt = MediaFormat.createAudioFormat("audio/mpeg", sampleRate, channels).apply {
             setLong(MediaFormat.KEY_DURATION, durationMs * 1000L)
@@ -106,7 +109,11 @@ class AudioForgeBatch2Test {
     @Test
     fun equalizer10BandFfmpegFilterAndLiveParityMathMatchClosely() {
         val bassPreset = AudioBatch2Math.EQ_10_PRESETS.first { it.id == "bass" }.gainsDb
-        val filter = AudioBatch2Math.buildEqualizer10BandFfmpegFilter(bassPreset, preampDb = -1.5f, enableLimiter = true)
+        val filter = AudioBatch2Math.buildEqualizer10BandFfmpegFilter(
+            bassPreset,
+            preampDb = -1.5f,
+            enableLimiter = true
+        )
 
         assertTrue(filter.contains("equalizer=f=31:t=o:w=1.0:g=6.00"))
         assertTrue(filter.contains("equalizer=f=62:t=o:w=1.0:g=5.50"))
@@ -160,7 +167,11 @@ class AudioForgeBatch2Test {
         assertTrue(master.contains("stereotools="))
 
         // AUD-03 Noise Reduction
-        val nr = AudioBatch2Math.buildNoiseReductionFilter(strengthPct = 70f, noiseFloorDb = -42f, mode = "Suara Jernih")
+        val nr = AudioBatch2Math.buildNoiseReductionFilter(
+            strengthPct = 70f,
+            noiseFloorDb = -42f,
+            mode = "Suara Jernih"
+        )
         assertTrue(nr.contains("highpass=f=85"))
         assertTrue(nr.contains("afftdn=nr=32.0:nf=-42.0"))
 
@@ -185,7 +196,11 @@ class AudioForgeBatch2Test {
         )
         assertTrue(aiErr!!.contains("Phase 11"))
 
-        val vocalFc = AudioBatch2Math.buildVocalRemoverFilterComplex("Mode Cepat — Kanselasi Tengah", preserveBass = true, strengthPct = 90f)
+        val vocalFc = AudioBatch2Math.buildVocalRemoverFilterComplex(
+            "Mode Cepat — Kanselasi Tengah",
+            preserveBass = true,
+            strengthPct = 90f
+        )
         assertTrue(vocalFc.contains("lowpass=f=120") && vocalFc.contains("pan=stereo|c0=c0-0.90*c1"))
 
         // AUD-05 8D Audio
@@ -200,7 +215,12 @@ class AudioForgeBatch2Test {
         assertTrue(customWm.contains("apad=whole_dur=8.00") && customWm.contains("aloop=loop=-1"))
 
         // AUD-25 Reverb
-        val rev = AudioBatch2Math.buildReverbFilter("Katedral (Luas)", roomSizePct = 80f, dampingPct = 50f, wetPct = 55f)
+        val rev = AudioBatch2Math.buildReverbFilter(
+            "Katedral (Luas)",
+            roomSizePct = 80f,
+            dampingPct = 50f,
+            wetPct = 55f
+        )
         assertTrue(rev.contains("lowpass=f=") && rev.contains("amix=inputs=2"))
 
         // AUD-28 Visualizer
@@ -211,7 +231,11 @@ class AudioForgeBatch2Test {
             fpsLabel = "24 fps"
         )
         val visFc = AudioBatch2Math.buildVisualizerFilterComplex(visSpec)
-        assertTrue(visFc.contains("showspectrum=s=1080x1080") && visFc.contains("fps=24") && visFc.contains("format=yuv420p[vout]"))
+        assertTrue(
+            visFc.contains("showspectrum=s=1080x1080") &&
+                visFc.contains("fps=24") &&
+                visFc.contains("format=yuv420p[vout]")
+        )
     }
 
     @Test
@@ -248,52 +272,72 @@ class AudioForgeBatch2Test {
         registerShadowAudio(uriWm, durationMs = 1_000L, sampleRate = 44_100, channels = 2)
 
         val commands = mutableListOf<List<String>>()
-        val fakeFfmpeg = MediaJob(runner = object : FfmpegSessionRunner {
-            override fun executeAsync(
-                arguments: List<String>,
-                onLog: (String) -> Unit,
-                onTimeMs: (Double) -> Unit,
-                onComplete: (Int?, Boolean, Boolean, String) -> Unit
-            ): FfmpegSessionHandle {
-                commands.add(arguments)
-                val outPath = arguments.last()
-                File(outPath).writeBytes(byteArrayOf(0x00, 0x00, 0x00, 0x20, 0x66, 0x74, 0x79, 0x70))
-                onTimeMs(7500.0)
-                onComplete(0, true, false, "ok")
-                return object : FfmpegSessionHandle {
-                    override val sessionId: Long = 22L
-                    override fun cancel() = Unit
+        val fakeFfmpeg = MediaJob(
+            runner = object : FfmpegSessionRunner {
+                override fun executeAsync(
+                    arguments: List<String>,
+                    onLog: (String) -> Unit,
+                    onTimeMs: (Double) -> Unit,
+                    onComplete: (Int?, Boolean, Boolean, String) -> Unit
+                ): FfmpegSessionHandle {
+                    commands.add(arguments)
+                    val outPath = arguments.last()
+                    File(outPath).writeBytes(byteArrayOf(0x00, 0x00, 0x00, 0x20, 0x66, 0x74, 0x79, 0x70))
+                    onTimeMs(7500.0)
+                    onComplete(0, true, false, "ok")
+                    return object : FfmpegSessionHandle {
+                        override val sessionId: Long = 22L
+                        override fun cancel() = Unit
+                    }
                 }
             }
-        })
+        )
 
         val core = audioForgeBatch2CoreTools(fakeFfmpeg).associateBy { it.id }
         val extra = audioForgeBatch2ExtraTools(fakeFfmpeg).associateBy { it.id }
         val ctx = ToolContext(context, storage, isEnglish = true)
 
-        assertTrue(core.getValue("AUD-01").run(ctx, ToolInput(uris = listOf(uriMain))).toList().last() is ToolProgress.Done)
+        assertTrue(
+            core.getValue("AUD-01").run(ctx, ToolInput(uris = listOf(uriMain))).toList().last() is ToolProgress.Done
+        )
         assertTrue(commands.last().any { it.contains("acompressor=") && it.contains("alimiter=") })
 
-        assertTrue(core.getValue("AUD-03").run(ctx, ToolInput(uris = listOf(uriMain))).toList().last() is ToolProgress.Done)
+        assertTrue(
+            core.getValue("AUD-03").run(ctx, ToolInput(uris = listOf(uriMain))).toList().last() is ToolProgress.Done
+        )
         assertTrue(commands.last().any { it.contains("afftdn=") })
 
-        assertTrue(core.getValue("AUD-04").run(ctx, ToolInput(uris = listOf(uriMain))).toList().last() is ToolProgress.Done)
+        assertTrue(
+            core.getValue("AUD-04").run(ctx, ToolInput(uris = listOf(uriMain))).toList().last() is ToolProgress.Done
+        )
         assertTrue(commands.last().any { it.contains("pan=stereo") })
 
-        assertTrue(core.getValue("AUD-05").run(ctx, ToolInput(uris = listOf(uriMain))).toList().last() is ToolProgress.Done)
+        assertTrue(
+            core.getValue("AUD-05").run(ctx, ToolInput(uris = listOf(uriMain))).toList().last() is ToolProgress.Done
+        )
         assertTrue(commands.last().any { it.contains("apulsator=") })
 
         // AUD-19 custom watermark audio
         assertTrue(
-            core.getValue("AUD-19").run(ctx, ToolInput(uris = listOf(uriMain), secondaryUri = uriWm)).toList().last() is ToolProgress.Done
+            core.getValue(
+                "AUD-19"
+            ).run(ctx, ToolInput(uris = listOf(uriMain), secondaryUri = uriWm)).toList().last() is ToolProgress.Done
         )
         assertTrue(commands.last().count { it == "-i" } == 2)
 
-        assertTrue(extra.getValue("AUD-22").run(ctx, ToolInput(uris = listOf(uriMain))).toList().last() is ToolProgress.Done)
-        assertTrue(extra.getValue("AUD-24").run(ctx, ToolInput(uris = listOf(uriMain))).toList().last() is ToolProgress.Done)
-        assertTrue(extra.getValue("AUD-25").run(ctx, ToolInput(uris = listOf(uriMain))).toList().last() is ToolProgress.Done)
+        assertTrue(
+            extra.getValue("AUD-22").run(ctx, ToolInput(uris = listOf(uriMain))).toList().last() is ToolProgress.Done
+        )
+        assertTrue(
+            extra.getValue("AUD-24").run(ctx, ToolInput(uris = listOf(uriMain))).toList().last() is ToolProgress.Done
+        )
+        assertTrue(
+            extra.getValue("AUD-25").run(ctx, ToolInput(uris = listOf(uriMain))).toList().last() is ToolProgress.Done
+        )
 
-        val visDone = extra.getValue("AUD-28").run(ctx, ToolInput(uris = listOf(uriMain))).toList().last() as ToolProgress.Done
+        val visDone = extra.getValue(
+            "AUD-28"
+        ).run(ctx, ToolInput(uris = listOf(uriMain))).toList().last() as ToolProgress.Done
         assertEquals("video/mp4", visDone.result.outputs.first().mimeType)
         assertTrue(commands.last().any { it.contains("showwaves=") })
     }

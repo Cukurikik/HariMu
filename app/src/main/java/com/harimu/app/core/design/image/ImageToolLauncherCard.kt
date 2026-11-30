@@ -64,10 +64,7 @@ import com.harimu.app.core.toolapi.Tool
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun ImageMatrixHeroCard(
-    onOpenImageMatrix: () -> Unit,
-    modifier: Modifier = Modifier
-) {
+fun ImageMatrixHeroCard(onOpenImageMatrix: () -> Unit, modifier: Modifier = Modifier) {
     val accent = HariMuColors.GroupImage
     val safeAccent = HariMuThemeTokens.semantic.contrastSafeAccent(accent)
     Card(
@@ -130,11 +127,7 @@ fun ImageMatrixHeroCard(
 }
 
 @Composable
-fun ImageSearchBar(
-    query: String,
-    onQueryChange: (String) -> Unit,
-    modifier: Modifier = Modifier
-) {
+fun ImageSearchBar(query: String, onQueryChange: (String) -> Unit, modifier: Modifier = Modifier) {
     OutlinedTextField(
         value = query,
         onValueChange = onQueryChange,
@@ -315,12 +308,7 @@ fun ImageCategorySection(
 }
 
 @Composable
-fun ImageToolLauncherCard(
-    tool: Tool,
-    isEnglish: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
+fun ImageToolLauncherCard(tool: Tool, isEnglish: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val accent = HariMuColors.GroupImage
     val safeAccent = HariMuThemeTokens.semantic.contrastSafeAccent(accent)
 

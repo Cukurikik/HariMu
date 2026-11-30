@@ -51,11 +51,7 @@ import com.harimu.app.core.nusantara.Earthquake
 import com.harimu.app.core.toolapi.ToolGroup
 
 @Composable
-fun EarthquakeScreen(
-    container: AppContainer,
-    isEnglish: Boolean,
-    onBack: () -> Unit
-) {
+fun EarthquakeScreen(container: AppContainer, isEnglish: Boolean, onBack: () -> Unit) {
     val vm: EarthquakeViewModel = viewModel(factory = EarthquakeViewModel.Factory(container))
     val state by vm.state.collectAsStateWithLifecycle()
     val spacing = HariMuThemeTokens.spacing

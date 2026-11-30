@@ -9,22 +9,17 @@ import android.view.ViewGroup
 import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.node.RootForTest
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getAllSemanticsNodes
 import androidx.compose.ui.semantics.getOrNull
-import com.harimu.app.core.data.AppSettings
 import com.harimu.app.core.data.JobEntity
 import com.harimu.app.core.design.HariMuTheme
 import com.harimu.app.core.design.ParamValidation
@@ -35,14 +30,15 @@ import com.harimu.app.core.toolapi.ToolInput
 import com.harimu.app.core.toolapi.ToolInputCodec
 import com.harimu.app.core.toolapi.ToolOutputFile
 import com.harimu.app.core.toolapi.ToolParam
-import com.harimu.app.core.toolapi.ToolProgress
 import com.harimu.app.core.toolapi.ToolRegistry
 import com.harimu.app.feature.toolscreen.ExportState
 import com.harimu.app.feature.toolscreen.ToolScreen
 import com.harimu.app.feature.toolscreen.ToolViewModel
 import com.harimu.app.feature.toolscreen.ToolWorkspaceValidator
 import com.harimu.app.feature.toolscreen.WorkspaceStage
-import androidx.compose.runtime.mutableStateOf
+import java.io.File
+import java.util.Locale
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -56,9 +52,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowLooper
-import java.io.File
-import java.util.Locale
-import java.util.concurrent.TimeUnit
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], application = HariMuApp::class)
@@ -92,7 +85,10 @@ class ToolScreenIntegrationTest {
             assertNotNull("Expected pick_input_button in ToolScreen", pickButton)
 
             // Verify parameter panel - IMG-02 has scale and maxEdge sliders
-            val paramCards = nodes.filter { it.config.getOrNull(SemanticsProperties.TestTag)?.contains("ParamSlider") == true }
+            val paramCards = nodes.filter {
+                it.config.getOrNull(SemanticsProperties.TestTag)?.contains("ParamSlider") ==
+                    true
+            }
             assertTrue("Expected at least one ParamSlider for IMG-02", paramCards.size >= 1)
 
             // Verify run button
@@ -100,10 +96,16 @@ class ToolScreenIntegrationTest {
             assertNotNull("Expected run_tool_button in ToolScreen", runButton)
 
             // Verify ToolIdBadge and EngineBadge are present
-            val toolIdBadge = nodes.firstOrNull { it.config.getOrNull(SemanticsProperties.Text)?.joinToString(" ")?.contains("IMG-02") == true }
+            val toolIdBadge = nodes.firstOrNull {
+                it.config.getOrNull(SemanticsProperties.Text)?.joinToString(" ")?.contains("IMG-02") ==
+                    true
+            }
             assertNotNull("Expected IMG-02 tool ID in UI", toolIdBadge)
 
-            val engineBadge = nodes.firstOrNull { it.config.getOrNull(SemanticsProperties.Text)?.joinToString(" ")?.contains("NAT") == true }
+            val engineBadge = nodes.firstOrNull {
+                it.config.getOrNull(SemanticsProperties.Text)?.joinToString(" ")?.contains("NAT") ==
+                    true
+            }
             assertNotNull("Expected NAT engine badge in UI", engineBadge)
         }
     }
@@ -133,7 +135,10 @@ class ToolScreenIntegrationTest {
             assertNotNull("Expected tool_text_input for CNV-23", textInput)
 
             // Verify dropdown parameter for direction
-            val dropdownChips = nodes.filter { it.config.getOrNull(SemanticsProperties.TestTag)?.contains("FilterChip") == true }
+            val dropdownChips = nodes.filter {
+                it.config.getOrNull(SemanticsProperties.TestTag)?.contains("FilterChip") ==
+                    true
+            }
             assertTrue("Expected FilterChip dropdown for CNV-23", dropdownChips.size >= 1)
 
             // Verify run button
@@ -169,7 +174,10 @@ class ToolScreenIntegrationTest {
             // Verify parameters include startSec and endSec sliders
             // Note: VideoTrimPreviewCard is rendered when a video is selected
             // Without a video selected, we just check the parameter panel exists
-            val paramSection = nodes.firstOrNull { it.config.getOrNull(SemanticsProperties.Text)?.joinToString(" ")?.contains("Parameters") == true }
+            val paramSection = nodes.firstOrNull {
+                it.config.getOrNull(SemanticsProperties.Text)?.joinToString(" ")?.contains("Parameters") ==
+                    true
+            }
             assertNotNull("Expected Parameters section", paramSection)
         }
     }
@@ -202,7 +210,9 @@ class ToolScreenIntegrationTest {
 
             // Verify secondary audio picker button
             val secondaryAudioBtn = nodes.firstOrNull {
-                it.config.getOrNull(SemanticsProperties.Text)?.joinToString(" ")?.contains("Background Audio") == true ||
+                it.config.getOrNull(
+                    SemanticsProperties.Text
+                )?.joinToString(" ")?.contains("Background Audio") == true ||
                     it.config.getOrNull(SemanticsProperties.Text)?.joinToString(" ")?.contains("Audio Latar") == true
             }
             assertNotNull("Expected secondary audio picker for VID-16", secondaryAudioBtn)
@@ -263,7 +273,10 @@ class ToolScreenIntegrationTest {
             assertFalse("Back button should have content description", backDesc.isNullOrBlank())
 
             // Check favorite button has content description
-            val favButton = nodes.firstOrNull { it.config.getOrNull(SemanticsProperties.TestTag)?.contains("fav_button") == true }
+            val favButton = nodes.firstOrNull {
+                it.config.getOrNull(SemanticsProperties.TestTag)?.contains("fav_button") ==
+                    true
+            }
             // Favorite button might not have a test tag in ToolScreen, but should have content description
             assertNotNull("Expected favorite toggle button", favButton)
         }
@@ -295,16 +308,28 @@ class ToolScreenIntegrationTest {
             }
 
             // Verify parameter labels are present
-            val textParam = nodes.firstOrNull { it.config.getOrNull(SemanticsProperties.Text)?.joinToString(" ")?.contains("Watermark Text") == true }
+            val textParam = nodes.firstOrNull {
+                it.config.getOrNull(SemanticsProperties.Text)?.joinToString(" ")?.contains("Watermark Text") ==
+                    true
+            }
             assertNotNull("Expected Watermark Text parameter", textParam)
 
-            val opacitySlider = nodes.firstOrNull { it.config.getOrNull(SemanticsProperties.Text)?.joinToString(" ")?.contains("Opacity") == true }
+            val opacitySlider = nodes.firstOrNull {
+                it.config.getOrNull(SemanticsProperties.Text)?.joinToString(" ")?.contains("Opacity") ==
+                    true
+            }
             assertNotNull("Expected Opacity slider parameter", opacitySlider)
 
-            val positionDropdown = nodes.firstOrNull { it.config.getOrNull(SemanticsProperties.Text)?.joinToString(" ")?.contains("Position") == true }
+            val positionDropdown = nodes.firstOrNull {
+                it.config.getOrNull(SemanticsProperties.Text)?.joinToString(" ")?.contains("Position") ==
+                    true
+            }
             assertNotNull("Expected Position dropdown parameter", positionDropdown)
 
-            val tiledToggle = nodes.firstOrNull { it.config.getOrNull(SemanticsProperties.Text)?.joinToString(" ")?.contains("Tiled") == true }
+            val tiledToggle = nodes.firstOrNull {
+                it.config.getOrNull(SemanticsProperties.Text)?.joinToString(" ")?.contains("Tiled") ==
+                    true
+            }
             assertNotNull("Expected Tiled Pattern toggle parameter", tiledToggle)
         }
     }
@@ -404,7 +429,11 @@ class ToolScreenIntegrationTest {
             )
             assertEquals(
                 WorkspaceStage.READY,
-                ToolWorkspaceValidator.validateWorkspaceInput(activity, cnvJsonXml, ToolInput(textInput = "{\"a\":1}")).stage
+                ToolWorkspaceValidator.validateWorkspaceInput(
+                    activity,
+                    cnvJsonXml,
+                    ToolInput(textInput = "{\"a\":1}")
+                ).stage
             )
         }
     }
@@ -499,7 +528,9 @@ class ToolScreenIntegrationTest {
             assertEquals(outFile, vm.state.value.pendingExportOutput)
             vm.completeSafExport(Uri.fromFile(exportDest))
             val exportDeadline = System.currentTimeMillis() + 3000L
-            while (vm.state.value.exportState !is ExportState.Succeeded && System.currentTimeMillis() < exportDeadline) {
+            while (vm.state.value.exportState !is ExportState.Succeeded &&
+                System.currentTimeMillis() < exportDeadline
+            ) {
                 ShadowLooper.runUiThreadTasksIncludingDelayedTasks()
                 Thread.sleep(20L)
             }
@@ -509,7 +540,9 @@ class ToolScreenIntegrationTest {
             // Delete output updates deletedOutputPaths
             vm.deleteOutput(outFile)
             val delDeadline = System.currentTimeMillis() + 2000L
-            while (exportSource.absolutePath !in vm.state.value.deletedOutputPaths && System.currentTimeMillis() < delDeadline) {
+            while (exportSource.absolutePath !in vm.state.value.deletedOutputPaths &&
+                System.currentTimeMillis() < delDeadline
+            ) {
                 ShadowLooper.runUiThreadTasksIncludingDelayedTasks()
                 Thread.sleep(20L)
             }
@@ -686,8 +719,7 @@ class ToolScreenIntegrationTest {
         }
     }
 
-    private fun findByTag(nodes: List<SemanticsNode>, tag: String): SemanticsNode? =
-        nodes.firstOrNull { node ->
-            node.config.getOrNull(SemanticsProperties.TestTag) == tag
-        }
+    private fun findByTag(nodes: List<SemanticsNode>, tag: String): SemanticsNode? = nodes.firstOrNull { node ->
+        node.config.getOrNull(SemanticsProperties.TestTag) == tag
+    }
 }

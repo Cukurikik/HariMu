@@ -30,10 +30,7 @@ class BoundedLogCollector(private val maxLines: Int = 250) {
     }
 }
 
-data class MappedMediaError(
-    val userMessage: String,
-    val technicalDetail: String
-)
+data class MappedMediaError(val userMessage: String, val technicalDetail: String)
 
 object MediaErrorMapper {
 
@@ -53,28 +50,48 @@ object MediaErrorMapper {
         val lower = logs.lowercase()
         val userMsg = when {
             "no space left on device" in lower ->
-                if (isEnglish) "Storage is full. Free up space and retry."
-                else "Ruang penyimpanan penuh. Kosongkan memori lalu coba lagi."
+                if (isEnglish) {
+                    "Storage is full. Free up space and retry."
+                } else {
+                    "Ruang penyimpanan penuh. Kosongkan memori lalu coba lagi."
+                }
 
             "no such file or directory" in lower || "does not exist" in lower ->
-                if (isEnglish) "Input file could not be accessed or was moved."
-                else "File sumber tidak dapat diakses atau telah dipindahkan."
+                if (isEnglish) {
+                    "Input file could not be accessed or was moved."
+                } else {
+                    "File sumber tidak dapat diakses atau telah dipindahkan."
+                }
 
             "permission denied" in lower ->
-                if (isEnglish) "Permission denied while reading or writing media."
-                else "Akses ditolak saat membaca atau menulis file media."
+                if (isEnglish) {
+                    "Permission denied while reading or writing media."
+                } else {
+                    "Akses ditolak saat membaca atau menulis file media."
+                }
 
             "invalid data found" in lower || "moov atom not found" in lower || "end of file" in lower ->
-                if (isEnglish) "Media file appears corrupted or incomplete."
-                else "File media rusak, tidak lengkap, atau formatnya tidak valid."
+                if (isEnglish) {
+                    "Media file appears corrupted or incomplete."
+                } else {
+                    "File media rusak, tidak lengkap, atau formatnya tidak valid."
+                }
 
             "unknown encoder" in lower || "unknown decoder" in lower || "encoder" in lower && "not found" in lower ->
-                if (isEnglish) "Required codec is unavailable in this build."
-                else "Codec yang dibutuhkan tidak tersedia pada perangkat atau build ini."
+                if (isEnglish) {
+                    "Required codec is unavailable in this build."
+                } else {
+                    "Codec yang dibutuhkan tidak tersedia pada perangkat atau build ini."
+                }
 
-            "could not find tag for codec" in lower || "muxer does not support" in lower || "invalid argument" in lower ->
-                if (isEnglish) "Output format does not support this stream codec combination."
-                else "Format output tidak mendukung kombinasi codec stream dari file ini."
+            "could not find tag for codec" in lower ||
+                "muxer does not support" in lower ||
+                "invalid argument" in lower ->
+                if (isEnglish) {
+                    "Output format does not support this stream codec combination."
+                } else {
+                    "Format output tidak mendukung kombinasi codec stream dari file ini."
+                }
 
             else ->
                 if (isEnglish) {
@@ -94,17 +111,29 @@ object MediaErrorMapper {
         val lower = detail.lowercase()
         val msg = when {
             "muxer" in lower || "format" in lower ->
-                if (isEnglish) "Hardware muxer could not package this format."
-                else "Muxer perangkat keras tidak mendukung kombinasi track file ini."
+                if (isEnglish) {
+                    "Hardware muxer could not package this format."
+                } else {
+                    "Muxer perangkat keras tidak mendukung kombinasi track file ini."
+                }
             "codec" in lower || "decoder" in lower || "encoder" in lower ->
-                if (isEnglish) "Hardware codec failed on this stream."
-                else "Codec perangkat keras gagal memproses stream ini."
+                if (isEnglish) {
+                    "Hardware codec failed on this stream."
+                } else {
+                    "Codec perangkat keras gagal memproses stream ini."
+                }
             "io" in lower || "file" in lower ->
-                if (isEnglish) "Could not read or write the media file."
-                else "Gagal membaca atau menulis file media."
+                if (isEnglish) {
+                    "Could not read or write the media file."
+                } else {
+                    "Gagal membaca atau menulis file media."
+                }
             else ->
-                if (isEnglish) "Media3 Transformer failed; falling back or stopping."
-                else "Media3 Transformer gagal memproses file ini."
+                if (isEnglish) {
+                    "Media3 Transformer failed; falling back or stopping."
+                } else {
+                    "Media3 Transformer gagal memproses file ini."
+                }
         }
         return MappedMediaError(userMessage = msg, technicalDetail = detail)
     }

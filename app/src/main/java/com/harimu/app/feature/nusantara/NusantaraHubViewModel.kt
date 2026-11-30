@@ -24,9 +24,7 @@ data class NusantaraHubUiState(
     val fetchedAtMillis: Long? = null
 )
 
-class NusantaraHubViewModel(
-    private val repository: EarthquakeRepository
-) : ViewModel() {
+class NusantaraHubViewModel(private val repository: EarthquakeRepository) : ViewModel() {
 
     private val _state = MutableStateFlow(NusantaraHubUiState())
     val state: StateFlow<NusantaraHubUiState> = _state.asStateFlow()
@@ -62,7 +60,6 @@ class NusantaraHubViewModel(
 
     class Factory(private val container: AppContainer) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
-        override fun <T : ViewModel> create(modelClass: Class<T>): T =
-            NusantaraHubViewModel(container.earthquakes) as T
+        override fun <T : ViewModel> create(modelClass: Class<T>): T = NusantaraHubViewModel(container.earthquakes) as T
     }
 }

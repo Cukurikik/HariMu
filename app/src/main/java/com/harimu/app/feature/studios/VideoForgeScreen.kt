@@ -30,7 +30,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -68,10 +67,14 @@ fun VideoForgeScreen(
 
     val allVideoTools = remember { ToolRegistry.byGroup(ToolGroup.VIDEO) }
     val filteredTools = remember(searchQuery, allVideoTools, isEnglish) {
-        if (searchQuery.isBlank()) allVideoTools else allVideoTools.filter { tool ->
-            tool.title(isEnglish).lowercase().contains(searchQuery.lowercase()) ||
-                tool.description(isEnglish).lowercase().contains(searchQuery.lowercase()) ||
-                tool.id.lowercase().contains(searchQuery.lowercase())
+        if (searchQuery.isBlank()) {
+            allVideoTools
+        } else {
+            allVideoTools.filter { tool ->
+                tool.title(isEnglish).lowercase().contains(searchQuery.lowercase()) ||
+                    tool.description(isEnglish).lowercase().contains(searchQuery.lowercase()) ||
+                    tool.id.lowercase().contains(searchQuery.lowercase())
+            }
         }
     }
 
@@ -252,10 +255,7 @@ private fun String.toStringResource(): Int = when (this) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun VideoForgeScreenPreview(
-    container: AppContainer,
-    isEnglish: Boolean
-) {
+fun VideoForgeScreenPreview(container: AppContainer, isEnglish: Boolean) {
     VideoForgeScreen(
         container = container,
         isEnglish = isEnglish,

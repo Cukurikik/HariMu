@@ -24,15 +24,14 @@ import com.harimu.app.core.toolapi.ToolOutputFile
 import com.harimu.app.core.toolapi.ToolParam
 import com.harimu.app.core.toolapi.ToolProgress
 import com.harimu.app.core.toolapi.ToolResult
+import java.util.Locale
+import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
-import java.io.File
-import java.util.Locale
-import java.util.UUID
 
 fun audioForgeBatch1CoreTools(
     mediaJob: MediaJob = MediaJob(),
@@ -56,7 +55,13 @@ fun audioForgeBatch1CoreTools(
         }
 
         override suspend fun run(ctx: ToolContext, input: ToolInput): Flow<ToolProgress> = flow {
-            val validation = AudioToolMath.validateAudioInputs(ctx.appContext, ctx.storage, input.uris, 1, ctx.isEnglish)
+            val validation = AudioToolMath.validateAudioInputs(
+                ctx.appContext,
+                ctx.storage,
+                input.uris,
+                1,
+                ctx.isEnglish
+            )
             if (!validation.valid) {
                 emit(ToolProgress.Failed(validation.errorMessage ?: "Invalid audio"))
                 return@flow
@@ -81,9 +86,11 @@ fun audioForgeBatch1CoreTools(
                 ) { inputs, output ->
                     buildList {
                         add("-y")
-                        add("-i"); add(inputs.first().absolutePath)
+                        add("-i")
+                        add(inputs.first().absolutePath)
                         if (filter != "anull") {
-                            add("-af"); add(filter)
+                            add("-af")
+                            add(filter)
                         }
                         add("-vn")
                         addAll(AudioToolMath.buildCodecOutputArgs(outSpec))
@@ -112,7 +119,13 @@ fun audioForgeBatch1CoreTools(
         }
 
         override suspend fun run(ctx: ToolContext, input: ToolInput): Flow<ToolProgress> = flow {
-            val validation = AudioToolMath.validateAudioInputs(ctx.appContext, ctx.storage, input.uris, 1, ctx.isEnglish)
+            val validation = AudioToolMath.validateAudioInputs(
+                ctx.appContext,
+                ctx.storage,
+                input.uris,
+                1,
+                ctx.isEnglish
+            )
             if (!validation.valid) {
                 emit(ToolProgress.Failed(validation.errorMessage ?: "Invalid audio"))
                 return@flow
@@ -137,8 +150,10 @@ fun audioForgeBatch1CoreTools(
                 ) { inputs, output ->
                     buildList {
                         add("-y")
-                        add("-i"); add(inputs.first().absolutePath)
-                        add("-af"); add(filter)
+                        add("-i")
+                        add(inputs.first().absolutePath)
+                        add("-af")
+                        add(filter)
                         add("-vn")
                         addAll(AudioToolMath.buildCodecOutputArgs(outSpec))
                         add(output.absolutePath)
@@ -166,7 +181,13 @@ fun audioForgeBatch1CoreTools(
         }
 
         override suspend fun run(ctx: ToolContext, input: ToolInput): Flow<ToolProgress> = flow {
-            val validation = AudioToolMath.validateAudioInputs(ctx.appContext, ctx.storage, input.uris, 1, ctx.isEnglish)
+            val validation = AudioToolMath.validateAudioInputs(
+                ctx.appContext,
+                ctx.storage,
+                input.uris,
+                1,
+                ctx.isEnglish
+            )
             if (!validation.valid) {
                 emit(ToolProgress.Failed(validation.errorMessage ?: "Invalid audio"))
                 return@flow
@@ -190,8 +211,10 @@ fun audioForgeBatch1CoreTools(
                 ) { inputs, output ->
                     buildList {
                         add("-y")
-                        add("-i"); add(inputs.first().absolutePath)
-                        add("-af"); add(volFilter)
+                        add("-i")
+                        add(inputs.first().absolutePath)
+                        add("-af")
+                        add(volFilter)
                         add("-vn")
                         addAll(AudioToolMath.buildCodecOutputArgs(outSpec))
                         add(output.absolutePath)
@@ -220,7 +243,13 @@ fun audioForgeBatch1CoreTools(
         }
 
         override suspend fun run(ctx: ToolContext, input: ToolInput): Flow<ToolProgress> = flow {
-            val validation = AudioToolMath.validateAudioInputs(ctx.appContext, ctx.storage, input.uris, 1, ctx.isEnglish)
+            val validation = AudioToolMath.validateAudioInputs(
+                ctx.appContext,
+                ctx.storage,
+                input.uris,
+                1,
+                ctx.isEnglish
+            )
             if (!validation.valid) {
                 emit(ToolProgress.Failed(validation.errorMessage ?: "Invalid audio"))
                 return@flow
@@ -237,8 +266,11 @@ fun audioForgeBatch1CoreTools(
             if (endSec > 0f && endSec <= startSec) {
                 emit(
                     ToolProgress.Failed(
-                        if (ctx.isEnglish) "End time must be greater than start time."
-                        else "Waktu selesai harus lebih besar dari waktu mulai."
+                        if (ctx.isEnglish) {
+                            "End time must be greater than start time."
+                        } else {
+                            "Waktu selesai harus lebih besar dari waktu mulai."
+                        }
                     )
                 )
                 return@flow
@@ -260,10 +292,13 @@ fun audioForgeBatch1CoreTools(
                 ) { inputs, output ->
                     buildList {
                         add("-y")
-                        add("-ss"); add(String.format(Locale.US, "%.3f", startSec))
-                        add("-i"); add(inputs.first().absolutePath)
+                        add("-ss")
+                        add(String.format(Locale.US, "%.3f", startSec))
+                        add("-i")
+                        add(inputs.first().absolutePath)
                         if (endSec > startSec) {
-                            add("-t"); add(String.format(Locale.US, "%.3f", endSec - startSec))
+                            add("-t")
+                            add(String.format(Locale.US, "%.3f", endSec - startSec))
                         }
                         add("-vn")
                         addAll(AudioToolMath.buildCodecOutputArgs(outSpec))
@@ -282,7 +317,13 @@ fun audioForgeBatch1CoreTools(
         override val icon = Icons.AutoMirrored.Filled.MergeType
         override val inputSpec = InputSpec.MultipleAudios
         override val params = listOf(
-            ToolParam.DropdownParam("mode", "Mode Gabung", "Merge Mode", listOf("Berurutan (Concat)", "Campur (Mix)"), "Berurutan (Concat)")
+            ToolParam.DropdownParam(
+                "mode",
+                "Mode Gabung",
+                "Merge Mode",
+                listOf("Berurutan (Concat)", "Campur (Mix)"),
+                "Berurutan (Concat)"
+            )
         )
         override fun title(isEnglish: Boolean) = if (isEnglish) "Merge / Mix Audio" else "Gabung / Mix Audio"
         override fun description(isEnglish: Boolean) = if (isEnglish) {
@@ -292,7 +333,13 @@ fun audioForgeBatch1CoreTools(
         }
 
         override suspend fun run(ctx: ToolContext, input: ToolInput): Flow<ToolProgress> = flow {
-            val validation = AudioToolMath.validateAudioInputs(ctx.appContext, ctx.storage, input.uris, 2, ctx.isEnglish)
+            val validation = AudioToolMath.validateAudioInputs(
+                ctx.appContext,
+                ctx.storage,
+                input.uris,
+                2,
+                ctx.isEnglish
+            )
             if (!validation.valid) {
                 emit(ToolProgress.Failed(validation.errorMessage ?: "Select at least 2 audio files"))
                 return@flow
@@ -320,10 +367,13 @@ fun audioForgeBatch1CoreTools(
                     buildList {
                         add("-y")
                         inputs.forEach { file ->
-                            add("-i"); add(file.absolutePath)
+                            add("-i")
+                            add(file.absolutePath)
                         }
-                        add("-filter_complex"); add(filterGraph)
-                        add("-map"); add("[aout]")
+                        add("-filter_complex")
+                        add(filterGraph)
+                        add("-map")
+                        add("[aout]")
                         addAll(AudioToolMath.buildCodecOutputArgs(outSpec))
                         add(output.absolutePath)
                     }
@@ -347,9 +397,16 @@ fun audioForgeBatch1CoreTools(
                 listOf("32k", "64k", "96k", "128k", "192k", "256k", "320k"),
                 "128k"
             ),
-            ToolParam.DropdownParam("format", "Format Output", "Output Format", listOf("MP3", "OGG", "M4A (AAC)"), "MP3")
+            ToolParam.DropdownParam(
+                "format",
+                "Format Output",
+                "Output Format",
+                listOf("MP3", "OGG", "M4A (AAC)"),
+                "MP3"
+            )
         )
-        override fun title(isEnglish: Boolean) = if (isEnglish) "Audio Compressor (32k–320k)" else "Kompresor Audio (32k–320k)"
+        override fun title(isEnglish: Boolean) =
+            if (isEnglish) "Audio Compressor (32k–320k)" else "Kompresor Audio (32k–320k)"
         override fun description(isEnglish: Boolean) = if (isEnglish) {
             "Shrink audio file size with selectable bitrate from 32k to 320k."
         } else {
@@ -357,7 +414,13 @@ fun audioForgeBatch1CoreTools(
         }
 
         override suspend fun run(ctx: ToolContext, input: ToolInput): Flow<ToolProgress> = flow {
-            val validation = AudioToolMath.validateAudioInputs(ctx.appContext, ctx.storage, input.uris, 1, ctx.isEnglish)
+            val validation = AudioToolMath.validateAudioInputs(
+                ctx.appContext,
+                ctx.storage,
+                input.uris,
+                1,
+                ctx.isEnglish
+            )
             if (!validation.valid) {
                 emit(ToolProgress.Failed(validation.errorMessage ?: "Invalid audio"))
                 return@flow
@@ -385,7 +448,8 @@ fun audioForgeBatch1CoreTools(
                 ) { inputs, output ->
                     buildList {
                         add("-y")
-                        add("-i"); add(inputs.first().absolutePath)
+                        add("-i")
+                        add(inputs.first().absolutePath)
                         add("-vn")
                         addAll(AudioToolMath.buildCodecOutputArgs(outSpec, bitrateOverride = bitrate))
                         add(output.absolutePath)
@@ -411,7 +475,8 @@ fun audioForgeBatch1CoreTools(
                 "-16 LUFS (Podcast/Musik)"
             )
         )
-        override fun title(isEnglish: Boolean) = if (isEnglish) "Loudness Normalizer (-16 LUFS)" else "Normalisasi Loudness (-16 LUFS)"
+        override fun title(isEnglish: Boolean) =
+            if (isEnglish) "Loudness Normalizer (-16 LUFS)" else "Normalisasi Loudness (-16 LUFS)"
         override fun description(isEnglish: Boolean) = if (isEnglish) {
             "Two-pass EBU R128 loudness normalization to -16 LUFS standard."
         } else {
@@ -419,7 +484,13 @@ fun audioForgeBatch1CoreTools(
         }
 
         override suspend fun run(ctx: ToolContext, input: ToolInput): Flow<ToolProgress> = flow {
-            val validation = AudioToolMath.validateAudioInputs(ctx.appContext, ctx.storage, input.uris, 1, ctx.isEnglish)
+            val validation = AudioToolMath.validateAudioInputs(
+                ctx.appContext,
+                ctx.storage,
+                input.uris,
+                1,
+                ctx.isEnglish
+            )
             if (!validation.valid) {
                 emit(ToolProgress.Failed(validation.errorMessage ?: "Invalid audio"))
                 return@flow
@@ -442,7 +513,12 @@ fun audioForgeBatch1CoreTools(
                 emit(
                     ToolProgress.Running(
                         5,
-                        if (ctx.isEnglish) "Pass 1: measuring integrated LUFS…" else "Tahap 1: mengukur kenyaringan (LUFS)…"
+                        if (ctx.isEnglish) {
+                            "Pass 1: measuring integrated " +
+                                "LUFS…"
+                        } else {
+                            "Tahap 1: mengukur kenyaringan (LUFS)…"
+                        }
                     )
                 )
                 val localIn = MediaUriUtils.copyUriToSafeTemp(
@@ -458,9 +534,12 @@ fun audioForgeBatch1CoreTools(
                 val pass1Result = mediaJob.runStep(
                     arguments = listOf(
                         "-y",
-                        "-i", localIn.absolutePath,
-                        "-af", AudioToolMath.buildLoudnormPass1Filter(targetLufs),
-                        "-f", "null",
+                        "-i",
+                        localIn.absolutePath,
+                        "-af",
+                        AudioToolMath.buildLoudnormPass1Filter(targetLufs),
+                        "-f",
+                        "null",
                         "-"
                     ),
                     expectedDurationMs = probe.durationMs,
@@ -476,11 +555,17 @@ fun audioForgeBatch1CoreTools(
                     ToolProgress.Running(
                         50,
                         if (ctx.isEnglish) {
-                            if (stats != null) "Pass 2: normalizing (${stats.inputI} → $targetLufs LUFS)…"
-                            else "Pass 2: normalizing to $targetLufs LUFS…"
+                            if (stats != null) {
+                                "Pass 2: normalizing (${stats.inputI} → $targetLufs LUFS)…"
+                            } else {
+                                "Pass 2: normalizing to $targetLufs LUFS…"
+                            }
                         } else {
-                            if (stats != null) "Tahap 2: normalisasi (${stats.inputI} → $targetLufs LUFS)…"
-                            else "Tahap 2: normalisasi ke $targetLufs LUFS…"
+                            if (stats != null) {
+                                "Tahap 2: normalisasi (${stats.inputI} → $targetLufs LUFS)…"
+                            } else {
+                                "Tahap 2: normalisasi ke $targetLufs LUFS…"
+                            }
                         }
                     )
                 )
@@ -488,8 +573,10 @@ fun audioForgeBatch1CoreTools(
                 val pass2Filter = AudioToolMath.buildLoudnormPass2Filter(stats, targetLufs)
                 val pass2Args = buildList {
                     add("-y")
-                    add("-i"); add(localIn.absolutePath)
-                    add("-af"); add(pass2Filter)
+                    add("-i")
+                    add(localIn.absolutePath)
+                    add("-af")
+                    add(pass2Filter)
                     add("-vn")
                     addAll(AudioToolMath.buildCodecOutputArgs(outSpec))
                     add(outputFile.absolutePath)
@@ -509,7 +596,13 @@ fun audioForgeBatch1CoreTools(
                 }
 
                 val outProbe = MediaProbe.probeFile(outputFile)
-                val modeLabel = if (stats != null) "2-pass (${stats.inputI} → $targetLufs LUFS)" else "1-pass ($targetLufs LUFS)"
+                val modeLabel = if (stats !=
+                    null
+                ) {
+                    "2-pass (${stats.inputI} → $targetLufs LUFS)"
+                } else {
+                    "1-pass ($targetLufs LUFS)"
+                }
                 val sizeText = ctx.storage.formatBytes(outputFile.length())
                 emit(
                     ToolProgress.Done(
@@ -541,8 +634,20 @@ fun audioForgeBatch1CoreTools(
         override val icon = Icons.Filled.AudioFile
         override val inputSpec = InputSpec.SingleAudio
         override val params = listOf(
-            ToolParam.DropdownParam("format", "Format Tujuan", "Target Format", listOf("MP3", "WAV", "OGG", "FLAC", "M4A (AAC)", "OPUS"), "MP3"),
-            ToolParam.DropdownParam("bitrate", "Kualitas / Bitrate", "Quality / Bitrate", listOf("128k", "192k", "256k", "320k"), "192k")
+            ToolParam.DropdownParam(
+                "format",
+                "Format Tujuan",
+                "Target Format",
+                listOf("MP3", "WAV", "OGG", "FLAC", "M4A (AAC)", "OPUS"),
+                "MP3"
+            ),
+            ToolParam.DropdownParam(
+                "bitrate",
+                "Kualitas / Bitrate",
+                "Quality / Bitrate",
+                listOf("128k", "192k", "256k", "320k"),
+                "192k"
+            )
         )
         override fun title(isEnglish: Boolean) = if (isEnglish) "Audio Converter" else "Konverter Audio"
         override fun description(isEnglish: Boolean) = if (isEnglish) {
@@ -552,7 +657,13 @@ fun audioForgeBatch1CoreTools(
         }
 
         override suspend fun run(ctx: ToolContext, input: ToolInput): Flow<ToolProgress> = flow {
-            val validation = AudioToolMath.validateAudioInputs(ctx.appContext, ctx.storage, input.uris, 1, ctx.isEnglish)
+            val validation = AudioToolMath.validateAudioInputs(
+                ctx.appContext,
+                ctx.storage,
+                input.uris,
+                1,
+                ctx.isEnglish
+            )
             if (!validation.valid) {
                 emit(ToolProgress.Failed(validation.errorMessage ?: "Invalid audio"))
                 return@flow
@@ -585,7 +696,8 @@ fun audioForgeBatch1CoreTools(
                 ) { inputs, output ->
                     buildList {
                         add("-y")
-                        add("-i"); add(inputs.first().absolutePath)
+                        add("-i")
+                        add(inputs.first().absolutePath)
                         add("-vn")
                         addAll(AudioToolMath.buildCodecOutputArgs(outSpec, bitrateOverride = bitrate))
                         add(output.absolutePath)

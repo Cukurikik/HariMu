@@ -18,6 +18,7 @@ import com.harimu.app.core.nusantara.userMessage
 import com.harimu.app.core.toolapi.DedicatedScreenRoute
 import com.harimu.app.core.toolapi.ToolGroup
 import com.harimu.app.core.toolapi.ToolRegistry
+import java.io.IOException
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -25,7 +26,6 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.IOException
 
 class NusantaraTest {
 
@@ -213,10 +213,8 @@ class NusantaraTest {
         assertEquals(12, ToolRegistry.byGroup(ToolGroup.NUSANTARA).size)
     }
 
-    private class FakeEarthquakeApi(
-        private val failure: Throwable? = null,
-        private val recentFails: Boolean = false
-    ) : EarthquakeApi {
+    private class FakeEarthquakeApi(private val failure: Throwable? = null, private val recentFails: Boolean = false) :
+        EarthquakeApi {
         override suspend fun latest(): com.harimu.app.core.nusantara.Earthquake {
             failure?.let { throw it }
             return BmkgGempaJson.parseLatest(latestQuakeFixtureForTest())

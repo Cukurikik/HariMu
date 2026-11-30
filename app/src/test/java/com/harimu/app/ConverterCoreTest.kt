@@ -1,12 +1,12 @@
 package com.harimu.app
 
 import com.harimu.app.core.engines.ConverterEngine
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
 
 /**
  * Tes murni-Kotlin untuk parser/konverter teks FASE 13 (CNV-23…28).
@@ -185,9 +185,13 @@ class ConverterCoreTest {
         buffer.put(ByteArray(80))
         buffer.putInt(triangles)
         repeat(triangles) { t ->
-            buffer.putFloat(0f); buffer.putFloat(0f); buffer.putFloat(1f)
+            buffer.putFloat(0f)
+            buffer.putFloat(0f)
+            buffer.putFloat(1f)
             repeat(3) { v ->
-                buffer.putFloat(t.toFloat()); buffer.putFloat(v.toFloat()); buffer.putFloat(0f)
+                buffer.putFloat(t.toFloat())
+                buffer.putFloat(v.toFloat())
+                buffer.putFloat(0f)
             }
             buffer.putShort(0)
         }

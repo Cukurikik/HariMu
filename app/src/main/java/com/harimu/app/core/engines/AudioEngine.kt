@@ -14,7 +14,6 @@ import android.net.Uri
 import android.os.Bundle
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
-import kotlinx.coroutines.suspendCancellableCoroutine
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
@@ -28,12 +27,9 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
+import kotlinx.coroutines.suspendCancellableCoroutine
 
-data class PcmAudio(
-    val samples: ShortArray,
-    val sampleRate: Int,
-    val channels: Int
-)
+data class PcmAudio(val samples: ShortArray, val sampleRate: Int, val channels: Int)
 
 object AudioEngine {
 
@@ -151,7 +147,13 @@ object AudioEngine {
 
     fun trimPcm(pcm: PcmAudio, startSec: Float, endSec: Float): PcmAudio {
         val startIdx = (startSec * pcm.sampleRate * pcm.channels).toInt().coerceIn(0, pcm.samples.size)
-        val endIdx = if (endSec <= 0f) pcm.samples.size else (endSec * pcm.sampleRate * pcm.channels).toInt().coerceIn(startIdx, pcm.samples.size)
+        val endIdx = if (endSec <=
+            0f
+        ) {
+            pcm.samples.size
+        } else {
+            (endSec * pcm.sampleRate * pcm.channels).toInt().coerceIn(startIdx, pcm.samples.size)
+        }
         return pcm.copy(samples = pcm.samples.copyOfRange(startIdx, endIdx))
     }
 
@@ -159,7 +161,11 @@ object AudioEngine {
         val gain = (volumePercent / 100f).coerceIn(0f, 4f)
         val out = ShortArray(pcm.samples.size)
         for (i in pcm.samples.indices) {
-            out[i] = (pcm.samples[i] * gain).roundToInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
+            out[i] =
+                (pcm.samples[i] * gain).roundToInt().coerceIn(
+                    Short.MIN_VALUE.toInt(),
+                    Short.MAX_VALUE.toInt()
+                ).toShort()
         }
         return pcm.copy(samples = out)
     }
@@ -302,7 +308,16 @@ object AudioEngine {
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
         val bgPaint = Paint().apply {
-            shader = LinearGradient(0f, 0f, w.toFloat(), h.toFloat(), Color.parseColor("#11141C"), Color.parseColor("#1B2232"), Shader.TileMode.CLAMP)
+            shader =
+                LinearGradient(
+                    0f,
+                    0f,
+                    w.toFloat(),
+                    h.toFloat(),
+                    Color.parseColor("#11141C"),
+                    Color.parseColor("#1B2232"),
+                    Shader.TileMode.CLAMP
+                )
         }
         canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), bgPaint)
 
@@ -311,7 +326,16 @@ object AudioEngine {
         val barWidth = (w - 160f) / bars
         val centerY = h / 2f
         val barPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            shader = LinearGradient(0f, 120f, 0f, h - 120f, Color.parseColor("#FF6B2C"), Color.parseColor("#00BFA5"), Shader.TileMode.CLAMP)
+            shader =
+                LinearGradient(
+                    0f,
+                    120f,
+                    0f,
+                    h - 120f,
+                    Color.parseColor("#FF6B2C"),
+                    Color.parseColor("#00BFA5"),
+                    Shader.TileMode.CLAMP
+                )
             strokeCap = Paint.Cap.ROUND
             strokeWidth = max(4f, barWidth * 0.58f)
         }
@@ -352,7 +376,11 @@ object AudioEngine {
         tts = TextToSpeech(context.applicationContext) { status ->
             if (status != TextToSpeech.SUCCESS) {
                 runCatching { tts?.shutdown() }
-                if (cont.isActive) cont.resumeWith(Result.failure(IllegalStateException("TTS engine tidak tersedia di perangkat ini")))
+                if (cont.isActive) {
+                    cont.resumeWith(
+                        Result.failure(IllegalStateException("TTS engine tidak tersedia di perangkat ini"))
+                    )
+                }
                 return@TextToSpeech
             }
             val engine = tts ?: return@TextToSpeech
@@ -369,14 +397,21 @@ object AudioEngine {
                 @Deprecated("Deprecated in Java")
                 override fun onError(id: String?) {
                     runCatching { engine.shutdown() }
-                    if (cont.isActive) cont.resumeWith(Result.failure(IllegalStateException("Gagal mensintesis suara TTS")))
+                    if (cont.isActive) {
+                        cont.resumeWith(
+                            Result.failure(IllegalStateException("Gagal mensintesis suara TTS"))
+                        )
+                    }
                 }
             })
             val params = Bundle()
             engine.synthesizeToFile(text, params, destWav, utteranceId)
         }
         cont.invokeOnCancellation {
-            runCatching { tts?.stop(); tts?.shutdown() }
+            runCatching {
+                tts?.stop()
+                tts?.shutdown()
+            }
         }
     }
 }

@@ -5,10 +5,7 @@ enum class EnqueueOutcome {
     QUEUED
 }
 
-data class QueueSnapshot(
-    val activeIds: Set<String>,
-    val queuedIds: List<String>
-)
+data class QueueSnapshot(val activeIds: Set<String>, val queuedIds: List<String>)
 
 /**
  * Pure concurrency-limited FIFO queue policy for heavy background jobs.

@@ -39,6 +39,8 @@ import com.harimu.app.core.design.ToolProgressView
 import com.harimu.app.navigation.HariMuAppShell
 import com.harimu.app.navigation.SHELL_BOTTOM_NAVIGATION_TAG
 import com.harimu.app.navigation.SHELL_NAVIGATION_RAIL_TAG
+import java.util.Locale
+import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -50,8 +52,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowLooper
-import java.util.Locale
-import java.util.concurrent.TimeUnit
 
 /**
  * B14 accessibility, adaptive-layout and lifecycle verification.
@@ -250,10 +250,9 @@ class B14AccessibilityAdaptiveTest {
         }
     }
 
-    private fun collectAllText(nodes: List<SemanticsNode>): List<String> =
-        nodes.flatMap { node ->
-            node.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text }
-        }
+    private fun collectAllText(nodes: List<SemanticsNode>): List<String> = nodes.flatMap { node ->
+        node.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text }
+    }
 
     private fun withMainActivity(block: (MainActivity) -> Unit) {
         val controller: ActivityController<MainActivity> = Robolectric.buildActivity(MainActivity::class.java).setup()
@@ -366,8 +365,7 @@ class B14AccessibilityAdaptiveTest {
         }
     }
 
-    private fun findByTag(nodes: List<SemanticsNode>, tag: String): SemanticsNode? =
-        nodes.firstOrNull { node ->
-            node.config.getOrNull(SemanticsProperties.TestTag) == tag
-        }
+    private fun findByTag(nodes: List<SemanticsNode>, tag: String): SemanticsNode? = nodes.firstOrNull { node ->
+        node.config.getOrNull(SemanticsProperties.TestTag) == tag
+    }
 }

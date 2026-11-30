@@ -4,17 +4,17 @@ import android.app.Application
 import android.util.Log
 import androidx.work.Configuration
 import androidx.work.WorkManager
-import com.harimu.app.core.data.AppDatabase
-import com.harimu.app.core.data.SettingsRepository
-import com.harimu.app.core.data.WorkspaceRepository
+import com.harimu.app.core.ai.AiClient
+import com.harimu.app.core.area.AreaLookupRepository
 import com.harimu.app.core.cloud.CloudCredentialStore
 import com.harimu.app.core.cloud.CloudUploader
 import com.harimu.app.core.cloud.UploadQueue
+import com.harimu.app.core.data.AppDatabase
+import com.harimu.app.core.data.SettingsRepository
+import com.harimu.app.core.data.WorkspaceRepository
 import com.harimu.app.core.files.FileStorageManager
-import com.harimu.app.core.ai.AiClient
 import com.harimu.app.core.files.ModelManager
 import com.harimu.app.core.jobs.JobManager
-import com.harimu.app.core.area.AreaLookupRepository
 import com.harimu.app.core.nusantara.DoaRepository
 import com.harimu.app.core.nusantara.EarthquakeRepository
 import com.harimu.app.core.nusantara.FootballRepository
@@ -65,7 +65,9 @@ class AppContainer(app: Application) {
     }
 }
 
-class HariMuApp : Application(), Configuration.Provider {
+class HariMuApp :
+    Application(),
+    Configuration.Provider {
     lateinit var container: AppContainer
         private set
 

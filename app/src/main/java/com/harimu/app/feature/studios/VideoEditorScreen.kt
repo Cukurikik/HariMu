@@ -45,7 +45,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -85,11 +84,11 @@ import com.harimu.app.core.toolapi.ToolOutputFile
 import com.harimu.app.core.toolapi.ToolProgress
 import com.harimu.app.feature.toolscreen.ToolPrefillBus
 import com.harimu.app.feature.toolscreen.ToolPrefillData
+import java.text.DateFormat
+import java.util.Date
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.text.DateFormat
-import java.util.Date
 
 @androidx.annotation.OptIn(UnstableApi::class)
 @OptIn(ExperimentalMaterial3Api::class)
@@ -130,17 +129,18 @@ fun VideoEditorScreen(
         if (uris.isNotEmpty()) vm.addClips(context, uris)
     }
 
-    val safSaveLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("video/mp4")) { destUri ->
-        val src = pendingExportFile
-        if (destUri != null && src != null) {
-            scope.launch {
-                val ok = withContext(Dispatchers.IO) {
-                    container.storage.copyFileToUri(src.file, destUri)
+    val safSaveLauncher =
+        rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("video/mp4")) { destUri ->
+            val src = pendingExportFile
+            if (destUri != null && src != null) {
+                scope.launch {
+                    val ok = withContext(Dispatchers.IO) {
+                        container.storage.copyFileToUri(src.file, destUri)
+                    }
+                    Toast.makeText(context, if (ok) fileSavedToast else fileSaveFailedToast, Toast.LENGTH_SHORT).show()
                 }
-                Toast.makeText(context, if (ok) fileSavedToast else fileSaveFailedToast, Toast.LENGTH_SHORT).show()
             }
         }
-    }
 
     // Handle "Open in Tool" from ClipInspector
     val openInToolHandler: (String, Map<String, Any>) -> Unit = { toolId, params ->
@@ -376,121 +376,121 @@ private fun PortraitLayout(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-        // Project title
-        OutlinedTextField(
-            value = state.title,
-            onValueChange = vm::setTitle,
-            singleLine = true,
-            label = { Text(stringResource(R.string.editor_project_title_label)) },
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag("editor_title_input")
-        )
-
-        // Add clips button
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Button(
-                onClick = onAddClips,
+            // Project title
+            OutlinedTextField(
+                value = state.title,
+                onValueChange = vm::setTitle,
+                singleLine = true,
+                label = { Text(stringResource(R.string.editor_project_title_label)) },
                 modifier = Modifier
-                    .weight(1f)
-                    .height(48.dp)
-                    .testTag("editor_add_clips_button")
+                    .fillMaxWidth()
+                    .testTag("editor_title_input")
+            )
+
+            // Add clips button
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(Icons.Filled.Add, contentDescription = null)
-                androidx.compose.foundation.layout.Spacer(Modifier.width(6.dp))
-                Text(stringResource(R.string.editor_add_clips))
-            }
-        }
-
-        // Resolution picker
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(stringResource(R.string.editor_resolution_label), style = MaterialTheme.typography.labelLarge)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("480p", "720p", "1080p").forEach { res ->
-                    FilterChip(
-                        selected = state.outputResolution == res,
-                        onClick = { vm.setResolution(res) },
-                        label = { Text(res) },
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .testTag("editor_res_$res")
-                    )
+                Button(
+                    onClick = onAddClips,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                        .testTag("editor_add_clips_button")
+                ) {
+                    Icon(Icons.Filled.Add, contentDescription = null)
+                    androidx.compose.foundation.layout.Spacer(Modifier.width(6.dp))
+                    Text(stringResource(R.string.editor_add_clips))
                 }
             }
-        }
 
-        var activePlayheadMs by remember(state.selectedClip?.id) {
-            mutableLongStateOf(state.selectedClip?.trimStartMs ?: 0L)
-        }
-
-        // Preview area
-        if (state.selectedClip != null) {
-            VideoPreview(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(280.dp)
-                    .testTag("editor_preview"),
-                clipUriString = state.selectedClip!!.uriString,
-                clipId = state.selectedClip!!.id,
-                trimStartMs = state.selectedClip!!.trimStartMs,
-                trimEndMs = state.selectedClip!!.trimEndMs,
-                speed = state.selectedClip!!.speed,
-                rotationDeg = state.selectedClip!!.rotationDeg,
-                muteAudio = state.selectedClip!!.muteAudio,
-                durationMs = state.selectedClip!!.durationMs,
-                onPositionChanged = { pos -> activePlayheadMs = pos },
-                showTrimHandles = true
-            )
-        } else {
-            VideoPreviewPlaceholder(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(280.dp),
-                title = stringResource(R.string.editor_preview_no_clip),
-                subtitle = stringResource(R.string.editor_preview_select_clip)
-            )
-        }
-
-        // Timeline
-        TimelineTrack(
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag("editor_timeline"),
-            clips = state.clips,
-            selectedClipId = state.selectedClip?.id,
-            onClipSelected = vm::selectClip,
-            onClipMoved = { from, to ->
-                state.clips.getOrNull(from)?.let { moved ->
-                    vm.moveClip(moved.id, if (to > from) 1 else -1)
+            // Resolution picker
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(stringResource(R.string.editor_resolution_label), style = MaterialTheme.typography.labelLarge)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("480p", "720p", "1080p").forEach { res ->
+                        FilterChip(
+                            selected = state.outputResolution == res,
+                            onClick = { vm.setResolution(res) },
+                            label = { Text(res) },
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("editor_res_$res")
+                        )
+                    }
                 }
-            },
-            onClipRemoved = { clipId -> vm.removeClip(clipId) },
-            onClipDuplicated = { clipId -> vm.duplicateClip(clipId) },
-            zoomLevel = state.timelineZoom,
-            onZoomChanged = vm::setTimelineZoom,
-            showThumbnails = true
-        )
+            }
 
-        // Clip Inspector
-        state.selectedClip?.let { activeClip ->
-            val activeIndex = state.clips.indexOfFirst { it.id == activeClip.id }.coerceAtLeast(0)
-            ClipInspector(
+            var activePlayheadMs by remember(state.selectedClip?.id) {
+                mutableLongStateOf(state.selectedClip?.trimStartMs ?: 0L)
+            }
+
+            // Preview area
+            if (state.selectedClip != null) {
+                VideoPreview(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(280.dp)
+                        .testTag("editor_preview"),
+                    clipUriString = state.selectedClip!!.uriString,
+                    clipId = state.selectedClip!!.id,
+                    trimStartMs = state.selectedClip!!.trimStartMs,
+                    trimEndMs = state.selectedClip!!.trimEndMs,
+                    speed = state.selectedClip!!.speed,
+                    rotationDeg = state.selectedClip!!.rotationDeg,
+                    muteAudio = state.selectedClip!!.muteAudio,
+                    durationMs = state.selectedClip!!.durationMs,
+                    onPositionChanged = { pos -> activePlayheadMs = pos },
+                    showTrimHandles = true
+                )
+            } else {
+                VideoPreviewPlaceholder(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(280.dp),
+                    title = stringResource(R.string.editor_preview_no_clip),
+                    subtitle = stringResource(R.string.editor_preview_select_clip)
+                )
+            }
+
+            // Timeline
+            TimelineTrack(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .testTag("editor_inspector"),
-                clipIndex = activeIndex,
-                clip = activeClip,
-                onUpdate = { updated -> vm.updateSelectedClip { updated } },
-                onOpenInTool = onOpenInTool,
-                currentPlayheadMs = { activePlayheadMs },
-                showAdvancedActions = true
+                    .testTag("editor_timeline"),
+                clips = state.clips,
+                selectedClipId = state.selectedClip?.id,
+                onClipSelected = vm::selectClip,
+                onClipMoved = { from, to ->
+                    state.clips.getOrNull(from)?.let { moved ->
+                        vm.moveClip(moved.id, if (to > from) 1 else -1)
+                    }
+                },
+                onClipRemoved = { clipId -> vm.removeClip(clipId) },
+                onClipDuplicated = { clipId -> vm.duplicateClip(clipId) },
+                zoomLevel = state.timelineZoom,
+                onZoomChanged = vm::setTimelineZoom,
+                showThumbnails = true
             )
+
+            // Clip Inspector
+            state.selectedClip?.let { activeClip ->
+                val activeIndex = state.clips.indexOfFirst { it.id == activeClip.id }.coerceAtLeast(0)
+                ClipInspector(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("editor_inspector"),
+                    clipIndex = activeIndex,
+                    clip = activeClip,
+                    onUpdate = { updated -> vm.updateSelectedClip { updated } },
+                    onOpenInTool = onOpenInTool,
+                    currentPlayheadMs = { activePlayheadMs },
+                    showAdvancedActions = true
+                )
+            }
         }
-    }
     }
 }
 
@@ -699,9 +699,18 @@ private fun SavedProjectsDialog(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(proj.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     Text(
-                                        text = stringResource(R.string.editor_project_meta, decodeCount(proj), proj.outputResolution),
+                                        proj.title,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = stringResource(
+                                            R.string.editor_project_meta,
+                                            decodeCount(proj),
+                                            proj.outputResolution
+                                        ),
                                         style = MonoTextStyle,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -716,7 +725,11 @@ private fun SavedProjectsDialog(
                                     onClick = { onDeleteProject(proj) },
                                     modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                                 ) {
-                                    Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.action_delete), tint = MaterialTheme.colorScheme.error)
+                                    Icon(
+                                        Icons.Filled.Delete,
+                                        contentDescription = stringResource(R.string.action_delete),
+                                        tint = MaterialTheme.colorScheme.error
+                                    )
                                 }
                             }
                         }

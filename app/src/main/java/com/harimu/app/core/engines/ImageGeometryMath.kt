@@ -31,12 +31,7 @@ data class PixelRect(val left: Int, val top: Int, val width: Int, val height: In
 data class GeoPoint(val x: Float, val y: Float)
 
 /** Four corner points, ordered top-left, top-right, bottom-right, bottom-left. */
-data class Quad(
-    val tl: GeoPoint,
-    val tr: GeoPoint,
-    val br: GeoPoint,
-    val bl: GeoPoint
-) {
+data class Quad(val tl: GeoPoint, val tr: GeoPoint, val br: GeoPoint, val bl: GeoPoint) {
     fun points(): List<GeoPoint> = listOf(tl, tr, br, bl)
 
     companion object {
@@ -89,14 +84,7 @@ object ImageGeometryMath {
     // ---------------------------------------------------------------- crop
 
     /** Crop rectangle from percentages of the (orientation-applied) image. */
-    fun cropRect(
-        viewW: Int,
-        viewH: Int,
-        leftPct: Float,
-        topPct: Float,
-        widthPct: Float,
-        heightPct: Float
-    ): PixelRect {
+    fun cropRect(viewW: Int, viewH: Int, leftPct: Float, topPct: Float, widthPct: Float, heightPct: Float): PixelRect {
         require(viewW > 0 && viewH > 0) { "Ukuran gambar tidak valid" }
         val w = (viewW * widthPct / 100f).roundToInt().coerceIn(1, viewW)
         val h = (viewH * heightPct / 100f).roundToInt().coerceIn(1, viewH)
@@ -144,12 +132,7 @@ object ImageGeometryMath {
      * Maps a rect expressed in orientation-applied ("display") coordinates back to raw
      * source coordinates so the region decoder can read it without decoding everything.
      */
-    fun cropSourceRegion(
-        srcW: Int,
-        srcH: Int,
-        rect: PixelRect,
-        exifOrientation: Int
-    ): PixelRect {
+    fun cropSourceRegion(srcW: Int, srcH: Int, rect: PixelRect, exifOrientation: Int): PixelRect {
         val mapped = when (exifOrientation) {
             2 -> PixelRect(srcW - rect.left - rect.width, rect.top, rect.width, rect.height)
             3 -> PixelRect(srcW - rect.left - rect.width, srcH - rect.top - rect.height, rect.width, rect.height)
@@ -219,8 +202,7 @@ object ImageGeometryMath {
 
     // -------------------------------------------------------- perspective
 
-    fun distance(a: GeoPoint, b: GeoPoint): Float =
-        hypot((a.x - b.x).toDouble(), (a.y - b.y).toDouble()).toFloat()
+    fun distance(a: GeoPoint, b: GeoPoint): Float = hypot((a.x - b.x).toDouble(), (a.y - b.y).toDouble()).toFloat()
 
     fun perspectiveOutputSize(quad: Quad): Pair<Int, Int> {
         val width = max(distance(quad.tl, quad.tr), distance(quad.bl, quad.br))
@@ -257,7 +239,11 @@ object ImageGeometryMath {
             val b = pts[(i + 1) % 4]
             val c = pts[(i + 2) % 4]
             val cross = (b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x)
-            if (cross > 0f) positive++ else if (cross < 0f) negative++
+            if (cross > 0f) {
+                positive++
+            } else if (cross < 0f) {
+                negative++
+            }
         }
         if (positive != 4 && negative != 4) return "Urutan titik tidak membentuk segi empat cembung"
         if (polygonArea(quad) < viewW.toFloat() * viewH * 0.01f) {
@@ -332,10 +318,10 @@ object ImageGeometryMath {
                     )
                 }
                 require(values[2] > 0f && values[3] > 0f) {
-                    "Lebar/tinggi region '${name}' harus lebih dari 0."
+                    "Lebar/tinggi region '$name' harus lebih dari 0."
                 }
                 require(values[0] >= 0f && values[1] >= 0f && values[0] < 100f && values[1] < 100f) {
-                    "Posisi region '${name}' harus 0-100 persen."
+                    "Posisi region '$name' harus 0-100 persen."
                 }
                 NamedRegion(name, values[0], values[1], values[2], values[3])
             }
@@ -415,13 +401,7 @@ object ImageGeometryMath {
      * Sum of absolute differences search. Returns (dx, dy) such that
      * `target[x + dx, y + dy]` best matches `ref[x, y]`.
      */
-    fun alignmentOffset(
-        ref: IntArray,
-        target: IntArray,
-        width: Int,
-        height: Int,
-        maxShift: Int
-    ): Pair<Int, Int> {
+    fun alignmentOffset(ref: IntArray, target: IntArray, width: Int, height: Int, maxShift: Int): Pair<Int, Int> {
         require(width > 0 && height > 0) { "Ukuran gambar tidak valid" }
         require(ref.size >= width * height && target.size >= width * height) { "Buffer piksel tidak cocok" }
         val refLum = IntArray(width * height) { luminance(ref[it]) }
@@ -472,7 +452,8 @@ object ImageGeometryMath {
             entries += IconSpec("mipmap-$density/ic_launcher_round.png", size, "Android round $density")
         }
         densities.forEach { (density, size) ->
-            entries += IconSpec("mipmap-$density/ic_launcher_foreground.png", size * 108 / 48, "Adaptive foreground $density")
+            entries +=
+                IconSpec("mipmap-$density/ic_launcher_foreground.png", size * 108 / 48, "Adaptive foreground $density")
         }
         entries += IconSpec("playstore-icon-512.png", 512, "Google Play 512px")
         entries += IconSpec("favicon-16.png", 16, "Favicon 16px")

@@ -2,13 +2,13 @@ package com.harimu.app
 
 import com.harimu.app.core.ai.AiLocalEngines
 import com.harimu.app.core.engines.PcmAudio
+import java.io.DataInputStream
+import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
-import java.io.DataInputStream
-import java.io.File
 
 /**
  * Test murni-JVM untuk pemrosesan AI lokal yang tidak menyentuh Bitmap:
@@ -40,10 +40,14 @@ class AiLocalEnginesTest {
     fun splitStemsExtractsCenterAndSideChannels() {
         // 4 frame stereo: L dan R sama (tengah) lalu L/R berlawanan (sisi).
         val samples = shortArrayOf(
-            1000, 1000,
-            -2000, -2000,
-            3000, -3000,
-            500, -500
+            1000,
+            1000,
+            -2000,
+            -2000,
+            3000,
+            -3000,
+            500,
+            -500
         )
         val dir = temp.newFolder("stems")
         val pcm = PcmAudio(samples, sampleRate = 44100, channels = 2)
@@ -90,5 +94,4 @@ class AiLocalEnginesTest {
         assertTrue(!result.vocals.exists())
         assertTrue(result.instrumental.exists())
     }
-
 }

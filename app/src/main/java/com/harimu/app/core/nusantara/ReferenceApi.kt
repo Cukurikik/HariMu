@@ -30,9 +30,7 @@ interface ReferenceApi {
     suspend fun volcanoes(): List<Volcano>
 }
 
-class HttpReferenceApi(
-    private val baseUrl: String = DEFAULT_BASE_URL
-) : ReferenceApi {
+class HttpReferenceApi(private val baseUrl: String = DEFAULT_BASE_URL) : ReferenceApi {
 
     override suspend fun heroes(): List<Hero> = ReferenceJson.parseHeroes(
         NusantaraHttp.getText(NusantaraHttp.url(baseUrl, "api", "heroes").toString(), SERVICE)
@@ -51,33 +49,31 @@ class HttpReferenceApi(
 /** Pemetaan JSON referensi; tahun bisa berupa angka atau teks, jadi dibaca sebagai primitif. */
 object ReferenceJson {
 
-    fun parseHeroes(body: String): List<Hero> =
-        decodeNusantara<List<HeroDto>>(body, HttpReferenceApi.SERVICE)
-            .mapNotNull { dto ->
-                val name = dto.name.orEmpty().trim()
-                if (name.isBlank()) return@mapNotNull null
-                Hero(
-                    name = name,
-                    birthYear = dto.birthYear.text(),
-                    deathYear = dto.deathYear.text(),
-                    description = dto.description.orEmpty().trim(),
-                    ascensionYear = dto.ascensionYear.text()
-                )
-            }
+    fun parseHeroes(body: String): List<Hero> = decodeNusantara<List<HeroDto>>(body, HttpReferenceApi.SERVICE)
+        .mapNotNull { dto ->
+            val name = dto.name.orEmpty().trim()
+            if (name.isBlank()) return@mapNotNull null
+            Hero(
+                name = name,
+                birthYear = dto.birthYear.text(),
+                deathYear = dto.deathYear.text(),
+                description = dto.description.orEmpty().trim(),
+                ascensionYear = dto.ascensionYear.text()
+            )
+        }
 
-    fun parseVolcanoes(body: String): List<Volcano> =
-        decodeNusantara<List<VolcanoDto>>(body, HttpReferenceApi.SERVICE)
-            .mapNotNull { dto ->
-                val name = dto.name.orEmpty().trim()
-                if (name.isBlank()) return@mapNotNull null
-                Volcano(
-                    name = name,
-                    form = dto.form.orEmpty().trim(),
-                    height = dto.height.orEmpty().trim(),
-                    lastEruption = dto.lastEruption.text(),
-                    geolocation = dto.geolocation.orEmpty().trim()
-                )
-            }
+    fun parseVolcanoes(body: String): List<Volcano> = decodeNusantara<List<VolcanoDto>>(body, HttpReferenceApi.SERVICE)
+        .mapNotNull { dto ->
+            val name = dto.name.orEmpty().trim()
+            if (name.isBlank()) return@mapNotNull null
+            Volcano(
+                name = name,
+                form = dto.form.orEmpty().trim(),
+                height = dto.height.orEmpty().trim(),
+                lastEruption = dto.lastEruption.text(),
+                geolocation = dto.geolocation.orEmpty().trim()
+            )
+        }
 
     private fun JsonPrimitive?.text(): String = this?.contentOrNull?.trim().orEmpty()
 }

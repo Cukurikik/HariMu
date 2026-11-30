@@ -252,10 +252,7 @@ fun RegionsScreen(
 }
 
 @Composable
-private fun RegionRow(
-    region: Region,
-    onOpenWeather: () -> Unit
-) {
+private fun RegionRow(region: Region, onOpenWeather: () -> Unit) {
     UtilitySectionCard {
         Row(
             modifier = Modifier.fillMaxWidth(),

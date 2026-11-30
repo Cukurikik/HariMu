@@ -7,6 +7,11 @@ import com.harimu.app.core.files.FileStorageManager
 import com.harimu.app.core.toolapi.ToolOutputFile
 import com.harimu.app.core.toolapi.ToolProgress
 import com.harimu.app.core.toolapi.ToolResult
+import java.io.File
+import java.util.Locale
+import java.util.UUID
+import kotlin.math.abs
+import kotlin.math.roundToLong
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -15,11 +20,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
-import java.io.File
-import java.util.Locale
-import java.util.UUID
-import kotlin.math.abs
-import kotlin.math.roundToLong
 
 object VideoEditorMath {
 
@@ -41,8 +41,7 @@ object VideoEditorMath {
         return (rawSpan.toDouble() / spd).roundToLong().coerceAtLeast(200L)
     }
 
-    fun totalTimelineDurationMs(clips: List<EditorClipSpec>): Long =
-        clips.sumOf { effectiveClipDurationMs(it) }
+    fun totalTimelineDurationMs(clips: List<EditorClipSpec>): Long = clips.sumOf { effectiveClipDurationMs(it) }
 
     fun targetCanvasDimensions(resolutionPreset: String, landscape: Boolean = true): TargetDimensions {
         val shortSide = VideoToolMath.parseResolutionShortSide(resolutionPreset)
@@ -88,35 +87,58 @@ object VideoEditorMath {
         return buildList {
             add("-y")
             if (startMs > 0L) {
-                add("-ss"); add(ssStr)
+                add("-ss")
+                add(ssStr)
             }
-            add("-t"); add(tStr)
-            add("-i"); add(inputPath)
+            add("-t")
+            add(tStr)
+            add("-i")
+            add(inputPath)
 
             if (includeAudioTrack && !hasUsableAudio) {
-                add("-f"); add("lavfi")
-                add("-t"); add(outDurSec)
-                add("-i"); add("anullsrc=channel_layout=stereo:sample_rate=44100")
-                add("-filter_complex"); add("[0:v]$videoFilters[vout];[1:a]aformat=sample_rates=44100:channel_layouts=stereo[aout]")
-                add("-map"); add("[vout]")
-                add("-map"); add("[aout]")
-                add("-c:a"); add("aac"); add("-b:a"); add("160k")
+                add("-f")
+                add("lavfi")
+                add("-t")
+                add(outDurSec)
+                add("-i")
+                add("anullsrc=channel_layout=stereo:sample_rate=44100")
+                add("-filter_complex")
+                add("[0:v]$videoFilters[vout];[1:a]aformat=sample_rates=44100:channel_layouts=stereo[aout]")
+                add("-map")
+                add("[vout]")
+                add("-map")
+                add("[aout]")
+                add("-c:a")
+                add("aac")
+                add("-b:a")
+                add("160k")
             } else if (includeAudioTrack && hasUsableAudio) {
                 val audioFilters = buildList {
                     if (abs(speed - 1.0f) > 0.01f) add(VideoToolMath.buildAtempoFilterChain(speed))
                     add("aformat=sample_rates=44100:channel_layouts=stereo")
                 }.joinToString(",")
-                add("-filter_complex"); add("[0:v]$videoFilters[vout];[0:a]$audioFilters[aout]")
-                add("-map"); add("[vout]")
-                add("-map"); add("[aout]")
-                add("-c:a"); add("aac"); add("-b:a"); add("160k")
+                add("-filter_complex")
+                add("[0:v]$videoFilters[vout];[0:a]$audioFilters[aout]")
+                add("-map")
+                add("[vout]")
+                add("-map")
+                add("[aout]")
+                add("-c:a")
+                add("aac")
+                add("-b:a")
+                add("160k")
             } else {
-                add("-vf"); add(videoFilters)
+                add("-vf")
+                add(videoFilters)
                 add("-an")
             }
 
-            add("-c:v"); add("mpeg4"); add("-q:v"); add("3")
-            add("-movflags"); add("+faststart")
+            add("-c:v")
+            add("mpeg4")
+            add("-q:v")
+            add("3")
+            add("-movflags")
+            add("+faststart")
             add(outputPath)
         }
     }
@@ -135,11 +157,29 @@ class VideoEditorEngine(
         isEnglish: Boolean = false
     ): Flow<ToolProgress> = flow {
         if (clips.isEmpty()) {
-            emit(ToolProgress.Failed(if (isEnglish) "Add at least 1 video clip to the timeline." else "Tambahkan minimal 1 klip video ke timeline."))
+            emit(
+                ToolProgress.Failed(
+                    if (isEnglish) {
+                        "Add at least 1 video clip to the " +
+                            "timeline."
+                    } else {
+                        "Tambahkan minimal 1 klip video ke timeline."
+                    }
+                )
+            )
             return@flow
         }
         if (!storage.hasEnoughDiskSpace()) {
-            emit(ToolProgress.Failed(if (isEnglish) "Not enough free disk space." else "Ruang disk tidak cukup untuk mengekspor timeline."))
+            emit(
+                ToolProgress.Failed(
+                    if (isEnglish) {
+                        "Not enough free disk space."
+                    } else {
+                        "Ruang disk tidak cukup untuk mengekspor " +
+                            "timeline."
+                    }
+                )
+            )
             return@flow
         }
 
@@ -149,7 +189,13 @@ class VideoEditorEngine(
         val clipUris = clips.map { it.uriString.toUri() }
 
         try {
-            val validation = VideoToolMath.validateVideoInputs(context, storage, clipUris, minCount = 1, isEnglish = isEnglish)
+            val validation = VideoToolMath.validateVideoInputs(
+                context,
+                storage,
+                clipUris,
+                minCount = 1,
+                isEnglish = isEnglish
+            )
             if (!validation.valid) {
                 emit(ToolProgress.Failed(validation.errorMessage ?: "Invalid timeline clip"))
                 return@flow
@@ -196,7 +242,7 @@ class VideoEditorEngine(
                 if (canUseMedia3) {
                     val req = Media3Request(
                         inputUri = clipUri,
-                        toolTag = "ED_SEG_${idx}",
+                        toolTag = "ED_SEG_$idx",
                         removeAudio = clip.muteAudio || !probe.hasAudio,
                         clipStartMs = clip.trimStartMs.coerceAtLeast(0L),
                         clipEndMs = clip.trimEndMs.coerceAtLeast(clip.trimStartMs + 250L),
@@ -252,7 +298,12 @@ class VideoEditorEngine(
                     )
                     if (stepResult.isFailure || !segmentOut.exists() || segmentOut.length() == 0L) {
                         val reason = stepResult.exceptionOrNull()?.localizedMessage
-                            ?: if (isEnglish) "Failed rendering clip #${idx + 1}" else "Gagal merender klip ke-${idx + 1}"
+                            ?: if (isEnglish) {
+                                "Failed rendering clip " +
+                                    "#${idx + 1}"
+                            } else {
+                                "Gagal merender klip ke-${idx + 1}"
+                            }
                         emit(ToolProgress.Failed(reason))
                         return@flow
                     }
@@ -269,7 +320,17 @@ class VideoEditorEngine(
                 emit(ToolProgress.Running(90, if (isEnglish) "Finalizing export…" else "Menyelesaikan ekspor…"))
                 segmentFiles.first().copyTo(finalOutput, overwrite = true)
             } else {
-                emit(ToolProgress.Running(85, if (isEnglish) "Merging ${segmentFiles.size} timeline clips…" else "Menggabungkan ${segmentFiles.size} klip timeline…"))
+                emit(
+                    ToolProgress.Running(
+                        85,
+                        if (isEnglish) {
+                            "Merging ${segmentFiles.size} timeline " +
+                                "clips…"
+                        } else {
+                            "Menggabungkan ${segmentFiles.size} klip timeline…"
+                        }
+                    )
+                )
                 var mergedViaMedia3 = false
                 val mergeReq = Media3Request(
                     inputUri = segmentFiles.first().toUri(),
@@ -328,7 +389,8 @@ class VideoEditorEngine(
                         val reencodeArgs = buildList {
                             add("-y")
                             segmentFiles.forEach { seg ->
-                                add("-i"); add(seg.absolutePath)
+                                add("-i")
+                                add(seg.absolutePath)
                             }
                             val vChains = segmentFiles.indices.joinToString("") { idx ->
                                 "[$idx:v]scale=${dims.width}:${dims.height}:force_original_aspect_ratio=decrease," +
@@ -340,18 +402,28 @@ class VideoEditorEngine(
                                 }
                                 add("-filter_complex")
                                 add("${vChains}${pairs}concat=n=${segmentFiles.size}:v=1:a=1[vout][aout]")
-                                add("-map"); add("[vout]")
-                                add("-map"); add("[aout]")
-                                add("-c:a"); add("aac"); add("-b:a"); add("160k")
+                                add("-map")
+                                add("[vout]")
+                                add("-map")
+                                add("[aout]")
+                                add("-c:a")
+                                add("aac")
+                                add("-b:a")
+                                add("160k")
                             } else {
                                 val vOnly = segmentFiles.indices.joinToString("") { idx -> "[v$idx]" }
                                 add("-filter_complex")
                                 add("${vChains}${vOnly}concat=n=${segmentFiles.size}:v=1:a=0[vout]")
-                                add("-map"); add("[vout]")
+                                add("-map")
+                                add("[vout]")
                                 add("-an")
                             }
-                            add("-c:v"); add("mpeg4"); add("-q:v"); add("3")
-                            add("-movflags"); add("+faststart")
+                            add("-c:v")
+                            add("mpeg4")
+                            add("-q:v")
+                            add("3")
+                            add("-movflags")
+                            add("+faststart")
                             add(finalOutput.absolutePath)
                         }
                         val reencodeRes = mediaJob.runStep(
@@ -361,7 +433,12 @@ class VideoEditorEngine(
                         )
                         if (reencodeRes.isFailure || !finalOutput.exists() || finalOutput.length() == 0L) {
                             val reason = reencodeRes.exceptionOrNull()?.localizedMessage
-                                ?: if (isEnglish) "Failed merging timeline clips" else "Gagal menggabungkan klip timeline"
+                                ?: if (isEnglish) {
+                                    "Failed merging timeline clips"
+                                } else {
+                                    "Gagal menggabungkan klip " +
+                                        "timeline"
+                                }
                             MediaUriUtils.cleanupQuietly(finalOutput)
                             emit(ToolProgress.Failed(reason))
                             return@flow

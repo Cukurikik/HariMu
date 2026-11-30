@@ -38,7 +38,14 @@ data class ImageFilterSpec(
 object ImageFilterPipeline {
 
     val presets: List<String> = listOf(
-        "Normal", "Grayscale", "Sepia", "Invert", "Warm", "Cool", "Vintage", "Mono Kontras"
+        "Normal",
+        "Grayscale",
+        "Sepia",
+        "Invert",
+        "Warm",
+        "Cool",
+        "Vintage",
+        "Mono Kontras"
     )
 
     fun buildColorMatrix(spec: ImageFilterSpec): ColorMatrix {

@@ -1,9 +1,7 @@
 package com.harimu.app.core.design
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -22,8 +20,6 @@ import androidx.compose.material.icons.filled.PauseCircleOutline
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.WorkHistory
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -33,15 +29,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -50,11 +41,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.harimu.app.R
 import com.harimu.app.core.jobs.ToolJobWorker
 import com.harimu.app.core.toolapi.ToolProgress
-import kotlinx.coroutines.delay
 
 /**
  * Progress state for tool execution.
@@ -94,8 +83,7 @@ data class ProgressCallbacks(
  * Terminal job states appear once and the user may be looking elsewhere when they do, so mark the
  * card as a polite live region: the outcome is announced rather than waiting to be swiped onto.
  */
-private fun Modifier.jobOutcomeLiveRegion(): Modifier =
-    semantics { liveRegion = LiveRegionMode.Polite }
+private fun Modifier.jobOutcomeLiveRegion(): Modifier = semantics { liveRegion = LiveRegionMode.Polite }
 
 /**
  * Main progress view component showing real-time progress with cancellation support.
@@ -192,7 +180,10 @@ private fun QueuedProgressCard(
         ) {
             Text(text = stringResource(R.string.progress_queued), style = MaterialTheme.typography.titleSmall)
             if (!jobId.isNullOrBlank()) {
-                Surface(shape = HariMuThemeTokens.shapes.badge, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                Surface(
+                    shape = HariMuThemeTokens.shapes.badge,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh
+                ) {
                     Text(
                         text = "#${jobId.take(8)}",
                         style = MonoTextStyle,
@@ -208,13 +199,26 @@ private fun QueuedProgressCard(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(text = displayMessage, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+            Text(
+                text = displayMessage,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f)
+            )
             Row(horizontalArrangement = Arrangement.spacedBy(HariMuThemeTokens.spacing.xxs)) {
                 onViewJobCenter?.let {
-                    HariMuTextAction(text = stringResource(R.string.job_action_view_job_center), onClick = it, icon = Icons.Filled.WorkHistory)
+                    HariMuTextAction(
+                        text = stringResource(R.string.job_action_view_job_center),
+                        onClick = it,
+                        icon = Icons.Filled.WorkHistory
+                    )
                 }
                 onCancel?.let {
-                    HariMuTextAction(text = stringResource(R.string.action_cancel), onClick = it, icon = Icons.Filled.Close)
+                    HariMuTextAction(
+                        text = stringResource(R.string.action_cancel),
+                        onClick = it,
+                        icon = Icons.Filled.Close
+                    )
                 }
             }
         }
@@ -242,7 +246,11 @@ private fun PreparingProgressCard(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(text = stringResource(R.string.job_status_preparing), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+            Text(
+                text = stringResource(R.string.job_status_preparing),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface
+            )
             if (!jobId.isNullOrBlank()) {
                 Surface(shape = HariMuThemeTokens.shapes.badge, color = semantic.infoContainer) {
                     Text(
@@ -260,13 +268,26 @@ private fun PreparingProgressCard(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(text = displayMessage, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+            Text(
+                text = displayMessage,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f)
+            )
             Row(horizontalArrangement = Arrangement.spacedBy(HariMuThemeTokens.spacing.xxs)) {
                 onViewJobCenter?.let {
-                    HariMuTextAction(text = stringResource(R.string.job_action_view_job_center), onClick = it, icon = Icons.Filled.WorkHistory)
+                    HariMuTextAction(
+                        text = stringResource(R.string.job_action_view_job_center),
+                        onClick = it,
+                        icon = Icons.Filled.WorkHistory
+                    )
                 }
                 onCancel?.let {
-                    HariMuTextAction(text = stringResource(R.string.action_cancel), onClick = it, icon = Icons.Filled.Close)
+                    HariMuTextAction(
+                        text = stringResource(R.string.action_cancel),
+                        onClick = it,
+                        icon = Icons.Filled.Close
+                    )
                 }
             }
         }
@@ -298,10 +319,19 @@ private fun RunningProgressCard(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(spacing.xs), verticalAlignment = Alignment.CenterVertically) {
-                Text(text = stringResource(R.string.progress_running_title), style = MaterialTheme.typography.titleSmall)
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = stringResource(R.string.progress_running_title),
+                    style = MaterialTheme.typography.titleSmall
+                )
                 if (!jobId.isNullOrBlank()) {
-                    Surface(shape = HariMuThemeTokens.shapes.badge, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                    Surface(
+                        shape = HariMuThemeTokens.shapes.badge,
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh
+                    ) {
                         Text(
                             text = "#${jobId.take(8)}",
                             style = MonoTextStyle,
@@ -312,27 +342,51 @@ private fun RunningProgressCard(
                 }
             }
             Surface(shape = HariMuThemeTokens.shapes.badge, color = MaterialTheme.colorScheme.primaryContainer) {
-                Text(text = "$clampedPercent%", style = MonoTextStyle.copy(fontWeight = FontWeight.Bold), color = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp))
+                Text(
+                    text = "$clampedPercent%",
+                    style = MonoTextStyle.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                )
             }
         }
-        LinearProgressIndicator(progress = { (clampedPercent / 100f).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth(), strokeCap = StrokeCap.Round)
+        LinearProgressIndicator(progress = {
+            (clampedPercent / 100f).coerceIn(0f, 1f)
+        }, modifier = Modifier.fillMaxWidth(), strokeCap = StrokeCap.Round)
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(text = message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+            Text(
+                text = message,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f)
+            )
             Row(horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
                 if (showDetails) {
                     onViewJobCenter?.let {
-                        HariMuTextAction(text = stringResource(R.string.job_action_view_job_center), onClick = it, icon = Icons.Filled.WorkHistory)
+                        HariMuTextAction(
+                            text = stringResource(R.string.job_action_view_job_center),
+                            onClick = it,
+                            icon = Icons.Filled.WorkHistory
+                        )
                     }
                     onPause?.let {
-                        HariMuTextAction(text = stringResource(R.string.action_pause), onClick = it, icon = Icons.Filled.Pause)
+                        HariMuTextAction(
+                            text = stringResource(R.string.action_pause),
+                            onClick = it,
+                            icon = Icons.Filled.Pause
+                        )
                     }
                 }
                 onCancel?.let {
-                    HariMuTextAction(text = stringResource(R.string.action_cancel), onClick = it, icon = Icons.Filled.Close)
+                    HariMuTextAction(
+                        text = stringResource(R.string.action_cancel),
+                        onClick = it,
+                        icon = Icons.Filled.Close
+                    )
                 }
             }
         }
@@ -362,24 +416,49 @@ private fun PausedProgressCard(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(text = stringResource(R.string.progress_paused), style = MaterialTheme.typography.titleSmall, color = semantic.onWarningContainer)
+            Text(
+                text = stringResource(R.string.progress_paused),
+                style = MaterialTheme.typography.titleSmall,
+                color = semantic.onWarningContainer
+            )
             Surface(shape = HariMuThemeTokens.shapes.badge, color = semantic.warning) {
-                Text(text = "$clampedPercent%", style = MonoTextStyle.copy(fontWeight = FontWeight.Bold), color = semantic.onWarning, modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp))
+                Text(
+                    text = "$clampedPercent%",
+                    style = MonoTextStyle.copy(fontWeight = FontWeight.Bold),
+                    color = semantic.onWarning,
+                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                )
             }
         }
-        LinearProgressIndicator(progress = { (clampedPercent / 100f).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth(), strokeCap = StrokeCap.Round, color = semantic.warning)
+        LinearProgressIndicator(progress = {
+            (clampedPercent / 100f).coerceIn(0f, 1f)
+        }, modifier = Modifier.fillMaxWidth(), strokeCap = StrokeCap.Round, color = semantic.warning)
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(text = message, style = MaterialTheme.typography.bodySmall, color = semantic.onWarningContainer, modifier = Modifier.weight(1f))
+            Text(
+                text = message,
+                style = MaterialTheme.typography.bodySmall,
+                color = semantic.onWarningContainer,
+                modifier = Modifier.weight(1f)
+            )
             Row(horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
                 onResume?.let {
-                    HariMuPrimaryButton(text = stringResource(R.string.action_resume), onClick = it, icon = Icons.Filled.PlayArrow, modifier = Modifier.minimumInteractiveComponentSize())
+                    HariMuPrimaryButton(
+                        text = stringResource(R.string.action_resume),
+                        onClick = it,
+                        icon = Icons.Filled.PlayArrow,
+                        modifier = Modifier.minimumInteractiveComponentSize()
+                    )
                 }
                 onCancel?.let {
-                    HariMuTextAction(text = stringResource(R.string.action_cancel), onClick = it, icon = Icons.Filled.Close)
+                    HariMuTextAction(
+                        text = stringResource(R.string.action_cancel),
+                        onClick = it,
+                        icon = Icons.Filled.Close
+                    )
                 }
             }
         }
@@ -400,19 +479,40 @@ private fun DoneProgressCard(
         borderColor = HariMuThemeTokens.semantic.successBorder.copy(alpha = 0.65f)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(imageVector = Icons.Filled.CheckCircle, contentDescription = null, tint = HariMuThemeTokens.semantic.success, modifier = Modifier.size(HariMuThemeTokens.icons.md))
+            Icon(
+                imageVector = Icons.Filled.CheckCircle,
+                contentDescription = null,
+                tint = HariMuThemeTokens.semantic.success,
+                modifier = Modifier.size(HariMuThemeTokens.icons.md)
+            )
             Spacer(modifier = Modifier.width(HariMuThemeTokens.spacing.xs))
-            Text(text = summary.summary, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = MaterialTheme.colorScheme.onSurface)
+            Text(
+                text = summary.summary,
+                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                color = MaterialTheme.colorScheme.onSurface
+            )
         }
         if (summary.outputCount > 1) {
-            Text(text = stringResource(R.string.progress_multiple_outputs, summary.outputCount), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                text = stringResource(R.string.progress_multiple_outputs, summary.outputCount),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(HariMuThemeTokens.spacing.xs)) {
             onRetry?.let {
-                HariMuTextAction(text = stringResource(R.string.action_run_again), onClick = it, icon = Icons.Filled.Refresh)
+                HariMuTextAction(
+                    text = stringResource(R.string.action_run_again),
+                    onClick = it,
+                    icon = Icons.Filled.Refresh
+                )
             }
             onViewJobCenter?.let {
-                HariMuTextAction(text = stringResource(R.string.job_action_view_job_center), onClick = it, icon = Icons.Filled.WorkHistory)
+                HariMuTextAction(
+                    text = stringResource(R.string.job_action_view_job_center),
+                    onClick = it,
+                    icon = Icons.Filled.WorkHistory
+                )
             }
         }
     }
@@ -433,17 +533,41 @@ private fun FailedProgressCard(
         borderColor = MaterialTheme.colorScheme.error
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(imageVector = Icons.Filled.ErrorOutline, contentDescription = null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(HariMuThemeTokens.icons.md))
+            Icon(
+                imageVector = Icons.Filled.ErrorOutline,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.error,
+                modifier = Modifier.size(HariMuThemeTokens.icons.md)
+            )
             Spacer(modifier = Modifier.width(HariMuThemeTokens.spacing.xs))
-            Text(text = stringResource(R.string.error_title), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onErrorContainer)
+            Text(
+                text = stringResource(R.string.error_title),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onErrorContainer
+            )
         }
-        Text(text = error, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onErrorContainer)
+        Text(
+            text = error,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onErrorContainer
+        )
         if (!isRetryable) {
-            Text(text = stringResource(R.string.job_retry_unavailable), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onErrorContainer)
+            Text(
+                text = stringResource(R.string.job_retry_unavailable),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onErrorContainer
+            )
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(HariMuThemeTokens.spacing.xs), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(HariMuThemeTokens.spacing.xs),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             if (isRetryable && onRetry != null) {
-                HariMuSecondaryButton(text = stringResource(R.string.action_retry), onClick = onRetry, icon = Icons.Filled.Refresh)
+                HariMuSecondaryButton(
+                    text = stringResource(R.string.action_retry),
+                    onClick = onRetry,
+                    icon = Icons.Filled.Refresh
+                )
             }
             onViewJobCenter?.let {
                 HariMuTextAction(
@@ -473,17 +597,37 @@ private fun InterruptedProgressCard(
         borderColor = semantic.warning.copy(alpha = 0.6f)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(imageVector = Icons.Filled.PauseCircleOutline, contentDescription = null, tint = semantic.onWarningContainer, modifier = Modifier.size(HariMuThemeTokens.icons.md))
+            Icon(
+                imageVector = Icons.Filled.PauseCircleOutline,
+                contentDescription = null,
+                tint = semantic.onWarningContainer,
+                modifier = Modifier.size(HariMuThemeTokens.icons.md)
+            )
             Spacer(modifier = Modifier.width(HariMuThemeTokens.spacing.xs))
-            Text(text = stringResource(R.string.job_status_interrupted), style = MaterialTheme.typography.titleSmall, color = semantic.onWarningContainer)
+            Text(
+                text = stringResource(R.string.job_status_interrupted),
+                style = MaterialTheme.typography.titleSmall,
+                color = semantic.onWarningContainer
+            )
         }
         Text(text = message, style = MaterialTheme.typography.bodyMedium, color = semantic.onWarningContainer)
         if (!isRetryable) {
-            Text(text = stringResource(R.string.job_retry_unavailable), style = MaterialTheme.typography.bodySmall, color = semantic.onWarningContainer)
+            Text(
+                text = stringResource(R.string.job_retry_unavailable),
+                style = MaterialTheme.typography.bodySmall,
+                color = semantic.onWarningContainer
+            )
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(HariMuThemeTokens.spacing.xs), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(HariMuThemeTokens.spacing.xs),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             if (isRetryable && onRetry != null) {
-                HariMuSecondaryButton(text = stringResource(R.string.job_action_retry), onClick = onRetry, icon = Icons.Filled.Refresh)
+                HariMuSecondaryButton(
+                    text = stringResource(R.string.job_action_retry),
+                    onClick = onRetry,
+                    icon = Icons.Filled.Refresh
+                )
             }
             onViewJobCenter?.let {
                 HariMuTextAction(
@@ -511,20 +655,48 @@ private fun CancelledProgressCard(
         borderColor = MaterialTheme.colorScheme.outlineVariant
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(imageVector = Icons.Filled.Close, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(HariMuThemeTokens.icons.md))
+            Icon(
+                imageVector = Icons.Filled.Close,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(HariMuThemeTokens.icons.md)
+            )
             Spacer(modifier = Modifier.width(HariMuThemeTokens.spacing.xs))
-            Text(text = stringResource(R.string.progress_cancelled), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+            Text(
+                text = stringResource(R.string.progress_cancelled),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface
+            )
         }
-        Text(text = stringResource(R.string.progress_cancelled_message), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            text = stringResource(R.string.progress_cancelled_message),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
         if (!isRetryable) {
-            Text(text = stringResource(R.string.job_retry_unavailable), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                text = stringResource(R.string.job_retry_unavailable),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(HariMuThemeTokens.spacing.xs), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(HariMuThemeTokens.spacing.xs),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             if (isRetryable && onRetry != null) {
-                HariMuSecondaryButton(text = stringResource(R.string.action_run_again), onClick = onRetry, icon = Icons.Filled.Refresh)
+                HariMuSecondaryButton(
+                    text = stringResource(R.string.action_run_again),
+                    onClick = onRetry,
+                    icon = Icons.Filled.Refresh
+                )
             }
             onViewJobCenter?.let {
-                HariMuTextAction(text = stringResource(R.string.job_action_view_job_center), onClick = it, icon = Icons.Filled.WorkHistory)
+                HariMuTextAction(
+                    text = stringResource(R.string.job_action_view_job_center),
+                    onClick = it,
+                    icon = Icons.Filled.WorkHistory
+                )
             }
         }
     }
@@ -555,10 +727,7 @@ fun ToolProgress.toProgressState(): ToolProgressState = when (this) {
  * Indeterminate progress spinner for quick operations.
  */
 @Composable
-fun ToolIndeterminateProgress(
-    message: String,
-    modifier: Modifier = Modifier
-) {
+fun ToolIndeterminateProgress(message: String, modifier: Modifier = Modifier) {
     HariMuSectionCard(
         modifier = modifier,
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -566,7 +735,12 @@ fun ToolIndeterminateProgress(
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(HariMuThemeTokens.spacing.sm)) {
             LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), strokeCap = StrokeCap.Round)
-            Text(text = message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.fillMaxWidth())
+            Text(
+                text = message,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.fillMaxWidth()
+            )
         }
     }
 }
@@ -609,14 +783,44 @@ fun ToolStepProgress(
                         isCurrent -> MaterialTheme.colorScheme.primaryContainer
                         else -> MaterialTheme.colorScheme.surfaceContainerHigh
                     }
-                    Column(modifier = Modifier.weight(1f, fill = true), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
+                    Column(
+                        modifier = Modifier.weight(1f, fill = true),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(spacing.xxs)
+                    ) {
                         Surface(shape = RoundedCornerShape(100.dp), color = containerColor) {
-                            Text(text = "${index + 1}", style = MaterialTheme.typography.labelSmall.copy(color = textColor), modifier = Modifier.padding(10.dp))
+                            Text(
+                                text = "${index + 1}",
+                                style = MaterialTheme.typography.labelSmall.copy(color = textColor),
+                                modifier = Modifier.padding(10.dp)
+                            )
                         }
-                        Text(text = step, style = MaterialTheme.typography.labelSmall.copy(color = textColor), maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 4.dp))
+                        Text(
+                            text = step,
+                            style = MaterialTheme.typography.labelSmall.copy(color = textColor),
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(horizontal = 4.dp)
+                        )
                     }
                     if (index < steps.lastIndex) {
-                        Spacer(modifier = Modifier.weight(1f, fill = true).height(2.dp).padding(top = 10.dp).background(if (isCompleted) HariMuThemeTokens.semantic.success else MaterialTheme.colorScheme.outlineVariant))
+                        Spacer(
+                            modifier = Modifier.weight(
+                                1f,
+                                fill = true
+                            ).height(
+                                2.dp
+                            ).padding(
+                                top = 10.dp
+                            ).background(
+                                if (isCompleted) {
+                                    HariMuThemeTokens.semantic.success
+                                } else {
+                                    MaterialTheme.colorScheme.outlineVariant
+                                }
+                            )
+                        )
                     }
                 }
             }
@@ -627,10 +831,19 @@ fun ToolStepProgress(
                     modifier = Modifier.fillMaxWidth(),
                     strokeCap = StrokeCap.Round
                 )
-                Text(text = steps[currentStep], style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    text = steps[currentStep],
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
             onCancel?.let {
-                HariMuTextAction(text = stringResource(R.string.action_cancel), onClick = it, icon = Icons.Filled.Close, modifier = Modifier.align(Alignment.End))
+                HariMuTextAction(
+                    text = stringResource(R.string.action_cancel),
+                    onClick = it,
+                    icon = Icons.Filled.Close,
+                    modifier = Modifier.align(Alignment.End)
+                )
             }
         }
     }

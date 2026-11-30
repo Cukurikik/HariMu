@@ -13,14 +13,11 @@ import androidx.compose.material.icons.filled.Landscape
 import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.MovieCreation
 import androidx.compose.material.icons.filled.Palette
-import androidx.compose.material.icons.filled.RecordVoiceOver
 import androidx.compose.material.icons.filled.RemoveCircleOutline
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.Theaters
 import com.harimu.app.core.ai.AiClient
 import com.harimu.app.core.ai.AiException
 import com.harimu.app.core.ai.AiMessage
-import com.harimu.app.core.ai.AiWeatherResult
 import com.harimu.app.core.engines.ImageIO
 import com.harimu.app.core.toolapi.InputSpec
 import com.harimu.app.core.toolapi.Tool
@@ -31,6 +28,8 @@ import com.harimu.app.core.toolapi.ToolOutputFile
 import com.harimu.app.core.toolapi.ToolParam
 import com.harimu.app.core.toolapi.ToolProgress
 import com.harimu.app.core.toolapi.ToolResult
+import java.io.File
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
@@ -39,8 +38,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.withContext
-import java.io.File
-import java.util.Locale
 
 /**
  * Tool AI berbasis cloud (CL) FASE 11: CORE-02/03(tambahan)/04, IMG-13..18, IMG-20, IMG-21.
@@ -184,7 +181,11 @@ private fun cloudBinarySummary(label: String, binary: com.harimu.app.core.ai.AiB
         "$label — $size"
     }
 
-private suspend fun prepareImageBytes(ctx: ToolContext, uri: android.net.Uri, maxDim: Int = 2048): Pair<ByteArray, String> {
+private suspend fun prepareImageBytes(
+    ctx: ToolContext,
+    uri: android.net.Uri,
+    maxDim: Int = 2048
+): Pair<ByteArray, String> {
     val bitmap = ImageIO.decodePreview(ctx.appContext, uri, maxDim)
     val bytes = withContext(Dispatchers.Default) { ImageIO.encodeToBytes(bitmap, "JPG", 92) }
     bitmap.recycle()
@@ -262,7 +263,9 @@ private fun videoGenTool(): Tool = object : Tool {
                 ToolResult(
                     outputs = listOf(ToolOutputFile(dest, status.mime ?: "video/mp4", dest.name)),
                     summary = if (status.mock) {
-                        "Video MOCK ${ctx.storage.formatBytes(dest.length())} — tidak dapat diputar, bukan keluaran model"
+                        "Video MOCK ${ctx.storage.formatBytes(
+                            dest.length()
+                        )} — tidak dapat diputar, bukan keluaran model"
                     } else {
                         "Video ${duration}s • ${ctx.storage.formatBytes(dest.length())}"
                     }
@@ -282,7 +285,12 @@ private fun analyzeImagesTool(): Tool = object : Tool {
     override val inputSpec = InputSpec.MultipleImages
     override val requiresNetwork = true
     override val params = listOf(
-        ToolParam.TextParam("question", "Pertanyaan", "Question", "Jelaskan isi gambar ini dan sebutkan teks yang terlihat"),
+        ToolParam.TextParam(
+            "question",
+            "Pertanyaan",
+            "Question",
+            "Jelaskan isi gambar ini dan sebutkan teks yang terlihat"
+        ),
         ToolParam.DropdownParam("detail", "Kedalaman Jawaban", "Answer Depth", listOf("Ringkas", "Detail"), "Ringkas")
     )
 
@@ -351,7 +359,13 @@ private fun imageGeneratorTool(): Tool = object : Tool {
             listOf("1024x1024", "1024x1536", "1536x1024", "512x512"),
             "1024x1024"
         ),
-        ToolParam.DropdownParam("style", "Gaya", "Style", listOf("Fotorealistis", "Ilustrasi", "3D Render"), "Fotorealistis")
+        ToolParam.DropdownParam(
+            "style",
+            "Gaya",
+            "Style",
+            listOf("Fotorealistis", "Ilustrasi", "3D Render"),
+            "Fotorealistis"
+        )
     )
 
     override fun title(isEnglish: Boolean) = if (isEnglish) "AI Image Generator" else "Generator Gambar AI"
@@ -378,7 +392,10 @@ private fun imageGeneratorTool(): Tool = object : Tool {
         val ext = if (binary.mime.contains("jpeg")) "jpg" else "png"
         val dest = ctx.storage.createOutputFile("AI_IMG", ext)
         dest.writeBytes(binary.bytes)
-        val bitmap = withContext(Dispatchers.IO) { runCatching { ImageIO.decodePreview(ctx.appContext, android.net.Uri.fromFile(dest), 2048) }.getOrNull() }
+        val bitmap =
+            withContext(Dispatchers.IO) {
+                runCatching { ImageIO.decodePreview(ctx.appContext, android.net.Uri.fromFile(dest), 2048) }.getOrNull()
+            }
         val size = bitmap?.let { "${it.width}×${it.height}" } ?: "ukuran tidak terbaca"
         bitmap?.recycle()
         emit(
@@ -410,8 +427,11 @@ private fun chatTool(): Tool = object : Tool {
     override val requiresNetwork = true
     override val params = listOf(
         ToolParam.DropdownParam(
-            "temperature", "Kreativitas", "Temperature",
-            listOf("0.3", "0.7", "1.0"), "0.7"
+            "temperature",
+            "Kreativitas",
+            "Temperature",
+            listOf("0.3", "0.7", "1.0"),
+            "0.7"
         ),
         ToolParam.SliderParam("maxTokens", "Maks Token", "Max Tokens", 64f, 4096f, 512f, 64f, "token")
     )
@@ -466,12 +486,18 @@ private fun translateTool(): Tool = object : Tool {
     override val requiresNetwork = true
     override val params = listOf(
         ToolParam.DropdownParam(
-            "targetLang", "Bahasa Target", "Target Language",
-            listOf("id", "en", "ja", "ko", "zh", "ar", "es", "fr", "de", "pt", "it", "ru", "th", "vi", "ms"), "id"
+            "targetLang",
+            "Bahasa Target",
+            "Target Language",
+            listOf("id", "en", "ja", "ko", "zh", "ar", "es", "fr", "de", "pt", "it", "ru", "th", "vi", "ms"),
+            "id"
         ),
         ToolParam.DropdownParam(
-            "sourceLang", "Bahasa Sumber (kosongkan = otomatis)", "Source Language (empty = auto)",
-            listOf("", "id", "en", "ja", "ko", "zh", "ar", "es", "fr", "de", "pt", "it", "ru", "th", "vi", "ms"), ""
+            "sourceLang",
+            "Bahasa Sumber (kosongkan = otomatis)",
+            "Source Language (empty = auto)",
+            listOf("", "id", "en", "ja", "ko", "zh", "ar", "es", "fr", "de", "pt", "it", "ru", "th", "vi", "ms"),
+            ""
         )
     )
 
@@ -538,7 +564,12 @@ private fun weatherTool(): Tool = object : Tool {
         ensureConsent(client, ctx.isEnglish)
         val raw = input.textInput.trim()
         require(raw.isNotEmpty()) {
-            if (ctx.isEnglish) "Enter a city name or latitude,longitude" else "Masukkan nama kota atau latitude,longitude"
+            if (ctx.isEnglish) {
+                "Enter a city name or " +
+                    "latitude,longitude"
+            } else {
+                "Masukkan nama kota atau latitude,longitude"
+            }
         }
         val coordinates = COORDINATE_INPUT.find(raw)
         val result = if (coordinates != null) {
@@ -618,13 +649,23 @@ private fun exchangeRateTool(): Tool = object : Tool {
         val base = input.getString("base", "IDR")
         val target = input.getString("target", "USD")
         require(base != target) {
-            if (ctx.isEnglish) "Pick a target currency different from the source" else "Pilih mata uang tujuan yang berbeda dari sumber"
+            if (ctx.isEnglish) {
+                "Pick a target currency different from the " +
+                    "source"
+            } else {
+                "Pilih mata uang tujuan yang berbeda dari sumber"
+            }
         }
         emit(ToolProgress.Running(20, "Mengambil kurs $base → $target…"))
         val result = client.exchangeRates(base, listOf(target))
         val rate = result.rates[target]
             ?: throw IllegalStateException(
-                if (ctx.isEnglish) "The gateway returned no rate for $target" else "Gateway tidak mengembalikan kurs untuk $target"
+                if (ctx.isEnglish) {
+                    "The gateway returned no rate for " +
+                        "$target"
+                } else {
+                    "Gateway tidak mengembalikan kurs untuk $target"
+                }
             )
         val converted = amount * rate
         val text = buildString {
@@ -669,8 +710,11 @@ private fun dictionaryTool(): Tool = object : Tool {
     override val requiresNetwork = true
     override val params = listOf(
         ToolParam.DropdownParam(
-            "lang", "Bahasa", "Language",
-            listOf("en", "hi", "es", "fr", "ja", "ru", "de", "it", "ko", "pt", "ar", "tr"), "en"
+            "lang",
+            "Bahasa",
+            "Language",
+            listOf("en", "hi", "es", "fr", "ja", "ru", "de", "it", "ko", "pt", "ar", "tr"),
+            "en"
         )
     )
 
@@ -788,8 +832,7 @@ private fun cloudImageTool(
 }
 
 /** Format angka konsisten untuk ringkasan (mis. 1.2 detik). */
-internal fun formatSeconds(value: Double): String =
-    String.format(Locale.US, "%.1f", value)
+internal fun formatSeconds(value: Double): String = String.format(Locale.US, "%.1f", value)
 
 /** Bitmap dibuang setelah dipakai supaya memori tidak menumpuk antar tool. */
 internal fun Bitmap.recycleQuietly() {

@@ -344,7 +344,10 @@ object FontEngine {
         val keptTags = setOf("head", "hhea", "hmtx", "maxp", "cmap", "glyf", "loca", "name", "OS/2")
         val postV3 = ByteArray(32).also { writeInt(it, 0, 0x00030000) }
         val tables = buildList {
-            sfnt.tables.filter { it.tag in keptTags && it.tag !in setOf("head", "hmtx", "maxp", "hhea", "cmap", "glyf", "loca") }
+            sfnt.tables.filter {
+                it.tag in keptTags &&
+                    it.tag !in setOf("head", "hmtx", "maxp", "hhea", "cmap", "glyf", "loca")
+            }
                 .forEach { add(it) }
             add(Table("head", newHead))
             add(Table("hhea", newHhea))
@@ -450,10 +453,7 @@ object FontEngine {
         return map
     }
 
-    private fun buildCmap4(
-        cmapMapping: Map<Int, Int>,
-        remap: Map<Int, Int>
-    ): ByteArray {
+    private fun buildCmap4(cmapMapping: Map<Int, Int>, remap: Map<Int, Int>): ByteArray {
         val segments = cmapMapping.entries
             .filter { it.key in 0..0xFFFE }
             .mapNotNull { entry ->

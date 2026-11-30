@@ -62,11 +62,7 @@ private val POPULAR_PRAYER_CITIES = listOf(
 )
 
 @Composable
-fun PrayerTimesScreen(
-    container: AppContainer,
-    isEnglish: Boolean,
-    onBack: () -> Unit
-) {
+fun PrayerTimesScreen(container: AppContainer, isEnglish: Boolean, onBack: () -> Unit) {
     val vm: PrayerTimesViewModel = viewModel(factory = PrayerTimesViewModel.Factory(container))
     val state by vm.state.collectAsStateWithLifecycle()
     val spacing = HariMuThemeTokens.spacing

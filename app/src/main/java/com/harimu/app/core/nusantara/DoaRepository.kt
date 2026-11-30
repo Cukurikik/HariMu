@@ -1,9 +1,7 @@
 package com.harimu.app.core.nusantara
 
 /** Repository doa harian: unduh sekali, pencarian dan pemilihan dilakukan di perangkat. */
-class DoaRepository(
-    private val api: DoaApi = HttpDoaApi()
-) {
+class DoaRepository(private val api: DoaApi = HttpDoaApi()) {
 
     suspend fun all(): Result<List<Doa>> = NusantaraHttp.run(SERVICE) { api.all() }
 

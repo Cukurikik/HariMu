@@ -1,5 +1,8 @@
 package com.harimu.app.core.cloud
 
+import java.io.File
+import java.net.URLEncoder
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -10,9 +13,6 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.asRequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
-import java.io.File
-import java.net.URLEncoder
-import java.util.concurrent.TimeUnit
 
 /**
  * Klien unggah cloud (CORE-09): S3/R2 (SigV4 PUT), Google Drive (multipart + token OAuth),
@@ -213,7 +213,10 @@ class CloudUploader(
         execute(request) { response ->
             val text = response.body?.string().orEmpty()
             if (!response.isSuccessful) {
-                throw CloudException("Unggah Drive gagal (HTTP ${response.code}): ${text.take(200)}", response.code >= 500)
+                throw CloudException(
+                    "Unggah Drive gagal (HTTP ${response.code}): ${text.take(200)}",
+                    response.code >= 500
+                )
             }
             remoteId = Regex("\"id\"\\s*:\\s*\"([^\"]+)\"").find(text)?.groupValues?.get(1).orEmpty()
             webLink = Regex("\"webViewLink\"\\s*:\\s*\"([^\"]+)\"").find(text)?.groupValues?.get(1).orEmpty()
@@ -229,7 +232,7 @@ class CloudUploader(
         require(config.dropboxAccessToken.isNotBlank()) {
             "Access token Dropbox kosong; sambungkan ulang di Pengaturan"
         }
-        val path = "/${config.pathPrefix.trim('/').ifBlank { "Harimu" }}/${displayName}"
+        val path = "/${config.pathPrefix.trim('/').ifBlank { "Harimu" }}/$displayName"
         val arg = """{"path":"${escapeJson(path)}","mode":"add","autorename":true,"mute":false}"""
         val request = Request.Builder()
             .url("https://content.dropboxapi.com/2/files/upload")
@@ -242,16 +245,30 @@ class CloudUploader(
         execute(request) { response ->
             val text = response.body?.string().orEmpty()
             if (!response.isSuccessful) {
-                throw CloudException("Unggah Dropbox gagal (HTTP ${response.code}): ${text.take(200)}", response.code >= 500)
+                throw CloudException(
+                    "Unggah Dropbox gagal (HTTP ${response.code}): ${text.take(200)}",
+                    response.code >= 500
+                )
             }
             link = Regex("\"path_display\"\\s*:\\s*\"([^\"]+)\"").find(text)?.groupValues?.get(1).orEmpty()
         }
         return UploadOutcome("dropbox:$link", file.length(), CloudProvider.DROPBOX)
     }
 
-    private fun uploadCustomRest(file: File, displayName: String, mimeType: String, config: CloudConfig): UploadOutcome {
+    private fun uploadCustomRest(
+        file: File,
+        displayName: String,
+        mimeType: String,
+        config: CloudConfig
+    ): UploadOutcome {
         val builder = MultipartBody.Builder().setType(MultipartBody.FORM)
-        builder.addFormDataPart(config.customFieldName.ifBlank { "file" }, displayName, file.asRequestBody(mimeType.toMediaType()))
+        builder.addFormDataPart(
+            config.customFieldName.ifBlank {
+                "file"
+            },
+            displayName,
+            file.asRequestBody(mimeType.toMediaType())
+        )
         val requestBuilder = Request.Builder().url(config.customUrl.trim())
         applyCustomHeaders(requestBuilder, config.customHeadersJson)
         val method = config.customMethod.uppercase()
@@ -265,7 +282,10 @@ class CloudUploader(
         execute(requestBuilder.build()) { response ->
             bodyText = response.body?.string().orEmpty()
             if (!response.isSuccessful) {
-                throw CloudException("REST kustom gagal (HTTP ${response.code}): ${bodyText.take(200)}", response.code >= 500)
+                throw CloudException(
+                    "REST kustom gagal (HTTP ${response.code}): ${bodyText.take(200)}",
+                    response.code >= 500
+                )
             }
         }
         val link = Regex("\"(?:url|link|location|path)\"\\s*:\\s*\"([^\"]+)\"").find(bodyText)?.groupValues?.get(1)
@@ -280,8 +300,14 @@ class CloudUploader(
             val now = System.currentTimeMillis()
             when (config.provider) {
                 CloudProvider.GOOGLE_DRIVE -> {
-                    val expired = force || config.driveAccessToken.isBlank() || config.driveTokenExpiresAt <= now + 60_000
-                    if (!expired || config.driveRefreshToken.isBlank() || config.driveClientId.isBlank()) return@withContext config
+                    val expired =
+                        force || config.driveAccessToken.isBlank() || config.driveTokenExpiresAt <= now + 60_000
+                    if (!expired ||
+                        config.driveRefreshToken.isBlank() ||
+                        config.driveClientId.isBlank()
+                    ) {
+                        return@withContext config
+                    }
                     val form = formBody(
                         mapOf(
                             "client_id" to config.driveClientId,
@@ -300,8 +326,14 @@ class CloudUploader(
                     )
                 }
                 CloudProvider.DROPBOX -> {
-                    val expired = force || config.dropboxAccessToken.isBlank() || config.dropboxTokenExpiresAt <= now + 60_000
-                    if (!expired || config.dropboxRefreshToken.isBlank() || config.dropboxAppKey.isBlank()) return@withContext config
+                    val expired =
+                        force || config.dropboxAccessToken.isBlank() || config.dropboxTokenExpiresAt <= now + 60_000
+                    if (!expired ||
+                        config.dropboxRefreshToken.isBlank() ||
+                        config.dropboxAppKey.isBlank()
+                    ) {
+                        return@withContext config
+                    }
                     val form = formBody(
                         mapOf(
                             "grant_type" to "refresh_token",
@@ -356,7 +388,8 @@ class CloudUploader(
                 Regex("\"$name\"\\s*:\\s*\"([^\"]*)\"").find(text)?.groupValues?.get(1).orEmpty()
             val access = field("access_token")
             if (access.isBlank()) throw CloudException("Provider tidak mengembalikan access_token")
-            val expires = Regex("\"expires_in\"\\s*:\\s*(\\d+)").find(text)?.groupValues?.get(1)?.toLongOrNull() ?: 3600L
+            val expires =
+                Regex("\"expires_in\"\\s*:\\s*(\\d+)").find(text)?.groupValues?.get(1)?.toLongOrNull() ?: 3600L
             return OAuthTokens(access, field("refresh_token"), expires)
         }
     }

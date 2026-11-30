@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -19,13 +18,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AddCircleOutline
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.DeleteSweep
-import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lock
@@ -51,7 +45,6 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -60,28 +53,20 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.harimu.app.R
 import com.harimu.app.core.converter.ConversionTargetOption
-import com.harimu.app.core.converter.ConverterFormatMatrix
 import com.harimu.app.core.converter.ConverterWorkflow
 import com.harimu.app.core.converter.DetectedSource
 import com.harimu.app.core.converter.SourceFormat
 import com.harimu.app.core.design.CapabilityBadge
-import com.harimu.app.core.design.EngineBadge
 import com.harimu.app.core.design.HariMuColors
 import com.harimu.app.core.design.HariMuStatusBanner
 import com.harimu.app.core.design.HariMuThemeTokens
 import com.harimu.app.core.design.MonoTextStyle
 import com.harimu.app.core.design.StatusTone
-import com.harimu.app.core.design.ToolIdBadge
 import com.harimu.app.core.files.FileStorageManager
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun ConverterHeroHeader(
-    activeJobCount: Int,
-    queuedJobCount: Int,
-    isEnglish: Boolean,
-    modifier: Modifier = Modifier
-) {
+fun ConverterHeroHeader(activeJobCount: Int, queuedJobCount: Int, isEnglish: Boolean, modifier: Modifier = Modifier) {
     val accent = HariMuColors.GroupConverter
     val safeAccent = HariMuThemeTokens.semantic.contrastSafeAccent(accent)
 
@@ -190,7 +175,9 @@ fun ConverterWorkflowStrip(
                 FilterChip(
                     selected = selectedWorkflow == null,
                     onClick = { onSelectWorkflow(null) },
-                    label = { Text(stringResource(R.string.converter_workflow_all, ConverterWorkflow.allMappedToolIds().size)) },
+                    label = {
+                        Text(stringResource(R.string.converter_workflow_all, ConverterWorkflow.allMappedToolIds().size))
+                    },
                     colors = FilterChipDefaults.filterChipColors(
                         selectedContainerColor = accent.copy(alpha = 0.16f),
                         selectedLabelColor = safeAccent
@@ -415,7 +402,9 @@ fun ConverterSourceCard(
                                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                                     ) {
                                         Text(
-                                            text = "${src.format.label(isEnglish)} • $sizeLabel • ${src.detectionMethod}",
+                                            text = "${src.format.label(
+                                                isEnglish
+                                            )} • $sizeLabel • ${src.detectionMethod}",
                                             style = MaterialTheme.typography.bodySmall,
                                             color = if (src.extensionMismatch) {
                                                 HariMuThemeTokens.semantic.warning
@@ -474,7 +463,11 @@ fun ConverterSourceCard(
                                     .minimumInteractiveComponentSize()
                                     .testTag("converter_clear_files_btn")
                             ) {
-                                Icon(Icons.Filled.DeleteSweep, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Icon(
+                                    Icons.Filled.DeleteSweep,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
                                 Spacer(Modifier.width(4.dp))
                                 Text(stringResource(R.string.converter_clear_files))
                             }
@@ -652,7 +645,9 @@ fun ConverterTargetMatrix(
                                         modifier = Modifier.size(16.dp)
                                     )
                                 }
-                            } else null,
+                            } else {
+                                null
+                            },
                             label = {
                                 Text(
                                     text = "${option.label(isEnglish)} • ${option.toolId}",
@@ -719,11 +714,7 @@ fun ConverterTargetMatrix(
 }
 
 @Composable
-fun ConverterBatchSummaryBanner(
-    fileCount: Int,
-    isSingleArchiveJob: Boolean,
-    modifier: Modifier = Modifier
-) {
+fun ConverterBatchSummaryBanner(fileCount: Int, isSingleArchiveJob: Boolean, modifier: Modifier = Modifier) {
     Surface(
         shape = HariMuThemeTokens.shapes.control,
         color = HariMuThemeTokens.semantic.infoContainer,
@@ -757,14 +748,17 @@ fun ConverterBatchSummaryBanner(
 }
 
 @Composable
-fun ConverterCapabilityNoticeBanner(
-    title: String,
-    message: String,
-    isWarning: Boolean,
-    modifier: Modifier = Modifier
-) {
-    val container = if (isWarning) HariMuThemeTokens.semantic.warningContainer else HariMuThemeTokens.semantic.infoContainer
-    val onContainer = if (isWarning) HariMuThemeTokens.semantic.onWarningContainer else HariMuThemeTokens.semantic.onInfoContainer
+fun ConverterCapabilityNoticeBanner(title: String, message: String, isWarning: Boolean, modifier: Modifier = Modifier) {
+    val container = if (isWarning) {
+        HariMuThemeTokens.semantic.warningContainer
+    } else {
+        HariMuThemeTokens.semantic.infoContainer
+    }
+    val onContainer = if (isWarning) {
+        HariMuThemeTokens.semantic.onWarningContainer
+    } else {
+        HariMuThemeTokens.semantic.onInfoContainer
+    }
     val borderColor = if (isWarning) HariMuThemeTokens.semantic.warningBorder else HariMuThemeTokens.semantic.infoBorder
 
     Surface(
@@ -801,11 +795,7 @@ fun ConverterCapabilityNoticeBanner(
 }
 
 @Composable
-fun ConverterWorkflowSearchBar(
-    query: String,
-    onQueryChange: (String) -> Unit,
-    modifier: Modifier = Modifier
-) {
+fun ConverterWorkflowSearchBar(query: String, onQueryChange: (String) -> Unit, modifier: Modifier = Modifier) {
     OutlinedTextField(
         value = query,
         onValueChange = onQueryChange,

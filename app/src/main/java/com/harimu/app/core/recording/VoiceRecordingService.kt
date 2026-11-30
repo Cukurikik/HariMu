@@ -17,6 +17,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import com.harimu.app.MainActivity
 import com.harimu.app.R
+import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -26,7 +27,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
-import java.io.File
 
 object VoiceRecordingController {
     private val _state = MutableStateFlow(RecordingUiState())
@@ -156,28 +156,31 @@ class VoiceRecordingService : Service() {
         VoiceRecordingController.update(RecordingUiState(running = true))
 
         runCatching {
-            engine.start(config, object : VoiceRecorderEngine.Listener {
-                override fun onSpectrum(bands: List<Float>, elapsedMs: Long) {
-                    val cur = VoiceRecordingController.state.value
-                    if (cur.running) {
+            engine.start(
+                config,
+                object : VoiceRecorderEngine.Listener {
+                    override fun onSpectrum(bands: List<Float>, elapsedMs: Long) {
+                        val cur = VoiceRecordingController.state.value
+                        if (cur.running) {
+                            VoiceRecordingController.update(
+                                cur.copy(elapsedMs = elapsedMs, spectrum = bands)
+                            )
+                        }
+                    }
+
+                    override fun onFinished(file: File, durationMs: Long) {
                         VoiceRecordingController.update(
-                            cur.copy(elapsedMs = elapsedMs, spectrum = bands)
+                            RecordingUiState(running = false, output = file, elapsedMs = durationMs)
+                        )
+                    }
+
+                    override fun onError(message: String) {
+                        VoiceRecordingController.update(
+                            RecordingUiState(running = false, error = message)
                         )
                     }
                 }
-
-                override fun onFinished(file: File, durationMs: Long) {
-                    VoiceRecordingController.update(
-                        RecordingUiState(running = false, output = file, elapsedMs = durationMs)
-                    )
-                }
-
-                override fun onError(message: String) {
-                    VoiceRecordingController.update(
-                        RecordingUiState(running = false, error = message)
-                    )
-                }
-            })
+            )
         }.onFailure { err ->
             VoiceRecordingController.update(
                 RecordingUiState(running = false, error = err.message ?: "Gagal merekam suara")
@@ -228,16 +231,20 @@ class VoiceRecordingService : Service() {
 
     private fun buildNotification(paused: Boolean): Notification {
         val openIntent = PendingIntent.getActivity(
-            this, 0, Intent(this, MainActivity::class.java),
+            this,
+            0,
+            Intent(this, MainActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
         val toggleIntent = PendingIntent.getService(
-            this, 10,
+            this,
+            10,
             Intent(this, VoiceRecordingService::class.java).setAction(if (paused) ACTION_RESUME else ACTION_PAUSE),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
         val stopIntent = PendingIntent.getService(
-            this, 11,
+            this,
+            11,
             Intent(this, VoiceRecordingService::class.java).setAction(ACTION_STOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )

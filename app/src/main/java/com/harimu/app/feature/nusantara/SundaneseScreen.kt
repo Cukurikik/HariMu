@@ -43,11 +43,7 @@ import com.harimu.app.core.nusantara.SundaneseEntry
 private val SUNDANESE_PRESETS = listOf("lebet", "dahar", "sumping", "tidur")
 
 @Composable
-fun SundaneseScreen(
-    container: AppContainer,
-    isEnglish: Boolean,
-    onBack: () -> Unit
-) {
+fun SundaneseScreen(container: AppContainer, isEnglish: Boolean, onBack: () -> Unit) {
     val vm: SundaneseViewModel = viewModel(factory = SundaneseViewModel.Factory(container))
     val state by vm.state.collectAsStateWithLifecycle()
     val spacing = HariMuThemeTokens.spacing

@@ -38,6 +38,8 @@ import com.harimu.app.feature.studios.AudioStudioViewModel
 import com.harimu.app.feature.studios.EqualizerScreen
 import com.harimu.app.feature.studios.categorizeAudioTool
 import com.harimu.app.feature.toolscreen.ToolScreen
+import java.util.Locale
+import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -49,8 +51,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowLooper
-import java.util.Locale
-import java.util.concurrent.TimeUnit
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], application = HariMuApp::class)
@@ -103,12 +103,39 @@ class AudioForgeAndStudioTest {
         assertEquals(24, sliced.size)
         assertTrue(sliced.all { it in 0.08f..1f })
 
-        val trackNormal = AudioTrackSpec("t1", "Vocal", volume = 1.0f, pan = 0f, mute = false, solo = false, clips = listOf(clip))
-        val trackMuted = AudioTrackSpec("t2", "Beat", volume = 1.0f, pan = -0.5f, mute = true, solo = false, clips = listOf(clip.copy(id = "c2")))
-        val trackSolo = AudioTrackSpec("t3", "Synth", volume = 0.8f, pan = 0.5f, mute = false, solo = true, clips = listOf(clip.copy(id = "c3")))
+        val trackNormal =
+            AudioTrackSpec("t1", "Vocal", volume = 1.0f, pan = 0f, mute = false, solo = false, clips = listOf(clip))
+        val trackMuted =
+            AudioTrackSpec(
+                "t2",
+                "Beat",
+                volume = 1.0f,
+                pan = -0.5f,
+                mute = true,
+                solo = false,
+                clips = listOf(clip.copy(id = "c2"))
+            )
+        val trackSolo =
+            AudioTrackSpec(
+                "t3",
+                "Synth",
+                volume = 0.8f,
+                pan = 0.5f,
+                mute = false,
+                solo = true,
+                clips = listOf(clip.copy(id = "c3"))
+            )
 
-        assertEquals(0f, AudioTimelineMath.computeClipEffectivePlaybackGain(trackMuted, clip, 1.0f, hasAnySolo = false), 0.001f)
-        assertEquals(0f, AudioTimelineMath.computeClipEffectivePlaybackGain(trackNormal, clip, 1.0f, hasAnySolo = true), 0.001f)
+        assertEquals(
+            0f,
+            AudioTimelineMath.computeClipEffectivePlaybackGain(trackMuted, clip, 1.0f, hasAnySolo = false),
+            0.001f
+        )
+        assertEquals(
+            0f,
+            AudioTimelineMath.computeClipEffectivePlaybackGain(trackNormal, clip, 1.0f, hasAnySolo = true),
+            0.001f
+        )
         assertTrue(AudioTimelineMath.computeClipEffectivePlaybackGain(trackSolo, clip, 1.0f, hasAnySolo = true) > 0f)
 
         val summary = AudioTimelineMath.activeClipsSummary(listOf(trackNormal, trackMuted, trackSolo))
@@ -118,7 +145,10 @@ class AudioForgeAndStudioTest {
         assertTrue(summary.hasPanApplied)
         assertEquals(7_500L, summary.totalDurationMs)
 
-        assertTrue(AudioTimelineMath.estimateAudioExportSizeBytes(10_000L, "wav") > AudioTimelineMath.estimateAudioExportSizeBytes(10_000L, "mp3"))
+        assertTrue(
+            AudioTimelineMath.estimateAudioExportSizeBytes(10_000L, "wav") >
+                AudioTimelineMath.estimateAudioExportSizeBytes(10_000L, "mp3")
+        )
         assertEquals("Center", AudioTimelineMath.formatPan(0.01f, "Center"))
         assertEquals("L 50%", AudioTimelineMath.formatPan(-0.5f, "Center"))
         assertEquals("R 75%", AudioTimelineMath.formatPan(0.75f, "Center"))
@@ -255,7 +285,8 @@ class AudioForgeAndStudioTest {
 
             // Also verify populated AudioClipInspector renders trim/offset/gain & handoffs
             val sampleTrack = AudioTrackSpec("tr_1", "Vocal", 1f, 0f, false, false, emptyList())
-            val sampleClip = AudioClipSpec("clip_1", "file:///tmp/vocal.wav", "vocal.wav", 12_000L, 1_000L, 9_000L, 500L, 2.5f)
+            val sampleClip =
+                AudioClipSpec("clip_1", "file:///tmp/vocal.wav", "vocal.wav", 12_000L, 1_000L, 9_000L, 500L, 2.5f)
             var toolHandoff: String? = null
             setTestContent(activity, isEnglish = true) {
                 AudioClipInspector(
@@ -483,10 +514,9 @@ class AudioForgeAndStudioTest {
         }
     }
 
-    private fun findByTag(nodes: List<SemanticsNode>, tag: String): SemanticsNode? =
-        nodes.firstOrNull { node ->
-            node.config.getOrNull(SemanticsProperties.TestTag) == tag
-        }
+    private fun findByTag(nodes: List<SemanticsNode>, tag: String): SemanticsNode? = nodes.firstOrNull { node ->
+        node.config.getOrNull(SemanticsProperties.TestTag) == tag
+    }
 
     private fun clickNode(node: SemanticsNode) {
         val action = node.config.getOrNull(SemanticsActions.OnClick)?.action

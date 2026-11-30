@@ -339,7 +339,11 @@ fun ToolScreen(
                             Icon(
                                 imageVector = if (isFavorite) Icons.Filled.Star else Icons.Outlined.StarOutline,
                                 contentDescription = null,
-                                tint = if (isFavorite) HariMuThemeTokens.semantic.favoriteAccent else MaterialTheme.colorScheme.onSurfaceVariant
+                                tint = if (isFavorite) {
+                                    HariMuThemeTokens.semantic.favoriteAccent
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                }
                             )
                         }
                     }

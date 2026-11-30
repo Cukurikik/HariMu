@@ -34,8 +34,8 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
-import com.harimu.app.core.data.AppSettings
 import com.harimu.app.core.cloud.OAuthCallbackBus
+import com.harimu.app.core.data.AppSettings
 import com.harimu.app.core.design.HariMuTheme
 import com.harimu.app.core.design.HariMuTopBar
 import com.harimu.app.core.jobs.ToolJobWorker
@@ -78,52 +78,86 @@ import com.harimu.app.feature.studios.UniversalConverterScreen
 import com.harimu.app.feature.studios.VideoEditorScreen
 import com.harimu.app.feature.studios.VideoForgeScreen
 import com.harimu.app.feature.studios.VoiceRecorderScreen
-import com.harimu.app.feature.studios.tabForPdfTool
 import com.harimu.app.feature.toolscreen.ToolScreen
 import com.harimu.app.navigation.HariMuAppShell
 import com.harimu.app.navigation.SHELL_UP_BUTTON_TAG
 import com.harimu.app.navigation.TopLevelDestination
 import com.harimu.app.navigation.navigateToTopLevel
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
-import java.util.Locale
 
 @Serializable data object HomeRoute
+
 @Serializable data object HistoryRoute
+
 @Serializable data object FavoritesRoute
+
 @Serializable data object SettingsRoute
+
 @Serializable data class CatalogRoute(val groupName: String? = null, val initialQuery: String? = null)
+
 @Serializable data class ToolRoute(val toolId: String, val jobId: String? = null)
+
 @Serializable data object VoiceRecorderRoute
+
 @Serializable data object ScreenRecorderRoute
+
 @Serializable data object VideoEditorRoute
+
 @Serializable data object VideoForgeRoute
+
 @Serializable data object ImageForgeRoute
+
 @Serializable data object ImageMatrixRoute
+
 @Serializable data object AudioForgeRoute
+
 @Serializable data object EqualizerRoute
+
 @Serializable data object AudioStudioRoute
+
 @Serializable data object PdfVaultRoute
+
 @Serializable data class PdfStudioRoute(val initialTab: String? = null, val initialToolId: String? = null)
+
 @Serializable data class UniversalConverterRoute(val initialToolId: String? = null)
+
 @Serializable data object KeyVaultRoute
+
 @Serializable data object BackupRoute
+
 @Serializable data object PrayerTimesRoute
+
 @Serializable data object AreaLookupRoute
+
 @Serializable data object NusantaraRoute
+
 @Serializable data object EarthquakeRoute
+
 @Serializable data class BmkgWeatherRoute(val initialAdm4: String? = null)
+
 @Serializable data object RegionsRoute
+
 @Serializable data object HeroesRoute
+
 @Serializable data object VolcanoesRoute
+
 @Serializable data object DoasRoute
+
 @Serializable data object SchoolRoute
+
 @Serializable data object SundaneseRoute
+
 @Serializable data object TtsRoute
+
 @Serializable data object QuranRoute
+
 @Serializable data object FootballRoute
+
 @Serializable data object PesantrenRoute
+
 @Serializable data object OpenSourceLicensesRoute
 
 class MainActivity : ComponentActivity() {

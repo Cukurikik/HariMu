@@ -48,12 +48,7 @@ import com.harimu.app.core.nusantara.WeatherForecast
 import com.harimu.app.core.nusantara.WeatherSlot
 
 @Composable
-fun WeatherScreen(
-    container: AppContainer,
-    isEnglish: Boolean,
-    onBack: () -> Unit,
-    initialAdm4: String? = null
-) {
+fun WeatherScreen(container: AppContainer, isEnglish: Boolean, onBack: () -> Unit, initialAdm4: String? = null) {
     val vm: WeatherViewModel = viewModel(factory = WeatherViewModel.Factory(container))
     val state by vm.state.collectAsStateWithLifecycle()
     val spacing = HariMuThemeTokens.spacing
@@ -170,12 +165,13 @@ fun WeatherScreen(
                 }
             }
 
-            val activeListEmptyAfterFilter = state.regionFilter.isNotBlank() && when {
-                state.district != null -> state.villages.isNotEmpty() && state.visibleVillages.isEmpty()
-                state.regency != null -> state.districts.isNotEmpty() && state.visibleDistricts.isEmpty()
-                state.province != null -> state.regencies.isNotEmpty() && state.visibleRegencies.isEmpty()
-                else -> state.provinces.isNotEmpty() && state.visibleProvinces.isEmpty()
-            }
+            val activeListEmptyAfterFilter = state.regionFilter.isNotBlank() &&
+                when {
+                    state.district != null -> state.villages.isNotEmpty() && state.visibleVillages.isEmpty()
+                    state.regency != null -> state.districts.isNotEmpty() && state.visibleDistricts.isEmpty()
+                    state.province != null -> state.regencies.isNotEmpty() && state.visibleRegencies.isEmpty()
+                    else -> state.provinces.isNotEmpty() && state.visibleProvinces.isEmpty()
+                }
             if (activeListEmptyAfterFilter) {
                 item(key = "filter-empty") {
                     Text(

@@ -293,7 +293,9 @@ fun HariMuTextField(
             focusedContainerColor = MaterialTheme.colorScheme.surface,
             unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
             focusedBorderColor = MaterialTheme.colorScheme.primary,
-            unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = HariMuThemeTokens.borders.defaultAlpha)
+            unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(
+                alpha = HariMuThemeTokens.borders.defaultAlpha
+            )
         )
     )
 }
@@ -388,7 +390,9 @@ fun ParamDropdown(
                     border = FilterChipDefaults.filterChipBorder(
                         enabled = true,
                         selected = isSelected,
-                        borderColor = MaterialTheme.colorScheme.outline.copy(alpha = HariMuThemeTokens.borders.subtleAlpha),
+                        borderColor = MaterialTheme.colorScheme.outline.copy(
+                            alpha = HariMuThemeTokens.borders.subtleAlpha
+                        ),
                         selectedBorderColor = MaterialTheme.colorScheme.primary
                     ),
                     modifier = Modifier.minimumInteractiveComponentSize()

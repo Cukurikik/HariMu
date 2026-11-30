@@ -1,9 +1,7 @@
 package com.harimu.app.core.nusantara
 
 /** Repository prakiraan cuaca BMKG: satu kode adm4, satu prakiraan 3 hari. */
-class WeatherRepository(
-    private val api: WeatherApi = HttpWeatherApi()
-) {
+class WeatherRepository(private val api: WeatherApi = HttpWeatherApi()) {
 
     suspend fun load(adm4: String): Result<WeatherForecast> {
         val code = adm4.trim()

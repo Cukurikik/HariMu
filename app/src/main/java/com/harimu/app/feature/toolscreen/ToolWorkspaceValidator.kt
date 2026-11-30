@@ -40,7 +40,13 @@ data class WorkspaceValidationResult(
 object ToolWorkspaceValidator {
 
     private val MIN_TWO_FILE_TOOLS = setOf(
-        "PDF-01", "PDF-20", "VID-29", "IMG-09", "IMG-32", "IMG-44", "IMG-45"
+        "PDF-01",
+        "PDF-20",
+        "VID-29",
+        "IMG-09",
+        "IMG-32",
+        "IMG-44",
+        "IMG-45"
     )
 
     private val TRIM_RANGE_TOOLS = setOf("VID-01", "VID-15", "VID-17", "VID-21", "AUD-09")
@@ -111,7 +117,12 @@ object ToolWorkspaceValidator {
                                 }
                             }
                         }
-                    } else if (param.key == "color" || param.key.endsWith("Hex") || param.key == "shadowColor" || param.key == "glowColor" || param.key == "warm") {
+                    } else if (param.key == "color" ||
+                        param.key.endsWith("Hex") ||
+                        param.key == "shadowColor" ||
+                        param.key == "glowColor" ||
+                        param.key == "warm"
+                    ) {
                         validators[param.key] = ParamValidators.regex(
                             pattern = "^#[0-9A-Fa-f]{6}$",
                             message = hexError
@@ -161,7 +172,10 @@ object ToolWorkspaceValidator {
                         errorMessage = context.getString(R.string.workspace_state_input_missing_text)
                     )
                 }
-                if (input.textInput.isBlank() && checkUriReadability && input.uris.any { !JobInputValidator.isUriReadable(context, it) }) {
+                if (input.textInput.isBlank() &&
+                    checkUriReadability &&
+                    input.uris.any { !JobInputValidator.isUriReadable(context, it) }
+                ) {
                     return WorkspaceValidationResult(
                         isValid = false,
                         stage = WorkspaceStage.INVALID_INPUT,
@@ -178,7 +192,10 @@ object ToolWorkspaceValidator {
                         errorMessage = context.getString(R.string.workspace_state_input_missing_text)
                     )
                 }
-                if (!hasTextData && checkUriReadability && input.uris.any { !JobInputValidator.isUriReadable(context, it) }) {
+                if (!hasTextData &&
+                    checkUriReadability &&
+                    input.uris.any { !JobInputValidator.isUriReadable(context, it) }
+                ) {
                     return WorkspaceValidationResult(
                         isValid = false,
                         stage = WorkspaceStage.INVALID_INPUT,
@@ -302,8 +319,10 @@ object ToolWorkspaceValidator {
                 val firstUri = input.uris.firstOrNull()
                 if (firstUri != null) {
                     val header = if (checkUriReadability) readHeaderBytes(context, firstUri) else null
-                    val looksZip = header != null && header.size >= 2 &&
-                        header[0] == 'P'.code.toByte() && header[1] == 'K'.code.toByte()
+                    val looksZip = header != null &&
+                        header.size >= 2 &&
+                        header[0] == 'P'.code.toByte() &&
+                        header[1] == 'K'.code.toByte()
                     val displayName = resolveDisplayName(context, firstUri).orEmpty()
                     val invalidDocx = if (header != null && header.isNotEmpty()) {
                         !looksZip
@@ -324,7 +343,9 @@ object ToolWorkspaceValidator {
                 if (firstUri != null && checkUriReadability) {
                     val header = readHeaderBytes(context, firstUri)
                     if (header != null && header.isNotEmpty()) {
-                        val isPdf = header.size >= 5 && header.copyOfRange(0, 5).contentEquals("%PDF-".toByteArray(Charsets.US_ASCII))
+                        val isPdf =
+                            header.size >= 5 &&
+                                header.copyOfRange(0, 5).contentEquals("%PDF-".toByteArray(Charsets.US_ASCII))
                         val isZip = header.size >= 2 && header[0] == 'P'.code.toByte() && header[1] == 'K'.code.toByte()
                         if (!isPdf && !isZip) {
                             return WorkspaceValidationResult(

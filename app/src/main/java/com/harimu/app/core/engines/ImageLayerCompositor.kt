@@ -5,7 +5,6 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Matrix
 import android.graphics.Paint
-import android.graphics.PorterDuffXfermode
 import android.graphics.Typeface
 import kotlin.math.max
 import kotlin.math.min
@@ -80,11 +79,10 @@ object MatrixLayerMath {
         (min(canvasW, canvasH) * layer.fontSizePct.coerceIn(1f, 60f) / 100f)
             .coerceAtLeast(8f) * (layer.scalePct.coerceIn(5f, 800f) / 100f)
 
-    fun moved(layer: MatrixLayer, dxPct: Float, dyPct: Float): MatrixLayer =
-        layer.copy(
-            xPct = (layer.xPct + dxPct).coerceIn(0f, 100f),
-            yPct = (layer.yPct + dyPct).coerceIn(0f, 100f)
-        )
+    fun moved(layer: MatrixLayer, dxPct: Float, dyPct: Float): MatrixLayer = layer.copy(
+        xPct = (layer.xPct + dxPct).coerceIn(0f, 100f),
+        yPct = (layer.yPct + dyPct).coerceIn(0f, 100f)
+    )
 }
 
 /**
@@ -236,25 +234,23 @@ object ImageLayerCompositor {
     fun defaultImageLayer(id: String, uri: String): MatrixLayer =
         MatrixLayer(id = id, kind = MatrixLayerKind.IMAGE, uri = uri, scalePct = 100f)
 
-    fun defaultTextLayer(id: String, text: String): MatrixLayer =
-        MatrixLayer(
-            id = id,
-            kind = MatrixLayerKind.TEXT,
-            text = text,
-            xPct = 50f,
-            yPct = 82f,
-            fontSizePct = 10f
-        )
+    fun defaultTextLayer(id: String, text: String): MatrixLayer = MatrixLayer(
+        id = id,
+        kind = MatrixLayerKind.TEXT,
+        text = text,
+        xPct = 50f,
+        yPct = 82f,
+        fontSizePct = 10f
+    )
 
-    fun defaultStickerLayer(id: String, emoji: String): MatrixLayer =
-        MatrixLayer(
-            id = id,
-            kind = MatrixLayerKind.STICKER,
-            text = emoji.ifBlank { "⭐" },
-            xPct = 74f,
-            yPct = 24f,
-            fontSizePct = 16f
-        )
+    fun defaultStickerLayer(id: String, emoji: String): MatrixLayer = MatrixLayer(
+        id = id,
+        kind = MatrixLayerKind.STICKER,
+        text = emoji.ifBlank { "⭐" },
+        xPct = 74f,
+        yPct = 24f,
+        fontSizePct = 16f
+    )
 
     fun scaledCanvas(width: Int, height: Int, maxDim: Int): Pair<Int, Int> {
         val longest = max(width, height)

@@ -1,7 +1,5 @@
 package com.harimu.app.feature.tools
 
-import android.graphics.Bitmap
-import android.media.MediaMetadataRetriever
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.CallSplit
 import androidx.compose.material.icons.filled.BlurCircular
@@ -33,18 +31,17 @@ import com.harimu.app.core.toolapi.ToolOutputFile
 import com.harimu.app.core.toolapi.ToolParam
 import com.harimu.app.core.toolapi.ToolProgress
 import com.harimu.app.core.toolapi.ToolResult
+import java.io.FileOutputStream
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+import kotlin.math.max
+import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.withContext
-import java.io.File
-import java.io.FileOutputStream
-import java.util.zip.ZipEntry
-import java.util.zip.ZipOutputStream
-import kotlin.math.max
-import kotlin.math.roundToInt
 
 /**
  * Tool "AI on-device" FASE 11.
@@ -90,7 +87,7 @@ private fun localUpscaleTool(): Tool = object : Tool {
         val factor = input.getString("factor", "2x").removeSuffix("x").toIntOrNull() ?: 2
         emit(ToolProgress.Running(20, "Mendekode gambar…"))
         val source = ImageIO.decodePreview(ctx.appContext, uri, 3000)
-        emit(ToolProgress.Running(45, "Memperbesar ${source.width}×${source.height} → ${factor}× …"))
+        emit(ToolProgress.Running(45, "Memperbesar ${source.width}×${source.height} → $factor× …"))
         val out = withContext(Dispatchers.Default) {
             AiLocalEngines.upscale(source, factor, input.getFloat("sharpen", 55f).toInt())
         }
@@ -105,7 +102,7 @@ private fun localUpscaleTool(): Tool = object : Tool {
             ToolProgress.Done(
                 ToolResult(
                     outputs = listOf(ToolOutputFile(dest, if (ext == "png") "image/png" else "image/jpeg", dest.name)),
-                    summary = "$size (${factor}×) • unsharp mask • ${ctx.storage.formatBytes(dest.length())}\n" +
+                    summary = "$size ($factor×) • unsharp mask • ${ctx.storage.formatBytes(dest.length())}\n" +
                         "Catatan: heuristik klasik, bukan super-resolution neural."
                 )
             )
@@ -129,7 +126,16 @@ private fun localBackgroundRemoverTool(): Tool = object : Tool {
             listOf(SegmentationMode.FULL.labelId, SegmentationMode.BASIC.labelId),
             SegmentationMode.FULL.labelId
         ),
-        ToolParam.SliderParam("tolerance", "Toleransi Warna Dasar (%)", "Basic Colour Tolerance (%)", 5f, 80f, 28f, 1f, "%"),
+        ToolParam.SliderParam(
+            "tolerance",
+            "Toleransi Warna Dasar (%)",
+            "Basic Colour Tolerance (%)",
+            5f,
+            80f,
+            28f,
+            1f,
+            "%"
+        ),
         ToolParam.SliderParam("feather", "Pelembutan Tepi (px)", "Edge Feather (px)", 0f, 8f, 2f, 1f, "px"),
         ToolParam.DropdownParam(
             "background",
@@ -306,7 +312,16 @@ private fun videoUpscaleTool(
     override val inputSpec = InputSpec.SingleVideo
     override val params = listOf(
         ToolParam.DropdownParam("factor", "Perbesaran", "Scale", listOf("1.5x", "2x"), "1.5x"),
-        ToolParam.SliderParam("sharpness", "Ketajaman (jalur FFmpeg)", "Sharpening (FFmpeg path)", 0f, 100f, 0f, 5f, "%"),
+        ToolParam.SliderParam(
+            "sharpness",
+            "Ketajaman (jalur FFmpeg)",
+            "Sharpening (FFmpeg path)",
+            0f,
+            100f,
+            0f,
+            5f,
+            "%"
+        ),
         ToolParam.DropdownParam("quality", "Kualitas", "Quality", listOf("Tinggi", "Sedang"), "Sedang")
     )
 
@@ -315,7 +330,8 @@ private fun videoUpscaleTool(
         "Upscale a short clip with the device encoder (Media3 + H.264). Max 60 s and 1080p input, output ≤ 2160p. " +
             "Sharpening above 0 switches to the FFmpeg path (LGPL mpeg4 + unsharp, slower)."
     } else {
-        "Perbesar klip pendek memakai encoder perangkat (Media3 + H.264). Maks 60 detik & input 1080p, hasil ≤ 2160p. " +
+        "Perbesar klip pendek memakai encoder perangkat (Media3 + H.264). Maks 60 detik & input 1080p, hasil ≤ " +
+            "2160p. " +
             "Ketajaman di atas 0 beralih ke jalur FFmpeg (LGPL mpeg4 + unsharp, lebih lambat)."
     }
 
@@ -367,9 +383,9 @@ private fun videoUpscaleTool(
             emit(
                 ToolProgress.Failed(
                     if (ctx.isEnglish) {
-                        "Video resolution (${srcW}×${srcH}) exceeds 1080p limit. Downscale it first."
+                        "Video resolution ($srcW×$srcH) exceeds 1080p limit. Downscale it first."
                     } else {
-                        "Resolusi video (${srcW}×${srcH}) melebihi batas 1080p. Turunkan resolusinya dulu."
+                        "Resolusi video ($srcW×$srcH) melebihi batas 1080p. Turunkan resolusinya dulu."
                     }
                 )
             )
@@ -380,8 +396,11 @@ private fun videoUpscaleTool(
         if (targetShort > 2160) {
             emit(
                 ToolProgress.Failed(
-                    if (ctx.isEnglish) "Output short side ${targetShort}px exceeds 2160p."
-                    else "Hasil sisi pendek ${targetShort}px melebihi 2160p."
+                    if (ctx.isEnglish) {
+                        "Output short side ${targetShort}px exceeds 2160p."
+                    } else {
+                        "Hasil sisi pendek ${targetShort}px melebihi 2160p."
+                    }
                 )
             )
             return@flow
@@ -399,7 +418,7 @@ private fun videoUpscaleTool(
             emit(
                 ToolProgress.Running(
                     25,
-                    "Media3 H.264: ${srcW}×${srcH} → $targetWidth×$targetH (encoder perangkat)…"
+                    "Media3 H.264: $srcW×$srcH → $targetWidth×$targetH (encoder perangkat)…"
                 )
             )
             val request = Media3Request(
@@ -445,7 +464,7 @@ private fun videoUpscaleTool(
             emit(
                 ToolProgress.Running(
                     25,
-                    "FFmpeg: ${srcW}×${srcH} → $targetWidth×$targetH (mpeg4 + unsharp, CPU)…"
+                    "FFmpeg: $srcW×$srcH → $targetWidth×$targetH (mpeg4 + unsharp, CPU)…"
                 )
             )
             ffmpegJob.runCommand(
@@ -460,15 +479,22 @@ private fun videoUpscaleTool(
             ) { inputs, output ->
                 buildList {
                     add("-y")
-                    add("-i"); add(inputs.first().absolutePath)
-                    add("-vf"); add(filter)
-                    add("-c:v"); add("mpeg4"); add("-q:v"); add(if (highQuality) "2" else "4")
+                    add("-i")
+                    add(inputs.first().absolutePath)
+                    add("-vf")
+                    add(filter)
+                    add("-c:v")
+                    add("mpeg4")
+                    add("-q:v")
+                    add(if (highQuality) "2" else "4")
                     if (probe.hasAudio) {
-                        add("-c:a"); add("copy")
+                        add("-c:a")
+                        add("copy")
                     } else {
                         add("-an")
                     }
-                    add("-movflags"); add("+faststart")
+                    add("-movflags")
+                    add("+faststart")
                     add(output.absolutePath)
                 }
             }.collect { progress ->
@@ -509,7 +535,8 @@ private fun stemSplitterTool(): Tool = object : Tool {
         ToolParam.ToggleParam("zip", "Bungkus ZIP", "Bundle as ZIP", true)
     )
 
-    override fun title(isEnglish: Boolean) = if (isEnglish) "Stem Splitter (Vokal/Instrumen)" else "Pemisah Stem (Vokal/Instrumen)"
+    override fun title(isEnglish: Boolean) =
+        if (isEnglish) "Stem Splitter (Vokal/Instrumen)" else "Pemisah Stem (Vokal/Instrumen)"
     override fun description(isEnglish: Boolean) = if (isEnglish) {
         "Mid/side split into vocals and instrumental WAVs. DSP heuristic, not Demucs 4-stem."
     } else {
@@ -535,10 +562,24 @@ private fun stemSplitterTool(): Tool = object : Tool {
         try {
             val pcm = withContext(Dispatchers.IO) { AudioEngine.decodeToPcm(ctx.appContext, uri) }
             if (pcm.samples.isEmpty()) {
-                emit(ToolProgress.Failed(if (ctx.isEnglish) "Audio is empty or could not be decoded." else "Audio kosong atau tidak dapat didekode."))
+                emit(
+                    ToolProgress.Failed(
+                        if (ctx.isEnglish) {
+                            "Audio is empty or could not be " +
+                                "decoded."
+                        } else {
+                            "Audio kosong atau tidak dapat didekode."
+                        }
+                    )
+                )
                 return@flow
             }
-            emit(ToolProgress.Running(45, if (ctx.isEnglish) "Splitting mid/side channels…" else "Memisahkan kanal tengah/sisi…"))
+            emit(
+                ToolProgress.Running(
+                    45,
+                    if (ctx.isEnglish) "Splitting mid/side channels…" else "Memisahkan kanal tengah/sisi…"
+                )
+            )
             val mode = input.getString("output", "Vokal + Instrumen")
             val stems = withContext(Dispatchers.Default) {
                 AiLocalEngines.splitStems(pcm, tempDir, instrumentalOnly = mode == "Instrumen saja")
@@ -558,9 +599,11 @@ private fun stemSplitterTool(): Tool = object : Tool {
                     }
                     zip.putNextEntry(ZipEntry("catatan.txt"))
                     zip.write(
-                        ("Dihasilkan HariMu AUD-20 dengan mid/side DSP.\n" +
-                            "Vokal = (L+R)/2, Instrumen = (L-R)/2. Ini bukan Demucs; hasil terbaik untuk\n" +
-                            "rekaman dengan vokal center-panned.\n").toByteArray()
+                        (
+                            "Dihasilkan HariMu AUD-20 dengan mid/side DSP.\n" +
+                                "Vokal = (L+R)/2, Instrumen = (L-R)/2. Ini bukan Demucs; hasil terbaik untuk\n" +
+                                "rekaman dengan vokal center-panned.\n"
+                            ).toByteArray()
                     )
                     zip.closeEntry()
                 }

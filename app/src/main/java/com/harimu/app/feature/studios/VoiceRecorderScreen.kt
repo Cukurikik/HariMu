@@ -44,7 +44,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -81,10 +80,10 @@ import com.harimu.app.core.design.MonoTextStyle
 import com.harimu.app.core.recording.VoiceRecorderEngine
 import com.harimu.app.core.recording.VoiceRecordingController
 import com.harimu.app.core.recording.VoiceRecordingService
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.util.Locale
 
 /**
  * Voice Recorder (CORE-06): AudioRecord lewat foreground service tipe `microphone`, spektrum FFT
@@ -93,11 +92,7 @@ import java.util.Locale
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun VoiceRecorderScreen(
-    container: AppContainer,
-    isEnglish: Boolean,
-    onBack: () -> Unit
-) {
+fun VoiceRecorderScreen(container: AppContainer, isEnglish: Boolean, onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val state by VoiceRecordingController.state.collectAsStateWithLifecycle()
@@ -217,7 +212,11 @@ fun VoiceRecorderScreen(
                                 fontWeight = FontWeight.Bold,
                                 fontFeatureSettings = "tnum"
                             ),
-                            color = if (state.running) HariMuColors.ElectricOrange else MaterialTheme.colorScheme.onSurface
+                            color = if (state.running) {
+                                HariMuColors.ElectricOrange
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
+                            }
                         )
 
                         Canvas(modifier = Modifier.fillMaxWidth().height(150.dp)) {
@@ -284,14 +283,19 @@ fun VoiceRecorderScreen(
                             )
                             state.running -> Text(
                                 text = stringResource(
-                                    if (state.paused) R.string.voice_recorder_pause_status
-                                    else R.string.voice_recorder_active_status
+                                    if (state.paused) {
+                                        R.string.voice_recorder_pause_status
+                                    } else {
+                                        R.string.voice_recorder_active_status
+                                    }
                                 ),
                                 style = MonoTextStyle,
                                 color = MaterialTheme.colorScheme.secondary
                             )
                             state.output != null -> Text(
-                                text = "${state.output?.name} (${container.storage.formatBytes(state.output?.length() ?: 0)})",
+                                text = "${state.output?.name} (${container.storage.formatBytes(
+                                    state.output?.length() ?: 0
+                                )})",
                                 style = MonoTextStyle,
                                 color = MaterialTheme.colorScheme.secondary
                             )
@@ -311,8 +315,11 @@ fun VoiceRecorderScreen(
                         ) {
                             Text(
                                 stringResource(
-                                    if (micDeniedOnce) R.string.recorder_perm_mic_denied_hint
-                                    else R.string.permission_audio_rationale
+                                    if (micDeniedOnce) {
+                                        R.string.recorder_perm_mic_denied_hint
+                                    } else {
+                                        R.string.permission_audio_rationale
+                                    }
                                 ),
                                 style = MaterialTheme.typography.bodyMedium
                             )
@@ -361,7 +368,11 @@ fun VoiceRecorderScreen(
                             },
                             shape = CircleShape,
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = if (state.running) MaterialTheme.colorScheme.error else HariMuColors.ElectricOrange
+                                containerColor = if (state.running) {
+                                    MaterialTheme.colorScheme.error
+                                } else {
+                                    HariMuColors.ElectricOrange
+                                }
                             ),
                             modifier = Modifier
                                 .size(84.dp)
@@ -370,8 +381,11 @@ fun VoiceRecorderScreen(
                             Icon(
                                 imageVector = if (state.running) Icons.Filled.Stop else Icons.Filled.Mic,
                                 contentDescription = stringResource(
-                                    if (state.running) R.string.voice_recorder_cd_stop
-                                    else R.string.voice_recorder_cd_record
+                                    if (state.running) {
+                                        R.string.voice_recorder_cd_stop
+                                    } else {
+                                        R.string.voice_recorder_cd_record
+                                    }
                                 ),
                                 modifier = Modifier.size(34.dp)
                             )
@@ -379,7 +393,11 @@ fun VoiceRecorderScreen(
                         if (state.running) {
                             OutlinedButton(
                                 onClick = {
-                                    if (state.paused) VoiceRecordingController.resume() else VoiceRecordingController.pause()
+                                    if (state.paused) {
+                                        VoiceRecordingController.resume()
+                                    } else {
+                                        VoiceRecordingController.pause()
+                                    }
                                 },
                                 modifier = Modifier
                                     .heightIn(min = 48.dp)
@@ -405,7 +423,10 @@ fun VoiceRecorderScreen(
                         OutlinedButton(
                             onClick = {
                                 if (isPlaying) {
-                                    runCatching { player?.stop(); player?.release() }
+                                    runCatching {
+                                        player?.stop()
+                                        player?.release()
+                                    }
                                     player = null
                                     isPlaying = false
                                 } else {
@@ -425,7 +446,10 @@ fun VoiceRecorderScreen(
                                 .weight(1f)
                                 .heightIn(min = 48.dp)
                         ) {
-                            Icon(if (isPlaying) Icons.Filled.Stop else Icons.Filled.PlayArrow, contentDescription = null)
+                            Icon(
+                                if (isPlaying) Icons.Filled.Stop else Icons.Filled.PlayArrow,
+                                contentDescription = null
+                            )
                             Spacer(Modifier.width(6.dp))
                             Text(stringResource(if (isPlaying) R.string.action_stop else R.string.voice_recorder_play))
                         }

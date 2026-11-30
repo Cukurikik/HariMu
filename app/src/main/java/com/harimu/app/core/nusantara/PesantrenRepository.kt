@@ -1,12 +1,9 @@
 package com.harimu.app.core.nusantara
 
 /** Repository pesantren: provinsi → kabupaten/kota → daftar pesantren. */
-class PesantrenRepository(
-    private val api: PesantrenApi = HttpPesantrenApi()
-) {
+class PesantrenRepository(private val api: PesantrenApi = HttpPesantrenApi()) {
 
-    suspend fun provinces(): Result<List<PesantrenRegion>> =
-        NusantaraHttp.run(SERVICE) { api.provinces() }
+    suspend fun provinces(): Result<List<PesantrenRegion>> = NusantaraHttp.run(SERVICE) { api.provinces() }
 
     suspend fun regencies(provinceId: String): Result<List<PesantrenRegion>> =
         NusantaraHttp.run(SERVICE) { api.regencies(provinceId) }

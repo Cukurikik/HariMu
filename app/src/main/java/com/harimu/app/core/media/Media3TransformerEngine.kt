@@ -26,16 +26,16 @@ import com.harimu.app.core.files.FileStorageManager
 import com.harimu.app.core.toolapi.ToolOutputFile
 import com.harimu.app.core.toolapi.ToolProgress
 import com.harimu.app.core.toolapi.ToolResult
+import java.io.File
+import java.util.UUID
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.math.abs
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.flow
-import java.io.File
-import java.util.UUID
-import java.util.concurrent.atomic.AtomicBoolean
-import kotlin.math.abs
 
 @androidx.annotation.OptIn(UnstableApi::class)
 data class Media3Request(
@@ -219,7 +219,9 @@ object RealMedia3TransformerBackend : TransformerBackend {
                 val poller = object : Runnable {
                     override fun run() {
                         if (stopped.get()) return
-                        val state = runCatching { transformer.getProgress(holder) }.getOrDefault(Transformer.PROGRESS_STATE_NOT_STARTED)
+                        val state = runCatching {
+                            transformer.getProgress(holder)
+                        }.getOrDefault(Transformer.PROGRESS_STATE_NOT_STARTED)
                         if (state == Transformer.PROGRESS_STATE_AVAILABLE) {
                             onProgress(holder.progress.coerceIn(0, 99))
                         }
@@ -312,7 +314,12 @@ class Media3TransformerEngine @JvmOverloads constructor(
                         MediaUriUtils.cleanupQuietly(outputFile)
                         trySend(
                             ToolProgress.Failed(
-                                if (isEnglish) "Media3 produced an empty output file." else "Media3 menghasilkan file kosong."
+                                if (isEnglish) {
+                                    "Media3 produced an empty output " +
+                                        "file."
+                                } else {
+                                    "Media3 menghasilkan file kosong."
+                                }
                             )
                         )
                     }
@@ -394,8 +401,11 @@ class Media3TransformerEngine @JvmOverloads constructor(
                     val prevText = ffProgress.result.textOutput.orEmpty()
                     val combined = buildString {
                         appendLine(
-                            if (isEnglish) "[Fallback Media3 -> FFmpeg: $media3FailedReason]"
-                            else "[Fallback Media3 -> FFmpeg: $media3FailedReason]"
+                            if (isEnglish) {
+                                "[Fallback Media3 -> FFmpeg: $media3FailedReason]"
+                            } else {
+                                "[Fallback Media3 -> FFmpeg: $media3FailedReason]"
+                            }
                         )
                         if (prevText.isNotBlank()) append(prevText)
                     }.trim()
@@ -431,9 +441,12 @@ class Media3TransformerEngine @JvmOverloads constructor(
         ) { inputs, output ->
             listOf(
                 "-y",
-                "-i", inputs.first().absolutePath,
-                "-c", "copy",
-                "-movflags", "+faststart",
+                "-i",
+                inputs.first().absolutePath,
+                "-c",
+                "copy",
+                "-movflags",
+                "+faststart",
                 output.absolutePath
             )
         }

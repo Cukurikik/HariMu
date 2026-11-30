@@ -65,22 +65,22 @@ object DeferredStemSplitterEngine : StemSplitterEngine {
     override val requiredModel: ModelSpec = ModelRegistry.demucsLite
     override val supportedStems: Set<AudioStemType> = AudioStemType.entries.toSet()
 
-    override suspend fun checkReadiness(context: Context, mode: StemExecutionMode): StemReadiness {
-        return when (mode) {
-            StemExecutionMode.ON_DEVICE_MODEL -> {
-                val manager = ModelManager(context)
-                if (!manager.isDownloaded(requiredModel.id)) {
-                    StemReadiness.MissingModel(requiredModel)
-                } else {
-                    StemReadiness.InferenceDeferred(
-                        plannedPhase = "P11",
-                        reasonId = "Model ${requiredModel.name} siap, namun runtime inferensi ONNX Demucs akan diaktifkan pada Fase 11.",
-                        reasonEn = "Model ${requiredModel.name} is present, and ONNX Demucs inference runtime activates in Phase 11."
-                    )
-                }
+    override suspend fun checkReadiness(context: Context, mode: StemExecutionMode): StemReadiness = when (mode) {
+        StemExecutionMode.ON_DEVICE_MODEL -> {
+            val manager = ModelManager(context)
+            if (!manager.isDownloaded(requiredModel.id)) {
+                StemReadiness.MissingModel(requiredModel)
+            } else {
+                StemReadiness.InferenceDeferred(
+                    plannedPhase = "P11",
+                    reasonId = "Model ${requiredModel.name} siap, namun runtime inferensi ONNX Demucs akan " +
+                        "diaktifkan pada Fase 11.",
+                    reasonEn = "Model ${requiredModel.name} is present, and ONNX Demucs inference runtime activates " +
+                        "in Phase 11."
+                )
             }
-            StemExecutionMode.CLOUD_GATEWAY -> StemReadiness.RequiresCloudConfig("/v1/audio-stems")
         }
+        StemExecutionMode.CLOUD_GATEWAY -> StemReadiness.RequiresCloudConfig("/v1/audio-stems")
     }
 
     override fun splitStems(ctx: ToolContext, request: StemSplitRequest): Flow<ToolProgress> = flow {

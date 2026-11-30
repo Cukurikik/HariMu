@@ -6,10 +6,6 @@ import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.net.Uri
 import android.util.LruCache
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.InputStream
 import java.nio.ByteBuffer
@@ -18,13 +14,12 @@ import java.security.MessageDigest
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 
-data class WaveformData(
-    val peaks: List<Float>,
-    val durationMs: Long,
-    val sampleRateHz: Int,
-    val channels: Int
-)
+data class WaveformData(val peaks: List<Float>, val durationMs: Long, val sampleRateHz: Int, val channels: Int)
 
 object AudioWaveformExtractor {
 
@@ -36,52 +31,49 @@ object AudioWaveformExtractor {
     }
 
     fun buildCacheKey(uri: Uri, sizeBytes: Long, barCount: Int): String {
-        val raw = "${uri}|${sizeBytes}|$barCount"
+        val raw = "$uri|$sizeBytes|$barCount"
         val digest = MessageDigest.getInstance("SHA-256").digest(raw.toByteArray())
         return digest.joinToString("") { "%02x".format(it) }.take(24)
     }
 
-    suspend fun extractPeaks(
-        context: Context,
-        uri: Uri,
-        barCount: Int = DEFAULT_BAR_COUNT
-    ): WaveformData = withContext(Dispatchers.IO) {
-        val safeBars = barCount.coerceIn(24, 180)
-        val sizeBytes = VideoToolMath.resolveInputSizeBytes(context, uri)
-        val cacheKey = buildCacheKey(uri, sizeBytes, safeBars)
+    suspend fun extractPeaks(context: Context, uri: Uri, barCount: Int = DEFAULT_BAR_COUNT): WaveformData =
+        withContext(Dispatchers.IO) {
+            val safeBars = barCount.coerceIn(24, 180)
+            val sizeBytes = VideoToolMath.resolveInputSizeBytes(context, uri)
+            val cacheKey = buildCacheKey(uri, sizeBytes, safeBars)
 
-        memoryCache.get(cacheKey)?.let { return@withContext it }
-        readDiskCache(context, cacheKey)?.let {
-            memoryCache.put(cacheKey, it)
-            return@withContext it
-        }
-
-        val probe = MediaProbe.probe(context, uri)
-        currentCoroutineContext().ensureActive()
-
-        val extracted = runCatching {
-            decodeStreamingPeaks(context, uri, probe, safeBars) {
-                if (Thread.currentThread().isInterrupted) throw InterruptedException("Cancelled")
+            memoryCache.get(cacheKey)?.let { return@withContext it }
+            readDiskCache(context, cacheKey)?.let {
+                memoryCache.put(cacheKey, it)
+                return@withContext it
             }
-        }.getOrElse { err ->
-            if (err is InterruptedException || err is kotlinx.coroutines.CancellationException) throw err
-            // Fallback for plain PCM WAV or unreadable codec formats
-            runCatching {
-                context.contentResolver.openInputStream(uri)?.use { stream ->
-                    extractPeaksFromWavStream(stream, safeBars)
-                }
-            }.getOrNull() ?: WaveformData(
-                peaks = List(safeBars) { 0.15f },
-                durationMs = probe.durationMs,
-                sampleRateHz = probe.audioSampleRateHz.takeIf { it > 0 } ?: 44100,
-                channels = probe.audioChannels.takeIf { it > 0 } ?: 2
-            )
-        }
 
-        memoryCache.put(cacheKey, extracted)
-        writeDiskCache(context, cacheKey, extracted)
-        extracted
-    }
+            val probe = MediaProbe.probe(context, uri)
+            currentCoroutineContext().ensureActive()
+
+            val extracted = runCatching {
+                decodeStreamingPeaks(context, uri, probe, safeBars) {
+                    if (Thread.currentThread().isInterrupted) throw InterruptedException("Cancelled")
+                }
+            }.getOrElse { err ->
+                if (err is InterruptedException || err is kotlinx.coroutines.CancellationException) throw err
+                // Fallback for plain PCM WAV or unreadable codec formats
+                runCatching {
+                    context.contentResolver.openInputStream(uri)?.use { stream ->
+                        extractPeaksFromWavStream(stream, safeBars)
+                    }
+                }.getOrNull() ?: WaveformData(
+                    peaks = List(safeBars) { 0.15f },
+                    durationMs = probe.durationMs,
+                    sampleRateHz = probe.audioSampleRateHz.takeIf { it > 0 } ?: 44100,
+                    channels = probe.audioChannels.takeIf { it > 0 } ?: 2
+                )
+            }
+
+            memoryCache.put(cacheKey, extracted)
+            writeDiskCache(context, cacheKey, extracted)
+            extracted
+        }
 
     private fun decodeStreamingPeaks(
         context: Context,
@@ -107,9 +99,30 @@ object AudioWaveformExtractor {
         extractor.selectTrack(audioTrack)
 
         val mime = format.getString(MediaFormat.KEY_MIME)!!
-        var sampleRate = if (format.containsKey(MediaFormat.KEY_SAMPLE_RATE)) format.getInteger(MediaFormat.KEY_SAMPLE_RATE) else 44100
-        var channels = if (format.containsKey(MediaFormat.KEY_CHANNEL_COUNT)) format.getInteger(MediaFormat.KEY_CHANNEL_COUNT) else 2
-        val formatDurationUs = if (format.containsKey(MediaFormat.KEY_DURATION)) format.getLong(MediaFormat.KEY_DURATION) else 0L
+        var sampleRate = if (format.containsKey(
+                MediaFormat.KEY_SAMPLE_RATE
+            )
+        ) {
+            format.getInteger(MediaFormat.KEY_SAMPLE_RATE)
+        } else {
+            44100
+        }
+        var channels = if (format.containsKey(
+                MediaFormat.KEY_CHANNEL_COUNT
+            )
+        ) {
+            format.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
+        } else {
+            2
+        }
+        val formatDurationUs = if (format.containsKey(
+                MediaFormat.KEY_DURATION
+            )
+        ) {
+            format.getLong(MediaFormat.KEY_DURATION)
+        } else {
+            0L
+        }
         val totalDurationUs = max(formatDurationUs, probe.durationMs * 1000L)
 
         val codec = MediaCodec.createDecoderByType(mime)
@@ -178,7 +191,10 @@ object AudioWaveformExtractor {
                                 idx += stride
                             }
                             if (totalDurationUs > 0L) {
-                                val barIdx = ((info.presentationTimeUs.toDouble() / totalDurationUs.toDouble()) * barCount)
+                                val barIdx = (
+                                    (info.presentationTimeUs.toDouble() / totalDurationUs.toDouble()) *
+                                        barCount
+                                    )
                                     .toInt()
                                     .coerceIn(0, barCount - 1)
                                 val norm = bufferPeak / 32768f

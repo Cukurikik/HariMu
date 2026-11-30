@@ -11,8 +11,11 @@ data class SundaneseEntry(
     val english: String
 ) {
     val isEmpty: Boolean
-        get() = sorangan.isBlank() && batur.isBlank() && loma.isBlank() &&
-            indonesian.isBlank() && english.isBlank()
+        get() = sorangan.isBlank() &&
+            batur.isBlank() &&
+            loma.isBlank() &&
+            indonesian.isBlank() &&
+            english.isBlank()
 }
 
 /**
@@ -23,9 +26,7 @@ interface SundaneseApi {
     suspend fun lookup(word: String): List<SundaneseEntry>
 }
 
-class HttpSundaneseApi(
-    private val baseUrl: String = DEFAULT_BASE_URL
-) : SundaneseApi {
+class HttpSundaneseApi(private val baseUrl: String = DEFAULT_BASE_URL) : SundaneseApi {
 
     override suspend fun lookup(word: String): List<SundaneseEntry> {
         val clean = word.trim().lowercase().replace("/", " ")
@@ -44,18 +45,17 @@ class HttpSundaneseApi(
 /** Pemetaan JSON kamus Sunda; entri kosong dibuang agar daftar tetap bersih. */
 object SundaneseJson {
 
-    fun parse(body: String): List<SundaneseEntry> =
-        decodeNusantara<List<SundaneseDto>>(body, HttpSundaneseApi.SERVICE)
-            .map { dto ->
-                SundaneseEntry(
-                    sorangan = dto.sorangan.orEmpty().trim(),
-                    batur = dto.batur.orEmpty().trim(),
-                    loma = dto.loma.orEmpty().trim(),
-                    indonesian = dto.indonesian.orEmpty().trim(),
-                    english = dto.english.orEmpty().trim()
-                )
-            }
-            .filterNot { it.isEmpty }
+    fun parse(body: String): List<SundaneseEntry> = decodeNusantara<List<SundaneseDto>>(body, HttpSundaneseApi.SERVICE)
+        .map { dto ->
+            SundaneseEntry(
+                sorangan = dto.sorangan.orEmpty().trim(),
+                batur = dto.batur.orEmpty().trim(),
+                loma = dto.loma.orEmpty().trim(),
+                indonesian = dto.indonesian.orEmpty().trim(),
+                english = dto.english.orEmpty().trim()
+            )
+        }
+        .filterNot { it.isEmpty }
 }
 
 @Serializable

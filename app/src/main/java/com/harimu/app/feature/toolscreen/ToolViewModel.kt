@@ -26,6 +26,9 @@ import com.harimu.app.core.toolapi.ToolParam
 import com.harimu.app.core.toolapi.ToolProgress
 import com.harimu.app.core.toolapi.ToolRegistry
 import com.harimu.app.core.toolapi.ToolResult
+import java.io.File
+import java.util.UUID
+import kotlin.math.abs
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -36,9 +39,6 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
-import java.util.UUID
-import kotlin.math.abs
 
 sealed interface ExportState {
     data object Idle : ExportState
@@ -582,10 +582,12 @@ class ToolViewModel(
 
     fun usesBackgroundWorker(tool: Tool): Boolean = shouldUseWorker(tool)
 
-    private fun shouldUseWorker(tool: Tool): Boolean =
-        tool.requiresNetwork || tool.requiresModel != null ||
-            tool.group == ToolGroup.VIDEO || tool.group == ToolGroup.AUDIO ||
-            tool.group == ToolGroup.PDF || tool.group == ToolGroup.CONVERTER
+    private fun shouldUseWorker(tool: Tool): Boolean = tool.requiresNetwork ||
+        tool.requiresModel != null ||
+        tool.group == ToolGroup.VIDEO ||
+        tool.group == ToolGroup.AUDIO ||
+        tool.group == ToolGroup.PDF ||
+        tool.group == ToolGroup.CONVERTER
 
     fun cancel() {
         val currentJobId = _state.value.activeJobId ?: _state.value.lastJobId
@@ -691,7 +693,13 @@ class ToolViewModel(
             _state.update {
                 it.copy(
                     pendingExportOutput = null,
-                    exportState = if (ok) ExportState.Succeeded(output.displayName) else ExportState.Failed(output.displayName)
+                    exportState = if (ok) {
+                        ExportState.Succeeded(
+                            output.displayName
+                        )
+                    } else {
+                        ExportState.Failed(output.displayName)
+                    }
                 )
             }
         }

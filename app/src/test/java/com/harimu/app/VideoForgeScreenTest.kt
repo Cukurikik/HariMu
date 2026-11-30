@@ -3,8 +3,8 @@ package com.harimu.app
 import android.app.Application
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
-import com.harimu.app.core.toolapi.ToolRegistry
 import com.harimu.app.core.toolapi.ToolGroup
+import com.harimu.app.core.toolapi.ToolRegistry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue

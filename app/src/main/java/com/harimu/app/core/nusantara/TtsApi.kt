@@ -5,26 +5,16 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.intOrNull
 
-data class TtsAnswer(
-    val word: String,
-    val clue: String,
-    val stars: Int
-)
+data class TtsAnswer(val word: String, val clue: String, val stars: Int)
 
-data class TtsResult(
-    val title: String,
-    val total: Int,
-    val answers: List<TtsAnswer>
-)
+data class TtsResult(val title: String, val total: Int, val answers: List<TtsAnswer>)
 
 /** Data source kunci jawaban TTS (kunci-tts-api, tanpa kunci). */
 interface TtsApi {
     suspend fun answers(clue: String): TtsResult
 }
 
-class HttpTtsApi(
-    private val baseUrl: String = DEFAULT_BASE_URL
-) : TtsApi {
+class HttpTtsApi(private val baseUrl: String = DEFAULT_BASE_URL) : TtsApi {
 
     override suspend fun answers(clue: String): TtsResult {
         val url = NusantaraHttp.url(baseUrl, "api", "answers").newBuilder()

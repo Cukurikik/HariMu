@@ -141,11 +141,7 @@ object ImageIO {
     }
 
     /** Full-resolution decode with an explicit pixel budget instead of silent downscaling. */
-    fun decodeFullGuarded(
-        context: Context,
-        uri: Uri,
-        maxPixels: Long = MAX_FULL_DECODE_PIXELS
-    ): Bitmap {
+    fun decodeFullGuarded(context: Context, uri: Uri, maxPixels: Long = MAX_FULL_DECODE_PIXELS): Bitmap {
         val info = readSourceInfo(context, uri)
         val pixels = info.width.toLong() * info.height
         if (pixels > maxPixels) {
@@ -166,12 +162,7 @@ object ImageIO {
      * Decodes only [displayRect] (coordinates after EXIF rotation) at full source resolution,
      * so a 1:1 crop of a 12 MP photo never materialises the whole bitmap.
      */
-    fun decodeRegionFullRes(
-        context: Context,
-        uri: Uri,
-        displayRect: PixelRect,
-        orientation: Int
-    ): Bitmap {
+    fun decodeRegionFullRes(context: Context, uri: Uri, displayRect: PixelRect, orientation: Int): Bitmap {
         val info = readSourceInfo(context, uri)
         val sourceRegion = ImageGeometryMath.cropSourceRegion(
             info.width,

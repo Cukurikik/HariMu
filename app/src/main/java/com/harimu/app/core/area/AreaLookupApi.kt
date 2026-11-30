@@ -1,5 +1,7 @@
 package com.harimu.app.core.area
 
+import java.io.IOException
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -8,8 +10,6 @@ import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import java.io.IOException
-import java.util.concurrent.TimeUnit
 
 /** Satu baris alamat: desa/kelurahan lengkap dengan kecamatan, kabupaten/kota, provinsi, dan kode pos. */
 data class AreaEntry(
@@ -23,11 +23,8 @@ data class AreaEntry(
 
 enum class AreaErrorKind { EMPTY_QUERY, TOO_SHORT, HTTP, INVALID_RESPONSE, NETWORK }
 
-class AreaLookupException(
-    val kind: AreaErrorKind,
-    val httpCode: Int = 0,
-    cause: Throwable? = null
-) : Exception(kind.name, cause)
+class AreaLookupException(val kind: AreaErrorKind, val httpCode: Int = 0, cause: Throwable? = null) :
+    Exception(kind.name, cause)
 
 /** Pesan siap tampil untuk setiap jenis kegagalan (tanpa pernah mengarang wilayah). */
 fun AreaLookupException.userMessage(isEnglish: Boolean): String = when (kind) {
@@ -77,8 +74,7 @@ class HttpAreaLookupApi(
 
     private val rootUrl = baseUrl.trimEnd('/')
 
-    override suspend fun search(keyword: String): List<AreaEntry> =
-        AreaLookupJson.parseSearch(get(keyword.trim()))
+    override suspend fun search(keyword: String): List<AreaEntry> = AreaLookupJson.parseSearch(get(keyword.trim()))
 
     private suspend fun get(keyword: String): String = withContext(Dispatchers.IO) {
         val request = Request.Builder()

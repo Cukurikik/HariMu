@@ -103,6 +103,10 @@ import com.harimu.app.feature.prayer.PrayerTimesViewModel
 import com.harimu.app.feature.prayer.findNextPrayerIndex
 import com.harimu.app.feature.studios.BackupScreen
 import com.harimu.app.navigation.TopLevelDestination
+import java.io.IOException
+import java.time.LocalTime
+import java.util.Locale
+import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -115,10 +119,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowLooper
-import java.io.IOException
-import java.time.LocalTime
-import java.util.Locale
-import java.util.concurrent.TimeUnit
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], application = HariMuApp::class)
@@ -746,16 +746,14 @@ class NusantaraAndUtilitiesUiTest {
         }
     }
 
-    private fun findByTag(nodes: List<SemanticsNode>, tag: String): SemanticsNode? =
-        nodes.firstOrNull { node ->
-            node.config.getOrNull(SemanticsProperties.TestTag) == tag
-        }
+    private fun findByTag(nodes: List<SemanticsNode>, tag: String): SemanticsNode? = nodes.firstOrNull { node ->
+        node.config.getOrNull(SemanticsProperties.TestTag) == tag
+    }
 
-    private fun hasTextContaining(nodes: List<SemanticsNode>, needle: String): Boolean =
-        nodes.any { node ->
-            node.config.getOrNull(SemanticsProperties.Text)
-                ?.any { it.text.contains(needle, ignoreCase = true) } == true
-        }
+    private fun hasTextContaining(nodes: List<SemanticsNode>, needle: String): Boolean = nodes.any { node ->
+        node.config.getOrNull(SemanticsProperties.Text)
+            ?.any { it.text.contains(needle, ignoreCase = true) } == true
+    }
 
     private fun clickNodeWithText(nodes: List<SemanticsNode>, label: String) {
         val target = nodes.firstOrNull { node ->

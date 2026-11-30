@@ -44,7 +44,7 @@ object MediaUriUtils {
         val ext = resolveExtension(context, uri, fallbackExt)
         val rawBase = FileStorageManager(context).getDisplayName(uri)?.substringBeforeLast('.') ?: "input_$index"
         val safeBase = sanitizeName(rawBase, "input_$index")
-        val dest = File(jobDir, "${safeBase}_${index}.$ext")
+        val dest = File(jobDir, "${safeBase}_$index.$ext")
 
         context.contentResolver.openInputStream(uri)?.use { input ->
             FileOutputStream(dest).use { output ->
@@ -58,8 +58,11 @@ object MediaUriUtils {
     fun createOutputFile(storage: FileStorageManager, toolTag: String, extension: String): File =
         storage.createOutputFile(toolTag, extension)
 
-    fun buildOutputFileName(toolTag: String, extension: String, timestampMillis: Long = System.currentTimeMillis()): String =
-        FileStorageManager.buildOutputFileName(toolTag, extension, timestampMillis)
+    fun buildOutputFileName(
+        toolTag: String,
+        extension: String,
+        timestampMillis: Long = System.currentTimeMillis()
+    ): String = FileStorageManager.buildOutputFileName(toolTag, extension, timestampMillis)
 
     fun cleanupQuietly(vararg files: File?) {
         files.forEach { file ->

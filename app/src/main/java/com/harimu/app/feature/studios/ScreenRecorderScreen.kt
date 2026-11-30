@@ -91,11 +91,7 @@ import kotlinx.coroutines.withContext
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun ScreenRecorderScreen(
-    container: AppContainer,
-    isEnglish: Boolean,
-    onBack: () -> Unit
-) {
+fun ScreenRecorderScreen(container: AppContainer, isEnglish: Boolean, onBack: () -> Unit) {
     val context = LocalContext.current
     val resources = LocalContext.current.resources
     val scope = rememberCoroutineScope()
@@ -141,42 +137,43 @@ fun ScreenRecorderScreen(
         }
     }
 
-    val captureLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        val data = result.data
-        if (result.resultCode == Activity.RESULT_OK && data != null) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
-                PackageManager.PERMISSION_GRANTED
-            ) {
-                notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+    val captureLauncher =
+        rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            val data = result.data
+            if (result.resultCode == Activity.RESULT_OK && data != null) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                    ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+                    PackageManager.PERMISSION_GRANTED
+                ) {
+                    notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
+                val (width, height) = when (resolution) {
+                    "1080p" -> 1920 to 1080
+                    "1440p" -> 2560 to 1440
+                    "480p" -> 854 to 480
+                    else -> 1280 to 720
+                }
+                val config = ScreenRecorderEngine.Config(
+                    width = width,
+                    height = height,
+                    fps = fps,
+                    bitrateBps = (bitrateMbps * 1_000_000).toInt(),
+                    audioMode = audioMode,
+                    container = containerFormat
+                )
+                ScreenRecordingController.reset()
+                ContextCompat.startForegroundService(
+                    context,
+                    ScreenRecorderService.intent(context, result.resultCode, data, config, overlayEnabled)
+                )
+            } else {
+                Toast.makeText(
+                    context,
+                    resources.getString(R.string.screen_recorder_perm_denied),
+                    Toast.LENGTH_SHORT
+                ).show()
             }
-            val (width, height) = when (resolution) {
-                "1080p" -> 1920 to 1080
-                "1440p" -> 2560 to 1440
-                "480p" -> 854 to 480
-                else -> 1280 to 720
-            }
-            val config = ScreenRecorderEngine.Config(
-                width = width,
-                height = height,
-                fps = fps,
-                bitrateBps = (bitrateMbps * 1_000_000).toInt(),
-                audioMode = audioMode,
-                container = containerFormat
-            )
-            ScreenRecordingController.reset()
-            ContextCompat.startForegroundService(
-                context,
-                ScreenRecorderService.intent(context, result.resultCode, data, config, overlayEnabled)
-            )
-        } else {
-            Toast.makeText(
-                context,
-                resources.getString(R.string.screen_recorder_perm_denied),
-                Toast.LENGTH_SHORT
-            ).show()
         }
-    }
 
     val micLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         hasMicPermission = granted
@@ -284,7 +281,10 @@ fun ScreenRecorderScreen(
                             style = MaterialTheme.typography.bodySmall
                         )
 
-                        Text(stringResource(R.string.screen_recorder_resolution), style = MaterialTheme.typography.labelLarge)
+                        Text(
+                            stringResource(R.string.screen_recorder_resolution),
+                            style = MaterialTheme.typography.labelLarge
+                        )
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -326,13 +326,18 @@ fun ScreenRecorderScreen(
                             onValueChange = { bitrateMbps = it }
                         )
 
-                        Text(stringResource(R.string.screen_recorder_audio_source), style = MaterialTheme.typography.labelLarge)
+                        Text(
+                            stringResource(R.string.screen_recorder_audio_source),
+                            style = MaterialTheme.typography.labelLarge
+                        )
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             ScreenRecorderEngine.AudioMode.entries.forEach { mode ->
-                                if (mode == ScreenRecorderEngine.AudioMode.MIC_AND_INTERNAL && Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+                                if (mode == ScreenRecorderEngine.AudioMode.MIC_AND_INTERNAL &&
+                                    Build.VERSION.SDK_INT < Build.VERSION_CODES.Q
+                                ) {
                                     return@forEach
                                 }
                                 FilterChip(
@@ -343,10 +348,18 @@ fun ScreenRecorderScreen(
                                     label = {
                                         Text(
                                             when (mode) {
-                                                ScreenRecorderEngine.AudioMode.NONE -> stringResource(R.string.screen_recorder_audio_none)
-                                                ScreenRecorderEngine.AudioMode.MIC -> stringResource(R.string.screen_recorder_audio_mic)
-                                                ScreenRecorderEngine.AudioMode.INTERNAL -> stringResource(R.string.screen_recorder_audio_internal)
-                                                ScreenRecorderEngine.AudioMode.MIC_AND_INTERNAL -> stringResource(R.string.screen_recorder_audio_mic_internal)
+                                                ScreenRecorderEngine.AudioMode.NONE -> stringResource(
+                                                    R.string.screen_recorder_audio_none
+                                                )
+                                                ScreenRecorderEngine.AudioMode.MIC -> stringResource(
+                                                    R.string.screen_recorder_audio_mic
+                                                )
+                                                ScreenRecorderEngine.AudioMode.INTERNAL -> stringResource(
+                                                    R.string.screen_recorder_audio_internal
+                                                )
+                                                ScreenRecorderEngine.AudioMode.MIC_AND_INTERNAL -> stringResource(
+                                                    R.string.screen_recorder_audio_mic_internal
+                                                )
                                             }
                                         )
                                     }
@@ -354,13 +367,18 @@ fun ScreenRecorderScreen(
                             }
                         }
 
-                        Text(stringResource(R.string.screen_recorder_container), style = MaterialTheme.typography.labelLarge)
+                        Text(
+                            stringResource(R.string.screen_recorder_container),
+                            style = MaterialTheme.typography.labelLarge
+                        )
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             ScreenRecorderEngine.Container.entries.forEach { option ->
-                                val supported = option == ScreenRecorderEngine.Container.MP4 || Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+                                val supported =
+                                    option == ScreenRecorderEngine.Container.MP4 ||
+                                        Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
                                 FilterChip(
                                     selected = containerFormat == option,
                                     enabled = !state.running && supported,
@@ -429,8 +447,11 @@ fun ScreenRecorderScreen(
                                 ) {
                                     Text(
                                         text = stringResource(
-                                            if (micDeniedOnce) R.string.recorder_perm_mic_denied_hint
-                                            else R.string.screen_recorder_mic_required
+                                            if (micDeniedOnce) {
+                                                R.string.recorder_perm_mic_denied_hint
+                                            } else {
+                                                R.string.screen_recorder_mic_required
+                                            }
                                         ),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = HariMuThemeTokens.semantic.onWarningContainer
@@ -482,14 +503,19 @@ fun ScreenRecorderScreen(
                             )
                             state.running -> Text(
                                 text = stringResource(
-                                    if (state.paused) R.string.screen_recorder_paused_status
-                                    else R.string.screen_recorder_active_status
+                                    if (state.paused) {
+                                        R.string.screen_recorder_paused_status
+                                    } else {
+                                        R.string.screen_recorder_active_status
+                                    }
                                 ),
                                 style = MonoTextStyle,
                                 color = MaterialTheme.colorScheme.secondary
                             )
                             state.output != null -> Text(
-                                text = "${state.output?.name} (${container.storage.formatBytes(state.output?.length() ?: 0)})",
+                                text = "${state.output?.name} (${container.storage.formatBytes(
+                                    state.output?.length() ?: 0
+                                )})",
                                 style = MonoTextStyle,
                                 color = MaterialTheme.colorScheme.secondary
                             )
@@ -517,7 +543,11 @@ fun ScreenRecorderScreen(
                             if (state.running) {
                                 OutlinedButton(
                                     onClick = {
-                                        if (state.paused) ScreenRecordingController.resume() else ScreenRecordingController.pause()
+                                        if (state.paused) {
+                                            ScreenRecordingController.resume()
+                                        } else {
+                                            ScreenRecordingController.pause()
+                                        }
                                     },
                                     modifier = Modifier
                                         .testTag("screen_record_pause_button")
@@ -526,8 +556,11 @@ fun ScreenRecorderScreen(
                                     Icon(
                                         if (state.paused) Icons.Filled.PlayArrow else Icons.Filled.Pause,
                                         contentDescription = stringResource(
-                                            if (state.paused) R.string.screen_recorder_cd_resume
-                                            else R.string.screen_recorder_cd_pause
+                                            if (state.paused) {
+                                                R.string.screen_recorder_cd_resume
+                                            } else {
+                                                R.string.screen_recorder_cd_pause
+                                            }
                                         )
                                     )
                                 }

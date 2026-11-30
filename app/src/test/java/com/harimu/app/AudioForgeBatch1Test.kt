@@ -24,6 +24,10 @@ import com.harimu.app.core.toolapi.ToolProgress
 import com.harimu.app.core.toolapi.ToolRegistry
 import com.harimu.app.feature.tools.audioForgeBatch1CoreTools
 import com.harimu.app.feature.tools.audioForgeBatch1ExtraTools
+import java.io.File
+import java.util.zip.ZipFile
+import kotlin.math.PI
+import kotlin.math.sin
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertArrayEquals
@@ -40,12 +44,6 @@ import org.robolectric.shadows.ShadowMediaExtractor
 import org.robolectric.shadows.ShadowMediaMetadataRetriever
 import org.robolectric.shadows.ShadowStatFs
 import org.robolectric.shadows.util.DataSource
-import java.io.ByteArrayInputStream
-import java.io.ByteArrayOutputStream
-import java.io.File
-import java.util.zip.ZipFile
-import kotlin.math.PI
-import kotlin.math.sin
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], application = Application::class)
@@ -75,7 +73,11 @@ class AudioForgeBatch1Test {
 
     private fun registerShadowAudio(uri: Uri, durationMs: Long = 12_000L, sampleRate: Int = 44_100, channels: Int = 2) {
         val ds = DataSource.toDataSource(context, uri)
-        ShadowMediaMetadataRetriever.addMetadata(ds, MediaMetadataRetriever.METADATA_KEY_DURATION, durationMs.toString())
+        ShadowMediaMetadataRetriever.addMetadata(
+            ds,
+            MediaMetadataRetriever.METADATA_KEY_DURATION,
+            durationMs.toString()
+        )
         ShadowMediaMetadataRetriever.addMetadata(ds, MediaMetadataRetriever.METADATA_KEY_BITRATE, "192000")
         val fmt = MediaFormat.createAudioFormat("audio/mpeg", sampleRate, channels).apply {
             setLong(MediaFormat.KEY_DURATION, durationMs * 1000L)
@@ -157,7 +159,10 @@ class AudioForgeBatch1Test {
 
         val unknownFormat = AudioToolMath.validateOutputFormatAndRate("MIDI", isEnglish = true)
         assertFalse(unknownFormat.valid)
-        assertTrue(unknownFormat.errorMessage!!.contains("alternative", ignoreCase = true) || unknownFormat.errorMessage!!.contains("Try one of"))
+        assertTrue(
+            unknownFormat.errorMessage!!.contains("alternative", ignoreCase = true) ||
+                unknownFormat.errorMessage!!.contains("Try one of")
+        )
     }
 
     @Test
@@ -267,17 +272,18 @@ class AudioForgeBatch1Test {
         registerShadowAudio(uri2, durationMs = 40_000L, sampleRate = 48_000, channels = 1)
 
         val recordedCommands = mutableListOf<List<String>>()
-        val fakeFfmpeg = MediaJob(runner = object : FfmpegSessionRunner {
-            override fun executeAsync(
-                arguments: List<String>,
-                onLog: (String) -> Unit,
-                onTimeMs: (Double) -> Unit,
-                onComplete: (Int?, Boolean, Boolean, String) -> Unit
-            ): FfmpegSessionHandle {
-                recordedCommands.add(arguments)
-                val isNullSink = arguments.contains("null") && arguments.last() == "-"
-                if (isNullSink) {
-                    val jsonLog = """
+        val fakeFfmpeg = MediaJob(
+            runner = object : FfmpegSessionRunner {
+                override fun executeAsync(
+                    arguments: List<String>,
+                    onLog: (String) -> Unit,
+                    onTimeMs: (Double) -> Unit,
+                    onComplete: (Int?, Boolean, Boolean, String) -> Unit
+                ): FfmpegSessionHandle {
+                    recordedCommands.add(arguments)
+                    val isNullSink = arguments.contains("null") && arguments.last() == "-"
+                    if (isNullSink) {
+                        val jsonLog = """
                         {
                             "input_i" : "-19.50",
                             "input_tp" : "-2.10",
@@ -285,34 +291,51 @@ class AudioForgeBatch1Test {
                             "input_thresh" : "-29.80",
                             "target_offset" : "0.10"
                         }
-                    """.trimIndent()
-                    onLog(jsonLog)
-                    onComplete(0, true, false, jsonLog)
-                } else {
-                    val outPath = arguments.last()
-                    File(outPath).writeBytes(byteArrayOf(0x49, 0x44, 0x33, 0x03, 0x00, 0x01))
-                    onTimeMs(500.0)
-                    onComplete(0, true, false, "ok")
-                }
-                return object : FfmpegSessionHandle {
-                    override val sessionId: Long = 10L
-                    override fun cancel() = Unit
+                        """.trimIndent()
+                        onLog(jsonLog)
+                        onComplete(0, true, false, jsonLog)
+                    } else {
+                        val outPath = arguments.last()
+                        File(outPath).writeBytes(byteArrayOf(0x49, 0x44, 0x33, 0x03, 0x00, 0x01))
+                        onTimeMs(500.0)
+                        onComplete(0, true, false, "ok")
+                    }
+                    return object : FfmpegSessionHandle {
+                        override val sessionId: Long = 10L
+                        override fun cancel() = Unit
+                    }
                 }
             }
-        })
+        )
 
         val coreTools = audioForgeBatch1CoreTools(fakeFfmpeg).associateBy { it.id }
         val extraTools = audioForgeBatch1ExtraTools(fakeFfmpeg).associateBy { it.id }
         val ctx = ToolContext(context, storage, isEnglish = true)
 
         // AUD-06 Pitch (+5 semitones)
-        val pitchEvents = coreTools.getValue("AUD-06").run(ctx, ToolInput(uris = listOf(uri1), params = mapOf("semitones" to 5f))).toList()
+        val pitchEvents = coreTools.getValue("AUD-06").run(
+            ctx,
+            ToolInput(
+                uris = listOf(uri1),
+                params = mapOf(
+                    "semitones" to 5f
+                )
+            )
+        ).toList()
         assertTrue(pitchEvents.last() is ToolProgress.Done)
         assertTrue(recordedCommands.last().any { it.contains("asetrate=") && it.contains("atempo=") })
 
         // AUD-10 Merge Mix
         recordedCommands.clear()
-        val mergeEvents = coreTools.getValue("AUD-10").run(ctx, ToolInput(uris = listOf(uri1, uri2), params = mapOf("mode" to "Campur (Mix)"))).toList()
+        val mergeEvents = coreTools.getValue("AUD-10").run(
+            ctx,
+            ToolInput(
+                uris = listOf(uri1, uri2),
+                params = mapOf(
+                    "mode" to "Campur (Mix)"
+                )
+            )
+        ).toList()
         assertTrue(mergeEvents.last() is ToolProgress.Done)
         assertTrue(recordedCommands.last().any { it.contains("amix=inputs=2") })
 
@@ -327,21 +350,24 @@ class AudioForgeBatch1Test {
 
         // AUD-14 Resampler rejects MP3 @ 96kHz cleanly with clear suggestion
         val badResample = extraTools.getValue("AUD-14").run(
-            ctx, ToolInput(uris = listOf(uri1), params = mapOf("rate" to "96000", "format" to "MP3"))
+            ctx,
+            ToolInput(uris = listOf(uri1), params = mapOf("rate" to "96000", "format" to "MP3"))
         ).toList().last() as ToolProgress.Failed
         assertTrue(badResample.error.contains("WAV or FLAC"))
 
         // AUD-16 Silence Remover uses thresholdDb + minDurationSec
         recordedCommands.clear()
         val silenceEvents = extraTools.getValue("AUD-16").run(
-            ctx, ToolInput(uris = listOf(uri1), params = mapOf("thresholdDb" to -35f, "minDurationSec" to 0.8f))
+            ctx,
+            ToolInput(uris = listOf(uri1), params = mapOf("thresholdDb" to -35f, "minDurationSec" to 0.8f))
         ).toList()
         assertTrue(silenceEvents.last() is ToolProgress.Done)
         assertTrue(recordedCommands.last().any { it.contains("stop_duration=0.80") && it.contains("-35.0dB") })
 
         // AUD-23 Splitter packs 3 parts into ZIP
         val splitEvents = extraTools.getValue("AUD-23").run(
-            ctx, ToolInput(uris = listOf(uri1), params = mapOf("mode" to "Jumlah Bagian", "partsCount" to 3f))
+            ctx,
+            ToolInput(uris = listOf(uri1), params = mapOf("mode" to "Jumlah Bagian", "partsCount" to 3f))
         ).toList()
         val splitDone = splitEvents.last() as ToolProgress.Done
         ZipFile(splitDone.result.outputs.first().file).use { z -> assertEquals(3, z.size()) }

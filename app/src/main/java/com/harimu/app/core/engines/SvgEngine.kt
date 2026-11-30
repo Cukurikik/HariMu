@@ -6,7 +6,6 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.net.Uri
 import com.caverock.androidsvg.SVG
-import com.harimu.app.core.files.FileStorageManager
 import java.io.File
 import java.io.FileOutputStream
 

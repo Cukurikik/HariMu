@@ -45,6 +45,9 @@ import com.harimu.app.feature.studios.KeyVaultScreen
 import com.harimu.app.feature.studios.ScreenRecorderScreen
 import com.harimu.app.feature.studios.VoiceRecorderScreen
 import com.harimu.app.feature.toolscreen.AiToolGatewayCard
+import java.util.Locale
+import java.util.concurrent.TimeUnit
+import javax.crypto.spec.SecretKeySpec
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import okhttp3.Interceptor
@@ -69,9 +72,6 @@ import org.robolectric.Shadows
 import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowLooper
-import java.util.Locale
-import java.util.concurrent.TimeUnit
-import javax.crypto.spec.SecretKeySpec
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], application = HariMuApp::class)
@@ -174,7 +174,11 @@ class B12SettingsCloudAiSecurityTest {
                     .protocol(Protocol.HTTP_1_1)
                     .code(200)
                     .message("OK")
-                    .body("""{"access_token":"fresh-access-123","expires_in":3600}""".toResponseBody("application/json".toMediaType()))
+                    .body(
+                        """{"access_token":"fresh-access-123","expires_in":3600}""".toResponseBody(
+                            "application/json".toMediaType()
+                        )
+                    )
                     .build()
                 url.contains("/drive/v3/about") -> {
                     capturedAuthHeader = req.header("Authorization")
@@ -289,7 +293,10 @@ class B12SettingsCloudAiSecurityTest {
             )
             val testBtn = findByTag(nodesAfterEdit, "ai_gateway_test_button")
             assertNotNull(testBtn)
-            assertNotNull("Expected test button disabled on invalid URL", testBtn!!.config.getOrNull(SemanticsProperties.Disabled))
+            assertNotNull(
+                "Expected test button disabled on invalid URL",
+                testBtn!!.config.getOrNull(SemanticsProperties.Disabled)
+            )
 
             val keyVaultBtn = scrollUntilTag(activity, "settings_key_vault_button")
             assertNotNull("Expected settings_key_vault_button", keyVaultBtn)
@@ -341,27 +348,42 @@ class B12SettingsCloudAiSecurityTest {
             )
             clickNode(findByTag(collectSemanticsNodes(activity.window.decorView), "cloud_secret_visibility_toggle")!!)
             flushMainUi(activity, frames = 4)
-            val s3ToggleAfter = findByTag(collectSemanticsNodes(activity.window.decorView, mergingEnabled = true), "cloud_secret_visibility_toggle")
+            val s3ToggleAfter =
+                findByTag(
+                    collectSemanticsNodes(activity.window.decorView, mergingEnabled = true),
+                    "cloud_secret_visibility_toggle"
+                )
             assertTrue(
                 "S3 secret toggle should switch to Hide secret",
-                s3ToggleAfter!!.config.getOrNull(SemanticsProperties.ContentDescription)?.any { it == "Hide secret" } == true
+                s3ToggleAfter!!.config.getOrNull(SemanticsProperties.ContentDescription)?.any { it == "Hide secret" } ==
+                    true
             )
 
             // Custom REST headers are masked by default and revealed on toggle
             clickNode(findByTag(collectSemanticsNodes(activity.window.decorView), "cloud_provider_chip_CUSTOM_REST")!!)
             flushMainUi(activity, frames = 4)
-            val restHeadersNode = findByTag(collectSemanticsNodes(activity.window.decorView), "cloud_rest_headers_input")
+            val restHeadersNode =
+                findByTag(collectSemanticsNodes(activity.window.decorView), "cloud_rest_headers_input")
             assertNotNull(restHeadersNode)
             assertNotNull(
                 "REST headers input should have Password semantics by default",
                 restHeadersNode!!.config.getOrNull(SemanticsProperties.Password)
             )
-            clickNode(findByTag(collectSemanticsNodes(activity.window.decorView), "cloud_rest_headers_visibility_toggle")!!)
+            clickNode(
+                findByTag(collectSemanticsNodes(activity.window.decorView), "cloud_rest_headers_visibility_toggle")!!
+            )
             flushMainUi(activity, frames = 4)
-            val restToggleAfter = findByTag(collectSemanticsNodes(activity.window.decorView, mergingEnabled = true), "cloud_rest_headers_visibility_toggle")
+            val restToggleAfter =
+                findByTag(
+                    collectSemanticsNodes(activity.window.decorView, mergingEnabled = true),
+                    "cloud_rest_headers_visibility_toggle"
+                )
             assertTrue(
                 "REST headers toggle should switch to Hide secret",
-                restToggleAfter!!.config.getOrNull(SemanticsProperties.ContentDescription)?.any { it == "Hide secret" } == true
+                restToggleAfter!!.config.getOrNull(SemanticsProperties.ContentDescription)?.any {
+                    it == "Hide secret"
+                } ==
+                    true
             )
         }
     }
@@ -379,7 +401,10 @@ class B12SettingsCloudAiSecurityTest {
             assertNotNull("Expected scope exclusion note", findByTag(nodes, "backup_scope_exclusion_note"))
             val passwordField = findByTag(nodes, "backup_password_input")
             assertNotNull(passwordField)
-            assertNotNull("Expected Password semantics on backup_password_input", passwordField!!.config.getOrNull(SemanticsProperties.Password))
+            assertNotNull(
+                "Expected Password semantics on backup_password_input",
+                passwordField!!.config.getOrNull(SemanticsProperties.Password)
+            )
 
             // Blank password -> unencrypted warning
             assertTrue(
@@ -398,10 +423,17 @@ class B12SettingsCloudAiSecurityTest {
             findByTag(collectSemanticsNodes(activity.window.decorView), "backup_password_input")!!
                 .config.getOrNull(SemanticsActions.SetText)?.action?.invoke(AnnotatedString("strong-pass-123"))
             flushMainUi(activity, frames = 4)
-            val toggleBefore = findByTag(collectSemanticsNodes(activity.window.decorView, mergingEnabled = true), "backup_password_visibility_toggle")
+            val toggleBefore =
+                findByTag(
+                    collectSemanticsNodes(activity.window.decorView, mergingEnabled = true),
+                    "backup_password_visibility_toggle"
+                )
             assertTrue(
                 "Password toggle should start as Show password",
-                toggleBefore!!.config.getOrNull(SemanticsProperties.ContentDescription)?.any { it == "Show password" } == true
+                toggleBefore!!.config.getOrNull(SemanticsProperties.ContentDescription)?.any {
+                    it == "Show password"
+                } ==
+                    true
             )
             clickNode(toggleBefore)
             flushMainUi(activity, frames = 6)
@@ -413,7 +445,8 @@ class B12SettingsCloudAiSecurityTest {
             val toggleAfter = findByTag(updatedNodes, "backup_password_visibility_toggle")
             assertTrue(
                 "Password toggle should switch to Hide password",
-                toggleAfter!!.config.getOrNull(SemanticsProperties.ContentDescription)?.any { it == "Hide password" } == true
+                toggleAfter!!.config.getOrNull(SemanticsProperties.ContentDescription)?.any { it == "Hide password" } ==
+                    true
             )
         }
     }
@@ -476,7 +509,10 @@ class B12SettingsCloudAiSecurityTest {
             val deleteDialogNodes = collectAllWindowSemanticsNodes(activity, mergingEnabled = true)
             assertTrue(
                 "Expected delete confirmation dialog",
-                collectAllText(deleteDialogNodes).any { it.contains("vault-test-ec") && it.contains("Delete", ignoreCase = true) }
+                collectAllText(deleteDialogNodes).any {
+                    it.contains("vault-test-ec") &&
+                        it.contains("Delete", ignoreCase = true)
+                }
             )
 
             val confirmDeleteBtn = deleteDialogNodes.last { node ->
@@ -524,15 +560,17 @@ class B12SettingsCloudAiSecurityTest {
             }
             val vrBtn = scrollUntilTag(activity, "voice_grant_mic_button")
             assertNotNull(vrBtn)
-            assertEquals(PackageManager.PERMISSION_DENIED, activity.checkSelfPermission(Manifest.permission.RECORD_AUDIO))
+            assertEquals(
+                PackageManager.PERMISSION_DENIED,
+                activity.checkSelfPermission(Manifest.permission.RECORD_AUDIO)
+            )
         }
     }
 
-    private fun collectAllText(nodes: List<SemanticsNode>): List<String> =
-        nodes.flatMap { node ->
-            node.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } +
-                node.config.getOrNull(SemanticsProperties.EditableText)?.text?.let(::listOf).orEmpty()
-        }
+    private fun collectAllText(nodes: List<SemanticsNode>): List<String> = nodes.flatMap { node ->
+        node.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } +
+            node.config.getOrNull(SemanticsProperties.EditableText)?.text?.let(::listOf).orEmpty()
+    }
 
     private fun withMainActivity(block: (MainActivity) -> Unit) {
         val controller: ActivityController<MainActivity> = Robolectric.buildActivity(MainActivity::class.java).setup()
@@ -708,10 +746,9 @@ class B12SettingsCloudAiSecurityTest {
         }
     }
 
-    private fun findByTag(nodes: List<SemanticsNode>, tag: String): SemanticsNode? =
-        nodes.firstOrNull { node ->
-            node.config.getOrNull(SemanticsProperties.TestTag) == tag
-        }
+    private fun findByTag(nodes: List<SemanticsNode>, tag: String): SemanticsNode? = nodes.firstOrNull { node ->
+        node.config.getOrNull(SemanticsProperties.TestTag) == tag
+    }
 
     private fun clickNode(node: SemanticsNode) {
         val action = node.config.getOrNull(SemanticsActions.OnClick)?.action

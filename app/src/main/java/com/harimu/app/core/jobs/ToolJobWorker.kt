@@ -31,10 +31,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.withContext
 
-class ToolJobWorker(
-    appContext: Context,
-    params: WorkerParameters
-) : CoroutineWorker(appContext, params) {
+class ToolJobWorker(appContext: Context, params: WorkerParameters) : CoroutineWorker(appContext, params) {
 
     override suspend fun doWork(): Result {
         val jobId = inputData.getString(KEY_JOB_ID) ?: id.toString()
@@ -489,8 +486,8 @@ class ToolJobWorker(
         fun isAttentionStatus(status: String): Boolean =
             status == STATUS_FAILED || status == STATUS_CANCELLED || status == STATUS_INTERRUPTED
 
-        fun isPreparingSignal(percent: Int, message: String): Boolean =
-            percent == 0 && (
+        fun isPreparingSignal(percent: Int, message: String): Boolean = percent == 0 &&
+            (
                 message.contains("Menyiapkan", ignoreCase = true) ||
                     message.contains("Preparing", ignoreCase = true)
                 )

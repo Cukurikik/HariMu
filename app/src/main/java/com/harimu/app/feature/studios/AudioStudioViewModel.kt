@@ -13,6 +13,8 @@ import com.harimu.app.core.media.AudioStudioEngine
 import com.harimu.app.core.media.AudioWaveformExtractor
 import com.harimu.app.core.media.MediaProbe
 import com.harimu.app.core.toolapi.ToolProgress
+import java.util.Collections
+import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -25,8 +27,6 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.util.Collections
-import java.util.UUID
 
 data class AudioStudioUiState(
     val projectId: String = UUID.randomUUID().toString(),
@@ -63,9 +63,7 @@ data class AudioStudioUiState(
         get() = actualDurationMs.coerceAtLeast(5_000L)
 }
 
-class AudioStudioViewModel(
-    private val container: AppContainer
-) : ViewModel() {
+class AudioStudioViewModel(private val container: AppContainer) : ViewModel() {
 
     private val _state = MutableStateFlow(AudioStudioUiState())
     val state: StateFlow<AudioStudioUiState> = _state.asStateFlow()
@@ -149,8 +147,11 @@ class AudioStudioViewModel(
 
     fun togglePlay() {
         _state.update { st ->
-            if (!st.hasAnyClips) st.copy(isPlaying = false, playheadPositionMs = 0L)
-            else st.copy(isPlaying = !st.isPlaying)
+            if (!st.hasAnyClips) {
+                st.copy(isPlaying = false, playheadPositionMs = 0L)
+            } else {
+                st.copy(isPlaying = !st.isPlaying)
+            }
         }
     }
 
@@ -187,12 +188,20 @@ class AudioStudioViewModel(
     fun deleteTrack(trackId: String) {
         _state.update { st ->
             if (st.tracks.size <= 1) return@update st
-            val removedClipIds = st.tracks.firstOrNull { it.trackId == trackId }?.clips?.map { it.id }?.toSet().orEmpty()
+            val removedClipIds = st.tracks.firstOrNull {
+                it.trackId == trackId
+            }?.clips?.map { it.id }?.toSet().orEmpty()
             val updated = st.tracks.filter { it.trackId != trackId }
             val anyLeft = updated.any { it.clips.isNotEmpty() }
             st.copy(
                 tracks = updated,
-                selectedTrackId = if (st.selectedTrackId == trackId) updated.firstOrNull()?.trackId else st.selectedTrackId,
+                selectedTrackId = if (st.selectedTrackId ==
+                    trackId
+                ) {
+                    updated.firstOrNull()?.trackId
+                } else {
+                    st.selectedTrackId
+                },
                 selectedClipId = if (st.selectedClipId in removedClipIds) null else st.selectedClipId,
                 clipWaveforms = st.clipWaveforms - removedClipIds,
                 isPlaying = if (anyLeft) st.isPlaying else false,
@@ -212,7 +221,9 @@ class AudioStudioViewModel(
                         mute = mute,
                         solo = solo
                     )
-                } else tr
+                } else {
+                    tr
+                }
             }
             st.copy(tracks = updated)
         }
@@ -230,7 +241,9 @@ class AudioStudioViewModel(
                     val dur = probe.durationMs.coerceAtLeast(1_000L)
                     val name = container.storage.getDisplayName(uri) ?: "Audio_${idx + 1}"
                     val clipId = UUID.randomUUID().toString()
-                    val wave = runCatching { AudioWaveformExtractor.extractPeaks(appCtx, uri, barCount = 72) }.getOrNull()
+                    val wave = runCatching {
+                        AudioWaveformExtractor.extractPeaks(appCtx, uri, barCount = 72)
+                    }.getOrNull()
                     if (wave != null && wave.peaks.isNotEmpty()) {
                         waves[clipId] = wave.peaks
                     }
@@ -256,7 +269,9 @@ class AudioStudioViewModel(
                             clip.copy(offsetMs = lastOffset + (if (index == 0 && lastOffset > 0L) 500L else 0L))
                         }
                         tr.copy(clips = tr.clips + adjusted)
-                    } else tr
+                    } else {
+                        tr
+                    }
                 }
                 st.copy(
                     tracks = updatedTracks,
@@ -306,7 +321,9 @@ class AudioStudioViewModel(
             val updatedTracks = st.tracks.map { tr ->
                 if (tr.trackId == trackId) {
                     tr.copy(clips = tr.clips.filter { it.id != clipId })
-                } else tr
+                } else {
+                    tr
+                }
             }
             val anyLeft = updatedTracks.any { it.clips.isNotEmpty() }
             st.copy(
@@ -329,10 +346,14 @@ class AudioStudioViewModel(
                             val s = startMs.coerceAtLeast(0L)
                             val e = endMs.coerceAtLeast(s + 250L).coerceAtMost(clip.durationMs)
                             clip.copy(trimStartMs = s, trimEndMs = e)
-                        } else clip
+                        } else {
+                            clip
+                        }
                     }
                     tr.copy(clips = clips)
-                } else tr
+                } else {
+                    tr
+                }
             }
             st.copy(tracks = updatedTracks)
         }
@@ -347,7 +368,9 @@ class AudioStudioViewModel(
                         if (clip.id == clipId) clip.copy(offsetMs = offsetMs.coerceAtLeast(0L)) else clip
                     }
                     tr.copy(clips = clips)
-                } else tr
+                } else {
+                    tr
+                }
             }
             st.copy(tracks = updatedTracks)
         }
@@ -362,7 +385,9 @@ class AudioStudioViewModel(
                         if (clip.id == clipId) clip.copy(gainDb = gainDb.coerceIn(-24f, 24f)) else clip
                     }
                     tr.copy(clips = clips)
-                } else tr
+                } else {
+                    tr
+                }
             }
             st.copy(tracks = updatedTracks)
         }
@@ -427,7 +452,14 @@ class AudioStudioViewModel(
                 outputFormat = format,
                 isEnglish = isEnglish
             ).catch { e ->
-                _state.update { it.copy(isExporting = false, progress = ToolProgress.Failed(e.localizedMessage ?: "Export failed")) }
+                _state.update {
+                    it.copy(
+                        isExporting = false,
+                        progress = ToolProgress.Failed(
+                            e.localizedMessage ?: "Export failed"
+                        )
+                    )
+                }
             }.collect { progress ->
                 _state.update { current ->
                     val finished = progress is ToolProgress.Done || progress is ToolProgress.Failed
@@ -461,8 +493,6 @@ class AudioStudioViewModel(
 
     class Factory(private val container: AppContainer) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
-        override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            return AudioStudioViewModel(container) as T
-        }
+        override fun <T : ViewModel> create(modelClass: Class<T>): T = AudioStudioViewModel(container) as T
     }
 }

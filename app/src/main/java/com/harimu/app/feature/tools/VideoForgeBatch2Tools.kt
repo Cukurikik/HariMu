@@ -30,16 +30,16 @@ import com.harimu.app.core.toolapi.ToolGroup
 import com.harimu.app.core.toolapi.ToolInput
 import com.harimu.app.core.toolapi.ToolParam
 import com.harimu.app.core.toolapi.ToolProgress
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.emitAll
-import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.flowOn
 import java.io.File
 import java.io.FileOutputStream
 import java.util.Locale
 import java.util.UUID
 import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
 
 @androidx.annotation.OptIn(UnstableApi::class)
 fun videoForgeBatch2Tools(
@@ -54,7 +54,13 @@ fun videoForgeBatch2Tools(
         override val icon = Icons.Filled.CenterFocusStrong
         override val inputSpec = InputSpec.SingleVideo
         override val params = listOf(
-            ToolParam.DropdownParam("strength", "Kekuatan Stabilisasi", "Stabilization Strength", listOf("Ringan", "Sedang", "Kuat"), "Sedang"),
+            ToolParam.DropdownParam(
+                "strength",
+                "Kekuatan Stabilisasi",
+                "Stabilization Strength",
+                listOf("Ringan", "Sedang", "Kuat"),
+                "Sedang"
+            ),
             ToolParam.ToggleParam("cropBorder", "Potong tepi bergetar (8%)", "Crop shaky borders (8%)", true)
         )
         override fun title(isEnglish: Boolean) = if (isEnglish) "Stabilize Video" else "Stabilisasi Video"
@@ -65,7 +71,12 @@ fun videoForgeBatch2Tools(
         }
 
         override suspend fun run(ctx: ToolContext, input: ToolInput): Flow<ToolProgress> = flow {
-            val validation = VideoToolMath.validateVideoInputs(ctx.appContext, ctx.storage, input.uris, isEnglish = ctx.isEnglish)
+            val validation = VideoToolMath.validateVideoInputs(
+                ctx.appContext,
+                ctx.storage,
+                input.uris,
+                isEnglish = ctx.isEnglish
+            )
             if (!validation.valid) {
                 emit(ToolProgress.Failed(validation.errorMessage ?: "Invalid video"))
                 return@flow
@@ -88,15 +99,23 @@ fun videoForgeBatch2Tools(
                     isEnglish = ctx.isEnglish
                 ) { inputs, output ->
                     buildList {
-                        add("-y"); add("-i"); add(inputs.first().absolutePath)
-                        add("-vf"); add(vf)
-                        add("-c:v"); add("mpeg4"); add("-q:v"); add("3")
+                        add("-y")
+                        add("-i")
+                        add(inputs.first().absolutePath)
+                        add("-vf")
+                        add(vf)
+                        add("-c:v")
+                        add("mpeg4")
+                        add("-q:v")
+                        add("3")
                         if (probe.hasAudio) {
-                            add("-c:a"); add("copy")
+                            add("-c:a")
+                            add("copy")
                         } else {
                             add("-an")
                         }
-                        add("-movflags"); add("+faststart")
+                        add("-movflags")
+                        add("+faststart")
                         add(output.absolutePath)
                     }
                 }
@@ -112,7 +131,13 @@ fun videoForgeBatch2Tools(
         override val icon = Icons.Filled.BlurOn
         override val inputSpec = InputSpec.SingleVideo
         override val params = listOf(
-            ToolParam.DropdownParam("mode", "Mode Samaran", "Mask Mode", listOf("Blur Halus", "Blur Rata", "Pikselasi"), "Blur Halus"),
+            ToolParam.DropdownParam(
+                "mode",
+                "Mode Samaran",
+                "Mask Mode",
+                listOf("Blur Halus", "Blur Rata", "Pikselasi"),
+                "Blur Halus"
+            ),
             ToolParam.SliderParam("xPct", "Posisi X (%)", "X Position (%)", 0f, 90f, 70f, 1f, "%"),
             ToolParam.SliderParam("yPct", "Posisi Y (%)", "Y Position (%)", 0f, 90f, 5f, 1f, "%"),
             ToolParam.SliderParam("wPct", "Lebar Area (%)", "Area Width (%)", 5f, 80f, 22f, 1f, "%"),
@@ -127,7 +152,12 @@ fun videoForgeBatch2Tools(
         }
 
         override suspend fun run(ctx: ToolContext, input: ToolInput): Flow<ToolProgress> = flow {
-            val validation = VideoToolMath.validateVideoInputs(ctx.appContext, ctx.storage, input.uris, isEnglish = ctx.isEnglish)
+            val validation = VideoToolMath.validateVideoInputs(
+                ctx.appContext,
+                ctx.storage,
+                input.uris,
+                isEnglish = ctx.isEnglish
+            )
             if (!validation.valid) {
                 emit(ToolProgress.Failed(validation.errorMessage ?: "Invalid video"))
                 return@flow
@@ -164,15 +194,23 @@ fun videoForgeBatch2Tools(
                     isEnglish = ctx.isEnglish
                 ) { inputs, output ->
                     buildList {
-                        add("-y"); add("-i"); add(inputs.first().absolutePath)
-                        add("-filter_complex"); add(fc)
-                        add("-c:v"); add("mpeg4"); add("-q:v"); add("3")
+                        add("-y")
+                        add("-i")
+                        add(inputs.first().absolutePath)
+                        add("-filter_complex")
+                        add(fc)
+                        add("-c:v")
+                        add("mpeg4")
+                        add("-q:v")
+                        add("3")
                         if (probe.hasAudio) {
-                            add("-c:a"); add("copy")
+                            add("-c:a")
+                            add("copy")
                         } else {
                             add("-an")
                         }
-                        add("-movflags"); add("+faststart")
+                        add("-movflags")
+                        add("+faststart")
                         add(output.absolutePath)
                     }
                 }
@@ -188,10 +226,35 @@ fun videoForgeBatch2Tools(
         override val icon = Icons.Filled.Title
         override val inputSpec = InputSpec.SingleVideo
         override val params = listOf(
-            ToolParam.TextParam("caption", "Teks Overlay", "Overlay Text", "HariMu", "Tulis teks judul…", "Enter overlay text…"),
-            ToolParam.DropdownParam("position", "Posisi", "Position", listOf("Bawah Tengah", "Atas Tengah", "Tengah", "Kiri Bawah", "Kanan Bawah"), "Bawah Tengah"),
-            ToolParam.DropdownParam("fontStyle", "Gaya Font", "Font Style", listOf("Sans Bold", "Sans Regular", "Monospace", "Serif"), "Sans Bold"),
-            ToolParam.DropdownParam("textColor", "Warna Teks", "Text Color", listOf("Putih", "Kuning", "Oranye", "Merah", "Cyan", "Hitam"), "Putih"),
+            ToolParam.TextParam(
+                "caption",
+                "Teks Overlay",
+                "Overlay Text",
+                "HariMu",
+                "Tulis teks judul…",
+                "Enter overlay text…"
+            ),
+            ToolParam.DropdownParam(
+                "position",
+                "Posisi",
+                "Position",
+                listOf("Bawah Tengah", "Atas Tengah", "Tengah", "Kiri Bawah", "Kanan Bawah"),
+                "Bawah Tengah"
+            ),
+            ToolParam.DropdownParam(
+                "fontStyle",
+                "Gaya Font",
+                "Font Style",
+                listOf("Sans Bold", "Sans Regular", "Monospace", "Serif"),
+                "Sans Bold"
+            ),
+            ToolParam.DropdownParam(
+                "textColor",
+                "Warna Teks",
+                "Text Color",
+                listOf("Putih", "Kuning", "Oranye", "Merah", "Cyan", "Hitam"),
+                "Putih"
+            ),
             ToolParam.SliderParam("fontSize", "Ukuran Teks", "Text Size", 24f, 84f, 44f, 2f, "px"),
             ToolParam.ToggleParam("bgBox", "Kotak latar semi-transparan", "Semi-transparent box", true),
             ToolParam.SliderParam("startSec", "Mulai Tampil (detik)", "Show From (sec)", 0f, 3600f, 0f, 0.5f, "s"),
@@ -205,14 +268,23 @@ fun videoForgeBatch2Tools(
         }
 
         override suspend fun run(ctx: ToolContext, input: ToolInput): Flow<ToolProgress> = flow {
-            val validation = VideoToolMath.validateVideoInputs(ctx.appContext, ctx.storage, input.uris, isEnglish = ctx.isEnglish)
+            val validation = VideoToolMath.validateVideoInputs(
+                ctx.appContext,
+                ctx.storage,
+                input.uris,
+                isEnglish = ctx.isEnglish
+            )
             if (!validation.valid) {
                 emit(ToolProgress.Failed(validation.errorMessage ?: "Invalid video"))
                 return@flow
             }
             val caption = input.getString("caption", "HariMu").trim()
             if (caption.isEmpty()) {
-                emit(ToolProgress.Failed(if (ctx.isEnglish) "Overlay text cannot be empty." else "Teks overlay tidak boleh kosong."))
+                emit(
+                    ToolProgress.Failed(
+                        if (ctx.isEnglish) "Overlay text cannot be empty." else "Teks overlay tidak boleh kosong."
+                    )
+                )
                 return@flow
             }
             val probe = validation.probes.first()
@@ -224,12 +296,32 @@ fun videoForgeBatch2Tools(
             val startSec = input.getFloat("startSec", 0f).coerceAtLeast(0f)
             val endSec = input.getFloat("endSec", 0f).coerceAtLeast(0f)
             if (probe.durationMs > 0L && (startSec * 1000f).toLong() >= probe.durationMs) {
-                emit(ToolProgress.Failed(if (ctx.isEnglish) "Show start time reaches or exceeds video duration." else "Waktu mulai tampil melebihi durasi video."))
+                emit(
+                    ToolProgress.Failed(
+                        if (ctx.isEnglish) {
+                            "Show start time reaches or exceeds video " +
+                                "duration."
+                        } else {
+                            "Waktu mulai tampil melebihi durasi video."
+                        }
+                    )
+                )
                 return@flow
             }
-            val hasTiming = startSec > 0.05f || (endSec > 0.05f && (probe.durationMs <= 0L || endSec * 1000f < probe.durationMs - 200f))
+            val hasTiming =
+                startSec > 0.05f ||
+                    (endSec > 0.05f && (probe.durationMs <= 0L || endSec * 1000f < probe.durationMs - 200f))
             if (endSec > 0f && endSec <= startSec) {
-                emit(ToolProgress.Failed(if (ctx.isEnglish) "End time must exceed start time." else "Waktu selesai tampil harus lebih besar dari waktu mulai."))
+                emit(
+                    ToolProgress.Failed(
+                        if (ctx.isEnglish) {
+                            "End time must exceed start " +
+                                "time."
+                        } else {
+                            "Waktu selesai tampil harus lebih besar dari waktu mulai."
+                        }
+                    )
+                )
                 return@flow
             }
 
@@ -242,7 +334,9 @@ fun videoForgeBatch2Tools(
             val enableExpr = if (hasTiming) {
                 val endVal = if (endSec > 0f) endSec else ((probe.durationMs / 1000f).coerceAtLeast(startSec + 1f))
                 String.format(Locale.US, ":enable='between(t,%.2f,%.2f)'", startSec, endVal)
-            } else ""
+            } else {
+                ""
+            }
 
             try {
                 if (hasTiming) {
@@ -322,10 +416,43 @@ fun videoForgeBatch2Tools(
         override val icon = Icons.Filled.MusicNote
         override val inputSpec = InputSpec.VideoAndAudio
         override val params = listOf(
-            ToolParam.DropdownParam("mode", "Mode Audio", "Audio Mode", listOf("Campur (Mix)", "Ganti Audio Asli"), "Campur (Mix)"),
-            ToolParam.SliderParam("addedVol", "Volume Audio Baru (%)", "Added Audio Volume (%)", 10f, 200f, 100f, 5f, "%"),
-            ToolParam.SliderParam("origVol", "Volume Audio Asli (%)", "Original Audio Volume (%)", 0f, 150f, 60f, 5f, "%"),
-            ToolParam.SliderParam("offsetSec", "Tunda Mulai Audio (detik)", "Audio Start Offset (sec)", 0f, 60f, 0f, 0.5f, "s")
+            ToolParam.DropdownParam(
+                "mode",
+                "Mode Audio",
+                "Audio Mode",
+                listOf("Campur (Mix)", "Ganti Audio Asli"),
+                "Campur (Mix)"
+            ),
+            ToolParam.SliderParam(
+                "addedVol",
+                "Volume Audio Baru (%)",
+                "Added Audio Volume (%)",
+                10f,
+                200f,
+                100f,
+                5f,
+                "%"
+            ),
+            ToolParam.SliderParam(
+                "origVol",
+                "Volume Audio Asli (%)",
+                "Original Audio Volume (%)",
+                0f,
+                150f,
+                60f,
+                5f,
+                "%"
+            ),
+            ToolParam.SliderParam(
+                "offsetSec",
+                "Tunda Mulai Audio (detik)",
+                "Audio Start Offset (sec)",
+                0f,
+                60f,
+                0f,
+                0.5f,
+                "s"
+            )
         )
         override fun title(isEnglish: Boolean) = if (isEnglish) "Add Audio to Video" else "Tambah Audio ke Video"
         override fun description(isEnglish: Boolean) = if (isEnglish) {
@@ -335,7 +462,12 @@ fun videoForgeBatch2Tools(
         }
 
         override suspend fun run(ctx: ToolContext, input: ToolInput): Flow<ToolProgress> = flow {
-            val validation = VideoToolMath.validateVideoInputs(ctx.appContext, ctx.storage, input.uris, isEnglish = ctx.isEnglish)
+            val validation = VideoToolMath.validateVideoInputs(
+                ctx.appContext,
+                ctx.storage,
+                input.uris,
+                isEnglish = ctx.isEnglish
+            )
             if (!validation.valid) {
                 emit(ToolProgress.Failed(validation.errorMessage ?: "Invalid video"))
                 return@flow
@@ -344,8 +476,11 @@ fun videoForgeBatch2Tools(
             if (audioUri == null || VideoToolMath.resolveInputSizeBytes(ctx.appContext, audioUri) <= 0L) {
                 emit(
                     ToolProgress.Failed(
-                        if (ctx.isEnglish) "Select a valid background audio file first."
-                        else "Pilih file audio latar yang valid terlebih dahulu."
+                        if (ctx.isEnglish) {
+                            "Select a valid background audio file first."
+                        } else {
+                            "Pilih file audio latar yang valid terlebih dahulu."
+                        }
                     )
                 )
                 return@flow
@@ -357,7 +492,16 @@ fun videoForgeBatch2Tools(
             val origVol = input.getFloat("origVol", 60f)
             val offsetSec = input.getFloat("offsetSec", 0f).coerceAtLeast(0f)
             if (probe.durationMs > 0L && (offsetSec * 1000f).toLong() >= probe.durationMs) {
-                emit(ToolProgress.Failed(if (ctx.isEnglish) "Audio offset reaches or exceeds video duration." else "Jeda mulai audio melebihi durasi video."))
+                emit(
+                    ToolProgress.Failed(
+                        if (ctx.isEnglish) {
+                            "Audio offset reaches or exceeds video " +
+                                "duration."
+                        } else {
+                            "Jeda mulai audio melebihi durasi video."
+                        }
+                    )
+                )
                 return@flow
             }
             val (fc, outMap) = VideoBatch2Math.buildAddAudioFilter(
@@ -405,7 +549,13 @@ fun videoForgeBatch2Tools(
         override val icon = Icons.Filled.Image
         override val inputSpec = InputSpec.VideoAndImage
         override val params = listOf(
-            ToolParam.DropdownParam("position", "Posisi", "Position", listOf("Kanan Atas", "Kiri Atas", "Kanan Bawah", "Kiri Bawah", "Tengah"), "Kanan Atas"),
+            ToolParam.DropdownParam(
+                "position",
+                "Posisi",
+                "Position",
+                listOf("Kanan Atas", "Kiri Atas", "Kanan Bawah", "Kiri Bawah", "Tengah"),
+                "Kanan Atas"
+            ),
             ToolParam.SliderParam("scalePct", "Skala Lebar (%)", "Width Scale (%)", 10f, 70f, 22f, 2f, "%"),
             ToolParam.SliderParam("opacityPct", "Opasitas (%)", "Opacity (%)", 10f, 100f, 85f, 5f, "%"),
             ToolParam.SliderParam("startSec", "Mulai Tampil (detik)", "Show From (sec)", 0f, 3600f, 0f, 0.5f, "s"),
@@ -419,7 +569,12 @@ fun videoForgeBatch2Tools(
         }
 
         override suspend fun run(ctx: ToolContext, input: ToolInput): Flow<ToolProgress> = flow {
-            val validation = VideoToolMath.validateVideoInputs(ctx.appContext, ctx.storage, input.uris, isEnglish = ctx.isEnglish)
+            val validation = VideoToolMath.validateVideoInputs(
+                ctx.appContext,
+                ctx.storage,
+                input.uris,
+                isEnglish = ctx.isEnglish
+            )
             if (!validation.valid) {
                 emit(ToolProgress.Failed(validation.errorMessage ?: "Invalid video"))
                 return@flow
@@ -428,8 +583,11 @@ fun videoForgeBatch2Tools(
             if (imgUri == null || VideoToolMath.resolveInputSizeBytes(ctx.appContext, imgUri) <= 0L) {
                 emit(
                     ToolProgress.Failed(
-                        if (ctx.isEnglish) "Select an overlay image first."
-                        else "Pilih gambar overlay terlebih dahulu."
+                        if (ctx.isEnglish) {
+                            "Select an overlay image first."
+                        } else {
+                            "Pilih gambar overlay terlebih dahulu."
+                        }
                     )
                 )
                 return@flow
@@ -441,20 +599,49 @@ fun videoForgeBatch2Tools(
             val startSec = input.getFloat("startSec", 0f).coerceAtLeast(0f)
             val endSec = input.getFloat("endSec", 0f).coerceAtLeast(0f)
             if (probe.durationMs > 0L && (startSec * 1000f).toLong() >= probe.durationMs) {
-                emit(ToolProgress.Failed(if (ctx.isEnglish) "Show start time reaches or exceeds video duration." else "Waktu mulai tampil melebihi durasi video."))
+                emit(
+                    ToolProgress.Failed(
+                        if (ctx.isEnglish) {
+                            "Show start time reaches or exceeds video " +
+                                "duration."
+                        } else {
+                            "Waktu mulai tampil melebihi durasi video."
+                        }
+                    )
+                )
                 return@flow
             }
             if (endSec > 0f && endSec <= startSec) {
-                emit(ToolProgress.Failed(if (ctx.isEnglish) "End time must exceed start time." else "Waktu selesai tampil harus lebih besar dari waktu mulai."))
+                emit(
+                    ToolProgress.Failed(
+                        if (ctx.isEnglish) {
+                            "End time must exceed start " +
+                                "time."
+                        } else {
+                            "Waktu selesai tampil harus lebih besar dari waktu mulai."
+                        }
+                    )
+                )
                 return@flow
             }
-            val hasTiming = startSec > 0.05f || (endSec > 0.05f && (probe.durationMs <= 0L || endSec * 1000f < probe.durationMs - 200f))
+            val hasTiming =
+                startSec > 0.05f ||
+                    (endSec > 0.05f && (probe.durationMs <= 0L || endSec * 1000f < probe.durationMs - 200f))
 
             val jobDir = ctx.storage.createJobTempDir("imgovr_${UUID.randomUUID().toString().take(6)}")
-            val localImg = decodeScaledOverlayBitmap(ctx.appContext, imgUri, probe.orientedWidth.takeIf { it > 0 } ?: 1280, scalePct)
+            val localImg = decodeScaledOverlayBitmap(
+                ctx.appContext,
+                imgUri,
+                probe.orientedWidth.takeIf { it > 0 } ?: 1280,
+                scalePct
+            )
             if (localImg == null) {
                 MediaUriUtils.cleanupQuietly(jobDir)
-                emit(ToolProgress.Failed(if (ctx.isEnglish) "Could not decode overlay image." else "Gagal membaca gambar overlay."))
+                emit(
+                    ToolProgress.Failed(
+                        if (ctx.isEnglish) "Could not decode overlay image." else "Gagal membaca gambar overlay."
+                    )
+                )
                 return@flow
             }
             val pngFile = File(jobDir, "overlay.png")
@@ -465,7 +652,9 @@ fun videoForgeBatch2Tools(
             val enableExpr = if (hasTiming) {
                 val endVal = if (endSec > 0f) endSec else ((probe.durationMs / 1000f).coerceAtLeast(startSec + 1f))
                 String.format(Locale.US, ":enable='between(t,%.2f,%.2f)'", startSec, endVal)
-            } else ""
+            } else {
+                ""
+            }
             val fc = "[1:v]format=rgba,colorchannelmixer=aa=$alpha[ovr];[0:v][ovr]overlay=$fx:$fy$enableExpr[vout]"
 
             try {
@@ -548,11 +737,24 @@ fun videoForgeBatch2Tools(
         override val inputSpec = InputSpec.VideoAndSubtitle
         override val params = listOf(
             ToolParam.SliderParam("fontSize", "Ukuran Subtitle", "Subtitle Size", 20f, 64f, 36f, 2f, "pt"),
-            ToolParam.DropdownParam("color", "Warna Teks", "Text Color", listOf("Putih", "Kuning", "Oranye", "Cyan", "Hijau"), "Putih"),
-            ToolParam.DropdownParam("style", "Gaya Latar", "Box Style", listOf("Outline Hitam", "Kotak Gelap", "Tanpa Latar"), "Outline Hitam"),
+            ToolParam.DropdownParam(
+                "color",
+                "Warna Teks",
+                "Text Color",
+                listOf("Putih", "Kuning", "Oranye", "Cyan", "Hijau"),
+                "Putih"
+            ),
+            ToolParam.DropdownParam(
+                "style",
+                "Gaya Latar",
+                "Box Style",
+                listOf("Outline Hitam", "Kotak Gelap", "Tanpa Latar"),
+                "Outline Hitam"
+            ),
             ToolParam.DropdownParam("position", "Posisi", "Position", listOf("Bawah", "Atas", "Tengah"), "Bawah")
         )
-        override fun title(isEnglish: Boolean) = if (isEnglish) "Add Subtitles (SRT/VTT)" else "Tambah Subtitle (SRT/VTT)"
+        override fun title(isEnglish: Boolean) =
+            if (isEnglish) "Add Subtitles (SRT/VTT)" else "Tambah Subtitle (SRT/VTT)"
         override fun description(isEnglish: Boolean) = if (isEnglish) {
             "Burn .srt or .vtt subtitles directly onto video with custom font size and box style."
         } else {
@@ -560,7 +762,12 @@ fun videoForgeBatch2Tools(
         }
 
         override suspend fun run(ctx: ToolContext, input: ToolInput): Flow<ToolProgress> = flow {
-            val validation = VideoToolMath.validateVideoInputs(ctx.appContext, ctx.storage, input.uris, isEnglish = ctx.isEnglish)
+            val validation = VideoToolMath.validateVideoInputs(
+                ctx.appContext,
+                ctx.storage,
+                input.uris,
+                isEnglish = ctx.isEnglish
+            )
             if (!validation.valid) {
                 emit(ToolProgress.Failed(validation.errorMessage ?: "Invalid video"))
                 return@flow
@@ -569,8 +776,11 @@ fun videoForgeBatch2Tools(
             if (subUri == null) {
                 emit(
                     ToolProgress.Failed(
-                        if (ctx.isEnglish) "Select an .srt or .vtt subtitle file first."
-                        else "Pilih file subtitle .srt atau .vtt terlebih dahulu."
+                        if (ctx.isEnglish) {
+                            "Select an .srt or .vtt subtitle file first."
+                        } else {
+                            "Pilih file subtitle .srt atau .vtt terlebih dahulu."
+                        }
                     )
                 )
                 return@flow
@@ -582,8 +792,11 @@ fun videoForgeBatch2Tools(
             if (cues.isEmpty()) {
                 emit(
                     ToolProgress.Failed(
-                        if (ctx.isEnglish) "Subtitle file is empty or contains no valid SRT/VTT cues."
-                        else "File subtitle kosong atau tidak memiliki format SRT/VTT yang valid."
+                        if (ctx.isEnglish) {
+                            "Subtitle file is empty or contains no valid SRT/VTT cues."
+                        } else {
+                            "File subtitle kosong atau tidak memiliki format SRT/VTT yang valid."
+                        }
                     )
                 )
                 return@flow
@@ -622,15 +835,22 @@ fun videoForgeBatch2Tools(
                     ) { inputs, output ->
                         buildList {
                             add("-y")
-                            add("-i"); add(inputs.first().absolutePath)
-                            add("-vf"); add("ass='$escapedAssPath'")
-                            add("-c:v"); add("mpeg4"); add("-q:v"); add("3")
+                            add("-i")
+                            add(inputs.first().absolutePath)
+                            add("-vf")
+                            add("ass='$escapedAssPath'")
+                            add("-c:v")
+                            add("mpeg4")
+                            add("-q:v")
+                            add("3")
                             if (probe.hasAudio) {
-                                add("-c:a"); add("copy")
+                                add("-c:a")
+                                add("copy")
                             } else {
                                 add("-an")
                             }
-                            add("-movflags"); add("+faststart")
+                            add("-movflags")
+                            add("+faststart")
                             add(output.absolutePath)
                         }
                     }

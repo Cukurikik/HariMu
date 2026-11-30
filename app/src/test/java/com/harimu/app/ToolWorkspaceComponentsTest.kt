@@ -1,6 +1,5 @@
 package com.harimu.app
 
-import com.harimu.app.core.design.ParamValidation
 import com.harimu.app.core.design.ParamValidators
 import com.harimu.app.core.design.ToolMimeTypes
 import com.harimu.app.core.design.ToolPickContracts
@@ -9,18 +8,16 @@ import com.harimu.app.core.design.getSecondaryLabel
 import com.harimu.app.core.design.requiresSecondaryInput
 import com.harimu.app.core.design.toProgressState
 import com.harimu.app.core.toolapi.InputSpec
-import com.harimu.app.core.toolapi.ToolParam
+import com.harimu.app.core.toolapi.ToolOutputFile
 import com.harimu.app.core.toolapi.ToolProgress
 import com.harimu.app.core.toolapi.ToolResult
-import com.harimu.app.core.toolapi.ToolOutputFile
-import kotlinx.coroutines.runBlocking
+import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 class ToolWorkspaceComponentsTest {
 
@@ -125,7 +122,10 @@ class ToolWorkspaceComponentsTest {
         assertEquals(ToolMimeTypes.SUBTITLE_ALL.size, ToolMimeTypes.forSecondaryInput(InputSpec.VideoAndSubtitle).size)
         assertEquals(2, ToolMimeTypes.forSecondaryInput(InputSpec.VideoAndMedia).size)
         assertEquals(ToolMimeTypes.IMAGE_ALL.size, ToolMimeTypes.forSecondaryInput(InputSpec.AudioAndImage).size)
-        assertEquals(ToolMimeTypes.AUDIO_ALL.size, ToolMimeTypes.forSecondaryInput(InputSpec.AudioAndWatermarkAudio).size)
+        assertEquals(
+            ToolMimeTypes.AUDIO_ALL.size,
+            ToolMimeTypes.forSecondaryInput(InputSpec.AudioAndWatermarkAudio).size
+        )
         assertEquals(ToolMimeTypes.IMAGE_ALL.size, ToolMimeTypes.forSecondaryInput(InputSpec.PdfAndImage).size)
     }
 
@@ -170,14 +170,16 @@ class ToolWorkspaceComponentsTest {
     fun toolProgressToProgressState() {
         val queued = ToolProgress.Queued
         val running = ToolProgress.Running(50, "Processing...")
-        val done = ToolProgress.Done(ToolResult(
-            outputs = listOf(
-                ToolOutputFile(File("test.txt"), "text/plain", "test.txt"),
-                ToolOutputFile(File("test2.txt"), "text/plain", "test2.txt")
-            ),
-            textOutput = "output text",
-            summary = "Done"
-        ))
+        val done = ToolProgress.Done(
+            ToolResult(
+                outputs = listOf(
+                    ToolOutputFile(File("test.txt"), "text/plain", "test.txt"),
+                    ToolOutputFile(File("test2.txt"), "text/plain", "test2.txt")
+                ),
+                textOutput = "output text",
+                summary = "Done"
+            )
+        )
         val failed = ToolProgress.Failed("Error occurred")
 
         val queuedState = queued.toProgressState()
@@ -192,7 +194,10 @@ class ToolWorkspaceComponentsTest {
         assertTrue(doneState is com.harimu.app.core.design.ToolProgressState.Done)
         assertEquals("Done", (doneState as com.harimu.app.core.design.ToolProgressState.Done).result.summary)
         assertEquals(2, (doneState as com.harimu.app.core.design.ToolProgressState.Done).result.outputCount)
-        assertEquals("text/plain", (doneState as com.harimu.app.core.design.ToolProgressState.Done).result.primaryMimeType)
+        assertEquals(
+            "text/plain",
+            (doneState as com.harimu.app.core.design.ToolProgressState.Done).result.primaryMimeType
+        )
         assertTrue((doneState as com.harimu.app.core.design.ToolProgressState.Done).result.hasTextOutput)
 
         val failedState = failed.toProgressState()

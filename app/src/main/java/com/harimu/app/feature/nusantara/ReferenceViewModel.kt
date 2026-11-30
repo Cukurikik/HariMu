@@ -28,9 +28,7 @@ data class HeroesUiState(
     val visible: List<Hero> get() = heroes.filterByQuery(query)
 }
 
-class HeroesViewModel(
-    private val repository: ReferenceRepository
-) : ViewModel() {
+class HeroesViewModel(private val repository: ReferenceRepository) : ViewModel() {
 
     private val _state = MutableStateFlow(HeroesUiState())
     val state: StateFlow<HeroesUiState> = _state.asStateFlow()
@@ -65,8 +63,7 @@ class HeroesViewModel(
 
     class Factory(private val container: AppContainer) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
-        override fun <T : ViewModel> create(modelClass: Class<T>): T =
-            HeroesViewModel(container.references) as T
+        override fun <T : ViewModel> create(modelClass: Class<T>): T = HeroesViewModel(container.references) as T
     }
 }
 
@@ -81,9 +78,7 @@ data class VolcanoesUiState(
     val visible: List<Volcano> get() = volcanoes.filterByQuery(query)
 }
 
-class VolcanoesViewModel(
-    private val repository: ReferenceRepository
-) : ViewModel() {
+class VolcanoesViewModel(private val repository: ReferenceRepository) : ViewModel() {
 
     private val _state = MutableStateFlow(VolcanoesUiState())
     val state: StateFlow<VolcanoesUiState> = _state.asStateFlow()
@@ -118,7 +113,6 @@ class VolcanoesViewModel(
 
     class Factory(private val container: AppContainer) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
-        override fun <T : ViewModel> create(modelClass: Class<T>): T =
-            VolcanoesViewModel(container.references) as T
+        override fun <T : ViewModel> create(modelClass: Class<T>): T = VolcanoesViewModel(container.references) as T
     }
 }

@@ -2,7 +2,6 @@ package com.harimu.app.feature.studios
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
@@ -15,7 +14,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CleaningServices
 import androidx.compose.material.icons.filled.ContentCut
 import androidx.compose.material.icons.filled.Equalizer
@@ -57,10 +55,7 @@ import com.harimu.app.core.toolapi.ToolGroup
 import com.harimu.app.core.toolapi.ToolRegistry
 import com.harimu.app.feature.toolscreen.ToolScreen
 
-enum class AudioForgeCategory(
-    val titleRes: Int,
-    val icon: ImageVector
-) {
+enum class AudioForgeCategory(val titleRes: Int, val icon: ImageVector) {
     STUDIOS_MASTERING(R.string.audio_forge_cat_studios, Icons.Filled.Equalizer),
     EQ_TONE(R.string.audio_forge_cat_eq_tone, Icons.Filled.Equalizer),
     RESTORATION_AI(R.string.audio_forge_cat_restoration, Icons.Filled.CleaningServices),

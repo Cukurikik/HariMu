@@ -145,7 +145,9 @@ fun ConverterJobQueueSection(
                     onCancel = { onCancelJob(job.jobId) },
                     onRetry = if (onRetryJob != null && canRetry) {
                         { onRetryJob(job) }
-                    } else null,
+                    } else {
+                        null
+                    },
                     onRetryUpload = onRetryUpload,
                     onOpenOutput = onOpenOutput,
                     onShareOutput = onShareOutput,
@@ -242,8 +244,11 @@ private fun ConverterJobCard(
                 Text(
                     text = job.progressMessage.ifBlank {
                         stringResource(
-                            if (job.status == ToolJobWorker.STATUS_PREPARING) R.string.progress_preparing
-                            else R.string.converter_queue_status_queued
+                            if (job.status == ToolJobWorker.STATUS_PREPARING) {
+                                R.string.progress_preparing
+                            } else {
+                                R.string.converter_queue_status_queued
+                            }
                         )
                     },
                     style = MaterialTheme.typography.bodySmall,
@@ -318,8 +323,13 @@ private fun ConverterJobCard(
                             Text(
                                 text = job.errorMessage.ifBlank { job.progressMessage }.ifBlank {
                                     stringResource(
-                                        if (job.status == ToolJobWorker.STATUS_FAILED) R.string.converter_queue_status_failed
-                                        else R.string.job_status_interrupted
+                                        if (job.status ==
+                                            ToolJobWorker.STATUS_FAILED
+                                        ) {
+                                            R.string.converter_queue_status_failed
+                                        } else {
+                                            R.string.job_status_interrupted
+                                        }
                                     )
                                 },
                                 style = MaterialTheme.typography.bodySmall,
@@ -387,7 +397,12 @@ private fun ConverterJobCard(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(Icons.Filled.Warning, contentDescription = null, tint = semantic.onWarningContainer, modifier = Modifier.size(16.dp))
+                            Icon(
+                                Icons.Filled.Warning,
+                                contentDescription = null,
+                                tint = semantic.onWarningContainer,
+                                modifier = Modifier.size(16.dp)
+                            )
                             Text(
                                 text = stringResource(R.string.job_file_missing),
                                 style = MaterialTheme.typography.bodySmall,
@@ -436,7 +451,11 @@ private fun ConverterJobCard(
                                             .minimumInteractiveComponentSize()
                                             .testTag("converter_job_copy_${job.jobId}")
                                     ) {
-                                        Icon(Icons.Filled.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Icon(
+                                            Icons.Filled.ContentCopy,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(16.dp)
+                                        )
                                         Spacer(Modifier.width(4.dp))
                                         Text(stringResource(R.string.action_copy))
                                     }
@@ -450,7 +469,9 @@ private fun ConverterJobCard(
                     val outFile = primaryOut.file
                     val uploadTask = UploadQueue.findLatestForFile(outFile.absolutePath, uploadTasks)
                     Text(
-                        text = "${primaryOut.displayName} • ${FileStorageManager.companionFormatBytes(outFile.length())}",
+                        text = "${primaryOut.displayName} • ${FileStorageManager.companionFormatBytes(
+                            outFile.length()
+                        )}",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
@@ -461,7 +482,9 @@ private fun ConverterJobCard(
                             task = uploadTask,
                             onRetry = if (uploadTask.status == UploadStatus.FAILED && onRetryUpload != null) {
                                 { onRetryUpload(uploadTask) }
-                            } else null
+                            } else {
+                                null
+                            }
                         )
                     }
                     FlowRow(
@@ -474,7 +497,11 @@ private fun ConverterJobCard(
                                 .minimumInteractiveComponentSize()
                                 .testTag("converter_job_open_${job.jobId}")
                         ) {
-                            Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Icon(
+                                Icons.AutoMirrored.Filled.OpenInNew,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
                             Spacer(Modifier.width(4.dp))
                             Text(stringResource(R.string.action_open))
                         }

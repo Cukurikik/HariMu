@@ -33,6 +33,11 @@ import com.harimu.app.core.toolapi.ToolGroup
 import com.harimu.app.core.toolapi.ToolInput
 import com.harimu.app.core.toolapi.ToolParam
 import com.harimu.app.core.toolapi.ToolProgress
+import java.io.File
+import java.io.FileOutputStream
+import java.util.Locale
+import java.util.UUID
+import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -41,11 +46,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
-import java.io.File
-import java.io.FileOutputStream
-import java.util.Locale
-import java.util.UUID
-import kotlin.math.roundToInt
 
 @androidx.annotation.OptIn(UnstableApi::class)
 fun videoForgeBatch2ExtraTools(
@@ -60,9 +60,24 @@ fun videoForgeBatch2ExtraTools(
         override val icon = Icons.Filled.FaceRetouchingOff
         override val inputSpec = InputSpec.SingleVideo
         override val params = listOf(
-            ToolParam.DropdownParam("blurMode", "Mode Samaran", "Mask Mode", listOf("Blur Halus", "Pikselasi"), "Blur Halus"),
+            ToolParam.DropdownParam(
+                "blurMode",
+                "Mode Samaran",
+                "Mask Mode",
+                listOf("Blur Halus", "Pikselasi"),
+                "Blur Halus"
+            ),
             ToolParam.SliderParam("strength", "Kekuatan Blur", "Blur Strength", 8f, 30f, 18f, 2f, ""),
-            ToolParam.SliderParam("samplingFps", "Sampling Deteksi (fps)", "Detection Rate (fps)", 1f, 4f, 2f, 1f, "fps")
+            ToolParam.SliderParam(
+                "samplingFps",
+                "Sampling Deteksi (fps)",
+                "Detection Rate (fps)",
+                1f,
+                4f,
+                2f,
+                1f,
+                "fps"
+            )
         )
         override fun title(isEnglish: Boolean) = if (isEnglish) "Blur Faces" else "Blur Wajah Video"
         override fun description(isEnglish: Boolean) = if (isEnglish) {
@@ -72,7 +87,12 @@ fun videoForgeBatch2ExtraTools(
         }
 
         override suspend fun run(ctx: ToolContext, input: ToolInput): Flow<ToolProgress> = flow {
-            val validation = VideoToolMath.validateVideoInputs(ctx.appContext, ctx.storage, input.uris, isEnglish = ctx.isEnglish)
+            val validation = VideoToolMath.validateVideoInputs(
+                ctx.appContext,
+                ctx.storage,
+                input.uris,
+                isEnglish = ctx.isEnglish
+            )
             if (!validation.valid) {
                 emit(ToolProgress.Failed(validation.errorMessage ?: "Invalid video"))
                 return@flow
@@ -82,14 +102,24 @@ fun videoForgeBatch2ExtraTools(
             val blurStrength = input.getFloat("strength", 18f).roundToInt().coerceIn(8, 30)
             val pixelate = input.getString("blurMode", "Blur Halus").contains("Piksel", ignoreCase = true)
 
-            emit(ToolProgress.Running(5, if (ctx.isEnglish) "Scanning faces with ML Kit…" else "Memindai wajah dengan ML Kit…"))
+            emit(
+                ToolProgress.Running(
+                    5,
+                    if (ctx.isEnglish) "Scanning faces with ML Kit…" else "Memindai wajah dengan ML Kit…"
+                )
+            )
             val samplingResult = FaceBlurDetector.sampleVideoFaces(
                 context = ctx.appContext,
                 uri = input.uris.first(),
                 durationMs = probe.durationMs,
                 samplingFps = samplingFps
             ) { pct ->
-                emit(ToolProgress.Running(pct, if (ctx.isEnglish) "Detecting faces ($pct%)…" else "Mendeteksi wajah ($pct%)…"))
+                emit(
+                    ToolProgress.Running(
+                        pct,
+                        if (ctx.isEnglish) "Detecting faces ($pct%)…" else "Mendeteksi wajah ($pct%)…"
+                    )
+                )
             }
 
             if (samplingResult.samples.isEmpty()) {
@@ -120,8 +150,11 @@ fun videoForgeBatch2ExtraTools(
             emit(
                 ToolProgress.Running(
                     60,
-                    if (ctx.isEnglish) "Rendering ${windows.size} tracked face blur windows…"
-                    else "Merender ${windows.size} segmen blur wajah terlacak…"
+                    if (ctx.isEnglish) {
+                        "Rendering ${windows.size} tracked face blur windows…"
+                    } else {
+                        "Merender ${windows.size} segmen blur wajah terlacak…"
+                    }
                 )
             )
 
@@ -138,17 +171,26 @@ fun videoForgeBatch2ExtraTools(
                 ) { inputs, output ->
                     buildList {
                         add("-y")
-                        add("-i"); add(inputs.first().absolutePath)
-                        add("-filter_complex"); add(filterGraph)
-                        add("-map"); add("[vout]")
-                        add("-c:v"); add("mpeg4"); add("-q:v"); add("3")
+                        add("-i")
+                        add(inputs.first().absolutePath)
+                        add("-filter_complex")
+                        add(filterGraph)
+                        add("-map")
+                        add("[vout]")
+                        add("-c:v")
+                        add("mpeg4")
+                        add("-q:v")
+                        add("3")
                         if (probe.hasAudio) {
-                            add("-map"); add("0:a?")
-                            add("-c:a"); add("copy")
+                            add("-map")
+                            add("0:a?")
+                            add("-c:a")
+                            add("copy")
                         } else {
                             add("-an")
                         }
-                        add("-movflags"); add("+faststart")
+                        add("-movflags")
+                        add("+faststart")
                         add(output.absolutePath)
                     }
                 }
@@ -174,7 +216,16 @@ fun videoForgeBatch2ExtraTools(
             ToolParam.SliderParam("brightness", "Kecerahan", "Brightness", -0.4f, 0.4f, 0.0f, 0.05f, ""),
             ToolParam.SliderParam("contrast", "Kontras", "Contrast", 0.6f, 1.8f, 1.05f, 0.05f, "x"),
             ToolParam.SliderParam("saturation", "Saturasi", "Saturation", 0.0f, 2.0f, 1.10f, 0.05f, "x"),
-            ToolParam.SliderParam("temperature", "Suhu Warna (Dingin ↔ Hangat)", "Temperature (Cool ↔ Warm)", -1.0f, 1.0f, 0.0f, 0.1f, "")
+            ToolParam.SliderParam(
+                "temperature",
+                "Suhu Warna (Dingin ↔ Hangat)",
+                "Temperature (Cool ↔ Warm)",
+                -1.0f,
+                1.0f,
+                0.0f,
+                0.1f,
+                ""
+            )
         )
         override fun title(isEnglish: Boolean) = if (isEnglish) "Color Grading" else "Color Grading Video"
         override fun description(isEnglish: Boolean) = if (isEnglish) {
@@ -184,7 +235,12 @@ fun videoForgeBatch2ExtraTools(
         }
 
         override suspend fun run(ctx: ToolContext, input: ToolInput): Flow<ToolProgress> = flow {
-            val validation = VideoToolMath.validateVideoInputs(ctx.appContext, ctx.storage, input.uris, isEnglish = ctx.isEnglish)
+            val validation = VideoToolMath.validateVideoInputs(
+                ctx.appContext,
+                ctx.storage,
+                input.uris,
+                isEnglish = ctx.isEnglish
+            )
             if (!validation.valid) {
                 emit(ToolProgress.Failed(validation.errorMessage ?: "Invalid video"))
                 return@flow
@@ -204,7 +260,9 @@ fun videoForgeBatch2ExtraTools(
                 File(jobDir, "${cfg.lutName}.cube").apply {
                     writeText(VideoBatch2Math.generatePresetCubeLut(cfg), Charsets.UTF_8)
                 }.absolutePath
-            } else null
+            } else {
+                null
+            }
 
             val m3Effects = VideoBatch2Math.buildMedia3ColorEffects(cfg)
             val vf = VideoBatch2Math.buildColorGradingFfmpegFilter(cfg, lutPath)
@@ -254,8 +312,23 @@ fun videoForgeBatch2ExtraTools(
                 listOf("fade", "dissolve", "wipeleft", "wiperight", "slideup", "slidedown", "circleopen"),
                 "fade"
             ),
-            ToolParam.SliderParam("durationSec", "Durasi Transisi (detik)", "Transition Duration (sec)", 0.5f, 3.0f, 1.0f, 0.25f, "s"),
-            ToolParam.DropdownParam("resolution", "Resolusi Output", "Output Resolution", listOf("720p", "1080p", "480p"), "720p")
+            ToolParam.SliderParam(
+                "durationSec",
+                "Durasi Transisi (detik)",
+                "Transition Duration (sec)",
+                0.5f,
+                3.0f,
+                1.0f,
+                0.25f,
+                "s"
+            ),
+            ToolParam.DropdownParam(
+                "resolution",
+                "Resolusi Output",
+                "Output Resolution",
+                listOf("720p", "1080p", "480p"),
+                "720p"
+            )
         )
         override fun title(isEnglish: Boolean) = if (isEnglish) "Video Transitions" else "Transisi Video"
         override fun description(isEnglish: Boolean) = if (isEnglish) {
@@ -315,17 +388,30 @@ fun videoForgeBatch2ExtraTools(
                 ) { inputs, output ->
                     buildList {
                         add("-y")
-                        inputs.forEach { f -> add("-i"); add(f.absolutePath) }
-                        add("-filter_complex"); add(fc)
-                        add("-map"); add("[vout]")
+                        inputs.forEach { f ->
+                            add("-i")
+                            add(f.absolutePath)
+                        }
+                        add("-filter_complex")
+                        add(fc)
+                        add("-map")
+                        add("[vout]")
                         if (mapAudio) {
-                            add("-map"); add("[aout]")
-                            add("-c:a"); add("aac"); add("-b:a"); add("192k")
+                            add("-map")
+                            add("[aout]")
+                            add("-c:a")
+                            add("aac")
+                            add("-b:a")
+                            add("192k")
                         } else {
                             add("-an")
                         }
-                        add("-c:v"); add("mpeg4"); add("-q:v"); add("3")
-                        add("-movflags"); add("+faststart")
+                        add("-c:v")
+                        add("mpeg4")
+                        add("-q:v")
+                        add("3")
+                        add("-movflags")
+                        add("+faststart")
                         add(output.absolutePath)
                     }
                 }
@@ -341,12 +427,25 @@ fun videoForgeBatch2ExtraTools(
         override val icon = Icons.Filled.FilterBAndW
         override val inputSpec = InputSpec.VideoAndMedia
         override val params = listOf(
-            ToolParam.DropdownParam("keyColor", "Warna Kunci", "Key Color", listOf("Hijau (#00FF00)", "Biru (#0000FF)", "Putih (#FFFFFF)"), "Hijau (#00FF00)"),
+            ToolParam.DropdownParam(
+                "keyColor",
+                "Warna Kunci",
+                "Key Color",
+                listOf("Hijau (#00FF00)", "Biru (#0000FF)", "Putih (#FFFFFF)"),
+                "Hijau (#00FF00)"
+            ),
             ToolParam.SliderParam("similarity", "Kemiripan Warna", "Color Similarity", 0.05f, 0.55f, 0.22f, 0.02f, ""),
             ToolParam.SliderParam("blend", "Halus Tepi (Blend)", "Edge Blend", 0.0f, 0.25f, 0.08f, 0.02f, ""),
-            ToolParam.DropdownParam("fallbackBg", "Latar Default (jika tanpa media)", "Default BG (if no media)", listOf("Gelap Studio", "Putih Bersih", "Biru Malam"), "Gelap Studio")
+            ToolParam.DropdownParam(
+                "fallbackBg",
+                "Latar Default (jika tanpa media)",
+                "Default BG (if no media)",
+                listOf("Gelap Studio", "Putih Bersih", "Biru Malam"),
+                "Gelap Studio"
+            )
         )
-        override fun title(isEnglish: Boolean) = if (isEnglish) "Green Screen (Chroma Key)" else "Green Screen (Chroma Key)"
+        override fun title(isEnglish: Boolean) =
+            if (isEnglish) "Green Screen (Chroma Key)" else "Green Screen (Chroma Key)"
         override fun description(isEnglish: Boolean) = if (isEnglish) {
             "Key out green/blue backgrounds and composite over a chosen image, video, or solid studio backdrop."
         } else {
@@ -354,7 +453,12 @@ fun videoForgeBatch2ExtraTools(
         }
 
         override suspend fun run(ctx: ToolContext, input: ToolInput): Flow<ToolProgress> = flow {
-            val validation = VideoToolMath.validateVideoInputs(ctx.appContext, ctx.storage, input.uris, isEnglish = ctx.isEnglish)
+            val validation = VideoToolMath.validateVideoInputs(
+                ctx.appContext,
+                ctx.storage,
+                input.uris,
+                isEnglish = ctx.isEnglish
+            )
             if (!validation.valid) {
                 emit(ToolProgress.Failed(validation.errorMessage ?: "Invalid video"))
                 return@flow
@@ -365,7 +469,9 @@ fun videoForgeBatch2ExtraTools(
             val bgIsVideo = if (bgUri != null) {
                 val mime = runCatching { ctx.appContext.contentResolver.getType(bgUri) }.getOrNull().orEmpty()
                 mime.startsWith("video/") || MediaProbe.probe(ctx.appContext, bgUri).hasVideo
-            } else false
+            } else {
+                false
+            }
 
             FfmpegCapabilities.requireFilter("chromakey", ctx.isEnglish)
             val keyHex = VideoBatch2Math.mapChromaKeyHex(input.getString("keyColor", "Hijau (#00FF00)"))
@@ -399,24 +505,35 @@ fun videoForgeBatch2ExtraTools(
                 ) { inputs, output ->
                     buildList {
                         add("-y")
-                        add("-i"); add(inputs[0].absolutePath)
+                        add("-i")
+                        add(inputs[0].absolutePath)
                         if (hasBg && inputs.size > 1) {
                             if (!bgIsVideo) {
-                                add("-loop"); add("1")
+                                add("-loop")
+                                add("1")
                             }
-                            add("-i"); add(inputs[1].absolutePath)
+                            add("-i")
+                            add(inputs[1].absolutePath)
                         }
-                        add("-filter_complex"); add(fc)
-                        add("-map"); add("[vout]")
-                        add("-c:v"); add("mpeg4"); add("-q:v"); add("3")
+                        add("-filter_complex")
+                        add(fc)
+                        add("-map")
+                        add("[vout]")
+                        add("-c:v")
+                        add("mpeg4")
+                        add("-q:v")
+                        add("3")
                         if (probe.hasAudio) {
-                            add("-map"); add("0:a?")
-                            add("-c:a"); add("copy")
+                            add("-map")
+                            add("0:a?")
+                            add("-c:a")
+                            add("copy")
                         } else {
                             add("-an")
                         }
                         add("-shortest")
-                        add("-movflags"); add("+faststart")
+                        add("-movflags")
+                        add("+faststart")
                         add(output.absolutePath)
                     }
                 }
@@ -433,8 +550,20 @@ fun videoForgeBatch2ExtraTools(
         override val inputSpec = InputSpec.MultipleImages
         override val params = listOf(
             ToolParam.SliderParam("fps", "Kecepatan (FPS)", "Speed (FPS)", 1f, 24f, 6f, 1f, "fps"),
-            ToolParam.DropdownParam("resolution", "Resolusi Video", "Video Resolution", listOf("720p", "1080p", "480p"), "720p"),
-            ToolParam.DropdownParam("fitMode", "Penyesuaian Rasio", "Aspect Fit", listOf("Contain (Pad)", "Cover (Crop)"), "Contain (Pad)")
+            ToolParam.DropdownParam(
+                "resolution",
+                "Resolusi Video",
+                "Video Resolution",
+                listOf("720p", "1080p", "480p"),
+                "720p"
+            ),
+            ToolParam.DropdownParam(
+                "fitMode",
+                "Penyesuaian Rasio",
+                "Aspect Fit",
+                listOf("Contain (Pad)", "Cover (Crop)"),
+                "Contain (Pad)"
+            )
         )
         override fun title(isEnglish: Boolean) = if (isEnglish) "Stop Motion" else "Stop Motion"
         override fun description(isEnglish: Boolean) = if (isEnglish) {
@@ -445,11 +574,17 @@ fun videoForgeBatch2ExtraTools(
 
         override suspend fun run(ctx: ToolContext, input: ToolInput): Flow<ToolProgress> = flow {
             if (input.uris.size < 2) {
-                emit(ToolProgress.Failed(if (ctx.isEnglish) "Select at least 2 photos." else "Pilih minimal 2 foto untuk Stop Motion."))
+                emit(
+                    ToolProgress.Failed(
+                        if (ctx.isEnglish) "Select at least 2 photos." else "Pilih minimal 2 foto untuk Stop Motion."
+                    )
+                )
                 return@flow
             }
             if (!ctx.storage.hasEnoughDiskSpace()) {
-                emit(ToolProgress.Failed(if (ctx.isEnglish) "Not enough free disk space." else "Ruang disk tidak cukup."))
+                emit(
+                    ToolProgress.Failed(if (ctx.isEnglish) "Not enough free disk space." else "Ruang disk tidak cukup.")
+                )
                 return@flow
             }
             val fps = input.getFloat("fps", 6f).roundToInt().coerceIn(1, 24)
@@ -463,19 +598,48 @@ fun videoForgeBatch2ExtraTools(
             val jobDir = ctx.storage.createJobTempDir("stopmotion_${UUID.randomUUID().toString().take(6)}")
             val normalizedUris = mutableListOf<Uri>()
             try {
-                emit(ToolProgress.Running(5, if (ctx.isEnglish) "Preparing ${input.uris.size} frames…" else "Menyiapkan ${input.uris.size} frame foto…"))
+                emit(
+                    ToolProgress.Running(
+                        5,
+                        if (ctx.isEnglish) {
+                            "Preparing ${input.uris.size} " +
+                                "frames…"
+                        } else {
+                            "Menyiapkan ${input.uris.size} frame foto…"
+                        }
+                    )
+                )
                 input.uris.forEachIndexed { idx, uri ->
                     currentCoroutineContext().ensureActive()
                     val frameFile = File(jobDir, String.format(Locale.US, "frame_%04d.jpg", idx + 1))
                     val written = normalizeImageToFrame(ctx.appContext, uri, frameFile, outW, outH, coverCrop)
                     if (!written) {
                         MediaUriUtils.cleanupQuietly(jobDir)
-                        emit(ToolProgress.Failed(if (ctx.isEnglish) "Unable to decode photo #${idx + 1}." else "Gagal membaca foto ke-${idx + 1}."))
+                        emit(
+                            ToolProgress.Failed(
+                                if (ctx.isEnglish) {
+                                    "Unable to decode photo " +
+                                        "#${idx + 1}."
+                                } else {
+                                    "Gagal membaca foto ke-${idx + 1}."
+                                }
+                            )
+                        )
                         return@flow
                     }
                     normalizedUris.add(Uri.fromFile(frameFile))
                     val prepPct = 5 + (((idx + 1) * 35) / input.uris.size)
-                    emit(ToolProgress.Running(prepPct, if (ctx.isEnglish) "Normalized frame ${idx + 1}/${input.uris.size}" else "Menyiapkan frame ${idx + 1}/${input.uris.size}"))
+                    emit(
+                        ToolProgress.Running(
+                            prepPct,
+                            if (ctx.isEnglish) {
+                                "Normalized frame " +
+                                    "${idx + 1}/${input.uris.size}"
+                            } else {
+                                "Menyiapkan frame ${idx + 1}/${input.uris.size}"
+                            }
+                        )
+                    )
                 }
 
                 val frameDurMs = (1000L / fps.toLong()).coerceAtLeast(40L)
@@ -523,7 +687,13 @@ fun videoForgeBatch2ExtraTools(
         override val icon = Icons.Filled.Speed
         override val inputSpec = InputSpec.SingleVideo
         override val params = listOf(
-            ToolParam.DropdownParam("speedFactor", "Faktor Percepatan", "Speedup Factor", listOf("4x", "8x", "16x", "32x"), "8x"),
+            ToolParam.DropdownParam(
+                "speedFactor",
+                "Faktor Percepatan",
+                "Speedup Factor",
+                listOf("4x", "8x", "16x", "32x"),
+                "8x"
+            ),
             ToolParam.DropdownParam("targetFps", "FPS Output", "Output FPS", listOf("24", "30", "60"), "30"),
             ToolParam.ToggleParam("keepAudio", "Pertahankan audio (hanya 4x)", "Keep audio (4x only)", false)
         )
@@ -535,7 +705,12 @@ fun videoForgeBatch2ExtraTools(
         }
 
         override suspend fun run(ctx: ToolContext, input: ToolInput): Flow<ToolProgress> = flow {
-            val validation = VideoToolMath.validateVideoInputs(ctx.appContext, ctx.storage, input.uris, isEnglish = ctx.isEnglish)
+            val validation = VideoToolMath.validateVideoInputs(
+                ctx.appContext,
+                ctx.storage,
+                input.uris,
+                isEnglish = ctx.isEnglish
+            )
             if (!validation.valid) {
                 emit(ToolProgress.Failed(validation.errorMessage ?: "Invalid video"))
                 return@flow
@@ -561,16 +736,26 @@ fun videoForgeBatch2ExtraTools(
                 ) { inputs, output ->
                     buildList {
                         add("-y")
-                        add("-i"); add(inputs.first().absolutePath)
-                        add("-vf"); add(vf)
+                        add("-i")
+                        add(inputs.first().absolutePath)
+                        add("-vf")
+                        add(vf)
                         if (keepAudio) {
-                            add("-af"); add(VideoToolMath.buildAtempoFilterChain(factor.toFloat()))
-                            add("-c:a"); add("aac"); add("-b:a"); add("160k")
+                            add("-af")
+                            add(VideoToolMath.buildAtempoFilterChain(factor.toFloat()))
+                            add("-c:a")
+                            add("aac")
+                            add("-b:a")
+                            add("160k")
                         } else {
                             add("-an")
                         }
-                        add("-c:v"); add("mpeg4"); add("-q:v"); add("3")
-                        add("-movflags"); add("+faststart")
+                        add("-c:v")
+                        add("mpeg4")
+                        add("-q:v")
+                        add("3")
+                        add("-movflags")
+                        add("+faststart")
                         add(output.absolutePath)
                     }
                 }

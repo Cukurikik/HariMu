@@ -1,10 +1,6 @@
 package com.harimu.app.core.design
 
-import android.content.Context
-import android.content.Intent
 import android.net.Uri
-import android.os.Build
-import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -19,7 +15,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -34,7 +29,6 @@ import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.MusicNote
@@ -42,20 +36,17 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PlayCircle
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.TextSnippet
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.WorkHistory
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -72,8 +63,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -82,7 +71,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
 import androidx.media3.ui.compose.PlayerSurface
 import androidx.media3.ui.compose.modifiers.resizeWithContentScale
@@ -99,7 +87,6 @@ import com.harimu.app.core.toolapi.ToolOutputFile
 import com.harimu.app.core.toolapi.ToolResult
 import com.harimu.app.feature.toolscreen.WaveformView
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
@@ -136,7 +123,15 @@ fun ToolResultPreview(
         mime.startsWith("video/") -> VideoResultPreview(output = output, storage = storage, modifier = modifier)
         mime.startsWith("audio/") -> AudioResultPreview(output = output, modifier = modifier)
         mime == "application/pdf" -> PdfResultPreview(output = output, storage = storage, modifier = modifier)
-        mime.startsWith("text/") || mime == "application/json" || mime == "application/xml" -> TextResultPreview(output = output, storage = storage, modifier = modifier)
+        mime.startsWith(
+            "text/"
+        ) ||
+            mime == "application/json" ||
+            mime == "application/xml" -> TextResultPreview(
+            output = output,
+            storage = storage,
+            modifier = modifier
+        )
         else -> GenericResultPreview(output = output, modifier = modifier)
     }
 }
@@ -202,7 +197,9 @@ internal fun ImageResultPreview(
             )
             val metaText = if (sourceInfo != null) {
                 val info = sourceInfo!!
-                "${info.displayWidth}×${info.displayHeight} • ${info.formatLabel} • ${storage.formatBytes(output.file.length())}"
+                "${info.displayWidth}×${info.displayHeight} • ${info.formatLabel} • ${storage.formatBytes(
+                    output.file.length()
+                )}"
             } else {
                 "${output.displayName} • ${storage.formatBytes(output.file.length())}"
             }
@@ -231,10 +228,15 @@ private fun VideoResultPreview(output: ToolOutputFile, storage: FileStorageManag
 
     DisposableEffect(exoPlayer) {
         val listener = object : androidx.media3.common.Player.Listener {
-            override fun onIsPlayingChanged(playing: Boolean) { isPlaying = playing }
+            override fun onIsPlayingChanged(playing: Boolean) {
+                isPlaying = playing
+            }
         }
         exoPlayer.addListener(listener)
-        onDispose { exoPlayer.removeListener(listener); exoPlayer.release() }
+        onDispose {
+            exoPlayer.removeListener(listener)
+            exoPlayer.release()
+        }
     }
 
     Card(
@@ -299,18 +301,27 @@ private fun AudioResultPreview(output: ToolOutputFile, modifier: Modifier) {
 
     DisposableEffect(exoPlayer) {
         val listener = object : androidx.media3.common.Player.Listener {
-            override fun onIsPlayingChanged(playing: Boolean) { isPlaying = playing }
+            override fun onIsPlayingChanged(playing: Boolean) {
+                isPlaying = playing
+            }
             override fun onPlaybackStateChanged(playbackState: Int) {
                 val dur = exoPlayer.duration
                 if (dur > 0L) playerDurationMs = dur
             }
         }
         exoPlayer.addListener(listener)
-        onDispose { exoPlayer.removeListener(listener); exoPlayer.release() }
+        onDispose {
+            exoPlayer.removeListener(listener)
+            exoPlayer.release()
+        }
     }
 
     LaunchedEffect(output.file.toUri()) {
-        val wave = com.harimu.app.core.media.AudioWaveformExtractor.extractPeaks(context, output.file.toUri(), barCount = 96)
+        val wave = com.harimu.app.core.media.AudioWaveformExtractor.extractPeaks(
+            context,
+            output.file.toUri(),
+            barCount = 96
+        )
         peaks = wave.peaks
     }
 
@@ -349,7 +360,9 @@ private fun AudioResultPreview(output: ToolOutputFile, modifier: Modifier) {
                     )
                 }
                 Text(
-                    text = "${com.harimu.app.core.media.FfmpegProgressParser.formatDurationMs(currentPosMs)} / ${com.harimu.app.core.media.FfmpegProgressParser.formatDurationMs(totalDurationMs)}",
+                    text = "${com.harimu.app.core.media.FfmpegProgressParser.formatDurationMs(
+                        currentPosMs
+                    )} / ${com.harimu.app.core.media.FfmpegProgressParser.formatDurationMs(totalDurationMs)}",
                     style = MonoTextStyle,
                     color = MaterialTheme.colorScheme.onSurface
                 )
@@ -470,7 +483,11 @@ private fun GenericResultPreview(output: ToolOutputFile, modifier: Modifier) {
                 )
             }
             Text(text = output.displayName, style = MonoTextStyle, color = MaterialTheme.colorScheme.secondary)
-            Text(text = output.mimeType, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                text = output.mimeType,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 }
@@ -502,9 +519,18 @@ fun ToolResultCard(
     ) {
         // Summary header
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(imageVector = Icons.Filled.CheckCircle, contentDescription = null, tint = semantic.success, modifier = Modifier.size(HariMuThemeTokens.icons.md))
+            Icon(
+                imageVector = Icons.Filled.CheckCircle,
+                contentDescription = null,
+                tint = semantic.success,
+                modifier = Modifier.size(HariMuThemeTokens.icons.md)
+            )
             Spacer(modifier = Modifier.width(spacing.xs))
-            Text(text = result.summary, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = MaterialTheme.colorScheme.onSurface)
+            Text(
+                text = result.summary,
+                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                color = MaterialTheme.colorScheme.onSurface
+            )
         }
 
         // Missing file guard
@@ -519,7 +545,12 @@ fun ToolResultCard(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(Icons.Filled.Warning, contentDescription = null, tint = semantic.onWarningContainer, modifier = Modifier.size(18.dp))
+                    Icon(
+                        Icons.Filled.Warning,
+                        contentDescription = null,
+                        tint = semantic.onWarningContainer,
+                        modifier = Modifier.size(18.dp)
+                    )
                     Text(
                         text = stringResource(R.string.job_file_missing),
                         style = MaterialTheme.typography.bodySmall,
@@ -532,7 +563,9 @@ fun ToolResultCard(
         // Verified output metadata
         if (primaryOutput != null && primaryExists) {
             Text(
-                text = "${primaryOutput.displayName} • ${storage.formatBytes(primaryOutput.file.length())} • ${primaryOutput.mimeType}",
+                text = "${primaryOutput.displayName} • ${storage.formatBytes(
+                    primaryOutput.file.length()
+                )} • ${primaryOutput.mimeType}",
                 style = MonoTextStyle,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 2,
@@ -579,7 +612,9 @@ fun ToolResultCard(
                 task = uploadTask,
                 onRetry = if (uploadTask.status == UploadStatus.FAILED && onRetryUpload != null) {
                     { onRetryUpload(uploadTask) }
-                } else null
+                } else {
+                    null
+                }
             )
         }
 
@@ -692,7 +727,10 @@ fun ToolMultiResultCard(
 ) {
     HariMuSectionCard(modifier = modifier) {
         Column(verticalArrangement = Arrangement.spacedBy(HariMuThemeTokens.spacing.sm)) {
-            Text(text = stringResource(R.string.result_output_files, outputs.size), style = MaterialTheme.typography.titleSmall)
+            Text(
+                text = stringResource(R.string.result_output_files, outputs.size),
+                style = MaterialTheme.typography.titleSmall
+            )
 
             outputs.forEachIndexed { index, output ->
                 ResultItemRow(
@@ -743,17 +781,36 @@ private fun ResultItemRow(
                 horizontalArrangement = Arrangement.spacedBy(HariMuThemeTokens.spacing.sm),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Box(modifier = Modifier.size(40.dp).clip(RoundedCornerShape(8.dp)).background(color.copy(alpha = 0.15f)), contentAlignment = Alignment.Center) {
+                Box(
+                    modifier = Modifier.size(
+                        40.dp
+                    ).clip(RoundedCornerShape(8.dp)).background(color.copy(alpha = 0.15f)),
+                    contentAlignment = Alignment.Center
+                ) {
                     Icon(imageVector = icon, contentDescription = null, tint = color, modifier = Modifier.size(20.dp))
                 }
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(text = "$index. ${output.displayName}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        text = "$index. ${output.displayName}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
                     val subtitle = if (exists) {
                         "${storage.formatBytes(output.file.length())} • ${output.mimeType}"
                     } else {
                         stringResource(R.string.job_file_missing)
                     }
-                    Text(text = subtitle, style = MonoTextStyle, color = if (exists) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error)
+                    Text(
+                        text = subtitle,
+                        style = MonoTextStyle,
+                        color = if (exists) {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        } else {
+                            MaterialTheme.colorScheme.error
+                        }
+                    )
                 }
             }
             if (exists && onAction != null) {
@@ -761,17 +818,32 @@ private fun ResultItemRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.End
                 ) {
-                    IconButton(onClick = { onAction(ResultAction.Open) }, modifier = Modifier.minimumInteractiveComponentSize()) {
-                        Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = stringResource(R.string.action_open))
+                    IconButton(onClick = {
+                        onAction(ResultAction.Open)
+                    }, modifier = Modifier.minimumInteractiveComponentSize()) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.OpenInNew,
+                            contentDescription = stringResource(R.string.action_open)
+                        )
                     }
-                    IconButton(onClick = { onAction(ResultAction.Share) }, modifier = Modifier.minimumInteractiveComponentSize()) {
+                    IconButton(onClick = {
+                        onAction(ResultAction.Share)
+                    }, modifier = Modifier.minimumInteractiveComponentSize()) {
                         Icon(Icons.Filled.Share, contentDescription = stringResource(R.string.action_share))
                     }
-                    IconButton(onClick = { onAction(ResultAction.Save) }, modifier = Modifier.minimumInteractiveComponentSize()) {
+                    IconButton(onClick = {
+                        onAction(ResultAction.Save)
+                    }, modifier = Modifier.minimumInteractiveComponentSize()) {
                         Icon(Icons.Filled.Download, contentDescription = stringResource(R.string.action_save))
                     }
-                    IconButton(onClick = { onAction(ResultAction.Delete) }, modifier = Modifier.minimumInteractiveComponentSize()) {
-                        Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.action_delete), tint = MaterialTheme.colorScheme.error)
+                    IconButton(onClick = {
+                        onAction(ResultAction.Delete)
+                    }, modifier = Modifier.minimumInteractiveComponentSize()) {
+                        Icon(
+                            Icons.Filled.Delete,
+                            contentDescription = stringResource(R.string.action_delete),
+                            tint = MaterialTheme.colorScheme.error
+                        )
                     }
                 }
             }
@@ -802,13 +874,25 @@ fun ToolEmptyResult(
             verticalArrangement = Arrangement.spacedBy(spacing.md)
         ) {
             Box(
-                modifier = Modifier.size(HariMuThemeTokens.icons.emptyContainer).clip(HariMuThemeTokens.shapes.card).background(MaterialTheme.colorScheme.primaryContainer),
+                modifier = Modifier.size(
+                    HariMuThemeTokens.icons.emptyContainer
+                ).clip(HariMuThemeTokens.shapes.card).background(MaterialTheme.colorScheme.primaryContainer),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(imageVector = icon, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(HariMuThemeTokens.icons.xl))
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.size(HariMuThemeTokens.icons.xl)
+                )
             }
             if (message.isNotBlank()) {
-                Text(text = message, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                Text(
+                    text = message,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                )
             }
             onAction?.let { action ->
                 actionLabel?.let { label ->
