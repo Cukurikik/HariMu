@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -381,6 +382,8 @@ private fun ConverterModeSwitcher(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
+        // FilterChip is 32dp tall by default and minimumInteractiveComponentSize only expands
+        // the touch area, not the layout height; the 48dp target needs an explicit minimum.
         FilterChip(
             selected = mode == ConverterScreenMode.WORKBENCH,
             onClick = { onSelectMode(ConverterScreenMode.WORKBENCH) },
@@ -392,6 +395,7 @@ private fun ConverterModeSwitcher(
             modifier = Modifier
                 .weight(1f)
                 .minimumInteractiveComponentSize()
+                .heightIn(min = 48.dp)
                 .testTag("converter_mode_workbench")
         )
         FilterChip(
@@ -405,6 +409,7 @@ private fun ConverterModeSwitcher(
             modifier = Modifier
                 .weight(1f)
                 .minimumInteractiveComponentSize()
+                .heightIn(min = 48.dp)
                 .testTag("converter_mode_workflows")
         )
     }

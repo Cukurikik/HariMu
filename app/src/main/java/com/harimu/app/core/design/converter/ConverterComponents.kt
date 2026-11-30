@@ -197,6 +197,7 @@ fun ConverterWorkflowStrip(
                     ),
                     modifier = Modifier
                         .minimumInteractiveComponentSize()
+                        .heightIn(min = 48.dp)
                         .testTag("converter_workflow_chip_ALL")
                 )
             }
@@ -227,6 +228,7 @@ fun ConverterWorkflowStrip(
                 ),
                 modifier = Modifier
                     .minimumInteractiveComponentSize()
+                    .heightIn(min = 48.dp)
                     .testTag("converter_workflow_chip_${workflow.name}")
             )
         }

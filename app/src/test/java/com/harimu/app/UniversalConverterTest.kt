@@ -280,10 +280,8 @@ class UniversalConverterTest {
                     findByTag(nodes, "converter_workflow_chip_ALL") != null
                 }
                 assertNotNull(findByTag(workflowNodes, "converter_workflow_chip_ALL"))
-                assertNotNull(findByTag(workflowNodes, "converter_workflow_chip_DATA_CODE"))
-                val firstCard = scrollUntilTag(activity, "converter_tool_card_CNV-01")
-                assertNotNull("Expected CNV-01 grouped inside Workflows view", firstCard)
-
+                // Check touch targets now, before scrolling the strip: scrolling the LazyRow
+                // to reveal DATA_CODE drops the ALL chip at the strip start out of composition.
                 val density = activity.resources.displayMetrics.density
                 listOf("converter_mode_workbench", "converter_mode_workflows", "converter_workflow_chip_ALL").forEach { tag ->
                     val node = findByTag(collectSemanticsNodes(activity.window.decorView), tag)!!
@@ -292,6 +290,14 @@ class UniversalConverterTest {
                         node.boundsInRoot.height / density >= 47.5f
                     )
                 }
+
+                // The workflow chips live in a LazyRow (ConverterWorkflowStrip): only visible
+                // chips are composed, so DATA_CODE is not a semantics node until the strip is
+                // scrolled horizontally to reveal it. Waiting cannot help; scroll instead.
+                val dataCodeChip = scrollStripUntilTag(activity, "converter_workflow_chip_DATA_CODE")
+                assertNotNull(dataCodeChip)
+                val firstCard = scrollUntilTag(activity, "converter_tool_card_CNV-01")
+                assertNotNull("Expected CNV-01 grouped inside Workflows view", firstCard)
 
                 // Switch back to Workbench, load sample JSON, verify only valid JSON targets appear
                 val workbenchNodes = waitUntilNodes(activity) { nodes ->
@@ -1079,6 +1085,21 @@ class UniversalConverterTest {
             } ?: nodes.lastOrNull { it.config.getOrNull(SemanticsActions.ScrollBy) != null }
                 ?: return null
             scrollable.config.getOrNull(SemanticsActions.ScrollBy)?.action?.invoke(0f, 900f)
+            flushMainUi(activity, frames = 2)
+        }
+        return findByTag(collectSemanticsNodes(activity.window.decorView), tag)
+    }
+
+    private fun scrollStripUntilTag(activity: MainActivity, tag: String): SemanticsNode? {
+        repeat(25) {
+            flushMainUi(activity, frames = 2)
+            val nodes = collectSemanticsNodes(activity.window.decorView)
+            findByTag(nodes, tag)?.let { return it }
+            val strip = nodes.firstOrNull { node ->
+                node.config.getOrNull(SemanticsProperties.HorizontalScrollAxisRange) != null &&
+                    node.config.getOrNull(SemanticsActions.ScrollBy) != null
+            } ?: return null
+            strip.config.getOrNull(SemanticsActions.ScrollBy)?.action?.invoke(900f, 0f)
             flushMainUi(activity, frames = 2)
         }
         return findByTag(collectSemanticsNodes(activity.window.decorView), tag)

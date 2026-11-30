@@ -103,6 +103,13 @@ android {
         unitTests {
             isIncludeAndroidResources = true
             all {
+                // Isolasi JVM per kelas tes: suite berjalan dalam satu JVM tanpa forkEvery,
+                // dan state bersama Robolectric antar kelas (DB Room "harimu.db" yang tidak
+                // pernah ditutup, scheduler/looper bersama) dapat membuat komposisi berhenti
+                // mendarat ("wedge") setelah kelas-kelas awal — kegagalan 51/374 di CI iter-16
+                // dan lokal yang sama persis, sementara forkEvery=1 menghasilkan 6/374 (5
+                // diagnostik sengaja + 1 nyata) tanpa wedge sama sekali. Biaya: run lebih lama.
+                it.forkEvery = 1
                 val appUserM2 = file("/home/appuser/.m2/repository")
                 if (appUserM2.exists() && System.getProperty("robolectric.dependency.repo.url") == null) {
                     it.systemProperty("robolectric.dependency.repo.url", appUserM2.toURI().toString())
