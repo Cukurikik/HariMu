@@ -20,6 +20,17 @@ Use this skill when the user asks you to critique, redesign, create, or specify 
 
 Do not use as the primary skill for deep research operations, brand styling systems, visual polish, typography craft, frontend architecture, or persuasion/growth tactics unless those choices directly affect user understanding, control, or recovery.
 
+## Choosing between the design skills
+
+Four skills cover "design this screen" from different angles — use the one that matches the question you are answering, not the one whose name sounds closest:
+
+- **`ui-visual-composition`** — how it looks: hierarchy, spacing, typography, color, depth, imagery, visual states. When the question is whether it reads well, use that skill; when it is whether the interaction works, use this one.
+- **`ux-usability-foundations`** (this skill) — how it behaves: affordances, feedback, errors, navigation, task flow.
+- **`ux-writing-content-design`** — what it says: labels, CTAs, errors, empty states, notifications, voice and tone. Copy wording is that skill's job, not this skill's.
+- **`mobile-design`** — broad senior mobile product design: briefs, flows, critique, and adaptivity across platforms. Use it when the task spans the whole design, not one screen's look, behaviour, or words.
+
+For the Android implementation of accessibility (TalkBack, semantics, touch targets), use **`android-accessibility`** alongside whichever design skill you started from. For this app's own tokens and components, use **`design-system`** (`app/src/main/java/com/harimu/app/core/design/`, `HariMuThemeTokens` / `HariMuColors`).
+
 ## Core principles
 
 1. **Start with goals, not screens.** Identify the user’s goal, task, context, and likely knowledge before changing controls or layout. Design requirements describe needs before widgets.
@@ -98,6 +109,7 @@ question({
   ]
 })
 ```
+> If no `question` tool exists in your environment, ask in plain text with the recommended default stated — do not emit a `question({...})` call the environment cannot run.
 
 Use the question-tool-ready prompts in [references/decision-prompts.md](references/decision-prompts.md) for the full decision set.
 
@@ -239,6 +251,22 @@ Ask yourself:
 - Ensure text can zoom/reflow without loss of function.
 - Test with keyboard only, screen reader basics, touch, narrow viewport, slow network, and high zoom.
 
+### In this repo: Jetpack Compose
+
+HariMu's UI is Jetpack Compose, not HTML — the principles above are platform-agnostic, but the implementation translates as follows. Keep the HTML/ARIA guidance for web output; use this mapping for HariMu screens:
+
+| HTML/ARIA guidance in this skill | Compose equivalent in this repo |
+|---|---|
+| `<button>` for actions, `<a>` for navigation | `Button` / `IconButton` with `Role.Button` semantics for actions; navigation is a real Navigation Compose destination, not a styled clickable text without semantics |
+| `aria-expanded`, `aria-selected`, `aria-current`, `aria-invalid` | Semantics properties: `stateDescription` ("Expanded"/"Collapsed", error reason), `selected`, and `TextField(isError = true)` for invalid state |
+| `aria-describedby`, live regions | Group label + helper + error with `semantics(mergeDescendants = true)` so TalkBack reads them together; `liveRegion` semantics for status updates that must be announced |
+| Fieldsets/legends for related controls | `semantics(mergeDescendants = true)` on the group, with one shared `contentDescription` |
+| Focus order aligned with visual/task order | Compose follows layout order by default; adjust only with `FocusRequester` / `focusProperties` when the task order genuinely differs |
+| Dialogs trap focus, restore on close | Compose `Dialog` traps focus by default; verify focus returns to the trigger on dismiss |
+| Touch target sizes | 48dp minimum touch target (Material default); larger when accuracy matters or use is mobile/shaky/time-critical |
+
+For the Android implementation half — TalkBack behaviour, semantics, touch targets — use the **`android-accessibility`** skill alongside this one.
+
 ## Quality checklist
 
 - The primary user goal is stated.
@@ -273,9 +301,9 @@ Use the full checklists in [references/checklists.md](references/checklists.md).
 - Designing custom controls without keyboard and assistive-tech behavior.
 - Treating accessibility as a final audit.
 - Confusing visual simplicity with reduced task complexity.
+- Ignoring empty, loading, offline, validation, permission, and edge states.
 
 See [references/anti-patterns.md](references/anti-patterns.md) for the full anti-pattern list.
-- Ignoring empty, loading, offline, validation, permission, and edge states.
 
 ## How to explain recommendations to the user
 

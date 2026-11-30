@@ -1,6 +1,8 @@
 ---
 name: writing-plans
 description: Use when you have a spec or requirements for a multi-step task, before touching code
+metadata:
+  version: "0.1.0"
 ---
 
 # Writing Plans
@@ -11,10 +13,11 @@ Write implementation plans for an engineer who has not seen this codebase or thi
 
 **Announce at start:** "I'm using the writing-plans skill to create the implementation plan."
 
-**Context:** If working in an isolated worktree, it should have been created via the `superpowers:using-git-worktrees` skill at execution time.
+**Context:** If working in an isolated worktree, create it with plain `git worktree add <path> <branch>` at execution time.
 
-**Save plans to:** `docs/superpowers/plans/YYYY-MM-DD-<feature-name>.md`
+**Save plans to:** `.kilo/plans/YYYY-MM-DD-<feature-name>.md`
 - (User preferences for plan location override this default)
+- `.kilo/plans/` is the repo's existing plans location (verified 2026-11-30: it already holds a committed plan, `1795717693925-p6-video-forge-editor-redesign.md`). The old default `docs/superpowers/plans/` does not exist and is deliberately **not** created — do not write plans there.
 
 ## Scope Check
 
@@ -38,7 +41,10 @@ fresh reviewer's gate. When drawing task boundaries: fold setup,
 configuration, scaffolding, and documentation steps into the task whose
 deliverable needs them; split only where a reviewer could meaningfully
 reject one task while approving its neighbor. Each task ends with an
-independently testable deliverable.
+independently testable deliverable. That reviewer's gate is the
+`requesting-code-review` skill — the plan is the review input it expects,
+so each task's Files/Interfaces/test steps must be complete enough to review
+on their own.
 
 ## Step Granularity
 
@@ -56,7 +62,7 @@ independently testable deliverable.
 ```markdown
 # [Feature Name] Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** Implement this plan task-by-task, with a fresh reviewer per task (see Execution Handoff). Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** [One sentence describing what this builds]
 
@@ -137,6 +143,52 @@ git commit -m "feat: add specific feature"
 ```
 ````
 
+The same structure in this repo (Kotlin/Gradle — use this shape for HariMu tasks, not the Python shape above):
+
+````markdown
+### Task N: [Component Name]
+
+**Files:**
+- Create: `app/src/main/java/com/harimu/app/<area>/<File>.kt`
+- Modify: `app/src/main/java/com/harimu/app/<area>/<Existing>.kt:123-145`
+- Test: `app/src/test/java/com/harimu/app/<Test>.kt`
+
+**Interfaces:**
+- Consumes: [exact signatures from earlier tasks]
+- Produces: [exact function names, parameter and return types]
+
+- [ ] **Step 1: Write the failing test**
+
+```kotlin
+@Test
+fun specificBehavior_returnsExpected() {
+    val result = function(input)
+    assertEquals(expected, result)
+}
+```
+
+- [ ] **Step 2: Run test to verify it fails**
+
+Run: `gradle testDebugUnitTest --tests 'com.harimu.app.<Test>'`
+Expected: FAIL with "function not defined" (or the failing assertion)
+
+- [ ] **Step 3: Implement `function(input: InputType): ResultType` in `app/src/main/java/com/harimu/app/<area>/<File>.kt`**
+
+One line on the approach when the signature and the test leave a choice; a code block only for an algorithm they do not determine.
+
+- [ ] **Step 4: Run test to verify it passes**
+
+Run: `gradle testDebugUnitTest --tests 'com.harimu.app.<Test>'`
+Expected: PASS
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add app/src/test/java/com/harimu/app/<Test>.kt app/src/main/java/com/harimu/app/<area>/<File>.kt
+git commit -m "feat: add specific feature"
+```
+````
+
 ## What a Step Contains
 
 A step is done when the implementer can write exactly one reasonable thing
@@ -186,19 +238,19 @@ them to review the plan and choose an execution method before implementation.
 
 **When no execution method has already been supplied:**
 
-**"Plan complete and saved to `docs/superpowers/plans/<filename>.md`. Please review the plan. Which execution approach would you prefer?**
+**"Plan complete and saved to `.kilo/plans/<filename>.md`. Please review the plan. Which execution approach would you prefer?**
 
 - **Subagent-driven** - A fresh subagent implements each task and a fresh reviewer checks it before the next one starts, then a whole-branch review at the end. Most thorough; costs a fresh context per task and per review.
-- **Native** - I implement every task myself in this session, the way this harness runs work, then one fresh reviewer on the most capable model checks the whole branch. Cheapest and fastest; no independent review until the end. Runs well with a mid-tier session model, since the plan carries the design.
+- **Native** - I implement every task myself in this session, then one fresh reviewer checks the whole branch. Cheapest and fastest; no independent review until the end.
 
 **For this plan I recommend <one of the two>, because <one sentence from the plan: how much the tasks depend on each other's interfaces, how many there are, what a shipped mistake would cost>. Does the plan capture what you want, and which approach should we use?"**
 
 **When an execution method has already been supplied:**
 
-**"Plan complete and saved to `docs/superpowers/plans/<filename>.md`. Please review the plan. Does it capture what you want?"**
+**"Plan complete and saved to `.kilo/plans/<filename>.md`. Please review the plan. Does it capture what you want?"**
 
 **If Subagent-driven chosen:**
-- **REQUIRED SUB-SKILL:** Use superpowers:subagent-driven-development
+- A fresh subagent implements each task; a fresh reviewer checks it before the next one starts.
 
 **If Native chosen:**
-- **REQUIRED SUB-SKILL:** Use superpowers:executing-plans
+- I implement every task in this session; one fresh reviewer checks the whole branch at the end.

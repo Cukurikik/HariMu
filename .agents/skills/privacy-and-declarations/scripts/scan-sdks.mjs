@@ -3,6 +3,10 @@
 // for APIs and permissions that affect App Privacy, Data safety and the privacy manifest.
 // Usage: node scan-sdks.mjs [repo-root]      Output: Markdown report on stdout.
 // This is a heuristic. Read the network layer and backend before answering any form.
+// HariMu note: the dependency authority is gradle/libs.versions.toml (read first); the
+// Flutter/iOS lock files below (pubspec.lock, Podfile.lock) do not exist in this repo and
+// are kept only for other projects. The script also does not recognise the app's network
+// layer (Retrofit/OkHttp in the catalog) — read it manually when completing the inventory.
 import { readFileSync, readdirSync, statSync, existsSync } from "node:fs";
 import { join, relative, extname } from "node:path";
 
@@ -42,7 +46,7 @@ const CODE = [
   [/ITSAppUsesNonExemptEncryption/, "Export compliance key"],
 ];
 
-const lockFiles = ["pubspec.lock", "ios/Podfile.lock", "Podfile.lock", "package-lock.json", "yarn.lock", "pnpm-lock.yaml",
+const lockFiles = ["gradle/libs.versions.toml", "pubspec.lock", "ios/Podfile.lock", "Podfile.lock", "package-lock.json", "yarn.lock", "pnpm-lock.yaml",
   "android/app/build.gradle", "android/app/build.gradle.kts", "app/build.gradle", "app/build.gradle.kts", "Package.resolved"];
 console.log(`# Privacy scan of ${root}\n\n## SDKs found in lock/build files\n`);
 const sdkHits = new Map();

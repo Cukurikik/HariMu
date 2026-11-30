@@ -1,6 +1,6 @@
 # API Endpoint Creator - Code Examples
 
-This file has real patterns from the codebase. **Follow these patterns exactly**.
+> **⛔ QUARANTINED — DO NOT FOLLOW (decision D-API: DEFERRED).** These examples are from an upstream project's Micronaut/PostgreSQL codebase, **not** from HariMu — there is no such codebase in this repo. HariMu's only backend is `backend/ai-gateway` (plain TypeScript Cloudflare Worker). See the quarantine banner in `SKILL.md`. Do not follow these patterns.
 
 ---
 
@@ -431,11 +431,8 @@ if (existing != null) {
 ### Pattern 3: Multiple Validations
 ```kotlin
 val existing = repository.byId(id)
-  ?: return ClientError.NOT_FOUND.asException().left()
+  ?: return ClientError.PROJECT_NOT_FOUND.asException().left()
 
-if (existing.ownerId != currentUserId) {
-  return ClientError.UNAUTHORIZED.asException().left()
-}
 ```
 
 ---
@@ -519,4 +516,4 @@ override suspend fun byId(id: UUID): Either<ClientException, ProjectResponse> {
 - [ ] Request models in `module-client/request/`
 - [ ] Response has `companion object { fun from() }`
 
-**Follow these patterns exactly for consistent code.**
+**Do not follow these patterns in HariMu — see the quarantine banner at the top of this file.**

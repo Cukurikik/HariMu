@@ -1,7 +1,7 @@
 # 02 — Katalog Fitur HariMu
 
 **Legenda engine:** `M3` Media3/MediaCodec · `FF` FFmpeg · `NAT` API Android native · `LIB` library pihak ketiga · `ML` model on-device (unduhan) · `CL` cloud via Cloudflare Worker
-**Fase:** merujuk ke `03-PROMPT-BERTAHAP.md` (P0–P15)
+**Fase:** lihat kolom Fase per baris (P0–P19)
 **Status:** ⬜ belum · 🟨 sedang · ✅ selesai (agent wajib memperbarui kolom ini)
 **Risiko:** 🟢 rendah · 🟡 sedang · 🔴 tinggi/perlu keputusan
 

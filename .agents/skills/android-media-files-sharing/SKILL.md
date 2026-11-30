@@ -8,8 +8,7 @@ metadata:
   triggers:
     include: ["android file sharing", "photo picker android app", "fileprovider setup android", "share pdf image android", "media attachment android flow", "android-media-files-sharing skill", "content uri sharing android", "share sheet android fileprovider", "share-sheet apis with minimal permissions"]
     exclude: ["room dao change", "compose performance", "gradle plugin error", "runtime permission request only", "request notification permission"]
-  owners: ["@android-agent-skills/maintainers"]
-  test_targets: ["examples/orbittasks-compose", "examples/orbittasks-xml", "benchmarks/triggers.jsonl"]
+  test_targets: ["app/src/main/java/com/harimu/app/core/files/FileStorageManager.kt", "app/src/main/java/com/harimu/app/core/design/ToolFileComponents.kt"]
 ---
 # Android Media Files Sharing
 
@@ -46,18 +45,25 @@ metadata:
 - Minimal-permission media access.
 - Recipient-app interoperability and cleanup of temporary files.
 
+## HariMu surfaces
+
+- FileProvider authority: `com.harimu.app.fileprovider` (`${applicationId}.fileprovider`, `app/src/main/AndroidManifest.xml:73`); shared paths are declared in `app/src/main/res/xml/file_paths.xml` (`files-path`, `cache-path`, `external-files-path`).
+- `core/files/FileStorageManager.kt`: `contentUriForFile()` (`FileProvider.getUriForFile`, :76-77), `buildShareIntent()` (`ACTION_SEND` + `FLAG_GRANT_READ_URI_PERMISSION`, :79-86), `buildOpenIntent()` (:88-95).
+- Pickers: `PickVisualMedia` / `OpenDocument` helpers in `core/design/ToolFileComponents.kt:160-191` (`singleImage()`, `singleVideo()`, `singleDocument()`, `createPickRequest()`).
+- Share-sheet entry point in the UI: the share action on the result card (`core/design/ToolResultComponents.kt`, "Main result card with actions (open, share, save, delete, ...)").
+
 ## Examples
 ### Happy path
-- Scenario: Attach and share a task snapshot using the least-privilege API.
-- Command: `cd examples/orbittasks-compose && ./gradlew :app:testDebugUnitTest`
+- Scenario: Attach and share a file using the least-privilege API (FileProvider URI + temporary grant).
+- Command: `rg -n "getUriForFile|buildShareIntent|PickVisualMedia|OpenDocument" app/src/main/java/com/harimu/app/core/files/FileStorageManager.kt app/src/main/java/com/harimu/app/core/design/ToolFileComponents.kt`
 
 ### Edge case
-- Scenario: Handle absent picker support or denied media capabilities in the XML fixture.
-- Command: `cd examples/orbittasks-xml && ./gradlew :app:testDebugUnitTest`
+- Scenario: Verify the FileProvider authority and shared paths actually declared in the manifest and `file_paths.xml`.
+- Command: `rg -n "fileprovider|file_paths" app/src/main/AndroidManifest.xml app/src/main/res/xml/file_paths.xml`
 
 ### Failure recovery
-- Scenario: Separate media/file flows from permission-only or networking-only requests.
-- Command: `python3 scripts/eval_triggers.py --skill android-media-files-sharing`
+- Scenario: Confirm share/open intents carry a temporary read grant (never a raw file path).
+- Command: `rg -n "FLAG_GRANT_READ_URI_PERMISSION" app/src/main/java/com/harimu/app/core/files/FileStorageManager.kt`
 
 ## Done Checklist
 - The platform surface is narrower than a broad storage permission where possible.

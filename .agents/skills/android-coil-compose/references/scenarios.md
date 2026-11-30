@@ -1,13 +1,13 @@
 # Android Coil Compose Runnable Scenarios
 
 ## Happy path
-- Goal: Build the Compose fixture and validate the stable image surface used in OrbitTasks.
-- Command: `bash skills/android-coil-compose/scripts/run_examples.sh`
+- Goal: Verify a stable `AsyncImage` surface renders on a real HariMu screen — the weather condition icon in `WeatherScreen` or the BMKG shakemap image in `EarthquakeScreen`.
+- Command: `gradle :app:testDebugUnitTest --tests "com.harimu.app.Nusantara*"`
 
 ## Edge case
-- Goal: Re-check list performance, placeholder behavior, and network-module assumptions after an image-loading change.
-- Command: `cd examples/orbittasks-compose && ./gradlew :app:testDebugUnitTest`
+- Goal: Re-check list performance, placeholder behavior, and network-module assumptions after an image-loading change (e.g. the `EarthquakeScreen` shakemap: remote URL, constrained size, content description).
+- Command: `gradle :app:testDebugUnitTest --tests "com.harimu.app.NusantaraAndUtilitiesUiTest"`
 
 ## Failure recovery
-- Goal: Use visual regression checks after changing image placeholders or layout.
-- Command: `cd examples/orbittasks-compose && ./gradlew verifyRoborazziDebug`
+- Goal: Re-check the image surface after changing image placeholders or layout.
+- Command: `gradle :app:testDebugUnitTest --tests "com.harimu.app.NusantaraAndUtilitiesUiTest"` — re-run after the fix. There is no screenshot/Roborazzi validation in this repo (Roborazzi is not a dependency), so do not use a `verifyRoborazziDebug` step.

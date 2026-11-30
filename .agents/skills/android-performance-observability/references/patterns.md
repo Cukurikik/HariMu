@@ -7,11 +7,11 @@
 
 ## Measurement Ladder
 - Startup time or scroll performance:
-  Prefer: Macrobenchmark on a release-like build, then Baseline Profiles if startup or hot paths are repeatedly expensive.
+  Prefer: Macrobenchmark on a release-like build, then Baseline Profiles if startup or hot paths are repeatedly expensive. **Repo status: both absent/aspirational in HariMu** (no benchmark module, no Baseline Profile setup) — setting them up is explicit pre-work, not a runnable step; see the repo-status table in `SKILL.md`.
 - Deep frame or thread analysis:
-  Prefer: Perfetto or System Tracing when you need to see main-thread, binder, render, or I/O timing in detail.
+  Prefer: Perfetto or System Tracing when you need to see main-thread, binder, render, or I/O timing in detail. **Repo status: available via the `android-profiler` skill** (bundled `trace_processor` + trace workflows) — this skill is the measurement strategy, `android-profiler` is trace execution/analysis.
 - In-app frame health:
-  Prefer: JankStats or frame metrics when you need ongoing signals during manual or automated runs.
+  Prefer: JankStats or frame metrics when you need ongoing signals during manual or automated runs. **Repo status: not wired in the app.**
 - Production drift:
   Prefer: Android Vitals or field crash/ANR signals before guessing from local reproduction alone.
 
@@ -29,5 +29,5 @@
 - Crash, ANR, and battery issues belong in the same observability conversation even if they are not visible as frame drops.
 
 ## Handoff Shortlist
-- `android-compose-performance`
-- `android-ci-cd-release-playstore`
+- `jetpack-compose-performance`
+- `release-pipeline`

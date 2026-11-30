@@ -1,19 +1,19 @@
 # Android CI/CD and Play release
 
-Directives for **repo and CI files** an agent edits, versus **Play Console, credentials, and store policy** handled outside tracked Gradle and YAML. Signing env var **names** and `.gitignore` patterns: [android-security.md](android-security.md) → **CI/CD Security**. Build cache and convention plugins: [gradle-setup.md](gradle-setup.md). Vitals automation an agent wires in Gradle: [android-performance.md](android-performance.md#optional-play-vitals-observability-play-developer-reporting-api).
+Directives for **repo and CI files** an agent edits, versus **Play Console, credentials, and store policy** handled outside tracked Gradle and YAML. Signing env var **names** and `.gitignore` patterns: the [`android-security-hardened` skill](../../android-security-hardened/references/android-security-ninja.md#cicd-security) → **CI/CD Security**. Build cache and convention plugins: the [`gradle-build-performance` skill](../../gradle-build-performance/SKILL.md). Vitals automation an agent wires in Gradle: the [`android-performance-observability` skill](../../android-performance-observability/SKILL.md).
 
 ## Agent vs outside-repo work
 
 | Work                                                                       | Agent | Outside repo                                                  |
 |----------------------------------------------------------------------------|-------|---------------------------------------------------------------|
 | Edit Gradle so `bundleRelease` (or flavor task) produces `.aab`            | Yes   | Flavor dimensions match Play listing                          |
-| Add or fix GitHub Actions / CI YAML for `detekt`, tests, `bundleRelease`   | Yes   | Repo secrets bound; workflow scope approved                   |
+| Add or fix GitHub Actions / CI YAML for ktlint, tests, `bundleRelease`   | Yes   | Repo secrets bound; workflow scope approved                   |
 | Add `.gitignore` rules and remove committed keystores or password files    | Yes   | Keys created; secrets stored in CI or HSM                     |
 | Choose next safe `versionCode` from Play history                           | No    | Next value or API output supplied; agent wires injection only |
 | Upload AAB, create release, set track, set rollout %, promote              | No    | Play Console or authenticated publish CLI                     |
 | Complete Play developer identity verification                            | No    | Play Console or Android Developer Console (human step)        |
 | Complete Data safety, release notes, store listing text in Play            | No    | In-repo `CHANGELOG` / templates drafted on request only       |
-| Run `./gradlew` locally or in CI when the environment exposes Gradle + SDK | Yes   | Network and secrets policy satisfied                          |
+| Run `gradle` locally or in CI when the environment exposes Gradle + SDK | Yes   | Network and secrets policy satisfied                          |
 | Run `bundletool` when the binary is on disk and the tool is on `PATH`      | Yes   | `.aab` path and device spec JSON available                    |
 
 Stop: do not fabricate `versionCode`, signing passwords, Play service account JSON, or upload actions that require Console login.
@@ -51,7 +51,7 @@ Forbidden: merge two branches that both bump `versionCode` to the same value wit
 
 ## Release signing boundaries
 
-Required for repo hygiene: no `*.jks`, `*.keystore`, passwords, or `signing.properties` with secrets in tracked files; align with [android-security.md](android-security.md) → **CI/CD Security** and `.gitignore` there.
+Required for repo hygiene: no `*.jks`, `*.keystore`, passwords, or `signing.properties` with secrets in tracked files; align with the [`android-security-hardened` skill](../../android-security-hardened/references/android-security-ninja.md#cicd-security) → **CI/CD Security** and `.gitignore` there.
 
 Required for CI YAML: reference secret **names** (`KEYSTORE_PASSWORD`, etc.) only; never inline values.
 
@@ -59,7 +59,7 @@ Forbidden: add production `signingConfig` blocks that embed passwords in source 
 
 PR / topic branch workflows: use `assembleDebug` or unsigned `assembleRelease` patterns the project already uses; do not attach production signing to every pull request job.
 
-Create upload keys, enroll Play App Signing, and paste SHA-256 into `assetlinks.json` hosts outside Gradle ([android-navigation.md](android-navigation.md#where-to-get-the-sha-256)).
+Create upload keys, enroll Play App Signing, and paste SHA-256 into `assetlinks.json` hosts outside Gradle (see the [`android-navigation-deeplinks` skill](../../android-navigation-deeplinks/SKILL.md) for deep-link/`assetlinks.json` ownership).
 
 ## Play Console tracks
 
@@ -80,7 +80,7 @@ Use when: blast radius must stay limited after production promotion.
 
 Required: open production below 100% first unless a written hotfix policy demands full rollout; raise percentage only after crash and ANR signals from reporters and vitals look stable.
 
-Agent-allowed in repo: document the team's rollout checklist in markdown; add links to vitals automation ([android-performance.md](android-performance.md#optional-play-vitals-observability-play-developer-reporting-api)) so signals are read before raising percentage.
+Agent-allowed in repo: document the team's rollout checklist in markdown; add links to vitals automation (the [`android-performance-observability` skill](../../android-performance-observability/SKILL.md)) so signals are read before raising percentage.
 
 ## Upload automation routing
 
@@ -98,13 +98,13 @@ Forbidden in CI design: publish tasks on arbitrary branch pushes without the sam
 
 Agent-executable when Gradle runs in the session:
 
-- `./gradlew detekt` (or project baseline per [code-quality.md](code-quality.md)).
+- ktlint formatting check (the repo's gate — see `.github/workflows/android-ci.yml`; detekt is not applied in this repo).
 - Unit tests; add or adjust instrumented smoke jobs only where the project already has emulator CI or the user supplies a runner.
-- `./gradlew bundleRelease` (or flavored bundle) only after the above succeed in the same pipeline definition.
+- `gradle bundleRelease` (or flavored bundle) only after the above succeed in the same pipeline definition.
 
 Optional when `bundletool` exists and an `.aab` path is known: `bundletool validate` (or equivalent) in a workflow step enabled when ready.
 
-Native `.so` gates: reference [migration.md](migration.md#16-kb-memory-page-size-play-and-native-code); agent adds CI grep / script steps only if the repo already uses that pattern.
+Native `.so` gates: the 16 KB memory page-size Play requirement applies to native code; agent adds CI grep / script steps only if the repo already uses that pattern (no local migration guide exists for it).
 
 ## Internal sharing without Play Console
 
@@ -124,6 +124,6 @@ Use when: CI fails only at upload with a Console policy error about verification
 
 Agent-allowed: draft `CHANGELOG.md` entries or in-repo release note snippets from merged PR titles.
 
-Play store listing text, Data safety questionnaire, and policy surfaces in Console: [android-security.md](android-security.md) → **Play Console Data Safety** and **Security Checklist**.
+Play store listing text, Data safety questionnaire, and policy surfaces in Console: the [`android-security-hardened` skill](../../android-security-hardened/references/android-security-ninja.md#play-console-data-safety) → **Play Console Data Safety** and **Security Checklist**.
 
 Forbidden for the org: shipping binaries whose permissions or data collection grew while Console Data safety answers and user-facing disclosure text stay unchanged - flag the mismatch in review comments before release.

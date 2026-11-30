@@ -1,5 +1,5 @@
 ```markdown
-> **Overview**: **`<APP_DEFECT | APP_RESOURCE_OVERLOAD | EXTERNAL_BOTTLENECK>`**<>/span>
+> **Overview**: **`<APP_DEFECT | APP_RESOURCE_OVERLOAD | EXTERNAL_BOTTLENECK>`**
  (`<Diagnosis>`) -- `<1-line conclusion and exact trace evidence to inspect>`
 
 ### 1. Trace validity and context
@@ -8,9 +8,9 @@
 - **Unresponsive Thread**: `<tid=1 | binder:<tid> (ContentProvider) | <handler
   or goAsync worker thread> (BroadcastReceiver)>`
 - **User-Perceived ANR**: **`<Yes | No>`** (`<Foreground UI freeze / Foreground
-  termination | Silent background term>ination`)
+  termination | Silent background termination`)
 - **Capture Delay**: `<Immediate | Delayed Snapshot>` (`<stack trustworthy |
-  b>ypassed`)
+  bypassed`)
 
 ### 2. System health assessment
 - **Metrics**: `<Key PSI avg10, CPU %, iowait %, page faults, or lock state>`

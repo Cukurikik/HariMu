@@ -4,6 +4,10 @@
 
 Forbidden: load this entire file when the quick file plus one section cover the task.
 
+**Scope (HariMu): target SDK 36, minSdk 26, Room 2.7.0** (`app/build.gradle.kts`, `gradle/libs.versions.toml`).
+Sections marked **forward-looking** (API 37 / Android 17 / Room 3) do **not** apply to the
+current target — do not "fix" behaviour that is already correct at target SDK 36.
+
 Required: server is the trust boundary; the client only collects credentials and forwards integrity tokens. Layer Play Integrity (server-decoded) + Android Keystore + EncryptedSharedPreferences/EncryptedFile + network security config. Heuristic root/emulator checks are telemetry only - never the sole gate.
 
 ## Table of Contents
@@ -30,14 +34,20 @@ Required: server is the trust boundary; the client only collects credentials and
 
 ## Dependencies
 
-Security-related libraries available in the version catalog:
+**None of these libraries is in this repo's version catalog**
+(`gradle/libs.versions.toml` — verified 2026-11-30; grep for
+`biometric|security-crypto|play.*integrity|sqlcipher` returns nothing):
 
 - `androidx-biometric` - BiometricPrompt (fingerprint, face)
 - `androidx-security-crypto` - EncryptedSharedPreferences, EncryptedFile
 - `play-integrity` - Play Integrity API (device/app attestation)
 - `sqlcipher-android` - SQLCipher for encrypted Room databases
 
-Add them to your module as needed, following [dependencies.md → Adding a New Dependency](dependencies.md#adding-a-new-dependency).
+Do **not** add any of them on the strength of this guide alone. Each one must
+be added deliberately, with a license/size review, following the repo rules in
+the root skill ([`SKILL.md` §2, rules 8–9](../../../../SKILL.md)). Until a
+library is actually added, treat every code sample that imports it as a
+pattern to adapt, not as code that compiles in this repo.
 
 ## Device trust and abuse resistance
 
@@ -71,7 +81,7 @@ Reference: [Play Integrity API overview](https://developer.android.com/google/pl
 
 ### Network Security Configuration
 
-At target SDK 37, `android:usesCleartextTraffic` defaults to `false` and every HTTP request fails without a Network Security Config domain allowlist. Production: leave the manifest attribute absent or `false` and rely on the implicit deny. Dev/test: scope cleartext to a single `<domain-config>` for the local backend, never to the whole app.
+`android:usesCleartextTraffic` already defaults to `false` at this repo's target SDK 36 (the default flipped at API 28), so every HTTP request fails without a Network Security Config domain allowlist. Production: leave the manifest attribute absent or `false` and rely on the implicit deny. Dev/test: scope cleartext to a single `<domain-config>` for the local backend, never to the whole app.
 
 Create `res/xml/network_security_config.xml`:
 
@@ -105,6 +115,9 @@ Reference in `AndroidManifest.xml`:
 
 ### Certificate Transparency (API 37)
 
+Forward-looking: this section rules for target SDK 37, which this repo does
+not target yet (target SDK 36). Do not apply it as a current requirement.
+
 At target SDK 37, Certificate Transparency is enforced by default for every HTTPS connection routed through the platform stack. Per-domain opt-out is reserved for endpoints whose certs are issued by a non-public CA (internal corporate CAs, captive portals); never disable globally.
 
 ```xml
@@ -119,13 +132,16 @@ Forbidden: a global `<base-config><ct-policy enabled="false"/></base-config>` (d
 
 ### Cross-profile loopback (Android 17)
 
+Forward-looking: Android 17 is not the platform this repo targets (target SDK
+36). Keep this section as reference for a future target bump.
+
 Android 17 blocks **cross-profile** loopback traffic by default. This applies to **all apps regardless of `targetSdk`**, and there is **no permission or manifest flag to opt back in**.
 
 Unaffected: loopback within the same profile. That covers the normal cases - instrumented tests hitting `MockWebServer` in the test process, and any local socket between components of the same app in the same profile.
 
 Affected: a socket from a personal-profile app to a listener in the work profile (or the reverse), for example a dev shell or debug bridge that assumed `127.0.0.1` crossed the profile boundary. Redesign it to stay within one profile; there is no permission to request.
 
-Forbidden: declaring a `USE_LOOPBACK_INTERFACE`-style permission to "fix" this. No such platform permission exists - reaching other devices on the **LAN** is a different restriction, gated by `ACCESS_LOCAL_NETWORK` ([android-permissions.md → Local network access (API 37)](android-permissions.md#local-network-access-api-37)).
+Forbidden: declaring a `USE_LOOPBACK_INTERFACE`-style permission to "fix" this. No such platform permission exists - reaching other devices on the **LAN** is a different restriction, gated by `ACCESS_LOCAL_NETWORK` (local-network access rules change in API 37 — forward-looking).
 
 ### OkHttp Security Configuration
 
@@ -580,7 +596,7 @@ class KeystoreManager @Inject constructor(
 
 **Forbidden:** treating "key generation did not throw" as proof of hardware backing. `KeyGenParameterSpec` silently falls back to software on devices without a TEE unless you assert the security level, and `setIsStrongBoxBacked(true)` throws `StrongBoxUnavailableException` rather than degrading - catch that specific exception if you intend to fall back to TEE.
 
-**Key count cap (target SDK 37):** apps targeting API 37+ may hold at most **50,000** Keystore keys (200,000 below that). Exceeding it throws `KeyStoreException` whose `getNumericErrorCode()` returns **`ERROR_TOO_MANY_KEYS`**. A key per session, per record, or per message will hit this - use a fixed key set and derive per-item material instead.
+**Key count cap (target SDK 37 — forward-looking):** apps targeting API 37+ may hold at most **50,000** Keystore keys (200,000 below that). This repo targets SDK 36, so the cap does not apply yet — but a key per session, per record, or per message would still hit it after a target bump, so use a fixed key set and derive per-item material instead. Exceeding it throws `KeyStoreException` whose `getNumericErrorCode()` returns **`ERROR_TOO_MANY_KEYS`**.
 
 ### DI Integration
 
@@ -815,7 +831,7 @@ Do **not** use hardware identifiers for advertising or routine analytics. Google
 | **Android ID**                                                          | App-scoped on modern Android; may change after factory reset; use only when appropriate, not as a global cross-app user ID |
 | App-specific ID                                                         | Generate and store a random UUID in app storage or tie identity to your **account** after sign-in                          |
 
-Use **account-based** identity for personalization. For crash and product analytics without PII, follow `references/crashlytics.md` scrubbing rules.
+Use **account-based** identity for personalization. For crash and product analytics without PII, scrub identifiers before logging — no crash reporter is wired in this repo, so there is no local scrubbing-rules file to follow; add one deliberately if crash reporting is adopted.
 
 ## Android 15+ Platform Privacy
 
@@ -834,7 +850,7 @@ When the app requests `READ_MEDIA_IMAGES` / `READ_MEDIA_VIDEO` on API 34+, the u
 
 Rules:
 
-- **Use the Photo Picker** (`PickVisualMedia` / `ActivityResultContracts`) instead of broad media reads when UX allows. Details: `references/android-permissions.md`. The picker needs no media permission on supported APIs.
+- **Use the Photo Picker** (`PickVisualMedia` / `ActivityResultContracts`) instead of broad media reads when UX allows. Details: the [`android-permissions-security` skill](../../android-permissions-security/SKILL.md). The picker needs no media permission on supported APIs.
 - If you *must* enumerate media (gallery-like apps), check the grant state and show a "Manage selected photos" entry point that re-invokes the picker via `ACTION_MANAGE_APP_PERMISSIONS` or a fresh `READ_MEDIA_VISUAL_USER_SELECTED` request. Do not silently fail when only partial access is granted.
 
 ```kotlin
@@ -940,7 +956,7 @@ Replaces SafetyNet Attestation API (deprecated). Verifies device integrity, app 
 1. **Google Cloud (engineer):** Create or select a project; enable the **Play Integrity API** ([Setup guide](https://developer.android.com/google/play/integrity/setup)). The engineer should share the **Google Cloud project number** (numeric, shown in Cloud Console for the project). You pass it to `PrepareIntegrityTokenRequest.setCloudProjectNumber` (Standard API) and to Classic requests when the docs require it. Backend teams create a **service account** in this project with access to call the Play Integrity **decode** API (see [Google's server verification docs](https://developer.android.com/google/play/integrity/standard#decrypt-and-verify-the-integrity-verdict)); those credentials stay on the server.
 2. **Play Console (engineer):** Link that Cloud project to your app under **Test and release** > **App integrity** > **Play Integrity API** > **Link a Cloud project**. Linking is required for quota increases, response configuration in Console, and related tooling. Projects enabled only in Cloud Console but not linked get a limited integration path per Google.
 3. **Quotas (defaults):** Roughly **10,000** integrity token operations and **10,000** server-side decryptions per day for the linked Cloud project (shared across request types; see [Setup](https://developer.android.com/google/play/integrity/setup) for current numbers and how to request more).
-4. **Dependency:** add the Play Integrity library via the version catalog [`assets/libs.versions.toml.template`](../assets/libs.versions.toml.template) - `version.ref = "playIntegrity"`, library alias `play-integrity` (`com.google.android.play:integrity`). Mirror in `gradle/libs.versions.toml` and module `build.gradle.kts` (see [Dependencies](#dependencies)).
+4. **Dependency:** add the Play Integrity library via the version catalog — it is **not** in `gradle/libs.versions.toml` today (see [Dependencies](#dependencies)): add `com.google.android.play:integrity` deliberately, with a license/size review, before wiring the client code.
 
 ### Standard API vs Classic API
 
@@ -1413,9 +1429,14 @@ Views can also set it at runtime with `view.isAccessibilityDataSensitive = true`
 
 Note the implicit default: a View that already sets **`setFilterTouchesWhenObscured(true)`** is treated as accessibility-sensitive automatically, so existing hardened Views may need no change.
 
-Scope: apply to card numbers, OTPs, balances, and recovery phrases - not to whole screens, which would break screen readers for the entire flow. Accessibility trade-offs: [android-accessibility.md](android-accessibility.md).
+Scope: apply to card numbers, OTPs, balances, and recovery phrases - not to whole screens, which would break screen readers for the entire flow. Accessibility trade-offs: the [`android-accessibility` skill](../../android-accessibility/SKILL.md).
 
 ## Secure Database (Room 3)
+
+Forward-looking: this repo uses **Room 2.7.0** (`gradle/libs.versions.toml`).
+Room 3 is not wired in, and its driver-based API does not apply to HariMu's
+Room 2.7.0 database. Keep this section as reference for a future Room 3
+migration; do not apply it to the current database.
 
 Room 3 requires a [`SQLiteDriver`](https://developer.android.com/kotlin/multiplatform/sqlite#sqlite-driver) on [`Room.databaseBuilder`](https://developer.android.com/jetpack/androidx/releases/room3). It does **not** support `SupportSQLiteOpenHelper.Factory` or `openHelperFactory` (removed with SupportSQLite).
 
@@ -1451,7 +1472,7 @@ object DatabaseModule {
 }
 ```
 
-`BundledSQLiteDriver` matches the `sqlite-bundled` dependency added by the `app.android.room` convention (see `assets/libs.versions.toml.template`).
+`BundledSQLiteDriver` matches the `sqlite-bundled` dependency added by the `app.android.room` convention (see `gradle/libs.versions.toml`).
 
 ### SQLCipher / full-database encryption
 
@@ -1657,7 +1678,7 @@ Forbidden: relying on implicit grant behavior for actions outside the three list
 
 ## ProGuard / R8 Hardening
 
-Use `assets/proguard-rules.pro.template` as the source of truth for all keep rules. It includes security-specific sections:
+Use `app/proguard-rules.pro` (wired in `app/build.gradle.kts` alongside the default `proguard-android-optimize.txt`) as the source of truth for all keep rules. It includes security-specific sections:
 
 - **Log stripping** - removes `Log.v/d/i/w` calls in release builds
 - **Crypto/security class preservation** - keeps `core.data.crypto.**` and `core.data.security.**`
@@ -1665,7 +1686,7 @@ Use `assets/proguard-rules.pro.template` as the source of truth for all keep rul
 - **Crash report readability** - `SourceFile,LineNumberTable` attributes preserved
 - **Mapping file upload** - Firebase and Sentry Gradle plugins handle this automatically
 
-See [gradle-setup.md](gradle-setup.md#r8-and-proguard-configuration) for build configuration and debugging shrunk builds.
+See the [`r8-analyzer` skill](../../r8-analyzer/SKILL.md) for build configuration and debugging shrunk builds.
 
 ### Manifest Security
 
@@ -1711,7 +1732,7 @@ See [gradle-setup.md](gradle-setup.md#r8-and-proguard-configuration) for build c
 
 ## CI/CD Security
 
-Route AAB defaults, Play tracks, staged rollout, and upload automation through [android-ci-cd.md](android-ci-cd.md).
+Route AAB defaults, Play tracks, staged rollout, and upload automation through the [`kotlin-android-ci` skill](../../kotlin-android-ci/SKILL.md).
 
 ### Secrets Management
 
@@ -1771,11 +1792,21 @@ jobs:
             exit 1
           fi
 
-      - name: Run Detekt security rules
-        run: ./gradlew detekt
+      - name: Run ktlint formatting check
+        # Same gate as .github/workflows/android-ci.yml (ktlint 1.5.0 CLI,
+        # SHA-1 verified there). There is no detekt plugin in this repo, so
+        # do not add a detekt step.
+        run: |
+          KTLINT_VERSION=1.5.0
+          BASE="https://repo1.maven.org/maven2/com/pinterest/ktlint/ktlint-cli/${KTLINT_VERSION}"
+          curl -fsSL -o ktlint-cli.jar "${BASE}/ktlint-cli-${KTLINT_VERSION}-all.jar"
+          curl -fsSL -o ktlint-cli.jar.sha1 "${BASE}/ktlint-cli-${KTLINT_VERSION}-all.jar.sha1"
+          echo "$(cat ktlint-cli.jar.sha1)  ktlint-cli.jar" | sha1sum -c -
+          java -jar ktlint-cli.jar "app/src/**/*.kt"
 
-      - name: Check dependencies for vulnerabilities
-        run: ./gradlew dependencyCheckAnalyze
+      # No dependency-vulnerability scanner is wired into CI in this repo
+      # today — add one deliberately (and document it here) before relying
+      # on a `dependencyCheckAnalyze`-style step.
 ```
 
 ## Security Checklist
@@ -1831,7 +1862,7 @@ Use this checklist for every release:
 
 ## Rules
 
-Re-orient: [android-security-ninja-quick.md](android-security-ninja-quick.md) | Section index: [INDEX-sections.md](INDEX-sections.md#android-securitymd-1849-lines)
+Re-orient: [android-security-ninja-quick.md](android-security-ninja-quick.md) | Section index: the Table of Contents at the top of this file.
 
 Required:
 - Server is the trust boundary; client never makes the final authorization decision.
@@ -1846,4 +1877,4 @@ Forbidden:
 - Treating local root/emulator checks as authoritative.
 - Hardcoding API keys, signing material, or secrets in source.
 
-Reference: [Android Security Tips](https://developer.android.com/privacy-and-security/security-tips). Cross-links: [crashlytics.md](crashlytics.md), [android-permissions.md](android-permissions.md), [gradle-setup.md](gradle-setup.md), [architecture.md](architecture.md), [android-data-sync.md](android-data-sync.md), [android-strictmode.md](android-strictmode.md).
+Reference: [Android Security Tips](https://developer.android.com/privacy-and-security/security-tips). Related skills: [`android-permissions-security`](../../android-permissions-security/SKILL.md), [`r8-analyzer`](../../r8-analyzer/SKILL.md), [`kotlin-android-ci`](../../kotlin-android-ci/SKILL.md). (The upstream guide's cross-links to `crashlytics.md`, `gradle-setup.md`, `architecture.md`, `android-data-sync.md`, and `android-strictmode.md` pointed at files that were never vendored into this repo, so they were removed rather than left dead.)

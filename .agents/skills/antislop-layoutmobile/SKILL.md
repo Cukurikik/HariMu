@@ -7,11 +7,13 @@ allowed-tools: Read, Write, Edit, Glob, Grep
 
 > Anti Slop: Rules for AI Coding Agents. Mobile Layout skill
 
-> Part of the antislop system. Read together with `antislop.md` (the core). This skill deep-dives the responsive layout concern: how a layout must reflow across screen sizes, phone to desktop. Breakpoints, scale, grids, overflow, tap targets, and navigation. It references core rules by number and never duplicates or renumbers them. Load it when the task builds or edits a layout that has to hold up at any screen width.
+> Part of the antislop system. Read together with `../antislop/SKILL.md` (the core). This skill deep-dives the responsive layout concern: how a layout must reflow across screen sizes, phone to desktop. Breakpoints, scale, grids, overflow, tap targets, and navigation. It references core rules by number and never duplicates or renumbers them. Load it when the task builds or edits a layout that has to hold up at any screen width.
+
+> **Scope (2026-11-30; batch-lead decision, reversible): web-only.** Every technique in this skill is web CSS — breakpoints in px, `clamp()`, `100vh`/`dvh`, grid/flexbox, media queries — and none of it applies to HariMu's Jetpack Compose UI. **Do not apply this skill to HariMu Android layout work.** For Android layout reflow use window size classes / adaptive layouts, and note the platform difference: the 44×44 px tap target in this skill is the web standard; Android requires **48dp** (see `android-accessibility`). Verification here is browser-based (drag the viewport, R-35) — no Compose equivalent is defined in this skill. A Compose adaptation of these rules is deferred, not done here; it would be a rewrite of the rules, not a translation pass.
 
 ## How to use this skill
 
-- Load together with `antislop.md` whenever the task is mobile or responsive layout work. The core holds the mechanism (the purpose test, the three tiers, the Delivery Gate); this skill holds mobile-layout depth.
+- Load together with `../antislop/SKILL.md` whenever the task is mobile or responsive layout work. The core holds the mechanism (the purpose test, the three tiers, the Delivery Gate); this skill holds mobile-layout depth.
 - Every entry has the same shape: **Tell** (the pattern), **Why** (why it reads as slop), **Fix** (what to do instead), with the governing core rule cited as R-XX.
 - The principle behind this skill: **mobile layout is a different layout, not the desktop layout at a smaller size.** It must reflow: re-stack, rescale, and re-order with intent. Every pattern below is a way a layout fails to reflow.
 - The Delivery Gate in the core remains the gate. The "Layoutmobile Skill Checklist" at the end of this file is the mobile-specific supplement to run alongside it.
@@ -163,7 +165,7 @@ Run these alongside the core Delivery Gate when the task is mobile or responsive
 - [ ] Do sizes (type, padding, gaps, section heights) use a mobile scale, not desktop sizes unchanged? (R-03, R-05)
 - [ ] Do multi-column grids collapse and stack instead of colliding? (R-03)
 - [ ] Is there no horizontal overflow and nothing clipped? (R-03)
-- [ ] Are interactive targets at least 44 x 44 px with spacing between them? (R-03)
+- [ ] Are interactive targets at least 44 x 44 px (web; 48dp on Android) with spacing between them? (R-03)
 - [ ] Do hover-only interactions have a tap equivalent with visible feedback? (R-03)
 - [ ] Does the navigation reflow into a mobile pattern (bottom nav or menu) instead of a squeezed desktop row? (R-03)
 - [ ] Do fixed nav bars (bottom nav, sticky headers) never cover content and respect safe areas? (R-03)

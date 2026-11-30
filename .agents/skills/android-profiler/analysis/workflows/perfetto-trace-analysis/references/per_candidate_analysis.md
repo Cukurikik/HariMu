@@ -65,7 +65,7 @@ and avoid pitfalls while discovering the real bottleneck.
 
 ### Step 3: Domain and Hints Discovery
 
-1. Perform a recursive search on the frontmatter (`category:`, `description:`, `keywords:`) of files in `$SKILL_ROOT/analysis/workflows/perfetto-trace-analysis/references/hints/` to identify hint files matching the collective investigation state (for example, observed victim, affected subsystems, and intermediate processes).
+1. Perform a recursive search on the plain-text `keywords:` blocks of files in `$SKILL_ROOT/analysis/workflows/perfetto-trace-analysis/references/hints/` (use `rg`/`grep` via shell — hint files have no YAML frontmatter) to identify hint files matching the collective investigation state (for example, observed victim, affected subsystems, and intermediate processes).
 2. Read and apply all *matched* hint files during the Step 4 investigation - these contain expert-vetted diagnostics and guidelines essential for uncovering non-obvious bottlenecks. List every applied hint file under `Applied Hints` in your Step 6 output.
 
 ### Step 4: Exhaustive Root Cause Traversal
@@ -75,7 +75,7 @@ and avoid pitfalls while discovering the real bottleneck.
    chain across process boundaries until reaching a leaf. Do not stop at
    intermediate wakers (see Guiding Principle 4).
 
-   - **Dynamic hint injection:** If traversal leads to a new subsystem or process, perform a targeted frontmatter search in `$SKILL_ROOT/analysis/workflows/perfetto-trace-analysis/references/hints/` for any new hints that may apply.
+   - **Dynamic hint injection:** If traversal leads to a new subsystem or process, perform a targeted search of the plain-text `keywords:` blocks in `$SKILL_ROOT/analysis/workflows/perfetto-trace-analysis/references/hints/` (use `rg`/`grep` via shell — hint files have no YAML frontmatter) for any new hints that may apply.
    - **State bucket exit states:** Every state bucket investigation should
      conclude in one of three states: *Terminal Root Cause* , *Blocked by
      Another Thread* or *Partial Suspect*.

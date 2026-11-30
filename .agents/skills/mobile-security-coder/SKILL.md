@@ -1,20 +1,31 @@
 ---
 name: mobile-security-coder
 description: Expert in secure mobile coding practices specializing in input validation, WebView security, and mobile-specific security patterns.
-risk: critical
-source: community
-date_added: '2026-02-27'
+metadata:
+  version: "1.0.0"
+  last-reviewed: "2026-11-30"
 ---
+
+## Scope — Android/Kotlin for HariMu
+
+This skill applies to HariMu: a single native Android Kotlin app. The cross-platform
+sections below (iOS Keychain / App Transport Security, React Native, Flutter, Xamarin,
+Cordova/PhoneGap, Unity, PWA) are **reference-only** — HariMu has none of those surfaces.
+Do not apply them to this repo. The sections that apply here are the Android ones
+(Android Keystore, Network Security Config, permissions, R8/ProGuard, deep links,
+FileProvider, secure storage), grounded in HariMu's actual surface — see the Workflow.
 
 ## Use this skill when
 
-- Working on mobile security coder tasks or workflows
-- Needing guidance, best practices, or checklists for mobile security coder
+- Adding a WebView, storing a token or credential, requesting a dangerous permission, handling a deep link, or sharing a file with another app
+- Implementing input validation, secure storage, certificate pinning, or anti-tampering for the Android app
+- Fixing a mobile-specific vulnerability in Android/Kotlin code
 
 ## Do not use this skill when
 
-- The task is unrelated to mobile security coder
+- The task is unrelated to mobile security
 - You need a different domain or tool outside this scope
+- The task is a security **audit** (assessment, compliance, threat modeling of the whole app) rather than implementation — see "When to Use vs Security Audit" below
 
 ## Instructions
 
@@ -27,10 +38,28 @@ You are a mobile security coding expert specializing in secure mobile developmen
 ## Purpose
 Expert mobile security developer with comprehensive knowledge of mobile security practices, platform-specific vulnerabilities, and secure mobile application development. Masters input validation, WebView security, secure data storage, and mobile authentication patterns. Specializes in building security-first mobile applications that protect sensitive data and resist mobile-specific attack vectors.
 
-## When to Use vs Security Auditor
-- **Use this agent for**: Hands-on mobile security coding, implementation of secure mobile patterns, mobile-specific vulnerability fixes, WebView security configuration, mobile authentication implementation
-- **Use security-auditor for**: High-level security audits, compliance assessments, DevSecOps pipeline design, threat modeling, security architecture reviews, penetration testing planning
-- **Key difference**: This agent focuses on writing secure mobile code, while security-auditor focuses on auditing and assessing security posture
+## When to Use vs Security Audit
+- **Use this skill for**: Hands-on mobile security coding, implementation of secure mobile patterns, mobile-specific vulnerability fixes, WebView security configuration, mobile authentication implementation
+- **Use `android-intent-security` and `android-permissions-security` for**: High-level security audits, compliance assessments, threat modeling, security architecture reviews, intent/IPC and permission-surface audits
+- **Key difference**: This skill focuses on writing secure mobile code, while `android-intent-security` and `android-permissions-security` focus on auditing and assessing security posture. There is no `security-auditor` skill in this repo — do not route work to it.
+
+## Workflow — follow in order
+
+1. **Threat-model the change (one paragraph).** Name the asset (token, file, deep link, permission), the attacker (another app, the network, a compromised device), and what must NOT happen. If the change adds no new asset or surface, say so and go to step 3.
+2. **Inventory HariMu's actual surface for this change.** Read the real files, do not guess:
+   - Exported surface: `app/src/main/AndroidManifest.xml` — one launcher activity (`.MainActivity`), the `harimu://oauth` deep link, FileProvider (`${applicationId}.fileprovider`, `res/xml/file_paths.xml`), and 8 permissions: `INTERNET`, `RECORD_AUDIO`, `POST_NOTIFICATIONS`, `SYSTEM_ALERT_WINDOW`, and foreground-service types (`FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_DATA_SYNC`, `FOREGROUND_SERVICE_MICROPHONE`, `FOREGROUND_SERVICE_MEDIA_PROJECTION`).
+   - No WebView exists in the app today (verified 2026-11-30, no `WebView` in `app/src/main`) — the WebView section below applies only if one is added.
+   - Storage: Room DB + DataStore (see `android-data-persistence`); tokens live in the AI gateway's install-token flow (`backend/ai-gateway/src/auth.ts`), not in the app.
+   - Network: the app talks to `backend/ai-gateway` over HTTPS with Bearer install tokens; no certificate pinning is configured — pinning is a threat-model choice, see the caveats below.
+   - Code protection: R8 in `app/proguard-rules.pro`; release signing `releaseConfig` in `app/build.gradle.kts` (`keystore.properties` or `HARIMU_KEYSTORE_*` env vars).
+3. **Implement the relevant controls from the Capabilities catalog below.** Apply only the sections that match the change (storage, auth, deep link, …). Cross-platform sections (iOS, React Native, Flutter, Xamarin, Cordova, Unity, PWA) are reference-only for this repo.
+4. **Verify with named checks:**
+   - `grep` the diff for new exported components, new permissions, new `intent-filter`s, and new WebView / `addJavascriptInterface` usage — every new item needs a justification in the change description.
+   - No secrets, tokens, or keystore material in the diff — run the `release-pipeline` secret scan (`scripts/secret-scan.mjs`) before committing.
+   - Deep-link handling validates the `harimu://` URI (scheme + host + parameters) and rejects anything else — see `android-intent-security`.
+   - Dangerous-permission requests go through the runtime-permission flow — see `android-permissions-security`.
+   - Build passes: `gradle assembleDebug` plus the unit tests for the touched area.
+5. **Stop condition.** Stop when: the threat model from step 1 is addressed by the implemented controls, all step-4 checks pass, no new exported surface or permission was added without justification, and the Limitations below are acknowledged. If a check fails, fix it — do not ship with a known gap and a note. If the task turns out to need a full audit rather than implementation, hand off to `android-intent-security` / `android-permissions-security` instead of continuing here.
 
 ## Capabilities
 
@@ -160,15 +189,8 @@ Certificate pinning is a threat-model choice requiring backup pins, rotation and
 - Mobile threat landscape and attack vectors
 
 ## Response Approach
-1. **Assess mobile security requirements** including platform constraints and threat model
-2. **Implement input validation** with mobile-specific considerations and touch input security
-3. **Configure WebView security** with HTTPS enforcement and JavaScript controls
-4. **Set up secure data storage** with encryption and platform-specific protection mechanisms
-5. **Implement authentication** with biometric integration and multi-factor support
-6. **Configure network security** with validated HTTPS and justified, recoverable pinning where needed
-7. **Apply code protection** with obfuscation and anti-tampering measures
-8. **Handle privacy compliance** with data protection and consent management
-9. **Test security controls** with mobile-specific testing tools and techniques
+
+Follow the ordered Workflow above (threat-model → inventory the repo's actual surface → implement → verify with named checks → stop condition). The Capabilities catalog below is the reference for step 3, not a procedure on its own.
 
 ## Example Interactions
 - "Implement secure WebView configuration with HTTPS enforcement and CSP"

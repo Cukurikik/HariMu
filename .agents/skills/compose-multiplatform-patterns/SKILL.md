@@ -1,11 +1,13 @@
 ---
 name: compose-multiplatform-patterns
-description: Compose Multiplatform and Jetpack Compose patterns for KMP projects — state management, navigation, theming, performance, and platform-specific UI. Use when building Compose or Jetpack Compose UI, state, navigation, or theming in a KMP project.
+description: Compose Multiplatform and Jetpack Compose patterns for KMP projects — state management, navigation, theming, performance, and platform-specific UI. Use when building Compose or Jetpack Compose UI, state, navigation, or theming in a KMP project (KMP-only scope — this repo is Android-only; see the scope banner in the body).
 metadata:
   origin: ECC
 ---
 
 # Compose Multiplatform Patterns
+
+> **Scope (2026-11-30; batch-lead decision, reversible): KMP-only / future-use for this repo.** HariMu is a single `:app` Android module with no KMP targets, no `commonMain` / `iosMain`, and no iOS or desktop target — the `expect`/`actual` and `iosMain` content below does not apply here. The Android-applicable patterns (single-state-object, event sink, type-safe navigation, theming, performance) remain usable as generic Jetpack Compose guidance. A salvage that splits the Android parts into the Compose family is deferred, not done here.
 
 Patterns for building shared UI across Android, iOS, Desktop, and Web using Compose Multiplatform and Jetpack Compose. Covers state management, navigation, theming, and performance.
 
@@ -32,7 +34,7 @@ data class ItemListState(
 )
 
 class ItemListViewModel(
-    private val getItems: GetItemsUseCase
+    private val getItems: GetItemsUseCase // returns Result<List<Item>> — .fold(onSuccess, onFailure) below is Result.fold, not Flow.fold (Flow.fold takes an initial value + operation)
 ) : ViewModel() {
     private val _state = MutableStateFlow(ItemListState())
     val state: StateFlow<ItemListState> = _state.asStateFlow()
@@ -57,8 +59,11 @@ class ItemListViewModel(
 ### Collecting State in Compose
 
 ```kotlin
+// Obtain the ViewModel with a manual factory — this repo has no Koin and no Hilt;
+// ViewModels are built via viewModel(factory = …Factory(container)) with the AppContainer
+// from the Application (see HariMuApp.AppContainer). `container` below is that AppContainer.
 @Composable
-fun ItemListScreen(viewModel: ItemListViewModel = koinViewModel()) {
+fun ItemListScreen(viewModel: ItemListViewModel = viewModel(factory = ItemListViewModel.Factory(container))) {
     val state by viewModel.state.collectAsStateWithLifecycle()
 
     ItemListContent(
@@ -195,11 +200,13 @@ Text(
 @Composable
 expect fun PlatformStatusBar(darkIcons: Boolean)
 
-// androidMain
+// androidMain — KMP projects only; in this repo there is no androidMain source set.
+// Edge-to-edge is enabled in the Activity instead (MainActivity calls enableEdgeToEdge());
+// there is no Accompanist system-ui-controller dependency here, so do not use
+// rememberSystemUiController() for HariMu work.
 @Composable
 actual fun PlatformStatusBar(darkIcons: Boolean) {
-    val systemUiController = rememberSystemUiController()
-    SideEffect { systemUiController.setStatusBarColor(Color.Transparent, darkIcons) }
+    // No-op in Compose: status-bar appearance follows the Activity's edge-to-edge setup.
 }
 
 // iosMain
@@ -291,10 +298,10 @@ fun AppTheme(
 - Using `mutableStateOf` in ViewModels when `MutableStateFlow` with `collectAsStateWithLifecycle` is safer for lifecycle
 - Passing `NavController` deep into composables — pass lambda callbacks instead
 - Heavy computation inside `@Composable` functions — move to ViewModel or `remember {}`
-- Using `LaunchedEffect(Unit)` as a substitute for ViewModel init — it re-runs on configuration change in some setups
+- Using `LaunchedEffect(Unit)` as a substitute for ViewModel init — it re-runs when the composable leaves and re-enters composition; on a configuration change the Activity is recreated, composition restarts, and the effect runs again. Initialise in the ViewModel's `init` instead.
 - Creating new object instances in composable parameters — causes unnecessary recomposition
 
 ## References
 
-See skill: `android-clean-architecture` for module structure and layering.
-See skill: `kotlin-coroutines-flows` for coroutine and Flow patterns.
+See skill: `api-and-interface-design` for module structure and layering.
+See skill: `android-kotlin-coroutines` for coroutine and Flow patterns.

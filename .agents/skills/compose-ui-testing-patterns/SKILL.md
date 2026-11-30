@@ -1,9 +1,26 @@
 ---
 name: compose-ui-testing-patterns
 description: Use when writing or reviewing Jetpack Compose UI tests, screenshot tests or baseline-recording evidence, previews, semantics assertions, fake image loading, keyboard input, focus assertions, interaction state (hover/pressed/focused), or tests for plain state-driven UI composables.
+metadata:
+  version: "1.0.0"
+  last-reviewed: "2026-11-30"
 ---
 
 # Compose: UI testing patterns
+
+## Boundaries
+
+- This skill chooses the **smallest sufficient Compose test shape** for one
+  behaviour. It does not own test-first foundations or dispatching traps —
+  that is [`android-testing`](../android-testing/SKILL.md).
+- It does not own performance diagnosis (recomposition, state reads) — that is
+  [`jetpack-compose-performance`](../jetpack-compose-performance/SKILL.md).
+- Multiplatform test concerns live in
+  [`compose-multiplatform-patterns`](../compose-multiplatform-patterns/SKILL.md),
+  which is scoped KMP-only / future-use for this repo (single `:app` Android
+  module; salvage of its Android parts is deferred, not done) — do not route
+  HariMu test work there. The counterpart scope note already states this; this
+  side agrees with it.
 
 ## Core principle
 
@@ -81,9 +98,19 @@ or reviewing the test. It uses direct, injected interactions.
 For **keyboard or D-pad navigation**, send keys and assert focused semantics.
 If the composable has no input surface that can change the state, identify the
 missing host or parent before proposing a test. For focus graphs, restoration
-and key handlers, see [focus navigation](../compose-focus-navigation/SKILL.md).
+and key handlers there is no focus-navigation skill in this repo (checked
+2026-11-30): focus order follows the layout/semantics tree, so assert it with
+key input (`performKeyInput`) plus `assertIsFocused` on the expected node, and
+prove save-and-restore with `StateRestorationTester` as above — do not route
+the reader to a missing skill.
 
 ## Screenshots and images
+
+> **No screenshot-baseline tool is configured in this repo** (checked
+> 2026-11-30: no Paparazzi or other baseline infrastructure in `app/src` or
+> `docs/`). A recording claim is unverifiable here until a tool is adopted
+> (owner decision); until then, report the comparison result, output path,
+> and baseline diff as "no baseline tool configured" rather than as a pass.
 
 Use screenshots for visual contracts such as spacing, clipping, typography,
 image composition or focus highlights. Fix data, time and animation progress.
@@ -100,4 +127,9 @@ result, whether recording wrote the exact output path declared by the test,
 and the observed baseline diff. Quote the reported comparison status and
 name the literal output path even when absent. A passing comparison can
 leave the artifact and baseline untouched. For a findings-only review, stop
-at missing evidence. Keep tool-specific commands in the repository runbook.
+at missing evidence.
+
+**Test commands (there is no repository runbook — use these directly):**
+unit/Robolectric Compose tests run with `gradle testDebugUnitTest` (CI:
+`android-unit-tests.yml`); device/instrumented tests run with
+`gradle connectedDebugAndroidTest` (CI emulator job in `android-ci.yml`).

@@ -1,11 +1,30 @@
 ---
 name: ffmpeg
 description: Video and audio processing with FFmpeg. Use for format conversion, resizing, compression, audio extraction, and preparing assets for Remotion. Triggers include converting GIF to MP4, resizing video, extracting audio, compressing files, or any media transformation task.
+metadata:
+  version: "1.0.0"
+  last-reviewed: "2026-11-30"
 ---
 
 # FFmpeg for Video Production
 
 FFmpeg is the essential tool for video/audio processing. This skill covers common operations for Remotion video projects.
+
+## Before you run
+
+1. Confirm the binary exists: `ffmpeg -version` (and `ffprobe -version` for inspection). If it is not installed, install it first — no recipe below can run without it.
+2. Confirm the input path exists (`ls` it; quote paths with spaces) and the output directory exists.
+3. Decide the overwrite policy up front: `-y` overwrites without asking, `-n` never overwrites and exits if the output exists. Never let a recipe silently clobber a file — pass one of them explicitly.
+
+## When to use ffmpeg vs Media3 Transformer
+
+- **Host-side production** (converting, resizing, or re-encoding files on a workstation or in CI): use the `ffmpeg` CLI in this skill.
+- **On-device Android work in HariMu:** use Media3 Transformer (`androidx.media3:media3-transformer` 1.6.1, in `app/build.gradle.kts`) or ffmpeg-kit (`ffmpeg-kit-full` 8.1.9, also wired in the app) — not the CLI recipes below. The CLI assumes a host binary and host file paths.
+- **Remotion sections below are Remotion-only:** this repo has no Remotion project (no Remotion config, no `public/demos/`). Treat those sections as generic video-production reference, not HariMu workflow.
+
+## Reference
+
+Full flag/table detail lives in [reference.md](reference.md): filter syntax, codec/CRF/preset/container tables, and ffprobe patterns. Read it when a recipe needs a flag this page does not explain; do not guess flag semantics.
 
 ## Quick Reference
 
@@ -350,6 +369,8 @@ ffmpeg -i out/video.mp4 -t 3 \
 
 ### Platform Requirements Quick Reference
 
+> **Verify before publishing (last reviewed 2026-11-30):** platform limits change — re-check the platform's current upload limits before encoding a deliverable against this table; do not quote it as current.
+
 | Platform | Max Resolution | Max Size | Max Duration | Audio |
 |----------|---------------|----------|--------------|-------|
 | YouTube | 8K | 256GB | 12 hours | AAC 48kHz |
@@ -427,6 +448,6 @@ If this skill is missing information or could be improved:
 - **Found an error?** Let me know what's wrong
 - **Want to contribute?** I can help you:
   1. Update this skill with improvements
-  2. Create a PR to github.com/digitalsamba/claude-code-video-toolkit
+  2. Open a PR in this repo (`Cukurikik/HariMu`) against `.agents/skills/ffmpeg/` — see `CONTRIBUTING.md` at the repo root for the process. Do not file it against any upstream video-toolkit repo; this copy lives here.
 
-Just say "improve this skill" and I'll guide you through updating `.claude/skills/ffmpeg/SKILL.md`.
+Just say "improve this skill" and I'll guide you through updating `.agents/skills/ffmpeg/SKILL.md`.

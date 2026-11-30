@@ -1,6 +1,6 @@
 # Play Store Review Guidelines Checker
 
-An AI agent skill that exhaustively evaluates Kotlin, Java, Flutter, **React Native**, and **Expo** apps against **every point** in Google Play's Developer Program Policies.
+An AI agent skill that evaluates Kotlin, Java, Flutter, **React Native**, and **Expo** apps against the major points in Google Play's Developer Program Policies.
 
 **Supports:** Kotlin, Java, Flutter, React Native, and Expo apps
 
@@ -51,7 +51,7 @@ This skill works with any AI coding agent that supports the skills.sh standard:
 ```
 play-store-review-skill/
 ├── SKILL.md                                 # Index with quick reference & checklist
-├── KULLANIM_KILAVUZU.md                     # Detailed Turkish User Manual
+├── KULLANIM_KILAVUZU.md                     # Detailed Turkish User Manual — see [KULLANIM_KILAVUZU.md](KULLANIM_KILAVUZU.md) (Turkish; duplicates the README — read the README first, use this only if you read Turkish)
 └── rules/
     ├── 1-restricted-content.md              # Restricted Content
     ├── 2-impersonation-and-ip.md            # Impersonation & IP

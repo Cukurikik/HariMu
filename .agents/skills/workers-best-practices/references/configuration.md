@@ -86,9 +86,9 @@ Anti-pattern:
 
 ### Use wrangler.jsonc for config
 
-Prefer `wrangler.jsonc` over `wrangler.toml`. Newer features are JSON-only. JSONC supports comments for documenting config decisions.
+Prefer `wrangler.jsonc` over `wrangler.toml` for **new** projects. Newer features are JSON-only. JSONC supports comments for documenting config decisions.
 
-**Check**: project uses `wrangler.jsonc` (or `wrangler.json`). Flag `wrangler.toml` in new projects.
+**Check**: a new project uses `wrangler.jsonc` (or `wrangler.json`). Flag `wrangler.toml` in new projects. This rule does **not** apply to this repo's existing Worker: `backend/ai-gateway/wrangler.toml` stays TOML unless a migration is deliberately decided — do not flag the gateway's config format.
 
 ---
 

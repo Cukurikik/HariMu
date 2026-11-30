@@ -25,14 +25,14 @@ Before sending to any reviewer, verify:
 - [ ] Whitespace is balanced
 - [ ] Accent color used sparingly and with purpose
 - [ ] Cards/components have variety
-- [ ] Hover states exist and look good
-- [ ] The design has personality matching design-config
+- [ ] Hover states exist and look good (web prototypes); for Compose: focus states work for keyboard/TV/D-pad traversal, and touch targets are ≥48dp
+- [ ] The design has personality matching `docs/DESIGN-SYSTEM.md`
 
 ### Consistency
 - [ ] Same button styles across all screens
 - [ ] Same spacing patterns throughout
 - [ ] Same card styles with minor variations
-- [ ] Font usage matches design-config
+- [ ] Font usage matches the theme files in `core/design/` (`Tokens.kt`, `Theme.kt`)
 
 ## Troubleshooting: Design vs Implementation Mismatch
 
@@ -40,6 +40,6 @@ Before sending to any reviewer, verify:
 |---------|-------|-----|
 | Colors are wrong | Used Tailwind defaults | Use exact values from theme files |
 | Spacing is off | Used random padding | Follow the spacing scale in theme files |
-| Fonts look different | Fonts not loaded | Load fonts from design-config |
-| Components look generic | No reference to project style | Read theme files and design-config first |
-| Mobile is broken | Desktop-first without testing | Always check at all 3 breakpoints |
+| Fonts look different | Fonts not loaded | Load fonts from the theme files in `core/design/` |
+| Components look generic | No reference to project style | Read theme files and `docs/DESIGN-SYSTEM.md` first |
+| Mobile is broken | Desktop-first without testing | Always check at all 3 breakpoints (web) / all window size classes (Compose) |

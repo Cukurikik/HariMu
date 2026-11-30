@@ -4,6 +4,7 @@ description: "Use when designing, critiquing, implementing, or revising UI/UX/fr
 license: MIT
 metadata:
   author: hueyexe
+  version: "0.1.0"
 ---
 
 # Accessibility Inclusive Design
@@ -33,6 +34,28 @@ Do not use this skill as the primary skill for:
 - Backend-only architecture with no user-facing accessibility impact.
 - Legal advice. You may identify accessibility risk and recommend standards-aligned review, but do not make legal determinations.
 
+## Boundaries — related skills
+
+- **This skill** is platform-agnostic design critique: principles, defaults, critique and design workflows that apply to any interface. It does not implement anything.
+- **`android-accessibility`** owns the Android/Compose implementation: TalkBack behaviour, `contentDescription`, Compose semantics, and the 48dp touch-target checks for HariMu screens. When a critique of a HariMu screen turns into a concrete Compose change, hand off to `android-accessibility`.
+- **`antislop-human`** owns the contrast-checking depth used during review (the contrast checker, WCAG 2.2 tables, focus/keyboard patterns). Use it to verify a pairing; use this skill to decide what the pairing should be.
+
+## Applying this to Android/Compose
+
+HariMu is Kotlin + Jetpack Compose only; there is no web surface. Translate the web constructs used in this skill to their Compose equivalents before applying a recommendation:
+
+| Web construct in this skill | Compose / Android equivalent |
+|---|---|
+| Native HTML element (`button`, `a`, `label`, `input`) | The matching Material 3 composable (`Button`, `TextButton`, clickable `Text` with a real action) — never a clickable `Box`/`Row` with no role |
+| `aria-expanded`, `aria-invalid`, `aria-describedby`, live regions | `semantics { stateDescription = ... }`, `error(...)`, `contentDescription`, `liveRegion = LiveRegionMode.Polite` |
+| Headings, landmarks, skip links | `semantics { heading() }`, TalkBack navigation order; there is no skip link — keep the reading/focus order matching the visual order |
+| `lang` attribute, `dir` for RTL | The app locale (Indonesian strings) and RTL-aware layouts; verify long translated strings do not clip |
+| Keyboard-only use, visible focus | TalkBack + switch-access traversal, visible focus indicator on every interactive element |
+| Touch targets ("generous") | **48dp minimum** on Android (see `android-accessibility`); the 44px figure in web guidance does not apply here |
+| Disabled CSS/JS, zoom, text resizing | Font-scale / display-size resilience: verify layouts at large font scale, and that nothing depends on a fixed pixel size |
+
+When a principle has no Compose equivalent (doctype, `<main>`, viewport zoom), apply its intent — structure, language, and resilience — not its literal markup.
+
 ## Core principles
 
 1. **Design for real diversity, not an average user.** People differ in ability, technology, language, attention, literacy, device, bandwidth, and environment. Avoid solutions that only work for the designer’s setup.
@@ -54,7 +77,7 @@ Use these defaults unless the user provides stronger product context or constrai
 
 | Area | Default | Why it is usually best | Override only when |
 |---|---|---|---|
-| Accessibility target | Design to WCAG AA-level expectations and current product/platform standard; treat legal conformance as a floor, not the goal. | Uploaded sources repeatedly frame accessibility as built-in quality and identify AA as a common conformance target. | The user has a regulated context, internal standard, or specific conformance target. |
+| Accessibility target | Design to WCAG AA-level expectations and current product/platform standard; treat legal conformance as a floor, not the goal. | Accessibility is treated as built-in quality; AA is the common conformance target. | The user has a regulated context, internal standard, or specific conformance target. |
 | Product goal | Clarify the primary user task before layout or styling. | Clear purpose simplifies decisions and reduces barriers. | The user is only asking for a narrow component fix. |
 | Semantics | Use native HTML first: `button`, `a`, `label`, `input`, `fieldset`, `legend`, `nav`, `main`, headings, lists. | Native elements include expected keyboard and assistive-technology behavior. | The needed interaction has no suitable native pattern. |
 | ARIA | Use ARIA only to add missing names, relationships, live updates, and states to otherwise sound markup. | ARIA changes semantics but does not automatically add behavior. | A custom component truly needs ARIA roles/states and matching keyboard behavior. |
@@ -77,7 +100,7 @@ Use these defaults unless the user provides stronger product context or constrai
 
 Do not ask users to approve routine best practices. Apply the default and explain it.
 
-Ask one focused question only when the answer affects a material recommendation. Use a `question` tool or equivalent when available.
+Ask one focused question only when the answer affects a material recommendation. Ask in plain text, stating the recommended default and the options; there is no `question` tool in this environment.
 
 Ask when:
 
@@ -94,7 +117,7 @@ Ask when:
 6. **The user requests a legal/conformance claim.**
    - Default: provide design/implementation recommendations and recommend expert/legal validation.
 
-Use the question-tool-ready prompts in [references/decision-prompts.md](references/decision-prompts.md).
+Use the question prompts in [references/decision-prompts.md](references/decision-prompts.md).
 
 ## Workflow
 

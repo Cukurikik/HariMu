@@ -10,9 +10,12 @@ description: >-
 metadata:
   version: "1.1.1"
   category: GoogleAds
+  last-reviewed: "2026-11-30"
 ---
 
 # Validate Google Mobile Ads SDK Integration
+
+> **HariMu scope — no local target (checked 2026-11-30):** HariMu integrates no Google Mobile Ads SDK — no `play-services-ads` / `ads-mobile-sdk` in `gradle/libs.versions.toml` or `app/build.gradle.kts`, and no `MobileAds` usage in `app/src`. This skill cannot validate anything in HariMu today; it applies only if an ads SDK is introduced (owner decision).
 
 Validate a project's Google Mobile Ads (GMA) SDK integration either as a
 complete audit or for specific requested checks.
@@ -30,6 +33,10 @@ For each check, apply one of the following statuses:
 -   **Pass**: None of the Warning, Fail, or N/A criteria are met.
 -   **Warning**, **Fail**, or **N/A**: The conditions described under each
     respective status are met.
+-   **N/A with a reason, never skipped silently**: any check that cannot apply
+    to the project (no iOS target, no Unity target, no ads SDK at all) is
+    marked **N/A** with the reason stated in the report — it is not dropped
+    from the report without a trace.
 
 ## Validation Checklist
 

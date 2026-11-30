@@ -4,7 +4,6 @@ description: Audits, detects gaps, and remediates Android permissions and IPC co
   security vulnerabilities. Use when reviewing AndroidManifest.xml, defining custom
   permissions, securing Services, Receivers, and Providers, verifying caller signatures
   and UID using Binder, or implementing runtime permission flows.
-license: Complete terms in LICENSE.txt
 metadata:
   author: Google LLC
   last-updated: '2026-11-10'
@@ -31,9 +30,24 @@ metadata:
   - Remediation
 ---
 
+# Android Permissions Security
+
 Guidelines for auditing permission vulnerabilities, enforcing least privilege,
 securing IPC boundaries, and handling runtime permissions across the Android
 ecosystem.
+
+## Applicability to HariMu — read first
+
+HariMu is a single app with **no partner apps and no exported services, receivers, or providers**. Its only exported component is the launcher `MainActivity` (plus a `harimu://oauth` deep link for Google Drive / Dropbox OAuth PKCE); the FileProvider (`${applicationId}.fileprovider`) is not exported. That splits this skill in two:
+
+- **Applies to HariMu today:** the runtime-permission flow (§6), the Photo Picker / zero-permission alternatives (§7), URI-grant scoping (§3), the audit playbook (§1) run against the real manifest, and the stateless-check / error-boundary rules (§8).
+- **Partner-IPC-only (no live surface in HariMu):** custom `signature` / `signature|knownSigner` permissions (§2), `CallerVerifier` (§4), and bound-service Binder enforcement (§5). Do not introduce signature permissions or a bound service to "complete" these sections — they describe how to secure a partner-IPC surface *if one is ever added*, and adding one is an architecture decision, not a hardening step.
+
+## Boundaries — related skills
+
+- **This skill** owns the *audit and hardening* of the permission/IPC surface: finding gaps, choosing protection levels, verifying callers, scoping URI grants.
+- **`android-permissions-activity-results`** owns the *request flow*: which Activity Result contract to use, the permission state space, and denial/settings recovery. This skill says what the surface must be; that skill says how to ask the user for it. (Its boundary statement agrees — both were written in the same pass.)
+- **`android-intent-security`** owns intent handling: intent redirection, `onNewIntent` validation, and ContentProvider query strictness. The overlap is the bound-service caller-verification material (§4–§5 here, §7 there): both skills currently carry a `SecureBoundService` / Binder caller-verification implementation, nearly verbatim. Which skill owns that material is **undecided (D-APS)** — see the note at the end of §5. Until it is decided, neither skill is the single owner; do not delete either copy and do not merge the skills.
 
 ## Glossary
 
@@ -51,7 +65,7 @@ ecosystem.
 - For `knownSigner` partner permissions (`android:knownCerts`), ensure the project `compileSdk` and `targetSdk` are at least 31 (Android 12).
 - For broadcast identity sharing (`BroadcastOptions.setShareIdentityEnabled`), ensure `compileSdk` and `targetSdk` are at least 34 (Android 14).
 
-*** ** * ** ***
+---
 
 ## 1. Security audit and permission gap detection playbook
 
@@ -72,7 +86,7 @@ vulnerabilities, systematically inspect each area:
 | **Cached Permission State** | Storing permission status in `var cachedLocationPermissionGranted = ...` | Fails when permission is revoked or expires | Query `ContextCompat.checkSelfPermission()` dynamically at invocation time and wrap protected calls in try-catch blocks catching `SecurityException`. |
 | **Insecure Broadcasts** | `sendBroadcast(intent)` without package target or receiver permission; receiver without sender authentication | Data interception or command spoofing | Set explicit package (`intent.setPackage(...)`), pass receiver permission, and enable `BroadcastOptions.setShareIdentityEnabled(true)` (API 34+) to verify `sentFromPackage`. |
 
-*** ** * ** ***
+---
 
 ## 2. Custom permissions and protection levels
 
@@ -130,7 +144,7 @@ certificate digests.
 
 <br />
 
-*** ** * ** ***
+---
 
 ## 3. Exported component protection and URI permissions
 
@@ -144,7 +158,7 @@ certificate digests.
     uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)` or attach `Intent.FLAG_GRANT_READ_URI_PERMISSION` to outgoing intents.
   - *Persist and release access* : The receiving app calls `contentResolver.takePersistableUriPermission(uri, modeFlags)` for durable access across reboots, and `contentResolver.releasePersistableUriPermission(uri, modeFlags)` when durable access is no longer needed.
   - *Audit active grants* : Inspect `contentResolver.persistedUriPermissions` (`List<UriPermission>`) to verify granted URIs (`uriPermission.uri`, `uriPermission.isReadPermission()`, `uriPermission.isWritePermission()`).
-  - *Revoke temporary access* : Call `context.revokeUriPermission(targetPackage, uri, modeFlags)` (API 26+), falling back to `context.revokeUriPermission(uri, modeFlags)` on API 25 and lower so access fails closed as soon as operations conclude.
+  - *Revoke temporary access* : Call `context.revokeUriPermission(targetPackage, uri, modeFlags)` (API 26+; HariMu's minSdk is 26, so no pre-26 fallback is needed) as soon as operations conclude, so access fails closed.
 
 ### Manifest snippet: Complete secure ContentProvider declaration
 
@@ -201,25 +215,19 @@ object UriPermissionManager {
 
     /** Revokes temporary URI access for a specific partner package when data transfer completes. */
     fun revokeScopedUriAccess(context: Context, targetPackage: String, uri: Uri) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            context.revokeUriPermission(
-                targetPackage,
-                uri,
-                Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-            )
-        } else {
-            context.revokeUriPermission(
-                uri,
-                Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-            )
-        }
+        // HariMu's minSdk is 26: the three-argument overload is always available.
+        context.revokeUriPermission(
+            targetPackage,
+            uri,
+            Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+        )
     }
 }
 ```
 
 <br />
 
-*** ** * ** ***
+---
 
 ## 4. Cryptographic caller identity verification
 
@@ -259,6 +267,11 @@ Apply this to the service that currently performs the spoofable check.
 
 ```kotlin
 object CallerVerifier {
+    // PLACEHOLDER — replace with the real partner certificate SHA-256 digest
+    // before using this code. A placeholder hash makes every caller
+    // unauthorized (hasSigningCertificate never matches), so the check fails
+    // closed — but it also means the feature silently never works. Never ship
+    // the placeholder.
     private const val TRUSTED_PARTNER_SHA256 =
         "A1B2C3D4E5F60708090A0B0C0D0E0F1011121314151617181920212223242526"
 
@@ -312,7 +325,7 @@ object CallerVerifier {
 
 <br />
 
-*** ** * ** ***
+---
 
 ## 5. Method-level Binder enforcement in bound services (SecureBoundService.kt)
 
@@ -360,7 +373,19 @@ class SecureBoundService : Service() {
 
 <br />
 
-*** ** * ** ***
+### Open decision — D-APS (deferred): who owns this material?
+
+The `SecureBoundService` / Binder caller-verification material above (§4–§5)
+also appears in `android-intent-security` §7, nearly verbatim. Both copies are
+self-contained and correct; neither skill is wrong. **Question for the owner:**
+which skill owns the `SecureBoundService` / Binder material — this skill
+(permission enforcement: `enforceCallingPermission`, `CallerVerifier`) or
+`android-intent-security` (intent-side caller signature verification, §7)?
+The decided outcome is: one skill owns it and the other links to it; no merge
+is proposed. Until the decision is recorded, keep both copies and do not
+silently delete or merge either one.
+
+---
 
 ## 6. Safe runtime permission workflow (RuntimePermissionsActivity.kt)
 
@@ -437,7 +462,7 @@ class RuntimePermissionsActivity : ComponentActivity() {
 
 <br />
 
-*** ** * ** ***
+---
 
 ## 7. Zero-permission alternatives and sequential flows
 
@@ -500,7 +525,7 @@ private val backgroundLocationLauncher =
 
 <br />
 
-*** ** * ** ***
+---
 
 ## 8. Stateless checks and error boundaries
 
@@ -534,7 +559,7 @@ fun performLocationAccess() {
 
 <br />
 
-*** ** * ** ***
+---
 
 ## 9. Secure broadcasts (API 34+ share identity)
 
@@ -590,7 +615,7 @@ Instead, restrict the `<receiver>` with a `signature` or `signature|knownSigner`
 (API 31+) permission in the manifest; if `minSdkVersion` is lower than 31, use a
 bound `Service` or `ContentProvider` and verify `Binder.getCallingUid()`.
 
-*** ** * ** ***
+---
 
 ## Quality checklist
 

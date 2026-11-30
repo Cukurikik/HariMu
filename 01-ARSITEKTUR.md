@@ -2,7 +2,7 @@
 
 ## 1. Prinsip
 
-1. **Registry-driven.** Semua ±160 tool adalah entri di `ToolRegistry`. Beranda, pencarian, favorit, dan riwayat dibangun dari registry, bukan di-hardcode.
+1. **Registry-driven.** Semua 182 tool adalah entri di `ToolRegistry`. Beranda, pencarian, favorit, dan riwayat dibangun dari registry, bukan di-hardcode.
 2. **Engine dipisah dari tool.** Tool hanya merangkai parameter; kerja berat ada di paket engine `core/media`, `core/engines`, `core/pdf`, dan `core/ai` di dalam satu modul `:app`.
 3. **On-device dulu, cloud bila perlu.** Tiga tingkat: `LOCAL` (tanpa internet), `MODEL` (butuh model ML yang diunduh sekali), `CLOUD` (lewat Cloudflare Worker).
 4. **Streaming, bukan memuat penuh.** Proses file lewat URI/stream/tile; jangan memuat media besar ke RAM.
@@ -129,5 +129,18 @@ Ketentuan:
 - Golden test untuk filter gambar.
 - Uji perangkat: minimal satu perangkat RAM 3–4 GB, satu API 26–28, satu API terbaru.
 - Uji ketahanan: batal di tengah job, proses dimatikan, ruang disk penuh, file korup.
-- **Status 25 Nov 2026**: tujuh berkas instrumented test sudah ada di `app/src/androidTest/java/com/harimu/app/` (media, audio, gambar, PDF, converter, keystore) tetapi **belum dijalankan**; eksekusinya hanya lewat job CI `instrumented` (`continue-on-error`). Unit test belum pernah dieksekusi sama sekali.
-- **Batasan lingkungan**: pemilik tidak melakukan build lokal; verifikasi nyata hanya lewat CI `.github/workflows/android-ci.yml`.
+- **Status pengujian (per 30 Nov 2026; CI adalah sumber kebenaran — lihat
+  `.github/workflows/android-ci.yml` dan `android-unit-tests.yml`):**
+  unit test dijalankan di CI (`gradle testDebugUnitTest`) dan pernah hijau
+  penuh — run `android-unit-tests.yml` 46337878613 pada commit 7aec842
+  (2026-11-30 09:11 WIB): TOTAL=369, FAILURES=0, BUILD SUCCESSFUL dalam
+  12m58s. Instrumented test dijalankan lewat job CI `instrumented`
+  (emulator API 34, `continue-on-error: true` — opsional, kegagalannya tidak
+  menggagalkan workflow). Jangan mengutip status tanggal lama sebagai kondisi
+  saat ini.
+- **Kebijakan verifikasi (per 30 Nov 2026):** CI adalah verifikasi utama,
+  dan verifikasi lokal kini diizinkan/diharapkan per perintah pemilik
+  2026-11-30 03:45 WIB ("TEST SECARA LOKAL ... SAMPAI BENAR-BENAR PASSED")
+  — lihat `SKILL.md` §2 aturan 5 dan `docs/DECISIONS.md` butir 31. Paragraf
+  lama "pemilik tidak melakukan build lokal; verifikasi nyata hanya lewat
+  CI" sudah tidak berlaku.

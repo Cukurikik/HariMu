@@ -21,11 +21,11 @@
 5. Hand off broader Compose work if needed.
 
 ## Best-Practice Notes
-- Remote URLs in Coil 3 often require an explicit network module dependency.
+- Remote URLs in this repo load with Coil 2's default network stack — the repo uses Coil 2.7.0 (`gradle/libs.versions.toml`, `libs.coil.compose`), and no extra network module is needed for remote URLs. The explicit-network-module requirement is a Coil 3 note; it does not describe this repo's setup.
 - `rememberAsyncImagePainter` is useful, but it can over-fetch if request size is left unconstrained.
 - Decorative images should usually use `contentDescription = null`.
 - Lists should favor simple image surfaces and stable item keys.
 
 ## Handoff Shortlist
-- `android-compose-foundations`
-- `android-compose-performance`
+- `jetpack-compose-performance`
+- `compose-component-design`

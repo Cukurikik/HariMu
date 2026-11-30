@@ -13,9 +13,12 @@ license: Apache-2.0
 metadata:
   author: JetBrains
   version: "2.4.0"
+  last-reviewed: "2026-11-30"
 ---
 
 # kotlinx.collections.immutable 0.5.x Migration
+
+> **Scope — no in-repo use.** `kotlinx-collections-immutable` appears in no build file or version catalog in this repo (grep over `.toml`/`.kts`, excluding `.agents/`, returns nothing), so this migration cannot run on HariMu today. This skill is reference-only unless the library is adopted; do not add the dependency to make the skill applicable. If it is adopted later, the steps below apply as written.
 
 The 0.5.x line renames every copy-returning method on the persistent collections to a
 participial form (per [KEEP-0459]) and deprecates the old names at `WARNING` level with a
@@ -44,7 +47,7 @@ written down, infer it from the build files — Gradle (`./gradlew`), Maven (`mv
 `./mvnw` wrapper), Bazel
 (a `bazel` wrapper), or a custom script. Record the compile command (and the test command).
 In a multi-module project you only need the modules that use the library, plus any you
-change — not a whole-repo build.
+change — not a whole-repo build. **HariMu note:** this repo has no `CLAUDE.md` / `AGENTS.md` at the root (a root `README.md` exists); the build is `gradle` (no wrapper — see `.github/workflows/android-ci.yml:36`), per `.github/workflows/android-ci.yml` and `android-unit-tests.yml`, and dependency versions live in `gradle/libs.versions.toml` — check those files first.
 
 ### 2. Baseline compile
 
@@ -55,7 +58,7 @@ tell post-migration errors from pre-existing ones — get a working compile comm
 
 Find where the version is pinned — `grep -rn kotlinx-collections-immutable` across the build
 files finds it (version catalog, build script, `gradle.properties`, `pom.xml`, …) — and set
-it to the latest 0.5.x on [Maven Central] (a `-beta` is fine). If the build pins artifact
+it to the latest 0.5.x on [Maven Central] (a `-beta` is fine). "Latest" is resolved at migration time from Maven Central, not pinned here: this skill was last reviewed 2026-11-30 and deliberately does not hard-code a version number that would rot — check the Maven Central versions page linked below and record the version you used in the migration commit. If the build pins artifact
 hashes (e.g. `gradle/verification-metadata.xml`), update those too — the cheapest fix is to
 copy the new artifact's checksum straight from the dependency-verification failure message
 and add just that one entry, rather than regenerating the whole metadata file. The bump is

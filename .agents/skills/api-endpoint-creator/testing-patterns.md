@@ -1,5 +1,7 @@
 # API Endpoint Testing Patterns
 
+> **⛔ QUARANTINED — DO NOT FOLLOW (decision D-API: DEFERRED).** These test patterns target a Micronaut/`AbstractControllerTest`/PostgreSQL stack and a `./gradlew :app:api-application:test` module that do not exist in HariMu. HariMu's only backend is `backend/ai-gateway` (plain TypeScript Cloudflare Worker, tested with vitest — see `backend/ai-gateway/test/`). See the quarantine banner in `SKILL.md`.
+
 How to write integration tests for API endpoints in the platform.
 
 ---

@@ -2,7 +2,7 @@
 
 *(Optional section for the report, omit if no relevant findings are present.)*
 
-- **AGP version**: \[Current\] -\> Upgrade to 9.3.
+- **AGP version**: \[Current\] -\> Upgrade to 9.3. *(Only if the project is on AGP 9.3+; below 9.3, Path A does not exist and the AGP upgrade is out of scope for this analysis unless the owner approves it — see SKILL.md Step 1. HariMu is on AGP 9.1.1: use Path B.)*
 - **Full mode** : Not enabled. Remove `android.enableR8.fullMode=false` from `gradle.properties`.
 - **Optimized resource shrinking** : If AGP is 8.12 or 8.13, add `android.r8.optimizedResourceShrinking=true` to `gradle.properties`. From AGP 9.0 it's on by default.
 - **Default ProGuard file** : Use `getDefaultProguardFile("proguard-android-optimize.txt")` instead of `proguard-android.txt`.

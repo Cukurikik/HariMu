@@ -36,6 +36,13 @@ policy choices that vary by use.
    variable content, name the region and its current input, choose a semantic
    value or caller slot, and explain which caller variation supports that
    choice. For an optional slot, account for what omission does to layout.
+8. Verify the finish condition before calling the API done: render the
+   component in a `@Preview` with representative state — and once with each
+   optional slot omitted — and confirm callers can position it (caller
+   modifier at the root takes effect) and the layout holds with no content.
+   Where the contract is semantic (e.g. a click target or a heading), prove it
+   with a semantics assertion in a Compose test; see
+   [Compose UI testing patterns](../compose-ui-testing-patterns/SKILL.md).
    Finish with no edit when
    the existing API already satisfies the requested concern. Otherwise finish
    when callers can position the component, supply variable content, and

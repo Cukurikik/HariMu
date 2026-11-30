@@ -4,14 +4,17 @@ Google Play strictly dictates the technical specifications, performance metrics,
 
 ## 7.1 Target API Level Requirements
 
+> **Verified 2026-11-30** against [Meet Google Play's target API level requirement](https://developer.android.com/google/play/requirements/target-sdk) and [Target API level requirements for Google Play apps](https://support.google.com/googleplay/android-developer/answer/11926878). Re-verify before a submission — this requirement moves every year.
+
 Every year, Google Play updates its target API level requirement to ensure apps take advantage of the latest Android security and performance enhancements.
-- **New Apps**: Must target an Android API level within one year of the most recent major Android version release (e.g., target API level 35/Android 15 by August 31, 2025).
-- **App Updates**: Must also update their target API level within this window to push an update.
+- **New apps and app updates**: Must target Android 16 (**API level 36**) or higher to be submitted to Google Play, **from August 31, 2026** (extensions to November 1, 2026 could be requested in Play Console). Exceptions: Wear OS and Android Automotive OS apps must target API 35+; Android TV and Android XR apps must target API 34+.
+- **Existing apps**: Must target Android 15 (**API level 35**) or higher to remain available to new users on devices running an Android OS higher than the app's target API level.
+- **HariMu today:** `targetSdk = 36` (`app/build.gradle.kts:17`) — already meets the API 36 requirement for new apps and updates.
 - **Play Billing Library**: As of August 2025, all new apps and updates MUST use Play Billing Library version 7 or newer.
 - **Consequence**: Apps failing to update their target API will be hidden from new users on newer Android versions.
 
 **Checklist:**
-- [ ] Ensure `targetSdkVersion` in `build.gradle` / `app.json` / `AndroidManifest.xml` points to the latest required API (e.g., API 34+ for Android 14).
+- [ ] Ensure `targetSdkVersion` in `build.gradle` / `app.json` / `AndroidManifest.xml` targets **API 36 (Android 16)** or higher for new apps and updates (from August 31, 2026); existing apps must target at least API 35 to stay visible to new users.
 
 ## 7.2 Application Architecture (App Bundles & 64-bit)
 

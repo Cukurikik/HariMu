@@ -8,6 +8,7 @@ Use these prompts only when the decision materially changes the design. Do not a
 - Include the recommended default so the user can accept, override, or ignore it.
 - If the user does not answer, continue with the default and state the assumption.
 - Prefer context-specific questions over broad design interviews.
+- If no `question` tool exists in your environment, ask in plain text with the recommended default stated — do not emit a `question({...})` call the environment cannot run.
 
 ### Decision: Primary task and success criterion
 

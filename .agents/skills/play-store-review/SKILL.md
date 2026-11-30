@@ -5,13 +5,18 @@ license: MIT
 metadata:
   author: enes-1
   version: "1.0.0"
+  last-reviewed: "2026-11-30"
 ---
 
 # Google Play Developer Policy Checker
 
-Comprehensive guide for evaluating Android app code against the Google Play Developer Program Policies. This skill covers EVERY major policy point to identify potential rejection, removal, or suspension issues before submission.
+Comprehensive guide for evaluating Android app code against the Google Play Developer Program Policies. This skill covers the major policy areas listed below to identify potential rejection, removal, or suspension issues before submission.
 
 **Supports:** Kotlin, Java, Flutter, React Native, and Expo apps
+
+## HariMu scoping — read this first
+
+HariMu has **no Play Billing, no ads, no subscriptions, and no user-generated content** (grep for `billing`/`playcore` in `app/src/main` returns nothing). The billing/subscription/UGC sections (§4, §1.2, and the corresponding checklist items) therefore do **not** apply — skip them unless those features are added. HariMu's actual Play risks are different: foreground-service types (`FOREGROUND_SERVICE_DATA_SYNC`, `MICROPHONE`, `MEDIA_PROJECTION`), `SYSTEM_ALERT_WINDOW` (optional floating overlay — Play is selective about approving it), media/recording permissions (`RECORD_AUDIO`, `POST_NOTIFICATIONS`), and AI-generated content (the app's AI features). **Authoritative HariMu checklist:** [`docs/PLAY-CHECKLIST.md`](../../../docs/PLAY-CHECKLIST.md) — grounded in the real manifest, `targetSdk 36`, and `applicationId com.harimu.app`; use it as the starting point for a HariMu submission and this skill for the generic policy detail behind each item. For the production-access closed-test requirement, see [`release-pipeline/references/play-production-access.md`](../release-pipeline/references/play-production-access.md). For Data Safety, also see `privacy-and-declarations` (§3) — the two skills overlap there with no other cross-link.
 
 ## When to Apply
 
@@ -121,7 +126,7 @@ navigator.geolocation.getCurrentPosition(...) // If not obvious to user, needs e
 - [ ] No `READ_SMS`, `RECEIVE_SMS`, `READ_CALL_LOG` unless core functionality (Default handler)
 - [ ] Targeting the latest required Android API level
 
-### Payments & Monetization (Section 4)
+### Payments & Monetization (Section 4) — N/A for HariMu (no billing/ads/subscriptions; skip unless added)
 - [ ] Google Play Billing Library used for all digital purchases
 - [ ] Subscriptions can be canceled easily via a deep link to Google Play subscription center
 - [ ] No disruptive ads (e.g., ads outside the app environment, impossible to dismiss)
@@ -129,7 +134,7 @@ navigator.geolocation.getCurrentPosition(...) // If not obvious to user, needs e
 
 ### Restricted Content & Safety (Section 1)
 - [ ] No objectionable content (hate speech, sexual content, violence)
-- [ ] UGC moderation implemented (filter, report, block, contact)
+- [ ] UGC moderation implemented (filter, report, block, contact) — N/A for HariMu (no UGC; skip unless added)
 - [ ] Proper age rating questionnaire completed
 - [ ] Kids Category apps comply with strict Families policy (no location collection, proper ads)
 
@@ -146,7 +151,7 @@ navigator.geolocation.getCurrentPosition(...) // If not obvious to user, needs e
 - [ ] Screenshots showcase actual app functionality
 
 ### App Quality & Vitals (Section 7)
-- [ ] App targets the latest required Android API level in `build.gradle` / project config
+- [ ] App targets **API 36 (Android 16)** or higher for new apps and updates (from August 31, 2026) — HariMu: `targetSdk = 36` already; see `rules/7-app-quality-and-vitals.md` §7.1, verified 2026-11-30
 - [ ] Published as an Android App Bundle (.aab) with 64-bit support
 - [ ] No major ANR risks (e.g., synchronous UI thread blocking)
 - [ ] Used SDKs are up to date and not on the vulnerable libraries list

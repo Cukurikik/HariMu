@@ -1,6 +1,6 @@
 # Principle Cards — Accessibility Inclusive Design
 
-These cards convert the source extraction into reusable rules for an AI agent. Use them when critiquing, generating, or implementing UI/UX/frontend work.
+These cards state reusable rules for an AI agent. Use them when critiquing, generating, or implementing UI/UX/frontend work.
 
 ## Principle: Start with purpose before interface mechanics
 
@@ -23,7 +23,7 @@ Ask the user when:
 - The primary task, audience, or business goal is genuinely unclear and materially changes the design.
 
 Question prompt:
-- `question({ question: "What is the primary task this interface must help users complete?", recommended_default: "Optimize for the most common successful completion path, because clear purpose improves accessibility and reduces unnecessary complexity.", options: ["Complete one primary transaction", "Find or compare information", "Configure/filter content", "Navigate between sections", "Other / custom"] })`
+- Ask: What is the primary task this interface must help users complete? Recommended default: Optimize for the most common successful completion path, because clear purpose improves accessibility and reduces unnecessary complexity. Options: Complete one primary transaction; Find or compare information; Configure/filter content; Navigate between sections; Other / custom.
 
 Agent behavior:
 - Begin recommendations with task fit. Do not start by picking colors, layout chrome, or animations.
@@ -49,7 +49,7 @@ Ask the user when:
 - The product has a known specialized audience, assistive technology baseline, language/region, or regulated context.
 
 Question prompt:
-- `question({ question: "Do you have known audience, language, device, or assistive-technology requirements that should override broad inclusive defaults?", recommended_default: "Use broad web defaults that support keyboard users, screen reader users, low vision, cognitive load, mobile, zoom, and variable bandwidth.", options: ["Broad public audience", "Known enterprise/internal audience", "Known assistive technology requirements", "Known localization/RTL requirements", "Other / custom"] })`
+- Ask: Do you have known audience, language, device, or assistive-technology requirements that should override broad inclusive defaults? Recommended default: Use broad web defaults that support keyboard users, screen reader users, low vision, cognitive load, mobile, zoom, and variable bandwidth. Options: Broad public audience; Known enterprise/internal audience; Known assistive technology requirements; Known localization/RTL requirements; Other / custom.
 
 Agent behavior:
 - State which user groups benefit from a recommendation without claiming the recommendation is only for that group.
@@ -75,7 +75,7 @@ Ask the user when:
 - They request a custom component that changes expected behavior or cannot be represented with native elements.
 
 Question prompt:
-- `question({ question: "Does this component need behavior that native HTML cannot provide?", recommended_default: "Use native HTML and style it, because it already includes reliable semantics and keyboard behavior.", options: ["Native HTML is sufficient", "Needs custom behavior", "Must match an existing design-system component", "Unsure / evaluate both", "Other / custom"] })`
+- Ask: Does this component need behavior that native HTML cannot provide? Recommended default: Use native HTML and style it, because it already includes reliable semantics and keyboard behavior. Options: Native HTML is sufficient; Needs custom behavior; Must match an existing design-system component; Unsure / evaluate both; Other / custom.
 
 Agent behavior:
 - Flag custom controls as high risk. If custom is necessary, specify role, name, state, keyboard interactions, focus management, and tests.
@@ -101,7 +101,7 @@ Ask the user when:
 - The product is an app-like interface where server-rendered or no-JS fallback may have major architecture implications.
 
 Question prompt:
-- `question({ question: "What baseline experience must work if JavaScript, CSS, or network assets fail?", recommended_default: "Main content, navigation, and form submission should remain available wherever feasible, because failures and constrained environments are part of real use.", options: ["Content and navigation only", "Content, navigation, and form submission", "Full app requires JavaScript", "Internal tool with controlled environment", "Other / custom"] })`
+- Ask: What baseline experience must work if JavaScript, CSS, or network assets fail? Recommended default: Main content, navigation, and form submission should remain available wherever feasible, because failures and constrained environments are part of real use. Options: Content and navigation only; Content, navigation, and form submission; Full app requires JavaScript; Internal tool with controlled environment; Other / custom.
 
 Agent behavior:
 - In code/spec output, describe the baseline first and the enhancement second.
@@ -127,7 +127,7 @@ Ask the user when:
 - Multiple navigation systems, nested app regions, or long pages require a custom information architecture.
 
 Question prompt:
-- `question({ question: "Which navigation regions or page sections are essential for this experience?", recommended_default: "Use one primary site navigation and one main content region; add labeled secondary navigation only when it helps orientation.", options: ["Primary navigation only", "Primary + in-page table of contents", "Primary + secondary/product navigation", "App shell with multiple regions", "Other / custom"] })`
+- Ask: Which navigation regions or page sections are essential for this experience? Recommended default: Use one primary site navigation and one main content region; add labeled secondary navigation only when it helps orientation. Options: Primary navigation only; Primary + in-page table of contents; Primary + secondary/product navigation; App shell with multiple regions; Other / custom.
 
 Agent behavior:
 - In critiques, list structural issues before color or polish issues.
@@ -153,7 +153,7 @@ Ask the user when:
 - A visible state has product-specific meaning that is not obvious.
 
 Question prompt:
-- `question({ question: "What does this state mean to the user, and what action should it enable next?", recommended_default: "Expose the state visibly and programmatically, because assistive technologies need the same operational information sighted users receive.", options: ["Current location", "Selected filter/view", "Expanded/collapsed content", "Validation/error state", "Other / custom"] })`
+- Ask: What does this state mean to the user, and what action should it enable next? Recommended default: Expose the state visibly and programmatically, because assistive technologies need the same operational information sighted users receive. Options: Current location; Selected filter/view; Expanded/collapsed content; Validation/error state; Other / custom.
 
 Agent behavior:
 - Do not accept color-only or image-only state. Specify text/icon/shape plus semantic state.
@@ -179,7 +179,7 @@ Ask the user when:
 - A custom interaction requires non-standard key bindings or a focus trap.
 
 Question prompt:
-- `question({ question: "Does this custom interaction require a non-standard keyboard model or focus trap?", recommended_default: "Avoid traps and use expected native keyboard behavior unless the component is a modal/dialog or composite widget that requires it.", options: ["No custom keyboard model", "Modal/dialog needs contained focus", "Composite widget needs arrow-key model", "Unsure / use simpler native pattern", "Other / custom"] })`
+- Ask: Does this custom interaction require a non-standard keyboard model or focus trap? Recommended default: Avoid traps and use expected native keyboard behavior unless the component is a modal/dialog or composite widget that requires it. Options: No custom keyboard model; Modal/dialog needs contained focus; Composite widget needs arrow-key model; Unsure / use simpler native pattern; Other / custom.
 
 Agent behavior:
 - Always include keyboard test steps for interactive recommendations.
@@ -205,7 +205,7 @@ Ask the user when:
 - Space constraints are severe and the user requests label-free designs.
 
 Question prompt:
-- `question({ question: "Is there a strict space constraint preventing persistent visible labels?", recommended_default: "Keep persistent labels, because disappearing placeholder labels create cognitive and assistive-technology barriers.", options: ["No, keep visible labels", "Yes, use compact persistent labels", "Use floating labels with testing", "Icon-only field with explicit accessible name", "Other / custom"] })`
+- Ask: Is there a strict space constraint preventing persistent visible labels? Recommended default: Keep persistent labels, because disappearing placeholder labels create cognitive and assistive-technology barriers. Options: No, keep visible labels; Yes, use compact persistent labels; Use floating labels with testing; Icon-only field with explicit accessible name; Other / custom.
 
 Agent behavior:
 - Refuse placeholder-only form designs as an accessibility failure; offer compact alternatives.
@@ -231,7 +231,7 @@ Ask the user when:
 - Validation timing affects security, cost, or data integrity.
 
 Question prompt:
-- `question({ question: "When should this form validate user input?", recommended_default: "Validate on submit first, then provide supportive inline feedback while users correct errors, because this avoids noisy premature errors.", options: ["On submit first", "On blur for each field", "After debounced typing", "Immediate validation for high-risk fields", "Other / custom"] })`
+- Ask: When should this form validate user input? Recommended default: Validate on submit first, then provide supportive inline feedback while users correct errors, because this avoids noisy premature errors. Options: On submit first; On blur for each field; After debounced typing; Immediate validation for high-risk fields; Other / custom.
 
 Agent behavior:
 - Specify both global error feedback and field-level repair text.
@@ -257,7 +257,7 @@ Ask the user when:
 - The product wants auto-updating content, infinite scroll, autoplay, or animation.
 
 Question prompt:
-- `question({ question: "Should content update automatically, or should users explicitly trigger the update?", recommended_default: "Use an explicit user-triggered action with loading feedback, because it preserves control and orientation for keyboard and screen reader users.", options: ["Explicit Apply/Load more action", "Auto-update after selection", "Auto-update only for pointer users", "Continuous auto-update with accessible controls", "Other / custom"] })`
+- Ask: Should content update automatically, or should users explicitly trigger the update? Recommended default: Use an explicit user-triggered action with loading feedback, because it preserves control and orientation for keyboard and screen reader users. Options: Explicit Apply/Load more action; Auto-update after selection; Auto-update only for pointer users; Continuous auto-update with accessible controls; Other / custom.
 
 Agent behavior:
 - Treat infinite scroll and autoplay as high-risk patterns requiring justification and accessible alternatives.
@@ -283,7 +283,7 @@ Ask the user when:
 - Brand voice or specialized terminology may conflict with clarity.
 
 Question prompt:
-- `question({ question: "How much brand personality should task-critical labels and messages carry?", recommended_default: "Professional, direct, and warm, with brand personality secondary to clarity, because users need to understand actions and errors quickly.", options: ["Plain and direct", "Professional but warm", "Playful but clear", "Use established brand voice", "Other / custom"] })`
+- Ask: How much brand personality should task-critical labels and messages carry? Recommended default: Professional, direct, and warm, with brand personality secondary to clarity, because users need to understand actions and errors quickly. Options: Plain and direct; Professional but warm; Playful but clear; Use established brand voice; Other / custom.
 
 Agent behavior:
 - Rewrite vague headings, links, buttons, and error text into context-independent alternatives.
@@ -309,7 +309,7 @@ Ask the user when:
 - The meaning of an image/media asset depends on product context or intent.
 
 Question prompt:
-- `question({ question: "What is the purpose of this image or media in the user task?", recommended_default: "Describe the information or action it supports; if it is decorative, hide it from assistive technology.", options: ["Decorative only", "Illustrates content", "Conveys data/instructions", "Acts as a link/control", "Other / custom"] })`
+- Ask: What is the purpose of this image or media in the user task? Recommended default: Describe the information or action it supports; if it is decorative, hide it from assistive technology. Options: Decorative only; Illustrates content; Conveys data/instructions; Acts as a link/control; Other / custom.
 
 Agent behavior:
 - Generate alt/caption guidance based on purpose, not visual detail alone.
@@ -335,7 +335,7 @@ Ask the user when:
 - Navigation depth or IA is unclear.
 
 Question prompt:
-- `question({ question: "What navigation depth does this product need?", recommended_default: "Use a simple primary navigation and add in-page navigation only for long or dense content.", options: ["Single page / no global nav", "Simple primary nav", "Primary nav + breadcrumbs", "Primary nav + in-page table of contents", "Other / custom"] })`
+- Ask: What navigation depth does this product need? Recommended default: Use a simple primary navigation and add in-page navigation only for long or dense content. Options: Single page / no global nav; Simple primary nav; Primary nav + breadcrumbs; Primary nav + in-page table of contents; Other / custom.
 
 Agent behavior:
 - Prefer simpler navigation structures over fragile dropdowns when both can solve the problem.
@@ -361,7 +361,7 @@ Ask the user when:
 - Localization, RTL, data variability, or platform constraints are known but unspecified.
 
 Question prompt:
-- `question({ question: "What content variability should this layout tolerate?", recommended_default: "Test long labels, translated text, variable item counts, zoom, and narrow/wide viewports, because idealized content hides accessibility failures.", options: ["Standard English-only content", "Long/variable user-generated content", "Localization/translation expected", "RTL language support needed", "Other / custom"] })`
+- Ask: What content variability should this layout tolerate? Recommended default: Test long labels, translated text, variable item counts, zoom, and narrow/wide viewports, because idealized content hides accessibility failures. Options: Standard English-only content; Long/variable user-generated content; Localization/translation expected; RTL language support needed; Other / custom.
 
 Agent behavior:
 - In generation, include edge-case tests such as long names, long product titles, missing images, empty states, and zoom.
@@ -387,7 +387,7 @@ Ask the user when:
 - The agent needs to know whether to recommend one-off patching or design-system remediation.
 
 Question prompt:
-- `question({ question: "Should this be fixed as a one-off screen issue or as a reusable design-system pattern?", recommended_default: "Fix the reusable pattern when it appears in multiple places, because that prevents repeated accessibility defects.", options: ["One-off screen fix", "Reusable component fix", "Template-level fix", "Design-system governance change", "Other / custom"] })`
+- Ask: Should this be fixed as a one-off screen issue or as a reusable design-system pattern? Recommended default: Fix the reusable pattern when it appears in multiple places, because that prevents repeated accessibility defects. Options: One-off screen fix; Reusable component fix; Template-level fix; Design-system governance change; Other / custom.
 
 Agent behavior:
 - In audits, classify each issue as instance-level, component-level, template-level, or process-level.
@@ -413,7 +413,7 @@ Ask the user when:
 - Time, budget, or compliance target determines the test plan.
 
 Question prompt:
-- `question({ question: "What level of accessibility validation do you need for this work?", recommended_default: "Use automated checks plus manual keyboard/screen reader/zoom testing for normal product work; add disabled-participant testing for high-impact or public releases.", options: ["Quick design review", "Implementation smoke test", "Pre-release accessibility QA", "Formal audit/remediation plan", "Other / custom"] })`
+- Ask: What level of accessibility validation do you need for this work? Recommended default: Use automated checks plus manual keyboard/screen reader/zoom testing for normal product work; add disabled-participant testing for high-impact or public releases. Options: Quick design review; Implementation smoke test; Pre-release accessibility QA; Formal audit/remediation plan; Other / custom.
 
 Agent behavior:
 - Every substantial output should include concrete verification steps, not just recommendations.

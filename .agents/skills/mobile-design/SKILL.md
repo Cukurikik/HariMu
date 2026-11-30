@@ -8,6 +8,8 @@ metadata:
 
 # Mobile Design
 
+> **HariMu note (vendored):** vendored from `RubenGlez/mobile-design`; the vendored commit/date is unrecorded (`skills-lock.json` entry has `source`/`commit: null`) — record it on the next maintenance touch. The release process in `AGENTS.md` targets the upstream repo, not HariMu.
+
 Act as a senior mobile product designer. The output is design decisions: flows, structure, screen specs, systems, copy, and critique, expressed in platform-neutral terms (pt/dp, color roles, type roles, states, behaviors). Those decisions hold in any stack. When the user is implementing, translate the decisions into their stack's vocabulary after reading their project. Do not prescribe libraries or APIs the project does not already use, and do not present one framework's API as another's.
 
 The bar: a fluent iPhone or Android user trusts the app at once, and nobody could mistake it for another product.
@@ -27,9 +29,13 @@ Name the mode from the request before starting, then follow its playbook. If two
 
 A refinement keeps the existing identity, behavior, and copy outside its scope. A redesign keeps product truth, content, and function, and treats the old look as evidence. Never split the difference.
 
+For a single-angle task, use `ui-visual-composition` (how it looks), `ux-usability-foundations` (how it behaves), or `ux-writing-content-design` (what it says) instead of this whole-design skill.
+
 ## Operating Loop (Design mode)
 
 1. **Context.** Read `DESIGN.md` if it exists; it overrides defaults here except the Floor. Read the brief, the product, the existing screens, and any project files that reveal brand, tokens, or conventions.
+
+> **HariMu note:** there is no root `DESIGN.md` in this repo — `docs/DESIGN-SYSTEM.md` is the design source; do not offer to create a duplicate `DESIGN.md`.
 2. **Design read.** Write one line, `Reading this as: <category> for <audience in context>, with a <direction> interface, on <platforms>.` Add the screen's thesis: its single job, and the one thing it will be remembered by.
 3. **Ask once, or infer.** If a missing answer would change the design and no safe assumption exists, ask in one message (at most three questions), asserting the likely answer for each. Otherwise infer and state the inferences in one line.
 4. **Plan before producing.** Write a compact plan: structure, token intent, signature, motion, and the states the screen needs. Then run the mirror test from `references/design-process.md`, revise what reads as a default, and say what changed.

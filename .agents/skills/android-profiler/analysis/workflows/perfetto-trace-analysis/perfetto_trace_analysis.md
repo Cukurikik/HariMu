@@ -86,6 +86,8 @@ Consolidate the sub-agent findings into a final report containing:
    > If evidence is evenly split between multiple potential causes, report each
    > suspicion with its supporting data so that engineers can evaluate
    > probabilities without false certainty. Do not arbitrarily pick a winner.
-6. **Recommended Next Steps:** Scan the frontmatter of workflows in
-   `$SKILL_ROOT/analysis/workflows/` and recommend specialized matching
-   workflows, if applicable, based on the findings.
+6. **Recommended Next Steps:** List the workflow files under
+   `$SKILL_ROOT/analysis/workflows/` and match them by their opening
+   description and plain-text `keywords:` block (workflow files in this skill
+   have no YAML frontmatter — do not scan for a `name:` key), and recommend
+   specialized matching workflows, if applicable, based on the findings.

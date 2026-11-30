@@ -21,6 +21,12 @@ Accessibility is not optional — it's a requirement for reaching all users. Thi
 
 **Skip when:** Working on non-UI code (repositories, use cases, networking).
 
+## Boundaries — related skills
+
+- **This skill** is the Android/Compose implementation: TalkBack behaviour, `contentDescription`, Compose semantics, and the 48dp touch-target checks for HariMu screens.
+- **`accessibility-inclusive-design`** is the platform-agnostic design critique: principles, defaults, and critique workflows that apply to any interface. It does not implement anything; when a critique of a HariMu screen turns into a concrete Compose change, this skill is the implementation companion.
+- **`antislop-human`** owns the contrast-checking depth used during review (the contrast checker, WCAG 2.2 tables, focus/keyboard patterns). Use it to verify a pairing; use `accessibility-inclusive-design` to decide what the pairing should be.
+
 ## Core Standards
 
 | Requirement | Standard |
@@ -247,10 +253,10 @@ Row {
 }
 ```
 
-8. **Use Material theme colors** — they're designed for contrast compliance:
-   - `onSurface` on `surface` — guaranteed contrast
-   - `onPrimary` on `primary` — guaranteed contrast
-   - `error` and `onError` — guaranteed contrast
+8. **Use Material theme colors** — Material 3 default pairings are designed to meet contrast — verify custom/AMOLED theme pairs with a contrast check:
+   - `onSurface` on `surface` — designed to meet contrast; verify for custom themes
+   - `onPrimary` on `primary` — designed to meet contrast; verify for custom themes
+   - `error` and `onError` — designed to meet contrast; verify for custom themes
 
 ### Step 6: Testing
 
@@ -268,7 +274,7 @@ Row {
 
 11. **`android layout` for scriptable accessibility assertions:**
 
-    `android layout --pretty` returns JSON with `content-desc`, `role`, and `bounds` per node — turn it into automated scans you can run from a script or CI step.
+    `android layout --pretty` returns JSON with `content-desc`, `role`, and `bounds` per node — turn it into automated scans you can run from a script or CI step. (Command reference: the `android-cli` skill.)
 
     ```bash
     # Fail the build if any Button is missing content-desc
@@ -276,15 +282,30 @@ Row {
       | jq -e '.nodes[] | select(.role=="Button" and ((.["content-desc"] // "") == ""))' \
       && echo "FAIL: unlabeled button" && exit 1
 
-    # Flag touch targets smaller than 48dp (assuming density-converted bounds)
+    # Flag touch targets smaller than 48dp. Bounds arrive as "[x1,y1][x2,y2]"
+    # in px, so convert the 48dp threshold to px for the device density first
+    # (at mdpi 1dp = 1px; scale up for higher densities).
     android layout --pretty \
-      | jq '.nodes[] | select(.role=="Button") | {id: .["resource-id"], bounds}' \
-      | review_target_sizes.sh
+      | jq -r '.nodes[]
+        | select(.role == "Button" and (.bounds | test("^\\[[0-9]+,[0-9]+\\]\\[[0-9]+,[0-9]+\\]$")))
+        | (.bounds | capture("\\[(?<x1>[0-9]+),(?<y1>[0-9]+)\\]\\[(?<x2>[0-9]+),(?<y2>[0-9]+)\\]")
+          | {w: ((.x2 | tonumber) - (.x1 | tonumber)), h: ((.y2 | tonumber) - (.y1 | tonumber))}) as $size
+        | select($size.w < 48 or $size.h < 48)
+        | "\(.["resource-id"] // "?"): \($size.w)x\($size.h)px — below 48px"'
     ```
 
-    Use `android layout --diff` after an interaction to inspect only what changed — keeps assertions tight when verifying live regions, error toasts, or focus shifts. When `layout` returns nothing useful (WebView, animation), fall back to `android screen capture --annotate -o screen.png` and visually verify focus order. See `../../references/android-cli-reference.md`.
+    To see what changed after an interaction, dump the layout before and after and diff the files — `android layout --diff` is a deprecated no-op flag (see the `android-cli` skill's help output), so do not use it:
 
-    **No device needed for composables:** `android studio render-compose-preview --print-semantics <file> <composable>` emits the accessibility semantics tree of a `@Preview` as JSON — assert on `contentDescription`, `role`, and heading semantics straight from the preview, before anything is installed (requires a running Android Studio with Gemini; see `../../references/android-cli-reference.md`).
+    ```bash
+    android layout -o layout-before.json
+    # ... perform the interaction ...
+    android layout -o layout-after.json
+    diff layout-before.json layout-after.json
+    ```
+
+    When `layout` returns nothing useful (WebView, animation), fall back to `android screen capture --annotate -o screen.png` and visually verify focus order.
+
+    **No device needed for composables:** `android preview render` renders `@Preview` functions without a device or an IDE and can export component-tree JSON — assert on `contentDescription`, `role`, and heading semantics from that output (see the `android-cli` skill, `preview` command). The Studio path (`android studio render-compose-preview`) renders a preview in Android Studio but documents no `--print-semantics` flag and no `<file> <composable>` positionals — do not use that syntax.
 
 12. **Compose UI tests for accessibility:**
 
@@ -312,6 +333,10 @@ fun deleteButton_hasMeaningfulDescription() {
         .assertHasClickAction()
 }
 ```
+
+## HariMu grounding
+
+Apply this checklist to HariMu's real screens, not to generic examples: the generic `ToolScreen` (one screen rendered from each tool's `params` — a single fix there reaches every tool), the Nusantara screens (`WeatherScreen`, `EarthquakeScreen`), and the studios/editors. Precedent: the UniversalConverter compact fix (iter 17) added `.heightIn(min = 48.dp)` to the workflow-strip chips after the 48dp check caught them — use the Step 11 `android layout` scan on `ToolScreen` the same way before shipping a screen.
 
 ## Common Rationalizations
 

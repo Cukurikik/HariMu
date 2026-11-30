@@ -35,16 +35,20 @@ from app wiring and composition-owned runtime objects.
    Keep this content callable with sample state and callbacks; an `@Preview`
    wrapper is optional and is not required for the state-driven boundary.
    Before adding it, confirm the module declares its tooling; do not assume
-   Compose runtime or UI dependencies provide it. Respect the task's file
-   scope: do not add tooling or change build files unless authorized. If
-   Preview tooling is needed but unavailable within scope, omit the wrapper
-   and report the setup gap.
+   Compose runtime or UI dependencies provide it. The check for HariMu:
+   `app/build.gradle.kts` declares `libs.androidx.ui.tooling.preview`
+   (`implementation`, line 146) and `libs.androidx.ui.tooling`
+   (`debugImplementation`, line 150), backed by the `androidx-ui-tooling`
+   / `androidx-ui-tooling-preview` entries in `gradle/libs.versions.toml`.
+   Respect the task's file scope: do not add tooling or change build files
+   unless authorized. If Preview tooling is needed but unavailable within
+   scope, omit the wrapper and report the setup gap.
 5. Choose an effect API whose lifecycle matches the work, and key it by the
    semantic input that should restart or dispose it.
 6. Load the focused reference for every material concern below. Do not use a
    reference merely because its topic is adjacent.
 7. Route frame-rate reads, cross-phase back-writing, and
-   `@ReadOnlyComposable` contracts to [Compose performance](../compose-performance/SKILL.md).
+   `@ReadOnlyComposable` contracts to [Jetpack Compose performance](../jetpack-compose-performance/SKILL.md).
    For that contract, distinguish a read of snapshot `State.value` from an
    operation that changes the composer; the state read alone is not a violation.
 8. In an ownership review, name the owner and boundary for each concrete
@@ -66,5 +70,5 @@ from app wiring and composition-owned runtime objects.
 | Bare local `var`, `remember { mutableStateOf(...) }`, state lists/maps, or reset state | [Local state](references/local-state.md) |
 | State shared by siblings, UI state holders, ViewModel/component wiring, or previewable screen boundaries | [State hoisting](references/state-hoisting.md) |
 | `LaunchedEffect`, `DisposableEffect`, `SideEffect`, `snapshotFlow`, `rememberCoroutineScope`, `rememberUpdatedState`, `produceState`, imperative `requestFocus`, callbacks, event Flow collection, snackbar, navigation, or analytics | [Side effects](references/side-effects.md) |
-| Focus ownership and keyboard/TV/D-pad behavior | [Compose focus navigation](../compose-focus-navigation/SKILL.md) |
+| Focus ownership and keyboard/TV/D-pad behavior | No dedicated focus-navigation skill exists in this repo — handle focus ownership inline: keep `FocusRequester` with the composition that owns the focusable UI, request focus from a keyed effect (not from composition), and verify keyboard/TV/D-pad traversal on the real screen. |
 | Tests or previews for the resulting UI contract | [Compose UI testing patterns](../compose-ui-testing-patterns/SKILL.md) |

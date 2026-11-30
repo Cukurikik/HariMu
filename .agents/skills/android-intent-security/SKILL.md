@@ -6,7 +6,6 @@ description: Audits, detects, and remediates Android Intent and component securi
   getParcelableExtra) to prevent Intent Redirection and unauthorized access. Don't
   use for network security, TLS configuration, or general runtime permission request
   flows.
-license: Complete terms in LICENSE.txt
 metadata:
   author: Google LLC
   last-updated: '2026-11-10'
@@ -24,6 +23,8 @@ metadata:
   - IntentSanitizer
   - Vulnerability
 ---
+
+# Android Intent Security
 
 This skill provides guidelines and patterns to secure Android components
 (Activities, Services, Broadcast Receivers, Content Providers) and handle
@@ -53,13 +54,28 @@ Intents safely, preventing privilege escalation and unauthorized access.
 - This skill focuses on local inter-component and inter-app communication security on the Android platform.
 - This skill **doesn't** cover network security, web integration, or host-to-server security.
 
+## Boundaries — related skills
+
+- **This skill** owns intent handling: intent redirection, `onNewIntent` validation, and ContentProvider query strictness.
+- **`android-permissions-security`** owns the *audit and hardening* of the permission/IPC surface: finding gaps, choosing protection levels, verifying callers, scoping URI grants. This skill says how an intent is handled safely; that skill says what the permission surface must be.
+- The overlap is the bound-service caller-verification material (§7 here, §4–§5 there): both skills currently carry a `SecureBoundService` / Binder caller-verification implementation, nearly verbatim. Which skill owns that material is **undecided (D-APS)** — see the note at the end of §5 in `android-permissions-security`. Until it is decided, neither skill is the single owner; do not delete either copy and do not merge the skills.
+
 ## Setup and dependencies
 
-- **Android SDK:** Minimum API Level 23 (Android 6.0) is required for standard hardware-backed keystore operations and component validation.
+- **Android SDK:** Minimum API Level 26 (Android 8.0) is required — HariMu's minSdk (`app/build.gradle.kts`: `minSdk = 26`, `targetSdk = 36`). Do not write 23 as the floor.
 - **AndroidX Core Library:** `androidx.core:core:1.9.0` or higher is **mandatory** to leverage `IntentSanitizer`.
 - **Standard API access:** Standard Android `PackageManager` APIs are required for runtime component verification.
 
-*** ** * ** ***
+## HariMu applicability (verified against `app/src/main/AndroidManifest.xml`)
+
+- The only exported component is `MainActivity` (launcher, plus the `harimu://oauth` deep link used for the Drive/Dropbox OAuth PKCE redirect). Services are non-exported, and the `FileProvider` (`${applicationId}.fileprovider`) is non-exported.
+- There are no partner/family apps. The signature-permission and exported-service patterns (§3 "Service caller verification logic", §7) therefore have **no live surface in HariMu today** — apply them only if an exported component is ever added, and re-check the manifest first.
+
+## Code and configuration patterns
+
+> All snippets in this section are **fragments** — adapt the names to your code (`TargetActivity`, `ReplyReceiver`, `IMyService`, `SecureDataProvider`, `dbHelper`, `tableName` are placeholders). They are not compilable as written.
+
+---
 
 ## Intent security logic and decisions
 
@@ -151,7 +167,7 @@ MUST verify that the calling package signing certificate matches the
 trusted certificate hash.
 }
 
-*** ** * ** ***
+---
 
 ## Code and configuration patterns
 
@@ -301,16 +317,26 @@ override fun onNewIntent(newIntent: Intent) {
     // Set the intent to ensure intent returns the new one
     intent = newIntent
 
-    // Validate the intent payload
-    if (validateIntent(newIntent)) {
+    // Validate the intent before processing — same controls as onCreate.
+    if (isTrustedRedirect(newIntent)) {
         processIntentPayload(newIntent)
     } else {
         Log.w("SECURITY_ALERT", "Received invalid or insecure intent during warm boot")
     }
 }
 
-private fun validateIntent(intent: Intent): Boolean {
-    return intent.hasExtra("VALID_PAYLOAD_MARKER")
+// The presence of an extra proves NOTHING: any sender can add any extra.
+// Never validate an intent with hasExtra("VALID_PAYLOAD_MARKER") or any
+// other marker extra — that check passes a hostile intent that simply
+// includes the marker. Validate what the sender cannot forge instead:
+// the action, the data URI, and the resolved component.
+private fun isTrustedRedirect(intent: Intent): Boolean {
+    if (intent.action != Intent.ACTION_VIEW) return false
+    val data = intent.data ?: return false
+    // HariMu's own deep link (AndroidManifest.xml): harimu://oauth
+    if (data.scheme != "harimu" || data.host != "oauth") return false
+    val target = intent.resolveActivity(packageManager) ?: return false
+    return target.packageName == packageName
 }
 ```
 
@@ -395,10 +421,15 @@ override fun query(
         "_id" to "_id",
         "display_name" to "display_name"
     )
-    // Enable strict validation (always available since minSdk is 36)
+    // Enable strict validation. setStrict() is available since API 11;
+    // setStrictColumns() / setStrictGrammar() were added in API 30, so they
+    // must be guarded — HariMu's minSdk is 26 (targetSdk 36), and unguarded
+    // calls throw NoSuchMethodError on API 26–29 devices.
     queryBuilder.setStrict(true)
-    queryBuilder.setStrictColumns(true)
-    queryBuilder.setStrictGrammar(true)
+    if (Build.VERSION.SDK_INT >= 30) {
+        queryBuilder.setStrictColumns(true)
+        queryBuilder.setStrictGrammar(true)
+    }
 
     // MUST parameterize selection criteria; NEVER append selection strings directly
     val db = dbHelper.readableDatabase
@@ -423,6 +454,11 @@ IPC calls in an exported bound service.
 class SecureBoundService : Service() {
     companion object {
         // Expected SHA-256 hash of the trusted app's signing certificate (Base64 encoded)
+        // PLACEHOLDER — replace with the real partner certificate SHA-256 digest
+        // before using this code. A placeholder hash makes every caller
+        // unauthorized (hasSigningCertificate never matches), so the check fails
+        // closed — but it also means the feature silently never works. Never ship
+        // the placeholder.
         private const val TRUSTED_PARTNER_SHA256 = "A1B2C3D4E5F6G7H8I9J0K1L2M3N4O5P6Q7R8S9T0U1V="
     }
 
@@ -468,7 +504,7 @@ class SecureBoundService : Service() {
 
 <br />
 
-*** ** * ** ***
+---
 
 ## Error handling
 
@@ -502,7 +538,7 @@ When querying a `ContentProvider` on the client side, catch `SQLiteException`
 and log a generic error message rather than exposing raw query syntax details
 to the user interface.
 
-*** ** * ** ***
+---
 
 ## Reporting guidelines
 

@@ -26,6 +26,17 @@ Do not use this skill as the primary framework when the user is asking mainly fo
 
 Do not use it to justify arbitrary decoration. If a visual suggestion does not improve hierarchy, comprehension, perceived quality, accessibility, or fit with product context, remove it.
 
+## Choosing between the design skills
+
+Four skills cover "design this screen" from different angles — use the one that matches the question you are answering, not the one whose name sounds closest:
+
+- **`ui-visual-composition`** (this skill) — how it looks: hierarchy, spacing, typography, color, depth, imagery, visual states.
+- **`ux-usability-foundations`** — how it behaves: affordances, feedback, errors, navigation, task flow. When the question is whether the interaction works, use that skill; when it is whether it reads well, use this one.
+- **`ux-writing-content-design`** — what it says: labels, CTAs, errors, empty states, notifications, voice and tone. Copy wording is that skill's job, not this skill's.
+- **`mobile-design`** — broad senior mobile product design: briefs, flows, critique, and adaptivity across platforms. Use it when the task spans the whole design, not one screen's look, behaviour, or words.
+
+For the Android implementation of accessibility (TalkBack, semantics, touch targets), use **`android-accessibility`** alongside whichever design skill you started from. For this app's own tokens and components, use **`design-system`** (`app/src/main/java/com/harimu/app/core/design/`, `HariMuThemeTokens` / `HariMuColors`).
+
 ## Core principles
 
 1. **Start with the feature, not the shell.** Identify the concrete user task and content before designing navigation chrome, page framing, or decorative treatments.
@@ -217,6 +228,20 @@ When the output includes frontend code or implementation advice, make the visual
 - Optimize images with explicit dimensions, responsive sources, alt text, lazy loading where appropriate, and fallbacks for broken or missing media.
 - Use reduced-motion media queries and avoid blocking user feedback behind long animations.
 - Prefer a maintainable, slightly less novel solution over a custom visual treatment that requires fragile CSS or one-off state logic.
+
+### In this repo: Jetpack Compose / Material 3
+
+HariMu's UI is Jetpack Compose, not HTML/CSS — the principles above are platform-agnostic, but the implementation translates as follows. Keep the web guidance for web output; use this mapping for HariMu screens:
+
+| Web guidance in this skill | Compose / Material 3 equivalent in this repo |
+|---|---|
+| Semantic HTML (headings, landmarks, buttons, links) | Compose semantics: `semantics { }`, `contentDescription`, `role = Role.Button`, `heading()` — structure must survive without visual cues |
+| CSS variables / theme tokens | `MaterialTheme` color, typography, and shape tokens; this app's own `HariMuThemeTokens` / `HariMuColors` (`app/src/main/java/com/harimu/app/core/design/Tokens.kt`) — never hard-code hex values in screens |
+| Container queries / breakpoints, max-widths for readable text | Window-size classes and adaptive layouts; constrain content width in the layout instead of CSS |
+| Real buttons / real links | `Button` / `TextButton` for actions, real navigation destinations for navigation — never a clickable `Box`/`Text` without semantics and keyboard behaviour |
+| Visible focus outlines | Compose focus: `Modifier.focusable()` with a visible focus indication; do not remove focus feedback |
+| Reduced-motion media queries | No system reduced-motion setting is exposed to Compose the way the CSS query is — keep motion subtle and never let motion carry meaning alone |
+| Images with explicit dimensions, alt text, lazy loading | Coil (`AsyncImage`, Coil 2.7.0 in `gradle/libs.versions.toml`) with `contentDescription`, placeholders, and error fallbacks |
 
 ## Quality checklist
 

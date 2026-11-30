@@ -70,12 +70,12 @@ find tmp/r8analysis -name '*.pb' -delete
 Run R8 for the module and variant found in Step 2 of the skill with the system
 property `-Dcom.android.tools.r8.dumpkeepradiustodirectory=$PWD/tmp/r8analysis`
 to generate the Configuration Analyzer report. The property isn't a Gradle task
-input, so `--rerun` and `--no-build-cache` are needed to make R8 run even when
+input, so `--rerun-tasks` and `--no-build-cache` are needed to make R8 run even when
 the release build is up to date or cached (for example,
 `:app:minifyReleaseWithR8` for module `app` and variant `release`):
 
 ```bash
-./gradlew :<module>:minify<Variant>WithR8 --rerun --no-build-cache \
+gradle :<module>:minify<Variant>WithR8 --rerun-tasks --no-build-cache \
   -Dcom.android.tools.r8.dumpkeepradiustodirectory=$PWD/tmp/r8analysis
 ```
 

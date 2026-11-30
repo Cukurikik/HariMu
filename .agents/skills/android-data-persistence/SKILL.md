@@ -110,20 +110,16 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun taskDao(): TaskDao
 }
 
-// Hilt module
-@Module
-@InstallIn(SingletonComponent::class)
-object DatabaseModule {
-    @Provides
-    @Singleton
-    fun provideDatabase(@ApplicationContext context: Context): AppDatabase =
-        Room.databaseBuilder(context, AppDatabase::class.java, "app.db")
-            .addMigrations(MIGRATION_1_2)
-            .build()
-
-    @Provides
-    fun provideTaskDao(database: AppDatabase): TaskDao = database.taskDao()
-}
+// No Hilt in this project (root skill §3; docs/DECISIONS.md item 20).
+// The database is created once by the manual AppContainer and shared:
+//   class AppContainer(app: Application) {
+//       val database = AppDatabase.create(app)   // core/data/AppDatabase.kt:50
+//       ...
+//   }
+// AppDatabase.create(context) is Room.databaseBuilder(context.applicationContext,
+//   AppDatabase::class.java, "harimu.db").addMigrations(...)
+//   .fallbackToDestructiveMigrationOnDowngrade() .build()
+// — the repo's real provisioning pattern; do not introduce a Hilt module for it.
 ```
 
 ### Step 2: Migrations
@@ -143,6 +139,9 @@ val MIGRATION_1_2 = object : Migration(1, 2) {
 5. **Test migrations:**
 
 ```kotlin
+// Requires androidx.room:room-testing (align with Room 2.7.0) — it is not in
+// the version catalog or app/build.gradle.kts, so add the test dependency
+// first; without it this test does not compile.
 @RunWith(AndroidJUnit4::class)
 class MigrationTest {
     @get:Rule
@@ -216,6 +215,11 @@ object AppSettingsSerializer : Serializer<AppSettings> {
     override suspend fun writeTo(t: AppSettings, output: OutputStream) =
         t.writeTo(output)
 }
+
+// Not wired in this repo: only `datastore-preferences` (1.1.7) is in the
+// version catalog. Proto DataStore needs `androidx.datastore:datastore` plus
+// the protobuf plugin — add those dependencies first; do not assume this
+// section compiles as written.
 ```
 
 ### Step 4: Repository Pattern
@@ -223,9 +227,14 @@ object AppSettingsSerializer : Serializer<AppSettings> {
 8. **Single source of truth (offline-first):**
 
 ```kotlin
-class TaskRepositoryImpl @Inject constructor(
+// Manual construction — no Hilt in this project (see Step 1). The repository
+// is built from the AppContainer's real data sources: Room DAOs for local
+// data; where a repository genuinely needs the network, it goes through
+// AiClient (the Cloudflare AI Gateway client, container.aiClient) — HariMu
+// has no Retrofit / TaskApi-style network layer, and history, favorites,
+// and vault data are local-only.
+class TaskRepositoryImpl(
     private val taskDao: TaskDao,
-    private val taskApi: TaskApi,
     private val mapper: TaskMapper,
 ) : TaskRepository {
 
@@ -235,9 +244,11 @@ class TaskRepositoryImpl @Inject constructor(
             entities.map(mapper::toDomain)
         }
 
-    // Sync: fetch remote → update local → UI observes local
+    // Sync: fetch remote → update local → UI observes local.
+    // Only repositories with a real remote source implement this; local-only
+    // data (history/favorites/vault) has no sync step at all.
     override suspend fun syncTasks() {
-        val remoteTasks = taskApi.getTasks()
+        val remoteTasks = fetchRemoteTasks() // e.g. via AiClient where applicable
         val entities = remoteTasks.map(mapper::toEntity)
         taskDao.upsertAll(entities)
         // No return value — UI observes the Flow from getTasks()
@@ -246,12 +257,8 @@ class TaskRepositoryImpl @Inject constructor(
     override suspend fun addTask(task: Task) {
         val entity = mapper.toEntity(task)
         taskDao.upsert(entity)
-        // Optionally sync to remote
-        try {
-            taskApi.createTask(mapper.toNetwork(task))
-        } catch (e: IOException) {
-            // Queued for retry — local is source of truth
-        }
+        // Optionally sync to remote (AiClient, not a Retrofit TaskApi);
+        // on failure the local write already stands — local is source of truth.
     }
 }
 ```
@@ -362,4 +369,4 @@ class TaskMapper {
 - [ ] Offline-first: local DB is single source of truth
 - [ ] Paging3 used for large datasets
 - [ ] Separate data models per layer (Entity, Domain, Network)
-- [ ] `./gradlew test` and `./gradlew connectedAndroidTest` pass
+- [ ] `gradle test` and `gradle connectedAndroidTest` pass

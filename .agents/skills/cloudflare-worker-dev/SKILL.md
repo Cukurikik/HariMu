@@ -26,6 +26,8 @@ metadata:
 
 # Cloudflare Workers Development
 
+> **Which Cloudflare skill?** When the task is not Workers development, pick from the 12-skill selection rule in the [`cloudflare` router](../cloudflare/SKILL.md#which-of-the-12-cloudflareworkers-skills) — do not guess from skill names.
+
 Build high-performance edge APIs with Workers, KV for caching, and Durable Objects for real-time coordination.
 
 ## Core Architecture
@@ -34,11 +36,18 @@ Build high-performance edge APIs with Workers, KV for caching, and Durable Objec
 
 | Service | Use Case | Characteristics |
 |---------|----------|-----------------|
-| **Workers** | Request handling, API logic | Stateless, 50ms CPU (free), 30s (paid) |
+| **Workers** | Request handling, API logic | Stateless, 10 ms CPU (free), 30 s default paid (max 5 min) |
 | **KV** | Caching, config, sessions | Eventually consistent, fast reads |
 | **Durable Objects** | Real-time, coordination | Strongly consistent, single-threaded |
 | **R2** | File storage | S3-compatible, no egress fees |
 | **D1** | SQLite at edge | Serverless SQL, good for reads |
+
+CPU limits verified against the official Cloudflare docs (2026-11-30):
+[Workers platform limits](https://developers.cloudflare.com/workers/platform/limits/) —
+10 ms CPU per request on Free, 30 s default (max 5 min) on Paid. CPU time is
+compute only; waiting on network, KV, or database calls does not count. The
+old "50 ms free" figure was wrong — code written to a 50 ms budget dies with
+error 1102 on the Free plan.
 
 ## Worker Fundamentals
 
@@ -68,7 +77,7 @@ export default {
       }
 
       if (url.pathname.startsWith('/api/')) {
-        return handleAPI(request, env, ctx);
+        return handleAPI(request, env);
       }
 
       return new Response('Not Found', { status: 404 });
@@ -99,11 +108,12 @@ function handleCORS(): Response {
   return new Response(null, { status: 204, headers: CORS_HEADERS });
 }
 
-function json(data: unknown, status = 200): Response {
+function json(data: unknown, status = 200, headers: Record<string, string> = {}): Response {
   return new Response(JSON.stringify(data), {
     status,
     headers: {
       ...CORS_HEADERS,
+      ...headers,
       'Content-Type': 'application/json',
     },
   });
@@ -176,6 +186,8 @@ const { keys, cursor } = await env.CACHE.list({ prefix: 'meetings:' });
 
 ### Geohash-Based Caching
 
+> **Note:** illustrative example — `latlon-geohash` is not a dependency of `backend/ai-gateway`; do not install it to copy this snippet.
+
 ```typescript
 import Geohash from 'latlon-geohash';
 
@@ -189,7 +201,8 @@ async function getMeetingsWithCache(
   lat: number,
   lng: number,
   radius: number,
-  env: Env
+  env: Env,
+  ctx: ExecutionContext
 ): Promise<{ data: Meeting[]; cached: boolean; geohash: string }> {
   const geohash = Geohash.encode(lat, lng, 3);
   const cacheKey = `meetings:${geohash}:${radius}`;
@@ -203,8 +216,11 @@ async function getMeetingsWithCache(
   // Fetch fresh data
   const data = await fetchMeetings(lat, lng, radius);
 
-  // Cache in background (don't await)
-  env.ctx.waitUntil(
+  // Cache in background (don't await). `ctx` is the handler's
+  // ExecutionContext — `Env` has no `ctx`, so it must be passed in.
+  // (`Meeting` and `fetchMeetings` are placeholders for your app's own
+  // types/fetch logic; define them before using this example.)
+  ctx.waitUntil(
     env.MEETING_CACHE.put(cacheKey, JSON.stringify(data), {
       expirationTtl: 86400,
       metadata: { cachedAt: Date.now(), geohash },
@@ -524,9 +540,13 @@ try {
 }
 ```
 
-## References
+## Related skills
 
-See `/references/` for detailed guides:
-- `kv-patterns.md` - Advanced KV usage patterns
-- `durable-objects.md` - Real-time features with DO
-- `debugging.md` - Troubleshooting common issues
+This skill ships no `references/` directory; the detailed guides it used to
+point at (`kv-patterns.md`, `durable-objects.md`, `debugging.md`) do not exist.
+Use these existing skills instead:
+
+- `cloudflare` — router: which Cloudflare skill to use for a given task.
+- `durable-objects` — Durable Objects patterns and real-time coordination.
+- `cloudflare-deploy` — deployment, environments, and `wrangler` workflows.
+- `workers-best-practices` — Worker design, limits, and operational guidance.

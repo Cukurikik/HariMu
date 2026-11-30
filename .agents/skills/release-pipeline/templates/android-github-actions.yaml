@@ -1,0 +1,127 @@
+# Native-Android GitHub Actions template for HariMu (Gradle, no Flutter, no Codemagic).
+#
+# This is the template that applies to THIS repo. The Flutter/Codemagic template
+# (templates/codemagic.yaml) is for Flutter projects and does not apply here.
+#
+# Modelled on the repo's real workflows (.github/workflows/android-ci.yml and
+# android-unit-tests.yml, verified 2026-11-30). Adapt the job names/steps to the
+# release you are building; do not copy this file into .github/workflows/
+# without reviewing every step against the current workflows first.
+#
+# Repo facts this template relies on (verify before use):
+# - Single-module app (settings.gradle.kts: include(":app") only).
+# - No gradlew wrapper: CI uses an installed Gradle (gradle/actions/setup-gradle).
+# - Java 21 (Temurin), Gradle 9.3.1, ktlint 1.5.0 CLI (SHA-1 verified download).
+# - Release signing reads keystore.properties (never committed) or the
+#   HARIMU_KEYSTORE_* env vars (app/build.gradle.kts, releaseConfig); a clean
+#   clone builds release unsigned. Debug signing falls back to AGP's default
+#   debug signing when debug.keystore is absent (see the debug-keystore note in
+#   SKILL.md §1).
+# - All third-party actions are pinned to commit SHAs, not mutable tags.
+# - The secret-scan script is called by its repo path
+#   (.agents/skills/release-pipeline/scripts/secret-scan.mjs) — it lives in
+#   this repo, so there is no vendored copy to keep in sync.
+# - Secret scan: the template runs it first, but the real `.github/workflows/android-ci.yml` has no secret-scan step yet — the scan is a skill recommendation, not wired CI.
+
+name: HariMu Release (template)
+
+on:
+  push:
+    tags: [ 'v*' ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android-release:
+    name: Android signed release build
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      # Secret scan FIRST: fail the build if a tracked file looks like it
+      # contains a key. The script lives in this repo, called by path.
+      - name: Secret scan
+        run: node .agents/skills/release-pipeline/scripts/secret-scan.mjs
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4.4.3
+        with:
+          gradle-version: '9.3.1'
+
+      - name: Check ktlint formatting
+        run: |
+          set -euo pipefail
+          KTLINT_VERSION=1.5.0
+          BASE="https://repo1.maven.org/maven2/com/pinterest/ktlint/ktlint-cli/${KTLINT_VERSION}"
+          curl -fsSL -o ktlint-cli.jar "${BASE}/ktlint-cli-${KTLINT_VERSION}-all.jar"
+          curl -fsSL -o ktlint-cli.jar.sha1 "${BASE}/ktlint-cli-${KTLINT_VERSION}-all.jar.sha1"
+          echo "$(cat ktlint-cli.jar.sha1)  ktlint-cli.jar" | sha1sum -c -
+          java -jar ktlint-cli.jar "app/src/**/*.kt"
+
+      - name: Run unit tests
+        run: gradle testDebugUnitTest
+
+      - name: Run Android Lint
+        run: gradle lintDebug
+
+      # Signing: only if the upload-keystore secrets are configured in the
+      # repository. Without them, assembleRelease builds unsigned (the app's
+      # build file creates releaseConfig only when a real keystore path is
+      # supplied) — never commit a keystore or a keystore.properties file.
+      # APPROVAL: a build that uploads to a store needs explicit human approval
+      # per build (see SKILL.md); this template uploads nothing by itself.
+      # Secret names follow the kotlin-android-ci pattern: the keystore is
+      # stored base64-encoded and decoded to a temp file; the app reads the
+      # path from HARIMU_KEYSTORE_FILE.
+      - name: Decode upload keystore (only if signing is configured)
+        if: ${{ secrets.UPLOAD_KEYSTORE_BASE64 != '' }}
+        env:
+          KEYSTORE_BASE64: ${{ secrets.UPLOAD_KEYSTORE_BASE64 }}
+        run: |
+          echo "$KEYSTORE_BASE64" | base64 -d > $RUNNER_TEMP/upload.jks
+          echo "HARIMU_KEYSTORE_FILE=$RUNNER_TEMP/upload.jks" >> $GITHUB_ENV
+          echo "HARIMU_KEYSTORE_PASSWORD=${{ secrets.HARIMU_KEYSTORE_PASSWORD }}" >> $GITHUB_ENV
+          echo "HARIMU_KEY_ALIAS=${{ secrets.HARIMU_KEY_ALIAS }}" >> $GITHUB_ENV
+          echo "HARIMU_KEY_PASSWORD=${{ secrets.HARIMU_KEY_PASSWORD }}" >> $GITHUB_ENV
+
+      - name: Build release APK (R8, signed only if secrets are set)
+        run: gradle assembleRelease
+
+      # Verify the artefact: release must NOT be debug-signed. Print the
+      # signing certificate fingerprint for the release record. Runs only
+      # when signing was configured (an unsigned APK has no certificate
+      # to print, so this step is skipped otherwise).
+      - name: Verify release signature
+        if: ${{ secrets.UPLOAD_KEYSTORE_BASE64 != '' }}
+        run: |
+          APK=$(ls app/build/outputs/apk/release/*.apk | head -n 1)
+          echo "Artefact: $APK"
+          keytool -printcert -jarfile "$APK" | head -n 20
+
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: release-reports
+          path: |
+            app/build/reports/lint-results-debug.html
+            app/build/reports/tests/testDebugUnitTest
+            app/build/outputs/mapping/release/mapping.txt
+          if-no-files-found: ignore

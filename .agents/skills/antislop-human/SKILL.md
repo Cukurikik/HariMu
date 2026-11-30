@@ -7,15 +7,30 @@ allowed-tools: Bash(python *), Bash(python3 *), Read, Write, Edit, Glob, Grep
 
 > Anti Slop: Rules for AI Coding Agents. Human skill
 
-> Part of the antislop system. Read together with `antislop.md` (the core). This skill deep-dives the human concern: the UI must stay usable by people with different eyes, hands, and setups. Contrast, keyboard, focus, states, and the mobile details that exclude people.
+> Part of the antislop system. Read together with `../antislop/SKILL.md` (the core). This skill deep-dives the human concern: the UI must stay usable by people with different eyes, hands, and setups. Contrast, keyboard, focus, states, and the mobile details that exclude people.
 
 ## How to use this skill
 
-- Load together with `antislop.md` whenever the task builds or edits UI. The core holds the mechanism (the purpose test, the three tiers, the Delivery Gate); this skill holds the human-side depth: the parts of a UI that exclude people with different eyes, hands, and setups.
+- Load together with `../antislop/SKILL.md` whenever the task builds or edits UI. The core holds the mechanism (the purpose test, the three tiers, the Delivery Gate); this skill holds the human-side depth: the parts of a UI that exclude people with different eyes, hands, and setups.
 - Every entry has the same shape: **Tell** (the pattern), **Why** (who it excludes, and why it reads as unfinished), **Fix** (what to do instead), with the governing core rule cited as R-XX.
 - Accessibility is not a checklist of extras bolted on at the end. It is part of the core promise that "the UI holds up" (C-4). The Delivery Gate in the core remains the gate; the "Human Skill Checklist" at the end of this file is the supplement to run alongside it.
 - The contrast checker (formula + reference table + script) lives in this skill. Use it for every color pairing you cannot verify by eye.
 - This skill keeps only the mobile details that exclude people: zooming, and the on-screen keyboard.
+
+## Android / Compose mapping — read first
+
+This skill's techniques are written for the web (CSS, DOM, ARIA). HariMu is Kotlin + Jetpack Compose only. The principles transfer; the mechanics do not. Translate before applying:
+
+| Web technique in this skill | Compose / Android equivalent |
+|---|---|
+| `:focus-visible`, `outline: none` | Visible focus indicator on every interactive element; never remove it without a replacement (same rule, different mechanism — see `android-accessibility`) |
+| `cursor: pointer`, hover states | No cursor on touch devices; affordance comes from shape, label, and state — not from a pointer |
+| `<html lang>`, skip links | App locale (Indonesian strings); no skip links — TalkBack traversal order must match visual order |
+| `prefers-reduced-motion` | Respect the system's reduced-motion / animation-scale setting; do not auto-play motion |
+| Placeholder as label, `<label for>` | Visible label on every field; placeholder text is a hint only, never the label |
+| Tap target minimum **44px** (R-03) | **48dp on Android** — the 44px figure is the web figure in the core's R-03. HariMu enforces 48dp (see `android-accessibility` and the UniversalConverter compact-test precedent). State the platform with the number; never apply 44px to an Android screen. |
+
+For Android implementation work — TalkBack behaviour, `contentDescription`, Compose semantics, 48dp checks — use **`android-accessibility`**, not this skill. For platform-agnostic design critique, use **`accessibility-inclusive-design`**. This skill keeps the contrast checker and the human-side patterns; it is not the Android accessibility implementation guide.
 
 ## Color & Contrast
 
@@ -45,19 +60,17 @@ allowed-tools: Bash(python *), Bash(python3 *), Read, Write, Edit, Glob, Grep
 
 ### The Contrast Checker
 
-The home of the contrast checker. Four layers, from most to least convenient:
+The home of the contrast checker. Three layers, from most to least convenient:
 
-**The MCP tool.** When this skill is loaded through the Claude plugin, call the `check_contrast` tool. It takes two required arguments, `foreground` and `background`, both hex colors (for example `foreground: "#777777"`, `background: "#FFFFFF"`), and returns the ratio and the verdict for both text sizes. Only the Claude plugin ships this tool; when it is unavailable, use the script.
-
-**The script.** When a script runtime is available and the file is present, run it instead of computing by hand. The script ships in this skill's folder (`contrast-check.py`, next to this `SKILL.md`). Run it with `python3` on macOS and Linux, `python` on Windows:
+**The script.** When a script runtime is available and the file is present, run it instead of computing by hand. The script ships in this skill's folder (`contrast-check.py`, next to this `SKILL.md`). Run it from the repo root with `python3`:
 
 ```bash
-python3 "${CLAUDE_SKILL_DIR}/contrast-check.py" "#FFFFFF" "#777777"
+python3 .agents/skills/antislop-human/contrast-check.py "#FFFFFF" "#777777"
 # normal text: FAIL (4.48 < 4.5)
 # large text:  PASS (4.48 >= 3.0)
 ```
 
-If the `${CLAUDE_SKILL_DIR}` variable is not available in this agent, point the script path at this skill's folder directly. The script exists so agents stop hallucinating AA. It takes two hex colors and prints the ratio and the verdict for both text sizes. If the file is missing, the formula and table below are complete on their own. Never block on the script.
+There is no MCP tool for this in this repo: an earlier version of this skill told the agent to call a `check_contrast` tool shipped by a Claude plugin, but no plugin manifest or registration exists here, and `contrast-mcp.py` in this folder is unregistered — do not call a tool that does not exist. The script above is the working path. The script exists so agents stop hallucinating AA. It takes two hex colors and prints the ratio and the verdict for both text sizes. If the file is missing, the formula and table below are complete on their own. Never block on the script.
 
 **The formula (WCAG 2.x).**
 

@@ -25,8 +25,8 @@ Pick the smallest API that expresses the motion and its lifecycle.
    only the settled destination misses a shared-identity bug. Read
    [AnimatedContent identity](references/animated-content.md) for state-holder
    details.
-5. Keep animated `State` in layout or draw block modifiers when it changes at frame rate; route deeper diagnosis to [Compose performance](../compose-performance/SKILL.md).
-6. Use Navigation Compose transitions for destination swaps it owns, and dedicated libraries for art-based motion.
+5. Keep animated `State` in layout or draw block modifiers when it changes at frame rate; route deeper diagnosis to [jetpack-compose-performance](../jetpack-compose-performance/SKILL.md).
+6. Use Navigation Compose transitions for destination swaps it owns. Art-based motion libraries are outside this skill and none is wired in this repo — do not reach for one without an owner decision.
 7. Finish when the API, lifecycle, and content identity match the UI, no simpler API fits, and the relevant behavior is verified.
 
 ## API choice
@@ -68,4 +68,4 @@ For animated fills, prefer `drawBehind { drawRect(color.value) }` over a value-f
 ## When not to use this skill
 
 - For side-effect timing or click-launched work, use [Compose state and effects](../compose-state-and-effects/SKILL.md).
-- For deep state-read or recomposition diagnosis, use [Compose performance](../compose-performance/SKILL.md).
+- For deep state-read or recomposition diagnosis, use [jetpack-compose-performance](../jetpack-compose-performance/SKILL.md).

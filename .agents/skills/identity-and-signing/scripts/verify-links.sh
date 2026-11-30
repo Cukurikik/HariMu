@@ -3,6 +3,10 @@
 # Usage: verify-links.sh <domain> <TEAM_ID.bundle.id> <PLAY_APP_SIGNING_SHA256>
 # Example: verify-links.sh example.com ABCDE12345.com.example.app AA:BB:...
 set -u
+if [ "$#" -ne 3 ]; then
+  echo "Usage: $0 <domain> <TEAM_ID.bundle.id> <PLAY_APP_SIGNING_SHA256>" >&2
+  exit 2
+fi
 TMP=$(mktemp)
 trap 'rm -f "$TMP"' EXIT
 DOMAIN="$1"; APP_ID="$2"; SHA="$3"

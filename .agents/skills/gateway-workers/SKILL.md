@@ -1,11 +1,17 @@
 ---
 name: gateway-workers
 description: Build, debug, or review Cloudflare Workers invoked by the Forward action in Gateway HTTP policies, including the GatewayMiddleware entrypoint, Gateway types, context, and continuation.
+metadata:
+  last-reviewed: "2026-11-30"
 ---
 
 # Gateway Workers
 
 Read the current [Forward guide](https://developers.cloudflare.com/cloudflare-one/traffic-controls/integrate-workers/forward-traffic/index.md) before implementing a Worker. It defines how Gateway invokes Workers on permitted HTTP traffic. Retrieve the relevant page below rather than copying setup, API payloads, or limits into the project from memory.
+
+> **HariMu scope — reference-only (checked 2026-11-30):** `backend/ai-gateway` is a plain Worker (Workers AI + KV + R2); nothing in the repo is invoked by a Gateway Forward policy and no Gateway configuration exists. Use this skill as a reference for future work, not as active HariMu infrastructure.
+
+> **Which Cloudflare skill?** When the task is not a Gateway Forward action, pick from the 12-skill selection rule in the [`cloudflare` router](../cloudflare/SKILL.md#which-of-the-12-cloudflareworkers-skills) — do not guess from skill names.
 
 ## Workflow
 
@@ -29,13 +35,17 @@ Use the published types and context reference for field names and availability. 
 
 Type-check against the installed Gateway types and test the named RPC entrypoint, including zero or one continuation call and the context values the Worker uses. Then test a permitted request through a scoped Gateway Forward policy. A direct request to a default `fetch()` handler does not validate the Gateway path. Follow the chosen template's test procedure and the Forward guide's troubleshooting steps.
 
+**Fallback if the docs are unreachable:** work from this skill's own contract summary above (the `GatewayMiddleware` / `next()`-at-most-once / response-and-streaming rules) and mark every limit, payload shape, and field name as unverified until the Forward guide can be retrieved — do not present recalled Cloudflare details as fact.
+
+**Stop condition:** stop when the named RPC entrypoint type-checks, the zero/one-continuation cases pass, and a permitted request has been tested through a scoped Gateway Forward policy (or, for a review, when each contract rule above is checked against the code and the gaps are listed). Do not claim Gateway behaviour is proven from a direct `fetch()` test alone.
+
 Check the [response and streaming rules](https://developers.cloudflare.com/cloudflare-one/traffic-controls/integrate-workers/forward-traffic/index.md#known-limitations): return a final status from `200` to `599`, return no body for HEAD requests or statuses `204`, `205`, and `304`, and stream bodies rather than buffering them.
 
 ## Related skills
 
-- [cloudflare-one](../cloudflare-one/SKILL.md): Gateway policy design, traffic paths, identity, TLS, and rollout.
+- [Cloudflare One docs](https://developers.cloudflare.com/cloudflare-one/index.md): Gateway policy design, traffic paths, identity, TLS, and rollout. (There is no `cloudflare-one` skill in this repo — use the docs, not a skill name.)
 - [workers-best-practices](../workers-best-practices/SKILL.md): streaming, bindings, generated environment types, background work, observability, and runtime tests.
-- [CLI selection](../cloudflare/SKILL.md#choose-the-cli): choose the existing `cf-cli` or `wrangler` skill for project setup and deployment.
+- [CLI selection](../cloudflare/SKILL.md#choose-the-cli): use the `wrangler` skill for project setup and deployment. (There is no `cf-cli` skill in this repo; the `cloudflare` router confirms `wrangler` is the CLI for `wrangler.toml` projects such as `backend/ai-gateway`.)
 
 ## Skill feedback
 

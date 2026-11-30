@@ -7,7 +7,7 @@ A production-ready Cloudflare Worker with D1, KV, R2 bindings, multi-environment
 ```toml
 name = "my-api"
 main = "src/index.ts"
-compatibility_date = "2024-12-01"
+compatibility_date = "2026-11-25"
 compatibility_flags = ["nodejs_compat"]
 
 [vars]

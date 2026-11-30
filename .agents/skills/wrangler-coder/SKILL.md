@@ -6,7 +6,11 @@ allowed-tools: Read Write Edit Grep Glob Bash
 
 # Wrangler Coder
 
+> **Which Cloudflare skill?** When the task is not writing Wrangler/Workers code, pick from the 12-skill selection rule in the [`cloudflare` router](../cloudflare/SKILL.md#which-of-the-12-cloudflareworkers-skills) — do not guess from skill names.
+
 Wrangler is Cloudflare's official CLI for Workers, Pages, D1, R2, KV, Queues, and AI.
+
+> **Boundary / retrieval rule:** this skill is the worked-example and command library. The `wrangler` skill is retrieval-first — before writing commands or config for a version you have not verified, follow its rule: check the installed `wrangler --help` / `wrangler <command> --help`, the installed `wrangler/config-schema.json`, and current Cloudflare docs, and use the project's pinned Wrangler version. Do not rely on memorised examples. The repo's gateway pins Wrangler `^4.20.0` (`backend/ai-gateway/package.json`).
 
 ## Installation
 
@@ -50,15 +54,14 @@ export CLOUDFLARE_ACCOUNT_ID="your-account-id"
 ## Project Initialization
 
 ```bash
-# Create new Worker project
-wrangler init my-worker
+# Create a new Worker project (current flow — use this, not `wrangler init`)
+npm create cloudflare@latest
 
-# Create from template
-wrangler init my-worker --template cloudflare/worker-template
-
-# Initialize in existing directory
-wrangler init
+# With a project name (creates ./my-worker and scaffolds into it)
+npm create cloudflare@latest my-worker
 ```
+
+> `wrangler init` is deprecated since Wrangler v3 and must not be used for new projects (the repo pins Wrangler `^4.20.0`). For an existing project, work in its existing directory with its existing `wrangler.toml` instead of re-scaffolding.
 
 ## wrangler.toml Configuration
 
@@ -67,7 +70,7 @@ wrangler init
 ```toml
 name = "my-worker"
 main = "src/index.ts"
-compatibility_date = "2024-12-01"
+compatibility_date = "2026-11-25"
 
 # Account ID (can also use CLOUDFLARE_ACCOUNT_ID env var)
 account_id = "your-account-id"
@@ -81,7 +84,7 @@ workers_dev = true  # Enable *.workers.dev subdomain
 ```toml
 name = "api-worker"
 main = "src/index.ts"
-compatibility_date = "2024-12-01"
+compatibility_date = "2026-11-25"
 account_id = "your-account-id"
 
 # Custom domain routes
@@ -96,7 +99,7 @@ routes = [
 ```toml
 name = "my-worker"
 main = "src/index.ts"
-compatibility_date = "2024-12-01"
+compatibility_date = "2026-11-25"
 account_id = "your-account-id"
 
 # Development (default)
@@ -243,7 +246,7 @@ See [references/worker-example.md](references/worker-example.md) for a productio
 
 ## Best Practices
 
-- **Pin compatibility_date** - Ensures reproducible behavior across deployments
+- **Pin compatibility_date** - Ensures reproducible behavior across deployments (the repo's gateway uses `2026-11-25` — see `backend/ai-gateway/wrangler.toml`; use that date in HariMu examples, not an older one)
 - **Use environments** - Separate staging/production configs in same file
 - **Secrets via CLI** - Never commit secrets, use `wrangler secret put`
 - **Local persistence** - Use `--persist-to` for consistent local dev state

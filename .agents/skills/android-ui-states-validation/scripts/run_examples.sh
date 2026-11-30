@@ -1,11 +1,23 @@
 #!/usr/bin/env bash
-    set -euo pipefail
+# Runs the Android UI States Validation example checks against the real HariMu
+# screens. Run from the repo root (the checkout containing .agents/skills/).
+# Canonical path: .agents/skills/android-ui-states-validation
+set -euo pipefail
 
-    cat <<'EOF'
-    Skill: Android UI States Validation
-    Canonical path: skills/android-ui-states-validation
-    Example commands:
-    Happy path: cd examples/orbittasks-compose && ./gradlew :app:connectedDebugAndroidTest
-Edge case: cd examples/orbittasks-xml && ./gradlew :app:connectedDebugAndroidTest
-Failure recovery: python3 scripts/eval_triggers.py --skill android-ui-states-validation
-    EOF
+REPO_ROOT="$(cd "$(dirname "$0")/../../../.." && pwd)"
+cd "$REPO_ROOT"
+
+echo "Skill: Android UI States Validation"
+echo "Canonical path: .agents/skills/android-ui-states-validation"
+
+echo "Happy path: a real screen state covers loading/error/stale branches"
+rg -n "isLoading|error|isStale" \
+  app/src/main/java/com/harimu/app/feature/nusantara/EarthquakeViewModel.kt
+
+echo "Edge case: UiState holders exist across features"
+rg -n "data class .*UiState" app/src/main/java/com/harimu/app/feature --type kotlin
+
+echo "Failure recovery: JVM unit tests (connected tests need an emulator)"
+gradle testDebugUnitTest
+
+echo "All android-ui-states-validation example checks passed."

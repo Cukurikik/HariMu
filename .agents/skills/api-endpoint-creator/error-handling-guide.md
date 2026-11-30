@@ -1,5 +1,7 @@
 # Error Handling Guide - Either Type Usage
 
+> **⛔ QUARANTINED — DO NOT FOLLOW (decision D-API: DEFERRED).** This guide describes Arrow `Either` error handling for an upstream Micronaut/PostgreSQL backend that does not exist in HariMu. HariMu's only backend is `backend/ai-gateway` (plain TypeScript Cloudflare Worker). See the quarantine banner in `SKILL.md`.
+
 How to use Arrow's `Either` type for error handling in the platform.
 
 ---
@@ -46,7 +48,7 @@ suspend fun getProject(@QueryValue id: UUID): ProjectResponse {
 import arrow.core.right
 
 fun getUser(id: UUID): Either<ClientException, UserResponse> {
-  val user = repository.byId(id) ?: return error...
+  val user = repository.byId(id) ?: return ClientError.USER_NOT_FOUND.asException().left()
   return UserResponse.from(user).right()
 }
 ```
@@ -201,7 +203,7 @@ val entity = repository.byId(id)!!
 **Correct: Safe null handling**
 ```kotlin
 val entity = repository.byId(id)
-  ?: return ClientError.NOT_FOUND.asException().left()
+  ?: return ClientError.USER_NOT_FOUND.asException().left()
 ```
 
 ---
@@ -229,9 +231,8 @@ suspend fun getProject(@QueryValue id: UUID): ProjectResponse {
 | Scenario | Pattern |
 |----------|---------|
 | Success | `return value.right()` |
-| Not Found | `return ClientError.NOT_FOUND.asException().left()` |
-| Already Exists | `return ClientError.ALREADY_EXISTS.asException().left()` |
-| Unauthorized | `return ClientError.UNAUTHORIZED.asException().left()` |
+| Not Found | `return ClientError.USER_NOT_FOUND.asException().left()` |
+| Already Exists | `return ClientError.EMAIL_ALREADY_IN_USE.asException().left()` |
 | Null Check | `val x = repo.get() ?: return ERROR.asException().left()` |
 | Unwrap in Controller | `manager.method().throwOrValue()` |
 

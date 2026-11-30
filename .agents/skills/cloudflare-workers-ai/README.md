@@ -40,7 +40,6 @@ Complete knowledge domain for Cloudflare Workers AI - Run AI models on serverles
 - model unavailable
 
 ### Framework Integration Keywords
-- workers ai hono
 - ai gateway workers
 - vercel ai sdk workers
 - openai compatible workers
@@ -82,31 +81,32 @@ This skill provides complete Workers AI knowledge including:
 
 ## Quick Example
 
+Plain-Worker style (no framework — Hono is not a dependency of this repo):
+
 ```typescript
-import { Hono } from 'hono';
-
-type Bindings = {
+export interface Env {
   AI: Ai;
+}
+
+export default {
+  async fetch(request: Request, env: Env): Promise<Response> {
+    // Text generation with streaming
+    const { prompt } = (await request.json()) as { prompt: string };
+
+    const stream = await env.AI.run(
+      '@cf/meta/llama-3.1-8b-instruct',
+      {
+        messages: [{ role: 'user', content: prompt }],
+        stream: true,
+      }
+    );
+
+    return new Response(stream, {
+      headers: { 'content-type': 'text/event-stream' },
+    });
+  },
 };
-
-const app = new Hono<{ Bindings: Bindings }>();
-
-// Text generation with streaming
-app.post('/chat', async (c) => {
-  const { prompt } = await c.req.json<{ prompt: string }>();
-
-  const stream = await c.env.AI.run(
-    '@cf/meta/llama-3.1-8b-instruct',
-    {
-      messages: [{ role: 'user', content: prompt }],
-      stream: true,
-    }
-  );
-
-  return new Response(stream, {
-    headers: { 'content-type': 'text/event-stream' },
-  });
-});
+```
 
 export default app;
 ```

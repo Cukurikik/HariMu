@@ -8,8 +8,7 @@ metadata:
   triggers:
     include: ["validate android ui states", "check loading empty error flow android", "edge cases in android screen", "android screen regression review", "state coverage before release", "android-ui-states-validation skill", "state matrix before release", "recovery ux android screen"]
     exclude: ["macrobenchmark only", "dependency alignment only", "hilt graph only", "roborazzi screenshot test android", "compose ui test screen", "espresso validation android"]
-  owners: ["@android-agent-skills/maintainers"]
-  test_targets: ["examples/orbittasks-compose", "examples/orbittasks-xml", "benchmarks/triggers.jsonl"]
+  test_targets: ["app/src/main/java/com/harimu/app/feature/nusantara/EarthquakeViewModel.kt", "app/src/main/java/com/harimu/app/feature/toolscreen/ToolViewModel.kt"]
 ---
 # Android UI States Validation
 
@@ -17,16 +16,16 @@ metadata:
 - Use this skill when the request is about: validate android ui states, check loading empty error flow android, edge cases in android screen.
 - Primary outcome: Review Android UI flows for empty, loading, error, offline, and edge-case behavior before release.
 - Reach for this skill when the core question is state coverage and recovery UX, not which test framework or assertion library to use.
-- This skill decides what the user should see in each branch of the state matrix. `android-testing-ui` only validates that design with assertions and screenshots.
+- This skill decides what the user should see in each branch of the state matrix. `android-testing` only validates that design with assertions and screenshots.
 - Handoff skills when the scope expands:
-- `android-compose-accessibility`
-- `android-testing-ui`
+- `android-accessibility`
+- `android-testing`
 
 ## Workflow
 1. Confirm the user-visible journey, target device behavior, and failure states that matter.
 2. Build a state matrix that covers loading, content, empty, error, offline, stale-data, denied-permission, and post-action confirmation states as applicable.
 3. Identify the owning screens, activities, destinations, and state holders for each branch of that matrix.
-4. Validate recovery UX, accessibility, configuration changes, and back-stack behavior in the showcase apps.
+4. Review recovery UX, accessibility, configuration changes, and back-stack behavior in the real HariMu screens — e.g. the `*UiState` holders such as `EarthquakeUiState` (`feature/nusantara/EarthquakeViewModel.kt`: `isLoading` / `error` / `isStale`) — not in showcase apps (there are none in this repo).
 5. Hand off to testing only when the missing work is about assertions or automation rather than state design.
 
 ## Guardrails
@@ -45,25 +44,26 @@ metadata:
 
 ## Examples
 ### Happy path
-- Scenario: Validate OrbitTasks loading, content, and success confirmation states.
-- Command: `cd examples/orbittasks-compose && ./gradlew :app:connectedDebugAndroidTest`
+- Scenario: Review the loading, content, and error branches of a real HariMu screen state (`EarthquakeUiState`: `isLoading`, `error`, `isStale`).
+- Command: `rg -n "isLoading|error|isStale" app/src/main/java/com/harimu/app/feature/nusantara/EarthquakeViewModel.kt`
 
 ### Edge case
-- Scenario: Exercise long content, empty lists, and sync failures in the XML fixture.
-- Command: `cd examples/orbittasks-xml && ./gradlew :app:connectedDebugAndroidTest`
+- Scenario: Find the `*UiState` holders across features to check empty-list and sync-failure branches.
+- Command: `rg -n "data class .*UiState" app/src/main/java/com/harimu/app/feature --type kotlin`
 
 ### Failure recovery
-- Scenario: Avoid misrouting UI validation work to accessibility or testing-only skills.
-- Command: `python3 scripts/eval_triggers.py --skill android-ui-states-validation`
+- Scenario: Run the JVM unit tests. (Connected tests need an emulator — see the optional `instrumented` job in `.github/workflows/android-ci.yml`, API 34.)
+- Command: `gradle testDebugUnitTest`
 
 ## Done Checklist
-- The implementation path is explicit, minimal, and tied to the right Android surface.
+- The expected state for each branch is explicit, minimal, and tied to the right Android surface.
 - Relevant example commands and benchmark prompts have been exercised or updated.
 - Handoffs to adjacent skills are documented when the request crosses boundaries.
 - Official references cover the chosen pattern and the main migration or troubleshooting path.
 
-## Official References
-- [https://developer.android.com/topic/architecture/ui-layer](https://developer.android.com/topic/architecture/ui-layer)
-- [https://developer.android.com/guide/topics/resources/runtime-changes](https://developer.android.com/guide/topics/resources/runtime-changes)
-- [https://developer.android.com/guide/practices/ui_guidelines](https://developer.android.com/guide/practices/ui_guidelines)
-- [https://developer.android.com/guide/topics/ui/accessibility/apps](https://developer.android.com/guide/topics/ui/accessibility/apps)
+## References
+
+- [Review patterns](references/patterns.md) — default review sequence and handoff shortlist.
+- [Runnable scenarios](references/scenarios.md) — the example commands in this file, against real HariMu surfaces.
+- [Official references](references/official-links.md) — Android documentation links for the UI layer, runtime changes, UI guidelines, and accessibility.
+- [Example runner](scripts/run_examples.sh) — runs the scenario checks in this skill.

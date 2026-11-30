@@ -30,4 +30,4 @@
 
 ## Handoff Shortlist
 - `android-media-files-sharing`
-- `android-testing-ui`
+- `android-testing`

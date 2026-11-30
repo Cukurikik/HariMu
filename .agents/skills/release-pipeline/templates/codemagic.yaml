@@ -1,9 +1,15 @@
 # Codemagic workflows for a Flutter app. Replace com.example.app and group names.
+# FLUTTER-ONLY TEMPLATE: does not apply to HariMu (native Android Kotlin on
+# GitHub Actions — see templates/android-github-actions.yaml). Kept for
+# Flutter projects.
 # Secrets live only in Codemagic environment groups (secure):
 #   app_android: ANDROID_KEYSTORE_B64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD
 #   app_ios:     CERTIFICATE_PRIVATE_KEY (RSA key of the distribution certificate)
 # Public SDK keys (not secrets, but not committed): REVENUECAT_ANDROID_KEY, REVENUECAT_IOS_KEY
 # tool/secret-scan.mjs = skills/release-pipeline/scripts/secret-scan.mjs copied into the app repo.
+# Vendored snapshot dated 2026-11-30: if the skill script changes, re-copy it;
+# the copy diverges silently otherwise. (The native-Android template calls the
+# skill path directly and has no copy to keep in sync.)
 # Builds upload to internal tracks only. Nothing here submits for review or releases.
 
 workflows:

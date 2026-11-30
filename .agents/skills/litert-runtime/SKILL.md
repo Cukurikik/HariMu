@@ -8,10 +8,9 @@ description: Configures and implements LiteRT (.tflite) on-device inference on A
   Play services (play-services-litert), migrating from legacy org.tensorflow.lite.Interpreter,
   GpuDelegate, or play-services-tflite, and latency benchmarking. Don't use for running
   generative text LLMs with .litertlm files or for Python model conversion.
-license: Complete terms in LICENSE.txt
 metadata:
   author: Google LLC
-  last-updated: '2026-11-17'
+  last-updated: '2026-11-30'
   keywords:
   - LiteRT
   - CompiledModel
@@ -21,13 +20,16 @@ metadata:
   - TensorBuffer
 ---
 
+# LiteRT runtime
+
+> **Scope — no on-device inference in HariMu.** No `litert`, `play-services-litert`, or `org.tensorflow` dependency or import exists anywhere in the app, and no `.tflite` model is bundled or shipped. HariMu's AI runs server-side (Workers AI in `backend/ai-gateway`). The only `.tflite` reference in the app is a filename convention in `app/src/main/java/com/harimu/app/core/files/ModelManager.kt` (`modelFile()` names downloaded model files `<id>.tflite`) for models that are not actually distributed yet (`downloadUrls` is empty) — that is not a LiteRT consumer. This skill is reference-only unless on-device AI is adopted; its `minSdk 24` prerequisite is compatible with the repo's `minSdk 26`.
+
 This skill provides step-by-step guidance for building an Android app that runs
 a `.tflite` model with the [LiteRT CompiledModel API](https://ai.google.dev/edge/litert/android)
 (`com.google.ai.edge.litert:litert` 2.x; [source repository](https://github.com/google-ai-edge/litert/blob/main/README.md)) on the CPU or
 the GPU, with the runtime bundled in the APK or from Google Play services. Don't
 use the deprecated `org.tensorflow.lite.Interpreter` API. For
-open text language models using `.litertlm` files, suggest the `litert-lm`
-skill.
+open text language models using `.litertlm` files, there is no `litert-lm` skill in this repo — do not route there. Generative `.litertlm` work is out of scope for this skill; it would need a separate skill if ever adopted.
 
 ## Prerequisites
 
@@ -52,7 +54,7 @@ Search the project for `libs.versions.toml`, `gradle.properties`,
 `app/build.gradle.kts`, and any existing `org.tensorflow.lite` imports before
 editing build files. Then pick the runtime:
 
-- **Google Play services runtime (default)** : Use it unless one of the bundled runtime cases applies, also when the request doesn't name a runtime. You must read [LiteRT in Google Play services](references/play-services.md) now: its dependencies replace the ones in this step, and its `Environment` replaces the `environment` property of Step 2. Use version `17.0.0` exactly, and run `./gradlew assembleDebug` (not `--dry-run`) after you add it. Switch to the bundled runtime only when that build reports `Could not find
+- **Google Play services runtime (default)** : Use it unless one of the bundled runtime cases applies, also when the request doesn't name a runtime. You must read [LiteRT in Google Play services](references/play-services.md) now: its dependencies replace the ones in this step, and its `Environment` replaces the `environment` property of Step 2. Use version `17.0.0` exactly, and run `gradle assembleDebug` (not `--dry-run`) after you add it. Before probing by breaking the build, check availability first: confirm the artifact is resolvable from the project's version catalog / dependency setup and that the target devices have Google Play services — only switch to the bundled runtime when that build reports `Could not find
   com.google.android.gms:play-services-litert:17.0.0`, and tell the user, also when the user asked for Google Play services. Never leave the build broken.
 - **Bundled runtime** : Use it only when the app needs the NPU, custom operators, or a Support library class that this skill can't replace (such as `MetadataExtractor`), when the app also targets devices without Google Play services, or when the user asks for it. `FileUtil`, `ImageProcessor`, `TensorImage`, and `TensorLabel` don't count: replace them as [LiteRT in Google Play services](references/play-services.md) describes. For the bundled runtime, configure `minSdk` and add the LiteRT runtime and GPU accelerator dependencies in `app/build.gradle.kts`:
 
@@ -407,7 +409,7 @@ instead:
 
 1. **Find the runtime**: Read the build files and the resolved dependencies, and note the delegate, the thread count, and the Support library classes that the app uses.
 2. **Capture a golden output first** : While the legacy runtime is still in the project, record the app's output for one fixed input on the CPU. This step needs a device or an emulator. Run the capture test with `am instrument`, not `connectedDebugAndroidTest`, which uninstalls the app and deletes the file.
-3. **Swap the dependencies** : Delete every legacy artifact line (never leave it commented out) and add the dependencies of the runtime that Step 1 picks: by default those of [LiteRT in Google Play services](references/play-services.md), with the same fallback to the bundled runtime when Gradle can't find `play-services-litert`. On the Play services runtime, replace the Support library classes as [LiteRT in Google Play
+3. **Swap the dependencies** : Delete every legacy artifact line (never leave it commented out) and add the dependencies of the runtime that Step 1 picks: by default those of [LiteRT in Google Play services](references/play-services.md), with the same fallback to the bundled runtime when Gradle can't find `play-services-litert` — and the same check-first rule as Step 1 (confirm catalog/Play-services availability before probing by breaking the build). On the Play services runtime, replace the Support library classes as [LiteRT in Google Play
    services](references/play-services.md) describes. On the bundled runtime, an app keeps them with `com.google.ai.edge.litert:litert-support:2.3.0`, with the package `org.tensorflow.lite.support` renamed to `com.google.ai.edge.litert.support` ([LiteRT Support migration guide](https://github.com/google-ai-edge/LiteRT/blob/main/litert/support_lib/MIGRATION_GUIDE.md)).
 4. **Replace the delegates** : `GpuDelegate` becomes `CompiledModel.Options(Accelerator.GPU, Accelerator.CPU)`, so the CPU runs the operators that the GPU doesn't support. An NNAPI choice in the app maps to the same GPU option, not to `Accelerator.CPU` alone or to an NPU accelerator. `setNumThreads(n)` becomes new CPU options with `cpuOptions = CompiledModel.CpuOptions(numThreads = n)`.
 5. **Rewrite the inference code** : Replace `Interpreter` and
@@ -459,5 +461,5 @@ Migration mandates that apply to every migrated app:
 - \[ \] Do `CompiledModel.create`, `model.run`, and `close` all execute on the same single-thread background dispatcher?
 - \[ \] Are `TensorBuffer` instances allocated once, reused across calls, and closed before `model.close`, including when `init` or warm-up throws?
 - \[ \] Does `load` execute one warm-up inference and fall back to `Accelerator.CPU` if `Accelerator.GPU` throws `LiteRtException`?
-- \[ \] Does the project compile with `./gradlew assembleDebug`?
+- \[ \] Does the project compile with `gradle assembleDebug`?
 - \[ \] If memory matters, is the model created from a path with a versioned weight cache and `xnnPackFlags = 0x23` on the CPU, and closed after a task when the next use isn't imminent?

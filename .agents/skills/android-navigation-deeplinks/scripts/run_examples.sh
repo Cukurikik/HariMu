@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-    set -euo pipefail
-
-    cat <<'EOF'
-    Skill: Android Navigation Deep Links
-    Canonical path: skills/android-navigation-deeplinks
-    Example commands:
-    Happy path: cd examples/orbittasks-compose && ./gradlew :app:testDebugUnitTest
-Edge case: cd examples/orbittasks-xml && ./gradlew :app:testDebugUnitTest
-Failure recovery: python3 scripts/eval_triggers.py --skill android-navigation-deeplinks
-    EOF
+set -euo pipefail
+# Skill: Android Navigation Deep Links
+# Canonical path: .agents/skills/android-navigation-deeplinks
+# Runs the skill's three example checks against the real HariMu navigation code.
+cd "$(git rev-parse --show-toplevel)"
+echo "== Happy path: navigation UI tests =="
+gradle :app:testDebugUnitTest --tests "com.harimu.app.HariMuUiAndNavigationTest"
+echo "== Edge case: back-stack pattern present =="
+rg -n "navigateToTopLevel|popUpTo|launchSingleTop" app/src/main/java/com/harimu/app/navigation/HariMuNavigator.kt
+echo "== Failure recovery: OAuth deep link declared and handled =="
+rg -n "harimu|OAuthCallbackBus" app/src/main/AndroidManifest.xml app/src/main/java/com/harimu/app/MainActivity.kt app/src/main/java/com/harimu/app/feature/settings/CloudConnectionsCard.kt

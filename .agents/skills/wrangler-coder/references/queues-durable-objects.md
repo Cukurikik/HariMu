@@ -7,7 +7,7 @@
 ```toml
 name = "my-worker"
 main = "src/index.ts"
-compatibility_date = "2024-12-01"
+compatibility_date = "2026-11-25"
 
 # Producer binding
 [[queues.producers]]
@@ -88,7 +88,7 @@ export default {
 ```toml
 name = "my-worker"
 main = "src/index.ts"
-compatibility_date = "2024-12-01"
+compatibility_date = "2026-11-25"
 
 [[durable_objects.bindings]]
 name = "COUNTER"

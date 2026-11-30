@@ -2,6 +2,8 @@
 
 Use these only when context materially changes the best recommendation. Do not ask users to decide routine best practices.
 
+If no `question` tool exists in your environment, ask in plain text with the recommended default stated — do not emit a `question({...})` call the environment cannot run.
+
 ### Decision: Primary task and success condition
 
 When to ask:

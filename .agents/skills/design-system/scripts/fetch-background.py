@@ -2,7 +2,10 @@
 """
 Background Image Fetcher
 Fetches real images from Pexels for slide backgrounds.
-Uses web scraping (no API key required) or WebFetch tool integration.
+Uses a curated list of direct Pexels image URLs (no API key required, no
+scraping). Falls back to a manual Pexels search URL when a slide type has no
+curated image. Prefer the official Pexels API with a key if curated URLs go
+stale; do not add scraping — it is a ToS/robustness risk.
 """
 
 import json

@@ -10,253 +10,17 @@
  * - Rate limit management
  */
 
-import { Hono } from 'hono';
-
-type Bindings = {
+export interface Env {
   AI: Ai;
-};
+}
 
-const app = new Hono<{ Bindings: Bindings }>();
+// Plain-Worker style (no framework): one fetch handler routes by method
+// + path. Hono is not a dependency of this repo — do not reintroduce it.
 
-// ============================================================================
-// Basic Text Generation
-// ============================================================================
+function json(data: unknown, status = 200): Response {
+  return Response.json(data, { status });
+}
 
-// Simple prompt (deprecated pattern, use messages instead)
-app.post('/simple', async (c) => {
-  try {
-    const { prompt } = await c.req.json<{ prompt: string }>();
-
-    const response = await c.env.AI.run('@cf/meta/llama-3.1-8b-instruct', {
-      prompt,
-    });
-
-    return c.json({
-      success: true,
-      response: response.response,
-    });
-  } catch (error) {
-    return c.json(
-      {
-        success: false,
-        error: (error as Error).message,
-      },
-      500
-    );
-  }
-});
-
-// ============================================================================
-// Streaming Text Generation (RECOMMENDED)
-// ============================================================================
-
-/**
- * Streaming is ESSENTIAL for production:
- * - Prevents buffering large responses in memory
- * - Faster time-to-first-token
- * - Better user experience
- * - Avoids Worker timeout issues
- */
-
-app.post('/stream', async (c) => {
-  try {
-    const { prompt } = await c.req.json<{ prompt: string }>();
-
-    const stream = await c.env.AI.run('@cf/meta/llama-3.1-8b-instruct', {
-      messages: [{ role: 'user', content: prompt }],
-      stream: true, // Enable streaming
-    });
-
-    return new Response(stream, {
-      headers: {
-        'content-type': 'text/event-stream',
-        'cache-control': 'no-cache',
-        connection: 'keep-alive',
-      },
-    });
-  } catch (error) {
-    return c.json(
-      {
-        success: false,
-        error: (error as Error).message,
-      },
-      500
-    );
-  }
-});
-
-// ============================================================================
-// Chat Completions with History
-// ============================================================================
-
-app.post('/chat', async (c) => {
-  try {
-    const { messages } = await c.req.json<{
-      messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }>;
-    }>();
-
-    // Validate messages
-    if (!messages || messages.length === 0) {
-      return c.json({ error: 'Messages array is required' }, 400);
-    }
-
-    const stream = await c.env.AI.run('@cf/meta/llama-3.1-8b-instruct', {
-      messages,
-      stream: true,
-      max_tokens: 512, // Limit response length
-    });
-
-    return new Response(stream, {
-      headers: { 'content-type': 'text/event-stream' },
-    });
-  } catch (error) {
-    return c.json(
-      {
-        success: false,
-        error: (error as Error).message,
-      },
-      500
-    );
-  }
-});
-
-// ============================================================================
-// Streaming with Custom Parameters
-// ============================================================================
-
-app.post('/stream/custom', async (c) => {
-  try {
-    const { prompt, temperature = 0.7, max_tokens = 512 } = await c.req.json<{
-      prompt: string;
-      temperature?: number;
-      max_tokens?: number;
-    }>();
-
-    const stream = await c.env.AI.run('@cf/meta/llama-3.1-8b-instruct', {
-      messages: [
-        {
-          role: 'system',
-          content: 'You are a helpful AI assistant.',
-        },
-        {
-          role: 'user',
-          content: prompt,
-        },
-      ],
-      stream: true,
-      max_tokens,
-      temperature, // Controls randomness (0.0-1.0)
-    });
-
-    return new Response(stream, {
-      headers: { 'content-type': 'text/event-stream' },
-    });
-  } catch (error) {
-    return c.json(
-      {
-        success: false,
-        error: (error as Error).message,
-      },
-      500
-    );
-  }
-});
-
-// ============================================================================
-// Structured Output (JSON)
-// ============================================================================
-
-/**
- * Generate structured JSON output
- * Useful for extracting data, generating schemas, etc.
- */
-
-app.post('/structured', async (c) => {
-  try {
-    const { topic } = await c.req.json<{ topic: string }>();
-
-    const response = await c.env.AI.run('@cf/meta/llama-3.1-8b-instruct', {
-      messages: [
-        {
-          role: 'system',
-          content:
-            'You are a helpful assistant that ONLY returns valid JSON. Never include explanations or markdown, just raw JSON.',
-        },
-        {
-          role: 'user',
-          content: `Generate a recipe for ${topic}. Return JSON with keys: name, ingredients (array), instructions (array), prepTime (number in minutes)`,
-        },
-      ],
-      max_tokens: 1024,
-    });
-
-    // Parse JSON response
-    const data = JSON.parse(response.response);
-
-    return c.json({
-      success: true,
-      data,
-    });
-  } catch (error) {
-    return c.json(
-      {
-        success: false,
-        error: (error as Error).message,
-      },
-      500
-    );
-  }
-});
-
-// ============================================================================
-// Model Comparison
-// ============================================================================
-
-/**
- * Compare different models side-by-side
- */
-
-app.post('/compare', async (c) => {
-  try {
-    const { prompt } = await c.req.json<{ prompt: string }>();
-
-    const models = [
-      '@cf/meta/llama-3.1-8b-instruct', // Balanced
-      '@cf/meta/llama-3.2-1b-instruct', // Fast
-      '@cf/qwen/qwen1.5-14b-chat-awq', // High quality
-    ];
-
-    const results = await Promise.all(
-      models.map(async (model) => {
-        const start = Date.now();
-        const response = await c.env.AI.run(model, {
-          messages: [{ role: 'user', content: prompt }],
-          max_tokens: 256,
-        });
-        const duration = Date.now() - start;
-
-        return {
-          model,
-          response: response.response,
-          duration,
-        };
-      })
-    );
-
-    return c.json({
-      success: true,
-      results,
-    });
-  } catch (error) {
-    return c.json(
-      {
-        success: false,
-        error: (error as Error).message,
-      },
-      500
-    );
-  }
-});
 
 // ============================================================================
 // Error Handling with Retry
@@ -308,28 +72,6 @@ async function runWithRetry(
   throw lastError!;
 }
 
-app.post('/reliable', async (c) => {
-  try {
-    const { prompt } = await c.req.json<{ prompt: string }>();
-
-    const response = await runWithRetry(c.env.AI, '@cf/meta/llama-3.1-8b-instruct', {
-      messages: [{ role: 'user', content: prompt }],
-    });
-
-    return c.json({
-      success: true,
-      response: response.response,
-    });
-  } catch (error) {
-    return c.json(
-      {
-        success: false,
-        error: (error as Error).message,
-      },
-      500
-    );
-  }
-});
 
 // ============================================================================
 // Token Length Validation
@@ -344,42 +86,6 @@ function estimateTokens(text: string): number {
   return Math.ceil(text.length / 4);
 }
 
-app.post('/validate', async (c) => {
-  try {
-    const { prompt } = await c.req.json<{ prompt: string }>();
-
-    const estimatedTokens = estimateTokens(prompt);
-    const maxInputTokens = 2048; // Most models support 2K-128K
-
-    if (estimatedTokens > maxInputTokens) {
-      return c.json(
-        {
-          success: false,
-          error: `Input too long: ${estimatedTokens} tokens (max: ${maxInputTokens})`,
-        },
-        400
-      );
-    }
-
-    const response = await c.env.AI.run('@cf/meta/llama-3.1-8b-instruct', {
-      messages: [{ role: 'user', content: prompt }],
-    });
-
-    return c.json({
-      success: true,
-      response: response.response,
-      estimatedTokens,
-    });
-  } catch (error) {
-    return c.json(
-      {
-        success: false,
-        error: (error as Error).message,
-      },
-      500
-    );
-  }
-});
 
 // ============================================================================
 // System Prompts & Personas
@@ -391,47 +97,348 @@ const PERSONAS = {
   technical: 'You are a technical AI assistant. Provide detailed, accurate information.',
   creative: 'You are a creative AI assistant. Be imaginative and original.',
 };
+export default {
+  async fetch(request: Request, env: Env): Promise<Response> {
+    const url = new URL(request.url);
+    const path = url.pathname;
+    const method = request.method;
 
-app.post('/persona/:persona', async (c) => {
-  try {
-    const persona = c.req.param('persona') as keyof typeof PERSONAS;
-    const { prompt } = await c.req.json<{ prompt: string }>();
+    // ============================================================================
+    // Basic Text Generation
+    // ============================================================================
 
-    if (!PERSONAS[persona]) {
-      return c.json({ error: 'Invalid persona' }, 400);
+    // Simple prompt (deprecated pattern, use messages instead)
+    if (method === 'POST' && path === '/simple') {
+      try {
+        const { prompt } = (await request.json()) as { prompt: string };
+
+        const response = await env.AI.run('@cf/meta/llama-3.1-8b-instruct', {
+          prompt,
+        });
+
+        return json({
+          success: true,
+          response: response.response,
+        });
+      } catch (error) {
+        return json(
+          {
+            success: false,
+            error: (error as Error).message,
+          },
+          500
+        );
+      }
     }
 
-    const stream = await c.env.AI.run('@cf/meta/llama-3.1-8b-instruct', {
-      messages: [
-        { role: 'system', content: PERSONAS[persona] },
-        { role: 'user', content: prompt },
-      ],
-      stream: true,
-    });
+    // ============================================================================
+    // Streaming Text Generation (RECOMMENDED)
+    // ============================================================================
 
-    return new Response(stream, {
-      headers: { 'content-type': 'text/event-stream' },
-    });
-  } catch (error) {
-    return c.json(
-      {
-        success: false,
-        error: (error as Error).message,
-      },
-      500
-    );
-  }
-});
+    /**
+     * Streaming is ESSENTIAL for production:
+     * - Prevents buffering large responses in memory
+     * - Faster time-to-first-token
+     * - Better user experience
+     * - Avoids Worker timeout issues
+     */
+    if (method === 'POST' && path === '/stream') {
+      try {
+        const { prompt } = (await request.json()) as { prompt: string };
 
-// ============================================================================
-// Health Check
-// ============================================================================
+        const stream = await env.AI.run('@cf/meta/llama-3.1-8b-instruct', {
+          messages: [{ role: 'user', content: prompt }],
+          stream: true, // Enable streaming
+        });
 
-app.get('/health', (c) => {
-  return c.json({
-    status: 'ok',
-    timestamp: new Date().toISOString(),
-  });
-});
+        return new Response(stream, {
+          headers: {
+            'content-type': 'text/event-stream',
+            'cache-control': 'no-cache',
+            connection: 'keep-alive',
+          },
+        });
+      } catch (error) {
+        return json(
+          {
+            success: false,
+            error: (error as Error).message,
+          },
+          500
+        );
+      }
+    }
 
-export default app;
+    // ============================================================================
+    // Chat Completions with History
+    // ============================================================================
+    if (method === 'POST' && path === '/chat') {
+      try {
+        const { messages } = (await request.json()) as {
+          messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }>;
+        };
+
+        // Validate messages
+        if (!messages || messages.length === 0) {
+          return json({ error: 'Messages array is required' }, 400);
+        }
+
+        const stream = await env.AI.run('@cf/meta/llama-3.1-8b-instruct', {
+          messages,
+          stream: true,
+          max_tokens: 512, // Limit response length
+        });
+
+        return new Response(stream, {
+          headers: { 'content-type': 'text/event-stream' },
+        });
+      } catch (error) {
+        return json(
+          {
+            success: false,
+            error: (error as Error).message,
+          },
+          500
+        );
+      }
+    }
+
+    // ============================================================================
+    // Streaming with Custom Parameters
+    // ============================================================================
+    if (method === 'POST' && path === '/stream/custom') {
+      try {
+        const { prompt, temperature = 0.7, max_tokens = 512 } = (await request.json()) as {
+          prompt: string;
+          temperature?: number;
+          max_tokens?: number;
+        };
+
+        const stream = await env.AI.run('@cf/meta/llama-3.1-8b-instruct', {
+          messages: [
+            {
+              role: 'system',
+              content: 'You are a helpful AI assistant.',
+            },
+            {
+              role: 'user',
+              content: prompt,
+            },
+          ],
+          stream: true,
+          max_tokens,
+          temperature, // Controls randomness (0.0-1.0)
+        });
+
+        return new Response(stream, {
+          headers: { 'content-type': 'text/event-stream' },
+        });
+      } catch (error) {
+        return json(
+          {
+            success: false,
+            error: (error as Error).message,
+          },
+          500
+        );
+      }
+    }
+
+    // ============================================================================
+    // Structured Output (JSON)
+    // ============================================================================
+
+    /**
+     * Generate structured JSON output
+     * Useful for extracting data, generating schemas, etc.
+     */
+    if (method === 'POST' && path === '/structured') {
+      try {
+        const { topic } = (await request.json()) as { topic: string };
+
+        const response = await env.AI.run('@cf/meta/llama-3.1-8b-instruct', {
+          messages: [
+            {
+              role: 'system',
+              content:
+                'You are a helpful assistant that ONLY returns valid JSON. Never include explanations or markdown, just raw JSON.',
+            },
+            {
+              role: 'user',
+              content: `Generate a recipe for ${topic}. Return JSON with keys: name, ingredients (array), instructions (array), prepTime (number in minutes)`,
+            },
+          ],
+          max_tokens: 1024,
+        });
+
+        // Parse JSON response
+        const data = JSON.parse(response.response);
+
+        return json({
+          success: true,
+          data,
+        });
+      } catch (error) {
+        return json(
+          {
+            success: false,
+            error: (error as Error).message,
+          },
+          500
+        );
+      }
+    }
+
+    // ============================================================================
+    // Model Comparison
+    // ============================================================================
+
+    /**
+     * Compare different models side-by-side
+     */
+    if (method === 'POST' && path === '/compare') {
+      try {
+        const { prompt } = (await request.json()) as { prompt: string };
+
+        const models = [
+          '@cf/meta/llama-3.1-8b-instruct', // Balanced
+          '@cf/meta/llama-3.2-1b-instruct', // Fast
+          '@cf/qwen/qwen1.5-14b-chat-awq', // High quality
+        ];
+
+        const results = await Promise.all(
+          models.map(async (model) => {
+            const start = Date.now();
+            const response = await env.AI.run(model, {
+              messages: [{ role: 'user', content: prompt }],
+              max_tokens: 256,
+            });
+            const duration = Date.now() - start;
+
+            return {
+              model,
+              response: response.response,
+              duration,
+            };
+          })
+        );
+
+        return json({
+          success: true,
+          results,
+        });
+      } catch (error) {
+        return json(
+          {
+            success: false,
+            error: (error as Error).message,
+          },
+          500
+        );
+      }
+    }
+
+    if (method === 'POST' && path === '/reliable') {
+      try {
+        const { prompt } = (await request.json()) as { prompt: string };
+
+        const response = await runWithRetry(env.AI, '@cf/meta/llama-3.1-8b-instruct', {
+          messages: [{ role: 'user', content: prompt }],
+        });
+
+        return json({
+          success: true,
+          response: response.response,
+        });
+      } catch (error) {
+        return json(
+          {
+            success: false,
+            error: (error as Error).message,
+          },
+          500
+        );
+      }
+    }
+
+    if (method === 'POST' && path === '/validate') {
+      try {
+        const { prompt } = (await request.json()) as { prompt: string };
+
+        const estimatedTokens = estimateTokens(prompt);
+        const maxInputTokens = 2048; // Most models support 2K-128K
+
+        if (estimatedTokens > maxInputTokens) {
+          return json(
+            {
+              success: false,
+              error: `Input too long: ${estimatedTokens} tokens (max: ${maxInputTokens})`,
+            },
+            400
+          );
+        }
+
+        const response = await env.AI.run('@cf/meta/llama-3.1-8b-instruct', {
+          messages: [{ role: 'user', content: prompt }],
+        });
+
+        return json({
+          success: true,
+          response: response.response,
+          estimatedTokens,
+        });
+      } catch (error) {
+        return json(
+          {
+            success: false,
+            error: (error as Error).message,
+          },
+          500
+        );
+      }
+    }
+
+    if (method === 'POST' && path.startsWith('/persona/')) {
+      try {
+        const persona = decodeURIComponent(path.split('/')[2] ?? '') as keyof typeof PERSONAS;
+        const { prompt } = (await request.json()) as { prompt: string };
+
+        if (!PERSONAS[persona]) {
+          return json({ error: 'Invalid persona' }, 400);
+        }
+
+        const stream = await env.AI.run('@cf/meta/llama-3.1-8b-instruct', {
+          messages: [
+            { role: 'system', content: PERSONAS[persona] },
+            { role: 'user', content: prompt },
+          ],
+          stream: true,
+        });
+
+        return new Response(stream, {
+          headers: { 'content-type': 'text/event-stream' },
+        });
+      } catch (error) {
+        return json(
+          {
+            success: false,
+            error: (error as Error).message,
+          },
+          500
+        );
+      }
+    }
+
+    // ============================================================================
+    // Health Check
+    // ============================================================================
+    if (method === 'GET' && path === '/health') {
+      return json({
+        status: 'ok',
+        timestamp: new Date().toISOString(),
+      });
+    }
+
+    return json({ error: 'Not found' }, 404);
+  },
+};

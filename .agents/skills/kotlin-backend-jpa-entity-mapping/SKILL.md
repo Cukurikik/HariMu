@@ -13,10 +13,13 @@ metadata:
   short-description: "Model Kotlin JPA entities correctly"
   author: JetBrains
   version: "1.0.0"
+  last-reviewed: "2026-11-30"
   source: https://github.com/Kotlin/kotlin-agent-skills/tree/main/skills/kotlin-backend-jpa-entity-mapping
 ---
 
 # JPA Entity Mapping for Kotlin
+
+> **Scope — reference only for HariMu; do not apply to this repo's code.** There is no Spring backend, no JPA/Hibernate, and no `jakarta.persistence`/`javax.persistence`/Spring import anywhere in this repo (verified by grep over `.kt`/`.kts`/`.toml`, excluding `.agents/`); the backend is a TypeScript Worker (`backend/ai-gateway`, KV/R2, not a relational DB) and the app persists with Room. This skill is generic Spring Data JPA reference material. **In particular, do NOT apply its "never use `data class` for entities" rule to HariMu's Room entities** — Room entities are commonly `data class`es, and the JPA rule is wrong for them. For HariMu persistence, use `android-data-persistence` (Room) instead.
 
 Kotlin's `data class` is natural for DTOs but dangerous for JPA entities. Hibernate relies on
 identity semantics that `data class` breaks: `equals`/`hashCode` over all fields corrupts
@@ -176,6 +179,7 @@ class ReservationService(private val repo: ReservationRepository) {
 
 ## Guardrails
 
+- **Spring Data JPA only; not Room.** Do not apply any rule in this skill to Room/Android persistence.
 - Do not use `data class` for JPA entities.
 - Do not recommend `FetchType.EAGER` everywhere to silence lazy loading symptoms.
 - Do not expose entities directly through API responses by default.

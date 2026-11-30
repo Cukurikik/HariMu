@@ -1,7 +1,12 @@
 ---
 name: workers-best-practices
 description: Cloudflare Workers best practices for production applications. Use when writing, reviewing, or configuring Workers.
+metadata:
+  version: "1.0.0"
+  last-reviewed: "2026-11-30"
 ---
+
+# Workers best practices
 
 Your knowledge of Cloudflare Workers APIs, types, and configuration may be outdated. **Prefer retrieval over pre-training** when writing or reviewing Workers code.
 
@@ -48,7 +53,7 @@ For Workers that make multiple sequential queries to one regional database, conf
 | `any` on `Env` or handler parameters | Hides binding and handler contract errors; use the project's generated and platform types. |
 | `as unknown as T` to force a platform type match | Hides incompatibilities; fix the underlying contract. |
 | `implements` used in place of extending a platform base class | Does not inherit runtime behavior, `this.ctx`, or `this.env`; use the appropriate base class. |
-| Unbound `env.X` in a platform class method | Bindings are available through `this.env.X`; see [binding access patterns](references/platform-apis.md#binding-access--the-most-common-error). |
+| Unbound `env.X` in a platform class method | Bindings are available through `this.env.X`; see [binding access patterns](references/platform-apis.md#binding-access-the-most-common-error). |
 | Applying one serialization rule across Queues, Workflow steps, storage, and WebSockets | Can reject valid payloads or accept unsupported ones; check the [specific API and encoding](references/platform-apis.md#serialization-boundaries). |
 
 ## Validation
@@ -57,11 +62,11 @@ Use the project's existing checks for affected Workers behavior: type-check bind
 
 ## Scope
 
-This skill covers Workers-specific best practices and code review. For related topics:
+This skill covers Workers-specific best practices and code review. Choosing between the Cloudflare/workers skills: start with the `cloudflare` skill — it is the selection router (`cloudflare` selects, `cloudflare-deploy` deploys, `cloudflare-worker-dev` codes). For related topics:
 
 - **Durable Objects**: load the `durable-objects` skill
 - **Workflows**: see [Rules of Workflows](https://developers.cloudflare.com/workflows/build/rules-of-workflows/index.md)
-- **CLI commands**: load the `cf-cli` skill, or the `wrangler` skill in a project with a Wrangler configuration file
+- **CLI commands**: load the `wrangler` skill in a project with a Wrangler configuration file. (The `cf-cli` skill is **not installed** in this repo — verified 2026-11-30, `ls .agents/skills` — so do not route CLI work through it.)
 
 ## Skill feedback
 

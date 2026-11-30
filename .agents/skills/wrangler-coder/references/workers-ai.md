@@ -5,7 +5,7 @@
 ```toml
 name = "my-worker"
 main = "src/index.ts"
-compatibility_date = "2024-12-01"
+compatibility_date = "2026-11-25"
 
 [ai]
 binding = "AI"
@@ -21,7 +21,7 @@ export interface Env {
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     // Text generation
-    const response = await env.AI.run("@cf/meta/llama-2-7b-chat-int8", {
+    const response = await env.AI.run("@cf/meta/llama-3.1-8b-instruct", {
       prompt: "What is Cloudflare Workers?",
     });
 

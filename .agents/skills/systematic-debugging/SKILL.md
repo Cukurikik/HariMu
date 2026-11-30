@@ -41,6 +41,10 @@ Use for ANY technical issue:
 - You're in a hurry (rushing guarantees rework)
 - Manager wants it fixed NOW (systematic is faster than thrashing)
 
+## Proportionality: when the full process is too much
+
+The four phases are the default, not a ceremony. For a trivial, obvious fix — a typo, a wrong constant, a one-line mistake whose cause is visible in the diff — run **Phase 1-lite**: reproduce it (or confirm it in the failing test), check the diff that introduced it, fix, and verify. If Phase 1-lite does not explain it, or the first fix does not hold, run the full process from Phase 1. Never use "it's trivial" to skip reproduction and verification.
+
 ## The Four Phases
 
 You MUST complete each phase before proceeding to the next.
@@ -85,6 +89,7 @@ You MUST complete each phase before proceeding to the next.
    ```
 
    **Example (multi-layer system):**
+   *Generic illustration — the signing layers below use macOS commands (`security`, `codesign`); HariMu signing is via `keytool`/Gradle, not macOS signing.*
    ```bash
    # Layer 1: Workflow
    echo "=== Secrets available in workflow: ==="
@@ -174,7 +179,7 @@ You MUST complete each phase before proceeding to the next.
    - Automated test if possible
    - One-off test script if no framework
    - MUST have before fixing
-   - Use the `superpowers:test-driven-development` skill for writing proper failing tests
+   - Write it test-first: the `android-testing` skill covers failing-test-first work for this repo's JUnit/Robolectric/Compose tests
 
 2. **Implement Single Fix**
    - Address the root cause identified
@@ -186,7 +191,7 @@ You MUST complete each phase before proceeding to the next.
    - Test passes now?
    - No other tests broken?
    - Issue actually resolved?
-   - Use the `superpowers:verification-before-completion` skill before claiming success
+   - Verify before claiming success — re-run the failing test plus the neighbouring suite, and confirm the original reproduction no longer triggers (do not claim success on a single green run)
 
 4. **If Fix Doesn't Work**
    - STOP
@@ -228,7 +233,7 @@ If you catch yourself thinking:
 
 **ALL of these mean: STOP. Return to Phase 1.**
 
-**If 3+ fixes failed:** Question the architecture (see Phase 4.5)
+**If 3+ fixes failed:** Question the architecture (see Phase 4, step 5)
 
 ## your human partner's Signals You're Doing It Wrong
 
@@ -281,3 +286,15 @@ These techniques are part of systematic debugging and available in this director
 - **`root-cause-tracing.md`** - Trace bugs backward through call stack to find original trigger
 - **`defense-in-depth.md`** - Add validation at multiple layers after finding root cause
 - **`condition-based-waiting.md`** - Replace arbitrary timeouts with condition polling
+
+## Kotlin/Gradle adaptation (this repo)
+
+The process above is language-agnostic; the concrete tooling in this directory is not. The technique files and the bisection script come from a TypeScript/Node codebase (Lace) — the examples transfer, the commands do not. Adapt as follows:
+
+- **Bisection (`find-polluter.sh`):** Node-only — it runs `npm test` against `src/**/*.test.ts` and does not run in this Gradle repo. For HariMu's Kotlin tests, bisect the same way with Gradle's test filter, one test class at a time: `gradle testDebugUnitTest --tests '<fully-qualified TestClass>'` (the task CI uses, `.github/workflows/android-unit-tests.yml`), checking after each run whether the unwanted file/state appeared. A Gradle port of the script is future work, not done here.
+- **Condition-based waiting:** the Compose-test equivalent is the repo's own `waitUntilNodes` helper (polls for a condition instead of sleeping; used across `app/src/test`, e.g. `HariMuUiAndNavigationTest.kt`). Do not invent a new waiter — reuse that helper.
+- **Provenance:** the worked examples in `root-cause-tracing.md`, `defense-in-depth.md`, and `condition-based-waiting.md` (including the "1847 tests passed" and "60% → 100% pass rate" claims) come from the Lace codebase, debugging session 2025-10-03. They illustrate the technique; they are not HariMu results.
+
+## Division of labour
+
+This skill is the debugging **discipline** (find root cause first, then fix, then verify). Android-specific diagnostics — logcat, Android Studio tooling, platform failure modes — live in the `android-debugging` skill; use that skill for the Android layer and this skill for the method. (`investigation-mode` links to this skill's `root-cause-tracing.md` for the isolation technique.)

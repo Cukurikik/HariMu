@@ -8,8 +8,7 @@ metadata:
   triggers:
     include: ["android performance profiling", "baseline profile or macrobenchmark", "app startup issue android", "observability for android app", "trace jank crash android"]
     exclude: ["permission request only", "retrofit dto change only", "fragment transaction only"]
-  owners: ["@android-agent-skills/maintainers"]
-  test_targets: ["examples/orbittasks-compose", "examples/orbittasks-xml", "benchmarks/triggers.jsonl"]
+  test_targets: ["gradle/libs.versions.toml", "app/build.gradle.kts"]
 ---
 # Android Performance Observability
 
@@ -19,8 +18,26 @@ metadata:
 - Read `references/patterns.md` when you need the measurement ladder for startup, jank, traces, and production signals.
 - Read `references/scenarios.md` for repeatable profiling and trace-oriented entry points.
 - Handoff skills when the scope expands:
-- `android-compose-performance`
-- `android-ci-cd-release-playstore`
+- `jetpack-compose-performance`
+- `release-pipeline`
+
+## Repo status of the measurement ladder (verified 2026-11-30)
+
+Do not assume the ladder's tools exist in HariMu — most do not yet. Status
+per rung (check with the happy-path `rg` command before recommending a tool):
+
+| Ladder rung | Status in HariMu |
+|---|---|
+| Macrobenchmark | **Absent** — no benchmark module, no macrobenchmark dependency in `gradle/libs.versions.toml` or `app/build.gradle.kts`. Setting one up is explicit pre-work (new module + dependency), not a step you can run today. |
+| Baseline Profiles | **Aspirational** — `01-ARSITEKTUR.md` §12 lists "Baseline Profile + R8 full mode" as something to measure, not something wired. No Baseline Profile setup exists in the app. |
+| Perfetto / System Tracing | **Available via tooling** — use the `android-profiler` skill (it ships a bundled `trace_processor` and the trace-recording/analysis workflows). This skill is the measurement *strategy*; `android-profiler` is trace *execution and analysis*. |
+| JankStats / FrameMetrics | **Not wired in the app** — no `JankStats`/`profileable` wiring found. Do not present it as an existing signal source. |
+| Play Vitals / field signals | **Field evidence, no repo wiring claimed** — use only for production drift once the app is published; it is not a local measurement. |
+
+**Boundary:** this skill picks the measurement and the before/after
+comparison; `android-profiler` runs and analyses traces;
+`android-benchmark-comparison` owns the A/B trace-comparison method. Do not
+mix the three jobs in one step.
 
 ## Workflow
 1. Classify the symptom before choosing tools: cold start, warm start, frame/jank, scrolling, memory, ANR, crash, battery, or production vitals drift.
@@ -53,12 +70,12 @@ metadata:
 - Command: `rg -n "baseline|macrobenchmark|profileable|JankStats|Trace|Perfetto" .`
 
 ### Edge case
-- Scenario: Keep startup and rendering investigations grounded in repeatable release-like builds.
-- Command: `cd examples/orbittasks-compose && ./gradlew :app:assembleDebug`
+- Scenario: Keep startup and rendering investigations grounded in a repeatable release-like build of the real app.
+- Command: `gradle :app:assembleDebug`
 
 ### Failure recovery
-- Scenario: Keep observability requests distinct from Compose-only tuning or release automation.
-- Command: `python3 scripts/eval_triggers.py --skill android-performance-observability`
+- Scenario: Confirm which ladder rungs actually exist in this repo before recommending a measurement (most do not — see the repo-status table above).
+- Command: `rg -n "baseline|macrobenchmark|profileable|JankStats" gradle/libs.versions.toml app/build.gradle.kts`
 
 ## Done Checklist
 - The bottleneck is classified and tied to an evidence source that can be re-run.

@@ -3,10 +3,9 @@ name: jetpack-compose-performance
 description: Diagnose and optimize Android Jetpack Compose UI code. Use this skill
   when analyzing performance bottlenecks of existing code to minimize recomposition
   overhead and prevent dropped frames and UI lag.
-license: Complete terms in LICENSE.txt
 metadata:
   author: Google LLC
-  last-updated: '2026-11-18'
+  last-updated: '2026-11-30'
   keywords:
   - Jetpack Compose
   - performance
@@ -31,6 +30,8 @@ metadata:
   - CompositionLocal
 ---
 
+# Jetpack Compose performance
+
 ## Foundational prerequisites
 
 Before micro-optimizing composables, ensure standard production flags are in
@@ -38,12 +39,18 @@ place:
 
 1. **Release Build**: Never profile or benchmark debuggable builds; ART runtime verification severely degrades performance.
 2. **R8 Minification**: Keep R8 enabled to optimize bytecode and coroutine dispatch.
-3. **Baseline Profiles**: Generate baseline profiles for critical user journeys (cold start, key scrolling feeds) so the ART VM pre-compiles and preloads classes ahead of time.
+3. **Baseline Profiles**: Generate baseline profiles for critical user journeys (cold start, key scrolling feeds) so the ART VM pre-compiles and preloads classes ahead of time. (Not configured in HariMu — no baseline-profile setup; see `android-performance-observability`.)
 
 ## Optimization audit workflow
 
+0. **Determine the project's Compose version first.** Read the Compose BOM in `gradle/libs.versions.toml` (`composeBom`; HariMu: `2025.05.00`, the Compose 1.8.x line) and, if in doubt, the resolved Compose version in the build. Gate every versioned recommendation on it — do not recommend an API the project's Compose version does not have:
+    - `computedStateOf`: Compose **1.13+** only. Below 1.13, use `remember { derivedStateOf { ... } }`.
+    - Keyed `SideEffect(keys)`: Compose **1.12+** only. Below 1.12, `SideEffect` takes no arguments — track key changes with a `remember`ed holder inside `SideEffect { ... }`.
+    - If the BOM has moved since this skill was last reviewed, re-check the 1.12+/1.13+ gates against the new version before flagging anything.
 1. **Exhaustive Scan** : Scan the target code against all 7 core categories in the following sections. Evaluate every `@Composable` function, modifier chain, and lazy-layout data model against all checklist rules rather than stopping after the first issue found.
 2. **Mandatory Reference Read Before Flagging or Editing** : Whenever a file matches a rule in Categories 1--7, you **MUST** open and read the corresponding `references/*.md` file for the approved fix pattern and full scope guards **before** reporting a finding or editing code. Never rely on the summary bullets alone to write fixes.
+
+**Output contract (Exhaustive Scan):** the audit delivers a findings list, one entry per finding, each with: the composable/file and line, the category and rule violated, the reference file that prescribes the fix, and the concrete fix (or "no fix — scope guard applies" with the reason). **Stop condition:** the scan is done when every `@Composable`, modifier chain, and lazy-layout data model in the stated target has been checked against all 7 categories — not when the first issue is found, and not before the target's full file list has been walked.
 
 ## 1. State, snapshots, and stability ([references/state-and-stability.md](references/state-and-stability.md))
 

@@ -2,7 +2,7 @@
 name: api-and-interface-design
 description: >-
   Use when designing interfaces between layers (Repository, UseCase, API
-  client) or defining data contracts. Covers Retrofit interfaces, Room
+  client) or defining data contracts. Covers Retrofit interfaces (generic reference — not in this repo), Room
   DAOs, Kotlin sealed classes, backward compatibility, and idempotency
   keys for safely retried writes.
 ---
@@ -13,14 +13,20 @@ description: >-
 
 Hyrum's Law: "With a sufficient number of users of an API, all observable behaviors of your system will be depended on by somebody." Design interfaces — Repository contracts, UseCase signatures, Retrofit services, Room DAOs — as deliberate contracts. Everything observable becomes a dependency.
 
+## Prerequisites — what is / is not configured in this repo
+
+- **Single `:app` module only** (`settings.gradle.kts` includes only `:app`). There are no `:core:*` modules; layering lives in packages under `app/src/main/java/com/harimu/app` (e.g. `core/data`, `core/ai`).
+- **No Retrofit, no Hilt/Dagger, no UseCase pattern** (0 references in `app/src`; none in `gradle/libs.versions.toml`). The network layer is `AiClient` (`core/ai`, `java.net`-based); the data layer is **Room 2.7.0** (`core/data`: `AppDatabase`, `Daos.kt`, 29 files declaring a Repository type); DI is manual via `AppContainer` in `HariMuApp`.
+- **Consequence:** the Retrofit, Hilt `@Inject`, and UseCase examples below are generic-Android reference, not HariMu-ready. Either add the dependency first or adapt the example to the repo stack (Room DAO + Repository wired by hand in `AppContainer`). The Room / Flow / sealed-`UiState` guidance and the idempotency section (Step 8) are repo-compatible as written.
+
 ## When to Use
 
 - Defining a new Repository interface
 - Creating Retrofit API service interfaces
 - Designing Room DAOs
 - Defining ViewModel ↔ UI contracts (UiState, Events)
-- Changing any public interface in a shared module
-- Designing inter-module contracts in multi-module projects
+- Changing any public interface in a shared package
+- Designing contracts between layers/packages in the single `:app` module
 - Sending state-changing requests that can be retried (payments, orders, messages, uploads)
 
 **Skip when:** Modifying internal (private) implementation details.
@@ -32,7 +38,8 @@ Hyrum's Law: "With a sufficient number of users of an API, all observable behavi
 1. **Define the interface before implementing:**
 
 ```kotlin
-// Repository contract (in :core:domain)
+// Repository contract (in core/data — a package under app/src/main/java/com/harimu/app;
+// this repo has a single :app module, no :core:* modules)
 interface TaskRepository {
     fun getTasks(): Flow<List<Task>>
     fun getTaskById(taskId: String): Flow<Task?>
@@ -50,6 +57,8 @@ interface TaskRepository {
    - Throw domain-specific exceptions, not framework exceptions
 
 ### Step 2: Retrofit Interfaces
+
+> Generic reference only: Retrofit is **not** a dependency in this repo (not in `gradle/libs.versions.toml`, 0 references in `app/src`). Add it first, or use the repo's `AiClient` (`core/ai`) for network calls. The contract rules below still apply to whatever client you use.
 
 3. **Define clean API contracts:**
 
@@ -178,7 +187,6 @@ interface TaskRepository {
     - Deprecate with `@Deprecated` and replacement guidance
     - Provide a migration period
     - Update all callers in the same PR
-    - See `deprecation-and-migration` for the full process
 
 ### Step 6: Naming Conventions
 
@@ -197,11 +205,12 @@ interface TaskRepository {
 11. **Validate at system boundaries, trust internally:**
 
 ```kotlin
-// At the API boundary (Retrofit interceptor or repository)
-class TaskRepositoryImpl @Inject constructor(
-    private val api: TaskApi,
+// At the API boundary (repository, or the network client it wraps)
+class TaskRepositoryImpl(
     private val dao: TaskDao,
 ) : TaskRepository {
+    // Manual construction — this repo has no Hilt; AppContainer wires repositories by hand.
+    // (The earlier draft used @Inject + a Retrofit TaskApi; neither exists in this repo.)
 
     override suspend fun createTask(title: String, description: String?): Task {
         // Validate at boundary
@@ -220,6 +229,8 @@ class TaskRepositoryImpl @Inject constructor(
 ```
 
 ### Step 8: Idempotency Keys for Retried Writes
+
+> Generic reference only: the Retrofit/OkHttp examples below (`OrderApi`, `@Tag`, `retryOnConnectionFailure`) are generic — Retrofit/OkHttp are not dependencies in this repo.
 
 12. **Assume every write is sent more than once.** On Android, duplicates come from OkHttp's `retryOnConnectionFailure`, caller retry loops, WorkManager retries with backoff, double-taps, and process death between sending a request and persisting the response. A timeout means *unknown*, not *failed* — the server may already have applied it. For non-idempotent writes (`POST` that charges, orders, sends), attach an `Idempotency-Key`.
 

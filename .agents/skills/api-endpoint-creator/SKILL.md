@@ -11,6 +11,14 @@ allowed_tools:
 
 # API Endpoint Creator Skill
 
+> **⛔ QUARANTINED — DO NOT FOLLOW THIS SKILL AS-IS (Stage 4, decision D-API: DEFERRED).**
+>
+> This skill targets a backend stack that **does not exist in this repo**: Micronaut (`@Controller`, `@ExecuteOn(TaskExecutors.IO)`, `@Secured`), PostgreSQL / Exposed, Arrow `Either`, and a `module-client` / `api-application` Gradle layout. None of those exist in HariMu. HariMu's only backend is `backend/ai-gateway` — a plain TypeScript Cloudflare Worker (see `backend/ai-gateway/wrangler.toml` and `backend/ai-gateway/package.json`). Following this skill would create code for a codebase that is not here.
+>
+> **Status:** quarantined in Stage 4 as the minimum outcome. The decision still to be taken by the owner — **retire** (delete this directory) vs **full rewrite** for the real `backend/ai-gateway` Worker backend — is **DEFERRED**; no owner decision has been taken. Until that decision, do not use this skill to create endpoints, and do not copy its patterns. Its supporting files ([`examples.md`](examples.md), [`error-handling-guide.md`](error-handling-guide.md), [`testing-patterns.md`](testing-patterns.md)) are quarantined with it.
+>
+> If you need a backend endpoint in HariMu, use the `gateway-workers` / `wrangler-coder` skills against `backend/ai-gateway` instead.
+
 Creates complete RPC-style API endpoints following strict layered architecture patterns.
 
 ## When to Use

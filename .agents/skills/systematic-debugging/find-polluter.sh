@@ -1,5 +1,10 @@
 #!/usr/bin/env bash
 # Bisection script to find which test creates unwanted files/state
+# NODE/TYPESCRIPT-ONLY: this script runs `npm test` against `src/**/*.test.ts`
+# suites (Lace). It does NOT run in this Gradle repo. For HariMu's Kotlin
+# tests, bisect the same way with Gradle's test filter, one test class at a
+# time: gradle testDebugUnitTest --tests '<fully-qualified TestClass>'
+# (see systematic-debugging/SKILL.md, "Kotlin/Gradle adaptation").
 # Usage: ./find-polluter.sh <file_or_dir_to_check> <test_pattern>
 # Example: ./find-polluter.sh '.git' 'src/**/*.test.ts'
 

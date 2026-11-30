@@ -28,6 +28,8 @@ Baseline failure flags: framework APIs prescribed in 18 of 22 answers, 7 factual
 
 Skill failure flags: one unsourced benchmark copied from `critique.md` ("most apps score 20–32/40"), and one overstated localization rule.
 
+Stage 8 note (2026-11-30): the overstated localization rule was not re-verified against the current reference in any remediation stage — treat it as unverified.
+
 The smallest margins were in case 18 (microcopy, 4.50 vs 4.33) and case 03 (critique, 4.50 vs 4.17). The largest were in cases 06, 15, and 04 (+1.5 to +1.8).
 
 ## Weaknesses Found and Fixed After the Run

@@ -51,7 +51,7 @@ dependencies {
 ```
 
 Use version `17.0.0` exactly, also in `gradle/libs.versions.toml`, and run
-`./gradlew assembleDebug` (not `--dry-run`, which doesn't resolve
+`gradle assembleDebug` (not `--dry-run`, which doesn't resolve
 dependencies) right after you change the dependencies:
 
 - When the error names another version of `play-services-litert`, fix the version to `17.0.0` and build again.

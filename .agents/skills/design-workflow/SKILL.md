@@ -7,6 +7,9 @@ allowed_tools:
   - Edit
   - Glob
   - Grep
+metadata:
+  version: "0.1.0"
+  last-reviewed: "2026-11-30"
 ---
 
 # Design Workflow Skill
@@ -25,15 +28,20 @@ Guidelines for making UI designs that don't look AI-generated. These rules apply
 **NEVER invent new colors, fonts, or spacing.** Always use what the project defines.
 
 ### What to Read FIRST
-1. `.planning/design-config.md` — project colors, fonts, spacing, brand identity
-2. The theme files listed in design-config — actual CSS tokens
-3. Existing components in the codebase — match their patterns
+1. `app/src/main/java/com/harimu/app/core/design/` — the real token/theme
+   source for HariMu: `Tokens.kt` (layout, spacing, touch-target tokens),
+   `Theme.kt` (`HariMuThemeTokens`, `HariMuColors`), and the component files
+   (`DesignSurfaces.kt`, `DesignInputsAndActions.kt`, …). There is no
+   `.planning/design-config.md` in this repo — do not look for it.
+2. `docs/DESIGN-SYSTEM.md` — the master UI/UX specification (design
+   personality, anti-slop rules, token usage).
+3. Existing components in the codebase — match their patterns.
 
 ### Key Points
-- Use EXACT hex values from the project palette (not Tailwind defaults like `bg-blue-500`)
+- Use EXACT token values from the project palette (not Tailwind defaults like `bg-blue-500`)
 - Use the project's font — don't swap in Inter, Poppins, or Space Grotesk
 - Use the project's border radius and shadow values
-- Reference CSS variables or tokens — don't hardcode
+- Reference theme tokens (`HariMuThemeTokens`, `MaterialTheme.colorScheme`) — don't hardcode hex values or CSS variables
 
 ---
 
@@ -70,7 +78,7 @@ These patterns scream "AI made this" — avoid them ALL:
 ### Copy
 - No generic marketing fluff ("Unlock your potential", "Take it to the next level")
 - Be specific — use real feature names and real numbers
-- Match the tone from design-config's Design Personality
+- Match the tone from the design personality in `docs/DESIGN-SYSTEM.md`
 
 ---
 
@@ -96,7 +104,8 @@ When references are given:
 3. Apply to the project's design system
 
 When NO references are given:
-- Check Reference Apps in design-config
+- Check the reference screens in `docs/DESIGN-SYSTEM.md` and the existing
+  components in `core/design/`
 - Focus on whitespace — more space = more premium
 - Use accent color sparingly — max 10-15% of the screen
 - Make one thing big and bold per section (hierarchy)
@@ -111,17 +120,25 @@ When NO references are given:
 - Proper spacing (not random padding everywhere)
 - Real content (not "Lorem ipsum")
 - All states visible (loading, empty, error, success)
-- Responsive: works at 375px, 768px, 1440px
+- Responsive: works at 375px, 768px, 1440px (web prototypes); for HariMu
+  (Jetpack Compose) the equivalent is adaptive layouts by window size class
+  — compact / medium / expanded (the app shell uses `NavigationBar` on
+  compact and `NavigationRail` when the width size class is not compact (≥600dp) or the height is compact (landscape), see
+  `navigation/HariMuAppShell.kt`) — with a minimum 48dp touch target
+  (`Tokens.kt`: `minTouchTarget: 48.dp`) and Material 3 components.
 
 ### Must NOT Have
 - Placeholder images or stock photo URLs
-- Default Tailwind colors
-- Missing hover/focus states
-- Broken layout at any viewport
+- Default Tailwind colors (web prototypes) / hardcoded hex colors (Compose —
+  use theme tokens instead)
+- Missing hover/focus states (web prototypes); for Compose: missing focus
+  states for keyboard/TV/D-pad traversal — there is no hover on touch
+  screens
+- Broken layout at any viewport / window size class
 - Text that's hard to read (check contrast)
 
 ---
 
 ## Review & Checklists
 
-> See checklists.md for the self-check, critic review checklists, and design-implementation mismatch troubleshooting.
+> See [checklists.md](checklists.md) for the self-check, critic review checklists, and design-implementation mismatch troubleshooting.

@@ -5,8 +5,8 @@ license: Apache-2.0
 metadata:
   author: Shunnek Labs
   version: "1.0"
-  target_media3_version: "1.10.1"
-  last_reviewed: "2026-05-24"
+  target_media3_version: "1.6.1"
+  last_reviewed: "2026-11-30"
   keywords:
     - android
     - media3
@@ -16,13 +16,15 @@ metadata:
     - fake-player
 ---
 
+# Media3 Test Utils — Robolectric
+
 ## Trigger
 
 Use for Media3 unit tests, Robolectric tests, fake player state, controller/service tests, or adding `media3-test-utils`.
 
 ## Rules
 
-- Pin Media3 to `1.10.1` through the version catalog.
+- Pin Media3 to `1.6.1` via `gradle/libs.versions.toml` (`media3 = "1.6.1"`); do not hard-code the version in build files. The repo's Robolectric pin is `4.16.1` in the same catalog — use it, do not introduce another version.
 - Put JVM-only test helpers in `testImplementation`; put device/UI helpers in `androidTestImplementation`.
 - Test app media state, ownership, and failure behavior; do not over-test Media3 internals.
 - Prefer fake player/controller state for UI models and service boundaries.
@@ -31,6 +33,8 @@ Use for Media3 unit tests, Robolectric tests, fake player state, controller/serv
 - Keep sample media tiny, deterministic, and license-safe.
 
 ## Example
+
+> Not in the repo catalog: `media3-test-utils` and `media3-test-utils-robolectric` are **not** in `gradle/libs.versions.toml`. Do not copy the snippet below as-is — add the entries to the catalog first (at the `1.6.1` pin), then depend on them.
 
 ```toml
 media3-test-utils = { module = "androidx.media3:media3-test-utils", version.ref = "media3" }
@@ -50,6 +54,5 @@ assertThat(viewState.errorMessage).isNull()
 
 ## Related
 
-- `media3-lifecycle-state`
-- `media3-background-playback-service`
-- `media3-analytics-telemetry`
+- `media3-inspector-metadata-thumbnails`
+- `media3-transformer-editing`

@@ -1,5 +1,9 @@
 -- Public, read-only remote config: forced update + kill switches.
 -- PostgreSQL / Supabase flavour. Anonymous clients can read; only the service role can write.
+-- EXAMPLE BACKEND ONLY: HariMu has no Supabase/Postgres and no remote-config
+-- mechanism in the app today (see SKILL.md §6 for the options that exist here:
+-- Cloudflare Worker + KV, or static JSON on a CDN/R2). Do not apply this SQL
+-- to HariMu without an owner decision on the config host.
 -- Never store secrets or per-user data here.
 
 create table if not exists public.app_config (

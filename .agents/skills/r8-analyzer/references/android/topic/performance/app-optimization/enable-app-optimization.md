@@ -1,5 +1,7 @@
 ## Android skills
 
+> **Vendored copy — provenance stamp.** This file is a copy of an Android developer page, vendored from the Android skills collection (see "View on GitHub" below). Its original retrieval date was not recorded when it was vendored, so its versioned claims (e.g. the `optimization {}` DSL) may have moved on — re-check the live Android developer page before relying on them. Last reviewed 2026-11-30.
+
 [View on GitHub](https://github.com/android/skills/tree/main/performance/r8-analyzer)
 
 ### R8 Analyzer

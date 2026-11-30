@@ -1,11 +1,17 @@
 ---
 name: durable-objects
 description: Build, debug, or review Cloudflare Durable Objects code for persistent state and coordination.
+metadata:
+  last-reviewed: "2026-11-30"
 ---
 
 # Durable Objects
 
 Build stateful, coordinated applications on Cloudflare's edge using Durable Objects.
+
+> **HariMu scope — reference-only (checked 2026-11-30):** `backend/ai-gateway/wrangler.toml` declares no `durable_objects` bindings and `backend/ai-gateway/src` contains no Durable Object code. Nothing in this repo uses Durable Objects today; use this skill as a reference for future work, not as active HariMu infrastructure. If Durable Objects are adopted, the bindings and `new_sqlite_classes` migration belong in `backend/ai-gateway/wrangler.toml`.
+
+> **Which Cloudflare skill?** When the task is not Durable Objects, pick from the 12-skill selection rule in the [`cloudflare` router](../cloudflare/SKILL.md#which-of-the-12-cloudflareworkers-skills) — do not guess from skill names.
 
 ## Retrieval Sources
 

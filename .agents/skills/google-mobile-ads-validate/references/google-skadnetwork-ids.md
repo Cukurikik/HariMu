@@ -1,5 +1,7 @@
 # Implemented all Google SKAdNetwork IDs
 
+> **Last reviewed: 2026-11-30.** The `GOOGLE_SKADNETWORK_IDS` set below is a hardcoded snapshot of Google's list as of that date. Google can add or remove IDs; **re-check it against Google's current SKAdNetwork list before relying on a pass** — a validator that silently goes stale is worse than no validator.
+
 -   **Follow These Steps**:
     -   [ ] Determine if the project is Android, iOS, or Unity.
     -   [ ] If Android or Unity targeting Android only, mark as **N/A**.

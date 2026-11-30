@@ -7,13 +7,10 @@ description: |
   Use when: implementing LLM inference, generating images with Flux/Stable Diffusion, building RAG with embeddings,
   streaming AI responses, using AI Gateway for cost tracking, or troubleshooting AI_ERROR, rate limits, model not
   found, token limits, or neurons exceeded.
-
-  Keywords: workers ai, cloudflare ai, ai bindings, llm workers, @cf/meta/llama, workers ai models,
-  ai inference, cloudflare llm, ai streaming, text generation ai, ai embeddings, image generation ai,
-  workers ai rag, ai gateway, llama workers, flux image generation, stable diffusion workers,
-  vision models ai, ai chat completion, AI_ERROR, rate limit ai, model not found, token limit exceeded,
-  neurons exceeded, ai quota exceeded, streaming failed, model unavailable, workers ai hono,
-  ai gateway workers, vercel ai sdk workers, openai compatible workers, workers ai vectorize
+metadata:
+  keywords: [workers ai, cloudflare ai, ai bindings, llm workers, "@cf/meta/llama", workers ai models, ai inference, cloudflare llm, ai streaming, text generation ai, ai embeddings, image generation ai, workers ai rag, ai gateway, llama workers, flux image generation, stable diffusion workers, vision models ai, ai chat completion, AI_ERROR, rate limit ai, model not found, token limit exceeded, neurons exceeded, ai quota exceeded, streaming failed, model unavailable, ai gateway workers, vercel ai sdk workers, openai compatible workers, workers ai vectorize]
+  version: "1.0.0"
+  last-reviewed: "2026-11-30"
 license: MIT
 ---
 
@@ -23,8 +20,14 @@ Production-ready knowledge domain for building AI-powered applications with Clou
 
 **Status**: Production Ready ✅
 **Last Updated**: 2025-10-21
-**Dependencies**: cloudflare-worker-base (for Worker setup)
+**Dependencies**: `cloudflare-worker-dev` (for Worker setup)
 **Latest Versions**: wrangler@4.43.0, @cloudflare/workers-types@4.20251014.0
+
+> **Freshness (added 2026-11-30):** the model tables, rate limits, and neuron prices below are a snapshot as of **Last Updated** above — they were **not** re-verified on 2026-11-30. Before quoting a limit or a price, re-check the live [models catalog](https://developers.cloudflare.com/workers-ai/models/) and [pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/). This review verified the HariMu anchoring, the framework (plain Worker, no Hono), the templates, and the gateway API surface — not the version-sensitive numbers.
+
+> **HariMu anchoring:** this skill describes the repo's own backend. `backend/ai-gateway` uses the `AI` binding (`[ai] binding = "AI"` in `wrangler.toml`) with the models pinned there: TTS `@cf/deepgram/aura-1`, image `@cf/black-forest-labs/flux-1-schnell`, image-edit `@cf/runwayml/stable-diffusion-v1-5-img2img`, vision `@cf/meta/llama-3.2-11b-vision-instruct`, STT `@cf/openai/whisper`. The gateway is a plain `fetch`-handler Worker — **no Hono** (0 references in `backend/ai-gateway`; D-HONO, Stage 5: Worker-native, Hono not adopted). All patterns and templates in this skill are written in that plain-Worker style; do not reintroduce Hono.
+
+> **Which Cloudflare skill?** When the task is not Workers AI inference, pick from the 12-skill selection rule in the [`cloudflare` router](../cloudflare/SKILL.md#which-of-the-12-cloudflareworkers-skills) — do not guess from skill names.
 
 ---
 
@@ -37,6 +40,7 @@ Production-ready knowledge domain for building AI-powered applications with Clou
 5. [AI Gateway Integration](#ai-gateway-integration)
 6. [Rate Limits & Pricing](#rate-limits--pricing)
 7. [Production Checklist](#production-checklist)
+8. [Templates and supporting files](#templates-and-supporting-files)
 
 ---
 
@@ -282,6 +286,21 @@ const response = await env.AI.run('@cf/meta/llama-3.2-11b-vision-instruct', {
 | `@cf/meta/llama-3.2-11b-vision-instruct` | Image understanding | 720/min |
 | `@cf/unum/uform-gen2-qwen-500m` | Fast image captioning | 720/min |
 
+### Speech-to-Text (STT)
+
+| Model | Best For | Rate Limit |
+|-------|----------|------------|
+| `@cf/openai/whisper` | General transcription — the repo's model (`CF_ASR_MODEL` in `backend/ai-gateway/wrangler.toml`) | 720/min |
+| `@cf/openai/whisper-tiny-en` | English only, fast | 720/min |
+
+### Text-to-Speech (TTS)
+
+| Model | Best For | Rate Limit |
+|-------|----------|------------|
+| `@cf/deepgram/aura-1` | Speech synthesis — the repo's model (`CF_TTS_MODEL` in `backend/ai-gateway/wrangler.toml`) | 720/min |
+
+> The full catalog, including the legacy Llama 2 rows (marked legacy — prefer Llama 3.1/3.2), is in [references/models-catalog.md](references/models-catalog.md). Rate limits above are the 2025-10-21 snapshot — re-check the live catalog before quoting them (see the freshness note at the top).
+
 ---
 
 ## Common Patterns
@@ -289,21 +308,25 @@ const response = await env.AI.run('@cf/meta/llama-3.2-11b-vision-instruct', {
 ### Pattern 1: Chat Completion with History
 
 ```typescript
-app.post('/chat', async (c) => {
-  const { messages } = await c.req.json<{
-    messages: Array<{ role: string; content: string }>;
-  }>();
+export default {
+  async fetch(request: Request, env: Env): Promise<Response> {
+    const { messages } = (await request.json()) as {
+      messages: Array<{ role: string; content: string }>;
+    };
 
-  const response = await c.env.AI.run('@cf/meta/llama-3.1-8b-instruct', {
-    messages,
-    stream: true,
-  });
+    const response = await env.AI.run('@cf/meta/llama-3.1-8b-instruct', {
+      messages,
+      stream: true,
+    });
 
-  return new Response(response, {
-    headers: { 'content-type': 'text/event-stream' },
-  });
-});
+    return new Response(response, {
+      headers: { 'content-type': 'text/event-stream' },
+    });
+  },
+};
 ```
+
+The full multi-route version of this pattern is `templates/ai-text-generation.ts` (`/chat` route).
 
 ---
 
@@ -317,6 +340,7 @@ const embeddings = await env.AI.run('@cf/baai/bge-base-en-v1.5', {
 
 const vector = embeddings.data[0];
 
+// NOTE: Vectorize is not bound in the gateway (no VECTORIZE binding in backend/ai-gateway/wrangler.toml); this pattern is generic, not HariMu-wired.
 // Step 2: Search Vectorize
 const matches = await env.VECTORIZE.query(vector, { topK: 3 });
 
@@ -344,6 +368,8 @@ return new Response(response, {
 
 ### Pattern 3: Structured Output with Zod
 
+> `zod` is not a dependency of `backend/ai-gateway` — add it first if you copy this pattern into the gateway.
+
 ```typescript
 import { z } from 'zod';
 
@@ -354,23 +380,25 @@ const RecipeSchema = z.object({
   prepTime: z.number(),
 });
 
-app.post('/recipe', async (c) => {
-  const { dish } = await c.req.json<{ dish: string }>();
+export default {
+  async fetch(request: Request, env: Env): Promise<Response> {
+    const { dish } = (await request.json()) as { dish: string };
 
-  const response = await c.env.AI.run('@cf/meta/llama-3.1-8b-instruct', {
-    messages: [
-      {
-        role: 'user',
-        content: `Generate a recipe for ${dish}. Return ONLY valid JSON matching this schema: ${JSON.stringify(RecipeSchema.shape)}`,
-      },
-    ],
-  });
+    const response = await env.AI.run('@cf/meta/llama-3.1-8b-instruct', {
+      messages: [
+        {
+          role: 'user',
+          content: `Generate a recipe for ${dish}. Return ONLY valid JSON matching this schema: ${JSON.stringify(RecipeSchema.shape)}`,
+        },
+      ],
+    });
 
-  // Parse and validate
-  const recipe = RecipeSchema.parse(JSON.parse(response.response));
+    // Parse and validate
+    const recipe = RecipeSchema.parse(JSON.parse(response.response));
 
-  return c.json(recipe);
-});
+    return Response.json(recipe);
+  },
+};
 ```
 
 ---
@@ -378,28 +406,32 @@ app.post('/recipe', async (c) => {
 ### Pattern 4: Image Generation + R2 Storage
 
 ```typescript
-app.post('/generate-image', async (c) => {
-  const { prompt } = await c.req.json<{ prompt: string }>();
+export default {
+  async fetch(request: Request, env: Env): Promise<Response> {
+    const { prompt } = (await request.json()) as { prompt: string };
 
-  // Generate image
-  const imageStream = await c.env.AI.run('@cf/black-forest-labs/flux-1-schnell', {
-    prompt,
-  });
+    // Generate image
+    const imageStream = await env.AI.run('@cf/black-forest-labs/flux-1-schnell', {
+      prompt,
+    });
 
-  const imageBytes = await new Response(imageStream).bytes();
+    const imageBytes = await new Response(imageStream).bytes();
 
-  // Store in R2
-  const key = `images/${Date.now()}.png`;
-  await c.env.BUCKET.put(key, imageBytes, {
-    httpMetadata: { contentType: 'image/png' },
-  });
+    // Store in R2 (requires an R2 binding, e.g. the gateway's `ARTIFACTS`)
+    const key = `images/${Date.now()}.png`;
+    await env.ARTIFACTS.put(key, imageBytes, {
+      httpMetadata: { contentType: 'image/png' },
+    });
 
-  return c.json({
-    success: true,
-    url: `https://your-domain.com/${key}`,
-  });
-});
+    return Response.json({
+      success: true,
+      url: `https://your-domain.com/${key}`,
+    });
+  },
+};
 ```
+
+The full multi-route version of this pattern is `templates/ai-image-generation.ts` (`/generate/save` route).
 
 ---
 
@@ -438,6 +470,8 @@ await gateway.patchLog(logId, {
   feedback: { rating: 1, comment: 'Great response' },
 });
 ```
+
+> Verified 2026-11-30 against the [Workers binding methods](https://developers.cloudflare.com/ai-gateway/usage/worker-binding-methods/) docs: `env.AI.gateway(id)` returns a gateway instance (`patchLog`, `getLog`, `getUrl`) and `env.AI.aiGatewayLogId` is the log ID of the most recent `run()` request. `patchLog` feedback is optional; `getLog` needs `wrangler types` if the `AiGatewayLog` type is missing.
 
 ---
 
@@ -485,7 +519,7 @@ await gateway.patchLog(logId, {
 - [ ] **Implement streaming** for all text generation endpoints
 - [ ] **Add rate limit retry** with exponential backoff
 - [ ] **Validate input length** to prevent token limit errors
-- [ ] **Set appropriate timeouts** (Workers: 30s CPU default, 5m max)
+- [ ] **Set appropriate timeouts** — Workers CPU time is 30s by default on paid plans (max 5 min); free is 10 ms CPU per request. CPU time is not wall-clock: model latency is mostly I/O wait, so a streaming AI call can run longer in wall-clock than the CPU budget. Keep long generations streaming and do not equate the 30s CPU figure with a 30s response deadline.
 - [ ] **Monitor neurons usage** in Cloudflare dashboard
 - [ ] **Test error handling** for model unavailable, rate limits
 - [ ] **Add input sanitization** to prevent prompt injection
@@ -529,18 +563,28 @@ async function runAIWithRetry(
 ### Monitoring
 
 ```typescript
-app.use('*', async (c, next) => {
-  const start = Date.now();
+// Plain-Worker equivalent of request logging: wrap the route dispatch,
+// time it, then log. (The working version is `logAiRequest` in
+// templates/ai-gateway-integration.ts, called after the /ai/chat route.)
+async function withAiLogging(
+  request: Request,
+  env: Env,
+  handler: (request: Request, env: Env) => Promise<Response>,
+): Promise<Response> {
+  const startedAt = Date.now();
+  const response = await handler(request, env);
 
-  await next();
-
-  // Log AI usage
   console.log({
-    path: c.req.path,
-    duration: Date.now() - start,
-    logId: c.env.AI.aiGatewayLogId,
+    path: new URL(request.url).pathname,
+    duration: Date.now() - startedAt,
+    logId: env.AI.aiGatewayLogId, // log ID of the most recent env.AI.run()
   });
-});
+
+  return response;
+}
+
+// In the Worker entrypoint: return withAiLogging(request, env, dispatch),
+// where dispatch is the fetch handler that routes by method + path.
 ```
 
 ---
@@ -613,11 +657,30 @@ const stream = streamText({
 | Max output tokens | Varies by model (typically 512-2048) |
 | Streaming chunk size | ~1 KB |
 | Image size (output) | ~5 MB |
-| Request timeout | Workers timeout applies (30s default, 5m max CPU) |
+| Request timeout | Workers CPU-time limit applies (30s default, 5m max CPU on paid; 10 ms CPU free) — wall-clock can be longer for streaming calls, since model latency is I/O wait |
 | Daily free neurons | 10,000 |
 | Rate limits | See "Rate Limits & Pricing" section |
 
 ---
+
+## Templates and supporting files
+
+Copy-and-fill starting points — all plain-Worker style (no Hono), one `fetch` handler per file routing by method + path:
+
+| File | What it covers |
+|---|---|
+| [templates/ai-text-generation.ts](templates/ai-text-generation.ts) | Basic text generation, streaming, chat with history, structured JSON output, model comparison, retry, token validation, personas |
+| [templates/ai-embeddings-rag.ts](templates/ai-embeddings-rag.ts) | Embeddings, batch embeddings, Vectorize document indexing/search, RAG ask with citations, hybrid search, document delete |
+| [templates/ai-image-generation.ts](templates/ai-image-generation.ts) | Flux/SDXL/Dreamshaper generation, save to R2, base64 output, img2img, batch, enhanced prompts, listing stored images |
+| [templates/ai-vision-models.ts](templates/ai-vision-models.ts) | Image understanding, captioning, Q&A, analysis, comparison, URL images, alt-text |
+| [templates/ai-gateway-integration.ts](templates/ai-gateway-integration.ts) | Gateway caching, feedback (`patchLog`), cost tracking, multi-model, streaming via gateway, rate limiting, request logging (`logAiRequest`) |
+| [templates/wrangler-ai-config.jsonc](templates/wrangler-ai-config.jsonc) | Wrangler config with the `AI` binding |
+
+| File | What it covers |
+|---|---|
+| [references/best-practices.md](references/best-practices.md) | Streaming, error handling, rate-limit retries, security, cost optimisation, monitoring |
+| [references/models-catalog.md](references/models-catalog.md) | Full model catalog by task type, including TTS (`@cf/deepgram/aura-1`) and STT (`@cf/openai/whisper`) |
+| [README.md](README.md) | Shorter overview of this skill (same plain-Worker style) |
 
 ## References
 

@@ -19,7 +19,7 @@ import kotlin.math.abs
 ## 1. Find the runtime
 
 Read `app/build.gradle.kts` (or `app/build.gradle`),
-`gradle/libs.versions.toml`, and the output of `./gradlew :app:dependencies`,
+`gradle/libs.versions.toml`, and the output of `gradle :app:dependencies`,
 which also shows what other libraries pull in. A legacy app gets the Interpreter
 runtime from one of these:
 
@@ -60,12 +60,12 @@ one path:
   migrated by-name calls need these names (Step 5). When the model has no
   signatures, log `interpreter.getInputTensor(i).name()` and
   `getOutputTensor(i).name()` instead. Don't run the capture test
-  with `./gradlew connectedDebugAndroidTest`: it uninstalls the app when the
+  with `gradle connectedDebugAndroidTest`: it uninstalls the app when the
   test ends, which deletes the file. Install both APKs, run the test with
   `am instrument`, and copy the file out of the debuggable app:
 
   ```bash
-  ./gradlew installDebug installDebugAndroidTest
+  gradle installDebug installDebugAndroidTest
   adb shell pm list instrumentation  # shows <test package>/<runner> for the app
   adb shell am instrument -w -e class <capture test class> <test package>/<runner>
   mkdir -p app/src/androidTest/assets/golden
@@ -105,7 +105,7 @@ names, so a build that mixes old and new artifacts fails with duplicate classes.
 Then add the dependencies of the runtime that Step 1 of the skill picks, with
 `minSdk` 24 or higher:
 
-- **Google Play services runtime (default)** : You must read [LiteRT in Google Play services](https://developer.android.com/agents/skills/device-ai/litert/litert-runtime/references/play-services) before you edit the build file. Add `com.google.android.gms:play-services-litert:17.0.0` and `org.jetbrains.kotlinx:kotlinx-coroutines-play-services`, and follow its fallback to the bundled runtime when Gradle can't find `play-services-litert:17.0.0`.
+- **Google Play services runtime (default)** : You must read [LiteRT in Google Play services](https://developer.android.com/agents/skills/device-ai/litert/litert-runtime/references/play-services) before you edit the build file. Add `com.google.android.gms:play-services-litert:17.0.0` and `org.jetbrains.kotlinx:kotlinx-coroutines-play-services`, and follow its fallback to the bundled runtime when Gradle can't find `play-services-litert:17.0.0` — but check availability first (confirm the artifact is resolvable from the project's version catalog / dependency setup and that the target devices have Google Play services) before probing by breaking the build, as SKILL.md Step 1 requires.
 - **Bundled runtime** : Add `litert:2.3.0` and `litert-gpu:2.3.0`.
 
 ### Support library
@@ -281,14 +281,14 @@ in the same channel order and layout.
 
 ## 6. Verify in two stages
 
-**Stage 1, on the workstation** : `./gradlew assembleDebug` passes, and neither
+**Stage 1, on the workstation** : `gradle assembleDebug` passes, and neither
 of the following commands prints anything. The build alone doesn't reveal
 leftover Interpreter code, because the `litert` 2.3.0 artifact still contains
 `org.tensorflow.lite.Interpreter`:
 
 ```bash
 grep -rnE 'org\.tensorflow\.lite\.|GpuDelegate|NnApiDelegate|FlexDelegate|support\.model\.Model|org\.tensorflow:tensorflow-lite' --include='*.kt' --include='*.java' --include='*.kts' --include='*.gradle' --include='*.toml' --include='*.pro' --exclude-dir=build --exclude-dir=.gradle .
-./gradlew :app:dependencies --configuration releaseRuntimeClasspath | grep -E 'org\.tensorflow:tensorflow-lite|com\.google\.ai\.edge\.litert:litert[a-z-]*:1\.'
+gradle :app:dependencies --configuration releaseRuntimeClasspath | grep -E 'org\.tensorflow:tensorflow-lite|com\.google\.ai\.edge\.litert:litert[a-z-]*:1\.'
 ```
 
 **Stage 2, on a device**: Pick one path:

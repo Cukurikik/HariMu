@@ -1,13 +1,13 @@
 # Android Media Files Sharing Runnable Scenarios
 
 ## Happy path
-- Goal: Attach and share a task snapshot using a chooser flow and least-privilege URI grants.
-- Command: `cd examples/orbittasks-compose && ./gradlew :app:testDebugUnitTest`
+- Goal: Attach and share a file using a chooser flow and least-privilege URI grants (`FileProvider` + `FLAG_GRANT_READ_URI_PERMISSION`).
+- Command: `rg -n "getUriForFile|buildShareIntent|PickVisualMedia|OpenDocument" app/src/main/java/com/harimu/app/core/files/FileStorageManager.kt app/src/main/java/com/harimu/app/core/design/ToolFileComponents.kt`
 
 ## Edge case
-- Goal: Handle absent picker support, SAF fallback, or denied media capabilities in the XML fixture.
-- Command: `cd examples/orbittasks-xml && ./gradlew :app:testDebugUnitTest`
+- Goal: Verify the FileProvider authority and shared paths declared in the manifest and `file_paths.xml`.
+- Command: `rg -n "fileprovider|file_paths" app/src/main/AndroidManifest.xml app/src/main/res/xml/file_paths.xml`
 
 ## Failure recovery
-- Goal: Separate media/file flows from permission-only or networking-only requests.
-- Command: `python3 scripts/eval_triggers.py --skill android-media-files-sharing`
+- Goal: Confirm share/open intents carry a temporary read grant instead of a raw file path.
+- Command: `rg -n "FLAG_GRANT_READ_URI_PERMISSION" app/src/main/java/com/harimu/app/core/files/FileStorageManager.kt`

@@ -1,13 +1,13 @@
 # Android UI States Validation Runnable Scenarios
 
 ## Happy path
-- Goal: Validate OrbitTasks loading, content, and success confirmation states.
-- Command: `cd examples/orbittasks-compose && ./gradlew :app:connectedDebugAndroidTest`
+- Goal: Review the loading, content, and error branches of a real HariMu screen state (`EarthquakeUiState`: `isLoading`, `error`, `isStale`).
+- Command: `rg -n "isLoading|error|isStale" app/src/main/java/com/harimu/app/feature/nusantara/EarthquakeViewModel.kt`
 
 ## Edge case
-- Goal: Exercise long content, empty lists, and sync failures in the XML fixture.
-- Command: `cd examples/orbittasks-xml && ./gradlew :app:connectedDebugAndroidTest`
+- Goal: Find the `*UiState` holders across features to check empty-list and sync-failure branches.
+- Command: `rg -n "data class .*UiState" app/src/main/java/com/harimu/app/feature --type kotlin`
 
 ## Failure recovery
-- Goal: Avoid misrouting UI validation work to accessibility or testing-only skills.
-- Command: `python3 scripts/eval_triggers.py --skill android-ui-states-validation`
+- Goal: Run the JVM unit tests. (Connected tests need an emulator — see the optional `instrumented` job in `.github/workflows/android-ci.yml`, API 34.)
+- Command: `gradle testDebugUnitTest`

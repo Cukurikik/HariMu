@@ -24,17 +24,25 @@ Hoist state only as far as its logic needs it; screen wiring and plain rendering
 
 ```kotlin
 @Composable
-fun ProfileScreen(component: ProfileComponent, modifier: Modifier = Modifier) {
-    val state by component.state.collectAsStateWithLifecycle()
+fun ProfileScreen(
+    viewModel: ProfileViewModel,
+    modifier: Modifier = Modifier,
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
     ProfileContent(
         state = state,
-        onNameChange = component::onNameChange,
-        onSaveClick = component::save,
-        onBackClick = component::back,
+        onNameChange = viewModel::onNameChange,
+        onSaveClick = viewModel::save,
+        onBackClick = viewModel::back,
         modifier = modifier,
     )
 }
 ```
+
+(The repo uses ViewModels, not a Decompose-style component architecture —
+there is no Decompose dependency. The screen-level holder above is a
+`ViewModel` exposing `state: StateFlow<ProfileUiState>`; the plain content
+composable still receives only immutable state and callbacks.)
 
 A plain state holder can retain `LazyListState`, `FocusRequester`, `PagerState`, drawer state, and other UI mechanics created in composition. Pass business-relevant derived values across the screen boundary, but do not expose those runtime objects to the screen holder. When a child must coordinate the holder, accept it deliberately; otherwise pass plain values and callbacks.
 

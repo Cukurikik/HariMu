@@ -23,7 +23,7 @@ Production-tested patterns for building reliable, cost-effective AI applications
 **❌ Without streaming:**
 - Buffers entire response in memory
 - Higher latency (wait for complete response)
-- Risk of Worker timeout (30s default)
+- Risk of Worker timeout — CPU time, not wall-clock (30s CPU default on paid, 5m max; 10 ms CPU free). Model latency is mostly I/O wait, so a streaming call can run longer in wall-clock than the CPU budget; keep long generations streaming.
 - Poor user experience for long content
 
 **✅ With streaming:**

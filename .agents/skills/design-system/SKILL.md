@@ -6,6 +6,7 @@ license: MIT
 metadata:
   author: claudekit
   version: "1.0.0"
+  last-reviewed: "2026-11-30"
 ---
 
 # Design System
@@ -91,9 +92,14 @@ node scripts/validate-tokens.cjs --dir src/
 |--------|---------|
 | `generate-tokens.cjs` | Generate CSS from JSON token config |
 | `validate-tokens.cjs` | Check for hardcoded values in code |
-| `search-slides.py` | BM25 search + contextual recommendations |
-| `slide-token-validator.py` | Validate slide HTML for token compliance |
-| `fetch-background.py` | Fetch images from Pexels/Unsplash |
+| `embed-tokens.cjs` | Read design-tokens.css and output embeddable inline CSS for standalone HTML files |
+| `search-slides.py` | BM25 search + contextual recommendations (CLI over `slide_search_core.py`) |
+| `slide-token-validator.py` | Validate slide HTML for token compliance (legacy — prefer `html-token-validator.py`) |
+| `html-token-validator.py` | Validate HTML assets (slides/infographics) for token compliance; source of truth is `assets/design-tokens.css` |
+| `generate-slide.py` | Generate slide HTML from tokens (all styles must use CSS variables) |
+| `slide_search_core.py` | Internal helper — BM25 search core imported by `search-slides.py`, not a CLI |
+| `fetch-background.py` | Background images from a curated list of direct Pexels URLs (no API key, no scraping); falls back to a manual Pexels search URL when a slide type has no curated image |
+| `scripts/tests/` (2 files) | pytest regression tests for `validate-tokens.cjs` and UTF-8 handling (`test_validate_tokens.py`, `test_utf8_io.py`) |
 
 ## Templates
 
@@ -103,13 +109,12 @@ node scripts/validate-tokens.cjs --dir src/
 
 ## Integration
 
-**With brand:** Extract primitives from brand colors/typography
-**With ui-styling:** Component tokens → Tailwind config
-
-**Skill Dependencies:** brand, ui-styling
+There are no `brand` or `ui-styling` skills in this repo — do not route work to them. Integration is with the token files themselves: primitives come from the project's brand colours/typography, and component tokens feed the Tailwind config (web) or the Compose tokens (HariMu).
 **Primary Agents:** ui-ux-designer, frontend-developer
 
 ## Slide System
+
+> **Scope: optional / external to HariMu.** The slide system (HTML slides, Chart.js CDN, keyboard navigation) is web/presentation work; HariMu is an Android app with no slide pipeline. The token half of this skill is the part that fits this repo. The slide workflow below cannot run as written in this repo: its source-of-truth files do not exist here — `docs/brand-guidelines.md`, `assets/design-tokens.json`, `assets/design-tokens.css`, `assets/css/slide-animations.css`, and the reference implementation `assets/designs/slides/claudekit-pitch-251223.html` (all verified absent 2026-11-30) — and the `/slides:create` command does not exist in this repo. To use the slide system, supply those files first; until then, treat this section as reference only. The slide scripts and decision-system CSVs shipped with the skill are present and verified (see Scripts and Decision System CSVs below).
 
 Brand-compliant presentations using design tokens + Chart.js + contextual decision system.
 
@@ -149,6 +154,8 @@ python scripts/search-slides.py "cta" --context --position 9 --prev-emotion frus
 | `data/slide-backgrounds.csv` | Slide type → Image category (Pexels/Unsplash) |
 | `data/slide-copy.csv` | 25 copywriting formulas (PAS, AIDA, FAB) |
 | `data/slide-charts.csv` | 25 chart types with Chart.js config |
+
+CSV contents verified 2026-11-30 (headers + row counts match this table: strategies 15, layouts 25, layout-logic 15, typography 14, color-logic 13, backgrounds 10, copy 25, charts 25).
 
 ### Contextual Decision Flow
 

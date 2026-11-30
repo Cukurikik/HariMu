@@ -63,7 +63,7 @@ WorkManager.getInstance(context).enqueueUniqueWork(
    - `CoroutineWorker` + `Result.retry()` on transient failures; `Result.failure()` only for permanent ones
    - **Expedited work** (`setExpedited`) for short user-initiated jobs that should dodge Doze — with `getForegroundInfo()` implemented for the pre-API-31 fallback
    - Workers are re-run after process death: make them idempotent (upsert, not insert)
-   - Inject dependencies via Hilt's `@HiltWorker` + `HiltWorkerFactory`, not service locators
+   - Inject dependencies from the manual `AppContainer` — this project has no Hilt (root skill §3; `docs/DECISIONS.md` item 20), so do not add `@HiltWorker`/`HiltWorkerFactory`. A worker reaches the container the way `ToolJobWorker` does: `(applicationContext as? HariMuApp)?.container` (e.g. `container.jobManager`, `container.database`, `container.aiClient`). There is no custom `WorkerFactory` wired in `HariMuApp.workManagerConfiguration` — do not invent one to satisfy this skill.
 
 ### Step 3: Foreground Services Under Type Enforcement
 
@@ -84,7 +84,7 @@ ServiceCompat.startForeground(
 )
 ```
 
-Starting with a mismatched or undeclared type throws; `dataSync` type is being phased out — use WorkManager for transfers. The notification requires `POST_NOTIFICATIONS` runtime permission on API 33+.
+Starting with a mismatched or undeclared type throws; prefer WorkManager over a hand-rolled `dataSync` service — the manifest's own `dataSync` entry belongs to WorkManager's `SystemForegroundService` itself, not to a hand-rolled service. The notification requires `POST_NOTIFICATIONS` runtime permission on API 33+.
 
 ### Step 4: Respect Doze and Standby
 
@@ -123,7 +123,7 @@ fun syncWorker_runs_whenConstraintsMet() {
 }
 ```
 
-7. **On-device verification** (see `android-device-testing`):
+7. **On-device verification** (see the `android-cli` skill — `adb`, `layout`, and `screen` commands — or `android-debugging` for Doze/`force-idle` verification):
 
 ```bash
 adb shell dumpsys jobscheduler | grep <package>     # scheduled jobs
@@ -158,5 +158,5 @@ adb shell cmd deviceidle force-idle                  # simulate Doze
 - [ ] Workers are idempotent — a forced re-run produces no duplicates
 - [ ] Foreground services declare types + prerequisite permissions; start succeeds on API 34+
 - [ ] `POST_NOTIFICATIONS` flow handled for service notifications (API 33+)
-- [ ] Tests pass with `WorkManagerTestInitHelper` (`./gradlew test` output)
+- [ ] Tests pass with `WorkManagerTestInitHelper` (`gradle test` output)
 - [ ] Behavior verified under `cmd deviceidle force-idle` for sync-critical flows

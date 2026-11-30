@@ -4,7 +4,6 @@ description: Audits Android codebases for ANR risks and diagnoses ANR stack dump
   Use this skill when scanning Android code for ANR risks or triaging ANR stack dumps.
   Don't use for non-ANR crashes, dropped frames, general CPU profiling, or Perfetto
   system traces.
-license: Complete terms in LICENSE.txt
 metadata:
   author: Google LLC
   last-updated: '2026-11-10'
@@ -17,6 +16,8 @@ metadata:
   - ANR stack dump
   - Sync Barrier Leak
 ---
+
+# ANR audit and fix
 
 Select the execution path matching the user's request:
 

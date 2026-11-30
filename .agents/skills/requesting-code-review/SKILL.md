@@ -1,6 +1,9 @@
 ---
 name: requesting-code-review
 description: Use when completing tasks, implementing major features, or before merging to verify work meets requirements
+metadata:
+  version: "1.0.0"
+  last-reviewed: "2026-11-30"
 ---
 
 # Requesting Code Review
@@ -8,6 +11,12 @@ description: Use when completing tasks, implementing major features, or before m
 Dispatch a code reviewer subagent to catch issues before they cascade. The reviewer gets precisely crafted context for evaluation — never your session's history.
 
 **Core principle:** Review early, review often.
+
+> **Plans location (D-PLANS — decided in Stage 6).** Implementation plans live at `.kilo/plans/YYYY-MM-DD-<feature-name>.md` — the repo's existing plans location (verified 2026-11-30: it already holds a committed plan). The old default `docs/superpowers/plans/` does not exist and is deliberately **not** created — do not write plans there. `writing-plans` owns the save-path wording. **Review trigger in this repo:** a pull request / pre-merge review (there is no `superpowers` subagent-driven workflow here).
+
+## HariMu review checklist (in addition to the template)
+
+A reviewer of HariMu work must also check: the change follows `01-ARSITEKTUR.md` and `02-KATALOG-FITUR.md`; CI is green (`.github/workflows/android-ci.yml` and `android-unit-tests.yml` / Harness); ktlint passes; and **no test was weakened, skipped, `@Ignore`d, or deleted to get green**.
 
 ## When to Request Review
 
@@ -25,13 +34,14 @@ Dispatch a code reviewer subagent to catch issues before they cascade. The revie
 
 **1. Get git SHAs:**
 ```bash
-BASE_SHA=$(git rev-parse HEAD~1)  # or: git merge-base origin/main HEAD
+BASE_SHA=$(git merge-base origin/main HEAD)  # default; falls back to HEAD~1 only when there is no merge-base (e.g. a single-commit branch)
 HEAD_SHA=$(git rev-parse HEAD)
 ```
+`HEAD~1` is not the default: it breaks on merge commits, squashed history, and the first commit.
 
 **2. Dispatch code reviewer subagent:**
 
-Dispatch a `general-purpose` subagent, filling the template at [code-reviewer.md](code-reviewer.md)
+Dispatch a reviewer subagent through this environment's subagent mechanism (the harness's subagent tool — there is no Claude Code `general-purpose` subagent type here), filling the template at [code-reviewer.md](code-reviewer.md)
 
 **Placeholders:**
 - `{DESCRIPTION}` - Brief summary of what you built
@@ -52,12 +62,12 @@ Dispatch a `general-purpose` subagent, filling the template at [code-reviewer.md
 
 You: Let me request code review before proceeding.
 
-BASE_SHA=$(git log --oneline | grep "Task 1" | head -1 | cut -d' ' -f1)
+BASE_SHA=$(git merge-base origin/main HEAD)
 HEAD_SHA=$(git rev-parse HEAD)
 
 [Dispatch code reviewer subagent]
   DESCRIPTION: Added verifyIndex() and repairIndex() with 4 issue types
-  PLAN_OR_REQUIREMENTS: Task 2 from docs/superpowers/plans/deployment-plan.md
+  PLAN_OR_REQUIREMENTS: Task 2 from the implementation plan for this feature (plan path: the plan file the work actually followed, e.g. `.kilo/plans/deployment-plan.md`)
   BASE_SHA: a7981ec
   HEAD_SHA: 3df7661
 

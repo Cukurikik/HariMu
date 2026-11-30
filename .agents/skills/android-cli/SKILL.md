@@ -8,7 +8,6 @@ description: Provides instructions for installing and using the `android` CLI. T
   (APK, AAB, JAR, AAR) for build and optimization details, render Compose previews,
   look up official Android documentation, and discover and install official Android
   skills.
-license: Complete terms in LICENSE.txt
 metadata:
   author: Google LLC
   last-updated: '2026-11-14'
@@ -29,16 +28,48 @@ This skill provides instructions for using the `android` CLI tool. The tool
 includes various commands for creating projects, running applications,
 interacting with devices, and managing the CLI environment.
 
+## Availability — check first
+
+Before relying on any command below, probe for the tool:
+
+```bash
+android --version   # expect a version string; if the command is not found, the CLI is absent
+which android       # shows the install path when present
+```
+
+The `android` CLI was **not installed in this environment** when this skill
+was audited (`which android` returned nothing), and the install URLs below
+have not been verified to work from here. **Do not assume the CLI is
+available.** When it is absent, fall back to plain `adb` + Android Studio
+(`adb shell input`, `adb shell dumpsys`, Studio's Layout Inspector and
+Compose Preview) for the same device-interaction work, and say so in the
+report. Verify an install URL responds before telling anyone to run it.
+
 ## Installation
 
-If the android tool is not in the path, install it. To install run the following
-command:
+If the android tool is not in the path, install it. **Do not pipe a remote
+script straight into a shell.** Download the installer first, read it, and
+only then execute it; if Google publishes a checksum or signature for your
+platform's installer, verify it before executing. For example (Linux x86-64):
 
-- Linux x86-64: curl -fsSL https://dl.google.com/android/cli/latest/linux_x86_64/install.sh \| bash
-- Linux ARM64: curl -fsSL https://dl.google.com/android/cli/latest/linux_arm64/install.sh \| bash
-- Mac Arm: curl -fsSL https://dl.google.com/android/cli/latest/darwin_arm64/install.sh \| bash
-- Mac Intel: curl -fsSL https://dl.google.com/android/cli/latest/darwin_x86_64/install.sh \| bash
-- Windows: curl -fsSL https://dl.google.com/android/cli/latest/windows_x86_64/install.cmd -o "%TEMP%\\i.cmd" \&\& "%TEMP%\\i.cmd"
+```bash
+curl -fsSL https://dl.google.com/android/cli/latest/linux_x86_64/install.sh -o /tmp/android-cli-install.sh
+# Read /tmp/android-cli-install.sh and confirm it is the documented installer
+# before running it:
+bash /tmp/android-cli-install.sh
+```
+
+The installers per platform are:
+
+- Linux x86-64: `https://dl.google.com/android/cli/latest/linux_x86_64/install.sh`
+- Linux ARM64: `https://dl.google.com/android/cli/latest/linux_arm64/install.sh`
+- Mac Arm: `https://dl.google.com/android/cli/latest/darwin_arm64/install.sh`
+- Mac Intel: `https://dl.google.com/android/cli/latest/darwin_x86_64/install.sh`
+- Windows: download `https://dl.google.com/android/cli/latest/windows_x86_64/install.cmd` to `%TEMP%\i.cmd`, inspect it, then run it
+
+Running any of these as `curl ... | bash` with no verification step is
+unsafe and contradicts this repo's verify-at-source discipline (root skill
+§2 rule 9) — do not do it, and do not tell anyone else to.
 
 ## SDK management
 
@@ -100,6 +131,11 @@ Examples:
 - Trying to find a UI element by its visual appearance
 
 **IMPORTANT** : Always *VISUALLY* examine the PNG image returned from any `android screen` command BEFORE doing anything else.
+
+In a headless or subagent context where the image cannot be viewed, do not
+pretend it was examined: fall back to `android layout --pretty` as the source
+of truth for what is on screen, and say in the report that the screenshot
+was not visually examined.
 
 #### Annotated Screenshot
 
@@ -260,8 +296,12 @@ The file should have the following format:
 - **Comment**: The journey step doesn't specify that the button requires scrolling to see
 
 ### Action: Check if "Switch 2" is visible on the screen ✅
-- **Screenshot**: [switch_2_screenshot.png](path/to/screenshot)
+- **Screenshot**: [switch_2_screenshot.png](screenshots/switch_2_screenshot.png)
 - **Comment**: Confirmed both in layout and visually
+
+(The screenshot link must resolve to a file the agent actually created
+during this run — save the capture under `screenshots/` (or another stated
+directory) and link that real path, never a `path/to/...` placeholder.)
 
 ### Action: The home screen is shown ❌
 - **Comment**: The settings page was shown
@@ -297,6 +337,14 @@ Manage Android Virtual Devices (AVDs) using the `android emulator` command
 ## Managing skills
 
 Manage agent skills for Android using the `android skills` command.
+
+`android skills` manages the **CLI's own skill store**, which is separate
+from this repo's skill collection in `.agents/skills/`. The two stores are
+not the same thing: skills such as `anr-audit-and-fix` and
+`android-profiler` already exist locally in `.agents/skills/`. When both a
+local copy and a CLI-store copy exist, prefer the local copy; do not
+re-install a repo skill into the CLI store (or vice versa) without a reason,
+and say which store a skill came from when reporting.
 
 ## Updating the CLI
 

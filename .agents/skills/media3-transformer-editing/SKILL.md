@@ -5,8 +5,8 @@ license: Apache-2.0
 metadata:
   author: Shunnek Labs
   version: "1.0"
-  target_media3_version: "1.10.1"
-  last_reviewed: "2026-05-24"
+  target_media3_version: "1.6.1"
+  last_reviewed: "2026-11-30"
   keywords:
     - android
     - media3
@@ -16,6 +16,8 @@ metadata:
     - export
 ---
 
+# Media3 Transformer — Editing & Export
+
 ## Trigger
 
 Use for media editing/export flows: trim, transcode, clip export, composition, progress, cancellation, or `media3-transformer`.
@@ -23,8 +25,8 @@ Use for media editing/export flows: trim, transcode, clip export, composition, p
 ## Rules
 
 - Do not mix editing/export ownership with playback ownership.
-- Pin Media3 to `1.10.1` through the version catalog.
-- Keep Transformer code in Android source sets; expose KMP-safe job state upward.
+- Pin Media3 to `1.6.1` via `gradle/libs.versions.toml` (`media3 = "1.6.1"`); do not hard-code the version in build files.
+- Keep Transformer code in Android source sets. This repo is a single Android app, not KMP — there is no `commonMain` or multiplatform plugin, so there is no KMP layer to expose job state upward to. In this repo the engine lives in `app/src/main/java/com/harimu/app/core/media/Media3TransformerEngine.kt` — reuse it and surface its state to Compose UI; do not invent a shared/KMP layer.
 - Model export as a job with input URI, output path, progress, cancellation, failure reason, and cleanup.
 - Check codec/container support before promising a transformation.
 - Run long exports outside composables and survive Activity recreation.
@@ -54,4 +56,3 @@ data class ExportState(
 
 - `media3-video-effects-lottie-muxer`
 - `media3-inspector-metadata-thumbnails`
-- `media3-workmanager-offline-ops`

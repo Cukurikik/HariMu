@@ -17,8 +17,8 @@ Complete catalog of Workers AI models organized by task type.
 | `@cf/meta/llama-3.1-8b-instruct-fast` | 8B | Faster inference | 300/min |
 | `@cf/meta/llama-3.2-1b-instruct` | 1B | Ultra-fast, simple tasks | 300/min |
 | `@cf/meta/llama-3.2-3b-instruct` | 3B | Fast, good quality | 300/min |
-| `@cf/meta/llama-2-7b-chat-int8` | 7B | Legacy, reliable | 300/min |
-| `@cf/meta/llama-2-13b-chat-awq` | 13B | Higher quality (slower) | 300/min |
+| `@cf/meta/llama-2-7b-chat-int8` | 7B | Legacy — prefer Llama 3.1/3.2 | 300/min |
+| `@cf/meta/llama-2-13b-chat-awq` | 13B | Legacy — prefer Llama 3.1/3.2 | 300/min |
 
 ### Qwen Models
 
@@ -118,10 +118,20 @@ Complete catalog of Workers AI models organized by task type.
 
 | Model ID | Best For | Rate Limit |
 |----------|----------|------------|
-| `@cf/openai/whisper` | General transcription | 720/min |
+| `@cf/openai/whisper` | General transcription — the repo's model (`CF_ASR_MODEL` in `backend/ai-gateway/wrangler.toml`) | 720/min |
 | `@cf/openai/whisper-tiny-en` | English only, fast | 720/min |
 
 **Input**: Audio files (MP3, WAV, etc.)
+
+---
+
+## Text-to-Speech
+
+| Model ID | Best For | Rate Limit |
+|----------|----------|------------|
+| `@cf/deepgram/aura-1` | Speech synthesis — the repo's model (`CF_TTS_MODEL` in `backend/ai-gateway/wrangler.toml`) | 720/min |
+
+**Input**: Text; **Output**: Audio (check the live [models catalog](https://developers.cloudflare.com/workers-ai/models/) for the current voice/parameter list — this catalog is a 2025-10-21 snapshot, see the freshness note in `SKILL.md`).
 
 ---
 

@@ -1,5 +1,7 @@
 # 1. Restricted Content
 
+> **Policy as of 2026-11-30 (last reviewed).** Play policy changes frequently; "As of 2025" claims in this file were not re-verified in this pass. Re-verify any dated claim against current Play policy before relying on it for a submission.
+
 Google Play policies are strict regarding the type of content distributed on the platform. Apps containing or promoting inappropriate, illegal, or restricted content will be rejected or suspended.
 
 ## 1.1 Inappropriate Content
@@ -61,3 +63,4 @@ If your app targets children:
 - Ads must only come from Google Play Certified Ad Networks targeting children.
 - Neutral age screens must be used for age gating.
 - **Age Signals API**: By January 2026, developers collecting age data for customized experiences must strictly rely on the official Age Signals API data.
+  > **Note (2026-11-30):** that January 2026 date has now passed, and whether the requirement is enforced as stated was **not** re-verified against current Play policy in this pass. Do not treat this line as current enforcement — re-verify it in Play Console / current Play policy before relying on it.

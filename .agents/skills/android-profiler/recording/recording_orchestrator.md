@@ -15,7 +15,7 @@ If the user's request involves multiple distinct recording goals (for example,
 setting up a specialized environment AND recording a system trace), do not merge
 them:
 
-1. Use your file search tools (for example, `grep_search`) to recursively scan the `$SKILL_ROOT/recording/workflows/` directory for workflow entry points (markdown files defining a top-level `name:` key in their frontmatter, ignoring internal `references/` subdirectories). Find all the workflows that match the user's target artifact and goal.
+1. List the workflow directories under `$SKILL_ROOT/recording/workflows/` (for example with `find "$SKILL_ROOT/recording/workflows" -name '*.md' -not -path '*/references/*'`), ignoring internal `references/` subdirectories. Workflow files in this skill have **no YAML frontmatter** — do not scan for a `name:` key; none exists. Identify each workflow by its opening description and its plain-text `keywords:` block at the top of the file, and match those against the user's target artifact and goal. Use `rg`/`grep` via shell for the keyword search (there is no `grep_search` tool in this environment).
 2. Propose all the matched workflows as options to the user, along with simple details on why they apply. Work with the user and converge on an execution plan.
 3. Continue with the user selection.
 

@@ -10,17 +10,30 @@ description: >
 - **No fix before the root cause is found.** Investigate first — reproduce, gather evidence (observed values, not assumed), trace the cause. Patching a symptom you don't understand creates two bugs.
 - **Three failed guesses ⇒ stop and question the architecture** rather than guessing again.
 
-This layers on top of a dedicated debugging-discipline skill (`superpowers:systematic-debugging`, `ace:systematic-debugging`) but requires none. It covers the Android-specific parts that are easy to get wrong, not standard `adb` / Logcat / LeakCanary usage or reading a Gradle error.
+This layers on top of the local [`systematic-debugging`](../systematic-debugging/SKILL.md) skill but requires none. Division of labour: `systematic-debugging` owns the debugging *discipline* (hypotheses, bisection, evidence rules); this skill owns the *Android-specifics* (ANR traces, Perfetto, R8 mappings, layout dumps, Compose recomposition). It covers the Android-specific parts that are easy to get wrong, not standard `adb` / Logcat / LeakCanary usage or reading a Gradle error.
+
+## Workflow — reproduce → gather → isolate → fix → verify → clean up
+
+Use this order for every crash, ANR, performance regression, or wrong-value bug. If a step cannot be done, say so explicitly and stop there — do not skip ahead to a fix.
+
+1. **Reproduce.** Get the failure to happen on demand (device, build variant, steps, input). If it does not reproduce, gather the evidence you already have (crash report, ANR trace, log) and note that reproduction is the open blocker.
+2. **Gather evidence.** Dump the layout tree (`android layout --pretty`, or `-o layout.json` and diff before/after), pull the ANR trace (`adb pull /data/anr/<file>`, or `adb bugreport` without root), record a baseline Perfetto trace before changing anything (`android-profiler`), or decode the obfuscated stack trace with the R8 mapping (below). Record observed values, not assumed ones.
+3. **Isolate the layer.** Use the multi-component evidence template below (unique per-session log tag) to find which layer produces the bad value. For a regression, bisect against the baseline measurement from step 2 — a trace tells you where time goes; only a comparison against a known-good baseline tells you what actually regressed.
+4. **Fix.** Change one thing at a time, in the implicated layer only. If three guesses have failed, stop and question the architecture instead of guessing again.
+5. **Verify.** Re-run the reproduction from step 1 and re-measure against the baseline. For ANRs, triage the new dump with the local `anr-audit-and-fix` skill; for performance, compare the new trace against the baseline with `android-profiler`. The fix is done only when the reproduction passes and the measurement confirms it.
+6. **Clean up.** Remove every temporary log and instrumentation file (single `grep -rl` teardown, below) before declaring the fix done.
+
+**Stop conditions:** cannot reproduce and no usable trace/log exists; three failed fixes; the evidence points at a layer this skill does not cover (hand off to `systematic-debugging` for the discipline, or to the owning skill for the layer).
 
 ## ANRs
 
-ANR traces are `/data/anr/anr_*` files on current releases (a single `traces.txt` only on old ones): `adb shell ls /data/anr`, then `adb pull /data/anr/<filename>`; without root, capture `adb bugreport`. For triaging the dump, use Google's [`anr-audit-and-fix`](https://github.com/android/skills/tree/main/performance/anr-audit-and-fix) skill (`android skills add anr-audit-and-fix`).
+ANR traces are `/data/anr/anr_*` files on current releases (a single `traces.txt` only on old ones): `adb shell ls /data/anr`, then `adb pull /data/anr/<filename>`; without root, capture `adb bugreport`. For triaging the dump, use the local `anr-audit-and-fix` skill (`.agents/skills/anr-audit-and-fix/`), which already exists in this repo — do not install it from anywhere else.
 
 ## Performance regressions
 
 **Measure before you fix.** For performance regressions, logs usually mislead — capture a *baseline* measurement before changing anything, then bisect against it. A trace tells you where time goes; only a comparison against a known-good baseline tells you what actually regressed.
 
-To record and query a Perfetto trace, use Google's [`android-profiler`](https://github.com/android/skills/tree/main/profilers/android-profiler) skill (`android skills list` to check for a local install; `android skills add android-profiler` otherwise).
+To record and query a Perfetto trace, use the local `android-profiler` skill (`.agents/skills/android-profiler/`), which already exists in this repo — do not install it from anywhere else.
 
 ## R8 / ProGuard — obfuscated stack traces
 
@@ -36,11 +49,11 @@ Mapping files are in `app/build/outputs/mapping/<variant>/mapping.txt`. Always a
 If a class is unexpectedly removed or renamed, add a `-keep` rule in `proguard-rules.pro` and verify with:
 
 ```bash
-./gradlew :app:assembleRelease
+gradle :app:assembleRelease
 # Then inspect: app/build/outputs/mapping/release/usage.txt (removed) and seeds.txt (kept)
 ```
 
-For the **inverse problem** — reading obfuscated third-party code or decoding a stack trace from a library where the mapping file isn't yours — `retrace` doesn't apply. Use `jadx --deobf` (consistent renames across the decompiled output) or `jadx --deobf-map` (when the SDK ships a mapping). The [`android-reverse-engineering` plugin](https://github.com/SimoneAvogadro/android-reverse-engineering-skill) covers the full workflow including the anchor-via-strings strategy for navigating obfuscated code by string literals and framework class names that survive obfuscation (check if it's already installed locally first — it ships as `android-reverse-engineering:*` skills).
+For the **inverse problem** — reading obfuscated third-party code or decoding a stack trace from a library where the mapping file isn't yours — `retrace` doesn't apply. Use `jadx --deobf` (consistent renames across the decompiled output) or `jadx --deobf-map` (when the SDK ships a mapping). The [`android-reverse-engineering` plugin](https://github.com/SimoneAvogadro/android-reverse-engineering-skill) covers the full workflow including the anchor-via-strings strategy for navigating obfuscated code by string literals and framework class names that survive obfuscation. It is an external, third-party skill that is **not** vendored in this repo: review its code before running it, and check whether it is already installed locally first — it ships as `android-reverse-engineering:*` skills.
 
 ## Runtime UI inspection
 
@@ -58,7 +71,7 @@ Prefer `android layout` over `adb screencap` whenever the question is "what is t
 
 ## Compose recomposition bugs
 
-Stability, skipping and phase diagnosis live in `android-skills:compose` → `compose/references/performance.md`. Since Kotlin 2.0.20 strong skipping memoizes lambdas automatically — when a composable recomposes too often, look for a parameter that gets a new instance each time, not for a lambda to wrap in `remember`.
+Stability, skipping and phase diagnosis live in the local [`jetpack-compose-performance`](../jetpack-compose-performance/SKILL.md) skill — see its `references/state-and-stability.md` (§4, strong skipping mode and stability). Since Kotlin 2.0.20 strong skipping memoizes lambdas automatically — when a composable recomposes too often, look for a parameter that gets a new instance each time, not for a lambda to wrap in `remember`.
 
 ## Multi-component evidence template
 

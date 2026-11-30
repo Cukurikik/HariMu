@@ -59,7 +59,7 @@ return new Response(text);
 
 ### Use Zod 4.5.0 or later
 
-**Check**: Workers using Zod for runtime validation depend on [Zod 4.5.0 or later](https://github.com/colinhacks/zod/releases/tag/v4.5.0); older versions retain substantially more heap per schema, so check the installed version when investigating high memory usage or OOMs.
+**Check**: Workers using Zod for runtime validation depend on [Zod 4.5.0 or later](https://github.com/colinhacks/zod/releases/tag/v4.5.0); older versions retain substantially more heap per schema, so check the installed version when investigating high memory usage or OOMs. (Version floor pinned 2026-11-30 — re-verify against the current Zod release before relying on it; the floor ages.)
 
 ### Use waitUntil for work after the response
 

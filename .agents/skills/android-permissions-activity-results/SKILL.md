@@ -8,8 +8,7 @@ metadata:
   triggers:
     include: ["android permission request flow", "activity result api android", "camera permission in android app", "photo picker or permission android", "permission denied recovery"]
     exclude: ["deeplink back stack only", "release signing only", "room transaction only"]
-  owners: ["@android-agent-skills/maintainers"]
-  test_targets: ["examples/orbittasks-compose", "examples/orbittasks-xml", "benchmarks/triggers.jsonl"]
+  test_targets: ["app/src/main/java/com/harimu/app/core/design/ToolFileComponents.kt", "app/src/main/java/com/harimu/app/core/design/ToolInputComponents.kt", "app/src/main/AndroidManifest.xml"]
 ---
 # Android Permissions Activity Results
 
@@ -20,7 +19,17 @@ metadata:
 - Read `references/scenarios.md` for photo picker, notification permission, and limited media access examples.
 - Handoff skills when the scope expands:
 - `android-media-files-sharing`
-- `android-testing-ui`
+- `android-testing`
+
+## Boundaries — related skills
+
+- **This skill** owns the *request flow*: choosing the Activity Result contract, modelling the permission state space (granted / denied / permanently denied / limited / one-time / settings recovery), and handling denial and return-from-settings. Start here when the question is "how do we ask, and what happens when the user says no?"
+- **`android-permissions-security`** owns the *audit and hardening* of the permission surface: whether an exported component needs a permission at all, custom/signature permissions, Binder caller verification, and URI-grant scoping. Hand off there when the question is "is this permission surface secure?" — not when it is "how do we request it?"
+- **`android-media-files-sharing`** owns what happens after a picker returns a URI: FileProvider sharing, chooser flows, and temporary URI grants.
+
+## HariMu surfaces
+
+The app's real permissions are declared in `app/src/main/AndroidManifest.xml`: `RECORD_AUDIO` (voice/screen recording — `VoiceRecorderScreen`, `ScreenRecorderScreen`), `POST_NOTIFICATIONS` (requested from `ToolScreen`), `SYSTEM_ALERT_WINDOW`, and `FOREGROUND_SERVICE` / `FOREGROUND_SERVICE_DATA_SYNC` / `FOREGROUND_SERVICE_MICROPHONE` / `FOREGROUND_SERVICE_MEDIA_PROJECTION` (WorkManager and the recording services). Picker contracts live in `core/design/ToolFileComponents.kt` (`PickVisualMedia` / `OpenDocument` helpers); launchers are created with `rememberLauncherForActivityResult` in the parent composable (see `core/design/ToolInputComponents.kt` and the studio screens). The app follows just-in-time rationale: ask at the point of use, never up front.
 
 ## Workflow
 1. Start with the capability the user needs, not the permission name: photo picker, document picker, camera capture, or notification opt-in often avoids broader runtime permissions.
@@ -50,15 +59,15 @@ metadata:
 ## Examples
 ### Happy path
 - Scenario: Find the repo's Activity Result and permission surfaces before proposing a flow change.
-- Command: `rg -n "rememberLauncherForActivityResult|RequestPermission|RequestMultiplePermissions|PickVisualMedia|OpenDocument|TakePicture" examples`
+- Command: `rg -n "rememberLauncherForActivityResult|RequestPermission|RequestMultiplePermissions|PickVisualMedia|OpenDocument|TakePicture" app/src/main/java/com/harimu/app/core/design/ToolFileComponents.kt app/src/main/java/com/harimu/app/core/design/ToolInputComponents.kt`
 
 ### Edge case
 - Scenario: Review notification and media access paths for API-level-specific behavior.
-- Command: `rg -n "POST_NOTIFICATIONS|READ_MEDIA_|READ_EXTERNAL_STORAGE|PickVisualMedia" examples`
+- Command: `rg -n "POST_NOTIFICATIONS|READ_MEDIA_|READ_EXTERNAL_STORAGE|PickVisualMedia" app/src/main/AndroidManifest.xml app/src/main/java/com/harimu/app/core/design/ToolFileComponents.kt`
 
 ### Failure recovery
 - Scenario: Differentiate permission prompts from media-sharing and testing requests.
-- Command: `python3 scripts/eval_triggers.py --skill android-permissions-activity-results`
+- Command: `rg -n "ActivityResultContracts.RequestPermission|ActivityResultContracts.RequestMultiplePermissions" app/src/main/java`
 
 ## Done Checklist
 - The chosen contract or picker is narrower than a broad permission where possible.

@@ -2,6 +2,8 @@
 
 Use these prompts only when the answer changes the copy, pattern, tone, accessibility behavior, or implementation. Do not ask routine best-practice questions.
 
+If no `question` tool exists in your environment, ask in plain text with the recommended default stated — do not emit a `question({...})` call the environment cannot run.
+
 ## Decision: Primary user task
 
 When to ask:

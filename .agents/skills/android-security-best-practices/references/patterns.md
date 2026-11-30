@@ -32,7 +32,8 @@
 - Abuse signal needed:
   Preferred: Play Integrity or similar signal as one layer in backend risk evaluation.
   Avoid: treating integrity verdicts as the sole authorization check.
+  Status in HariMu: Play Integrity is **not integrated** and there is no backend verdict-verification path — do not present it as an existing layer.
 
 ## Handoff Shortlist
-- `android-modernization-upgrade`
-- `android-ci-cd-release-playstore`
+- `agp-9-upgrade`
+- `release-pipeline`

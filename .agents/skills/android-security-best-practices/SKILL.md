@@ -8,8 +8,7 @@ metadata:
   triggers:
     include: ["android security review", "secret handling android app", "exported component security android", "network security config android", "hardening android project"]
     exclude: ["compose animation only", "room index tuning", "play listing copy"]
-  owners: ["@android-agent-skills/maintainers"]
-  test_targets: ["examples/orbittasks-compose", "examples/orbittasks-xml", "benchmarks/triggers.jsonl"]
+  test_targets: ["app/src/main/AndroidManifest.xml", "app/src/main/res/xml/network_security_config.xml", "app/src/main/res/xml/file_paths.xml"]
 ---
 # Android Security Best Practices
 
@@ -19,8 +18,14 @@ metadata:
 - Read `references/patterns.md` when you need the attack-surface checklist or the storage/network/component decision matrix.
 - Read `references/scenarios.md` for manifest, backup, WebView, and release-hardening review paths.
 - Handoff skills when the scope expands:
-- `android-modernization-upgrade`
-- `android-ci-cd-release-playstore`
+- `agp-9-upgrade`
+- `release-pipeline`
+
+## HariMu surfaces
+
+Run the review against the real app, not a generic manifest. `app/src/main/AndroidManifest.xml` already declares: `allowBackup="false"` (:16), `networkSecurityConfig="@xml/network_security_config"` (:22), the FileProvider `${applicationId}.fileprovider` (:73, non-exported, paths in `res/xml/file_paths.xml`), and exactly one exported component — the launcher `MainActivity` (:30) with a `harimu://oauth` deep link for Google Drive / Dropbox OAuth PKCE. `res/xml/network_security_config.xml` forbids cleartext by default (system trust anchors only) and allows cleartext solely for `localhost`, `10.0.2.2`, and `127.0.0.1` (local development). There are no other exported services, receivers, or providers to audit.
+
+**Play Integrity is not integrated** in this app, and there is no backend verdict-verification path. Treat it as advisory / future work: do not present it as an existing layer, and never rely on it as the sole authorization check — backend verification is required before it can be relied on at all.
 
 ## Workflow
 1. Inventory the attack surface first: exported components, intent/deep link entry points, file sharing, WebView usage, local storage, logs, backups, and network trust config.
@@ -51,15 +56,15 @@ metadata:
 ## Examples
 ### Happy path
 - Scenario: Audit manifests and sharing surfaces for explicit exports, permissions, and `FileProvider` usage.
-- Command: `rg -n "android:exported|android:permission|FileProvider|grantUriPermissions" examples`
+- Command: `rg -n "android:exported|android:permission|FileProvider|grantUriPermissions" app/src/main/AndroidManifest.xml app/src/main/res/xml/file_paths.xml`
 
 ### Edge case
 - Scenario: Catch insecure backup or network defaults before a release candidate goes out.
-- Command: `rg -n "networkSecurityConfig|usesCleartextTraffic|allowBackup|fullBackupContent|dataExtractionRules" examples`
+- Command: `rg -n "networkSecurityConfig|usesCleartextTraffic|allowBackup|fullBackupContent|dataExtractionRules" app/src/main/AndroidManifest.xml app/src/main/res/xml/network_security_config.xml`
 
 ### Failure recovery
 - Scenario: Separate app hardening from modernization or release-pipeline requests.
-- Command: `python3 scripts/eval_triggers.py --skill android-security-best-practices`
+- Command: `rg -n "android:exported=\"true\"" app/src/main/AndroidManifest.xml`
 
 ## Done Checklist
 - Every externally reachable component has explicit exposure and caller constraints.

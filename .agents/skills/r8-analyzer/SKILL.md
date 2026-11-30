@@ -5,10 +5,10 @@ description: Analyzes Android build files and R8 keep rules to identify redundan
   this skill when developers want to optimize their Android app's size, remove redundant
   or overly broad keep rules, or troubleshoot ProGuard configurations. Don't use for
   general Gradle build errors, Compose UI performance, or runtime CPU profiling.
-license: Complete terms in LICENSE.txt
+license: Apache-2.0 (https://www.apache.org/licenses/LICENSE-2.0)
 metadata:
   author: Google LLC
-  last-updated: '2026-11-11'
+  last-updated: '2026-11-30'
   keywords:
   - R8
   - proguard
@@ -20,11 +20,13 @@ metadata:
   - obfuscation
 ---
 
+# R8 analyzer
+
 ## Step 1. Setup and configuration check
 
 - Inspect `build.gradle`, `build.gradle.kts`, and `gradle.properties`.
 - Use [references/CONFIGURATION.md](references/CONFIGURATION.md) to identify missing optimizations.
-- **AGP** : If the version is lower than 9.3, suggest migration to 9.3 for the simplified [`optimization {}` DSL](references/android/topic/performance/app-optimization/enable-app-optimization.md) and the Configuration Analyzer task.
+- **AGP** : If the version is lower than 9.3, suggest migration to 9.3 for the simplified [`optimization {}` DSL](references/android/topic/performance/app-optimization/enable-app-optimization.md) and the Configuration Analyzer task. **HariMu:** AGP is 9.1.1 (`gradle/libs.versions.toml`), so **Path B** below is the applicable path — Path A is unavailable below AGP 9.3, and the AGP upgrade is out of scope for an R8 analysis unless the owner approves it.
 - **Full mode** : Verify `android.enableR8.fullMode=false` is removed from the `gradle.properties` file.
 
 ## Step 2. Analysis path selection
@@ -42,7 +44,7 @@ metadata:
 ### Path A: Standalone Gradle task (AGP \>= 9.3.0)
 
 - **Step 1: Check requirements** : Python and the `protobuf` package 6.33.4 or later are mandatory (used by [`scripts/keep_radius_pb2.py`](scripts/keep_radius_pb2.py)). Install it with `pip install "protobuf>=6.33.4"`; versions lower than 6.33.4 fail on import with a `VersionError` or `ImportError`.
-- **Step 2: Run standalone task on R8-enabled build** : For the module and variant you found during path selection, run `./gradlew :<module>:analyze<Variant>R8Config` (for example, `./gradlew :app:analyzeReleaseR8Config`). It generates the report in `<module>/build/reports/r8/` (for example, `app/build/reports/r8/r8-config-analyzer-release.pb`). You must wait for this command to finish before proceeding.
+- **Step 2: Run standalone task on R8-enabled build** : For the module and variant you found during path selection, run `gradle :<module>:analyze<Variant>R8Config` (for example, `gradle :app:analyzeReleaseR8Config`). It generates the report in `<module>/build/reports/r8/` (for example, `app/build/reports/r8/r8-config-analyzer-release.pb`). You must wait for this command to finish before proceeding.
 - **Step 3: Convert to JSON** : You must explicitly run the conversion script [`scripts/convert_pb_to_json.py`](scripts/convert_pb_to_json.py) as `python3 <skill_dir>/scripts/convert_pb_to_json.py` with arguments `<module>/build/reports/r8` and `tmp/keepradius/keepruleradius.json`. Wait for this command to finish.
 - **Step 4: Analyze** : You must explicitly run the analysis script [`scripts/analyze.py`](scripts/analyze.py) by executing `python3 <skill_dir>/scripts/analyze.py tmp/keepradius/keepruleradius.json`. This outputs `tmp/keepradius/analysis_result.txt`. Wait for this command to finish.
 

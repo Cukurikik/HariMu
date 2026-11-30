@@ -2,6 +2,9 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!--
   Template. Keep only what your app's own code (and plugins without their own manifest) really does.
+  DO NOT SHIP AS-IS: the NSPrivacyCollectedDataTypes entries below (email address, crash data)
+  are EXAMPLES, not this app's answers. Replace them with the collected-data types the app's
+  own inventory proves, or delete them, before this file is used in any real manifest.
   Reason codes: pick from Apple's current list:
   https://developer.apple.com/documentation/bundleresources/describing-use-of-required-reason-api
   Collected data types must match your App Privacy answers in App Store Connect.

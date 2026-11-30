@@ -65,6 +65,8 @@ research/                    the analysis of the design-skill landscape behind v
 
 `SKILL.md` lives at the repo root, so `npx skills add` copies the whole repository into the consumer's skill folder. Agents load only `SKILL.md` and the references a task needs; `research/` and `evals/` are for maintainers and are never loaded during design work.
 
+> **HariMu note:** this vendored copy lives at `.agents/skills/mobile-design/SKILL.md`, not at a repo root — the sentence above describes the upstream install, not this copy.
+
 ## Upgrading From 0.x
 
 Version 1.0 is framework-agnostic. It no longer ships React Native, Expo, SwiftUI, or Compose code. When you are implementing, the agent translates the design decisions into your project's own stack after reading it.

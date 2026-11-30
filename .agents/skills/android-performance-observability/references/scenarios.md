@@ -5,9 +5,9 @@
 - Command: `rg -n "baseline|macrobenchmark|profileable|JankStats|Trace|Perfetto" .`
 
 ## Edge case
-- Goal: Verify the Compose fixture still builds in a release-like path before discussing startup or rendering numbers.
-- Command: `cd examples/orbittasks-compose && ./gradlew :app:assembleDebug`
+- Goal: Keep startup and rendering investigations grounded in a repeatable release-like build of the real app.
+- Command: `gradle :app:assembleDebug`
 
 ## Failure recovery
-- Goal: Keep observability requests distinct from Compose-only tuning or release automation.
-- Command: `python3 scripts/eval_triggers.py --skill android-performance-observability`
+- Goal: Confirm which ladder rungs actually exist in this repo before recommending a measurement (most do not — see the repo-status table in SKILL.md).
+- Command: `rg -n "baseline|macrobenchmark|profileable|JankStats" gradle/libs.versions.toml app/build.gradle.kts`

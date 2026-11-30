@@ -12,14 +12,24 @@ description: >
 
 Android-specific testing on a **test-first** foundation. This reference focuses on the test-first discipline plus the Compose-test and KMP traps that are easy to get wrong, not the basics of the three tiers, fakes over mocks, `runTest`, or Given-When-Then naming — except where a name breaks one target's compile.
 
+## Prerequisites — what this repo actually has (read first)
+
+HariMu is a single `:app` Android module. Its runnable test stack today is **JUnit 4.13.2, Robolectric 4.16.1, and androidx-test core / ext-junit** (`gradle/libs.versions.toml`, `app/build.gradle.kts`). It has **no** `ui-test-junit4` / `ui-test-manifest` dependency and pins **Compose BOM 2025.05.00 (Compose 1.8.x)**.
+
+- **Compose UI-test v2 is not available here yet.** The v2 APIs need `ui-test` 1.11.0-alpha03+. "Use v2 for new tests" below applies only once those dependencies are added and the BOM is bumped (owner decision **D-TEST**, pending — adding test dependencies is an app change, not a doc edit). Until then, the runnable Compose tests in this repo are Robolectric-based; do not present v2 usage as immediately available.
+- **No KMP targets.** There is no `commonTest`, no iOS target, and no `compileTestKotlinIosSimulatorArm64` / `allTests` task. The `commonTest` section below is KMP-only and applies only if a KMP module is added.
+- **Not configured — add the dependency first:** Turbine, Roborazzi / Paparazzi screenshot testing, the Hilt test rule (this repo has no Hilt; DI is manual via `AppContainer`), UI Automator. Add them in `gradle/libs.versions.toml` before following guidance that assumes them.
+
 ## Test-first (the foundation)
 
 - **No production code without a failing test first.** Write the test, watch it fail (RED), write the minimal code to pass (GREEN), then refactor. A behaviour you never watched fail isn't proven.
 - **A bug isn't fixed until a test that was red *because of the bug* is green.**
 
-This layers on top of any dedicated TDD discipline skill (`superpowers:test-driven-development`, `ace:test-driven-development`) but requires none. For *bootstrapping* the test stack from scratch (test DI, JUnit/Robolectric/Roborazzi/Paparazzi selection, the instrumented runner, Compose Preview Screenshot Testing, UI Automator, Jacoco), see Google's official [`testing-setup`](https://github.com/android/skills/tree/main/testing/testing-setup) skill (`android skills add testing-setup`).
+This layers on top of any dedicated TDD discipline skill (`superpowers:test-driven-development`, `ace:test-driven-development` — external skills, not installed in this repo) but requires none. For *bootstrapping* the test stack from scratch (test DI, JUnit/Robolectric/Roborazzi/Paparazzi selection, the instrumented runner, Compose Preview Screenshot Testing, UI Automator, Jacoco), see Google's official [`testing-setup`](https://github.com/android/skills/tree/main/testing/testing-setup) skill (external; install with `android skills add testing-setup` only if you adopt it — it is not installed here).
 
 ## `commonTest` names must survive Kotlin/Native, not just the JVM
+
+> **Scope: KMP-only.** HariMu has no KMP targets (single `:app` module), so this section applies only if a KMP module is added. The rest of this skill applies to the Android module as-is.
 
 `commonTest` is compiled once **per declared target**, so a green `jvmTest` proves nothing about the iOS compile. Backticks themselves are fine on every target — they are escaping syntax, not part of the name — but Kotlin/Native's frontend rejects 24 characters *inside* them: `. ; , ( ) [ ] { } / < > : \ $ & ~ * ? # | § % @` ([`FirNativeIdentifierChecker`](https://github.com/JetBrains/kotlin/blob/master/compiler/fir/checkers/checkers.native/src/org/jetbrains/kotlin/fir/analysis/native/checkers/FirNativeIdentifierChecker.kt) — an unconditional error since Kotlin 1.7; the set also reserves the IR mangler's own characters). Kotlin/JVM forbids only `. ; [ ] / < > : \`. **The comma is the gap between the two lists; a space is in neither**, so a Given-When-Then convention with commas fails every native target while CI stays green:
 
@@ -38,7 +48,7 @@ Don't confuse this with the Android rule Kotlin's coding conventions cite: D8 re
 
 ## Compose test v2 APIs run on `StandardTestDispatcher`
 
-The v2 entry points — `androidx.compose.ui.test.junit4.v2.createComposeRule` / `createAndroidComposeRule` and `androidx.compose.ui.test.v2.runComposeUiTest` — use `StandardTestDispatcher` (matching `kotlinx.coroutines.test.runTest`). The same-named v1 functions in `androidx.compose.ui.test.junit4` / `androidx.compose.ui.test` are deprecated and stay on `UnconfinedTestDispatcher`, so the import decides the behaviour. Use v2 for new tests. When moving a test to v2, a `LaunchedEffect` that ran eagerly under v1 may need `mainClock.advanceTimeBy(0)` / `runCurrent()` to drain queued work. Check which packages the project's Compose version ships before relying on either.
+The v2 entry points — `androidx.compose.ui.test.junit4.v2.createComposeRule` / `createAndroidComposeRule` and `androidx.compose.ui.test.v2.runComposeUiTest` — use `StandardTestDispatcher` (matching `kotlinx.coroutines.test.runTest`). The same-named v1 functions in `androidx.compose.ui.test.junit4` / `androidx.compose.ui.test` are deprecated and stay on `UnconfinedTestDispatcher`, so the import decides the behaviour. Use v2 for new tests — once the prerequisites above are met. When moving a test to v2, a `LaunchedEffect` that ran eagerly under v1 may need `mainClock.advanceTimeBy(0)` / `runCurrent()` to drain queued work. Check which packages the project's Compose version ships before relying on either.
 
 **Two-schedulers trap** (the one coroutine-test gotcha worth stating): a `MainDispatcherRule`'s `TestDispatcher` and the dispatcher `runTest { }` creates have **separate** `TestCoroutineScheduler`s. Pass `mainRule.dispatcher` into `runTest(mainRule.dispatcher)` so `Dispatchers.Main` and the test body share one — otherwise `advanceUntilIdle()` flushes only one and assertions race the ViewModel.
 
@@ -66,10 +76,10 @@ A composable's contract is "render state, emit callbacks" — test exactly that;
 | Proving | Shape |
 |---|---|
 | Text rendered, conditional content, loading/error branches, callback wiring | Plain UI Compose test (state + callbacks, no graph) |
-| Focus navigation, keyboard, TV/D-pad | Compose test with `performKeyInput` + `assertIsFocused()` (see `compose/references/focus-navigation.md`) |
+| Focus navigation, keyboard, TV/D-pad | Compose test with `performKeyInput` + `assertIsFocused()` (see `jetpack-compose-performance` for focus/keyboard guidance) |
 | Visual contract semantics can't prove — spacing, themed colour, typography, elevation, gradients, skeletons | Screenshot test, one per meaningful state |
 | State holder updates UI correctly | State-holder unit test + ONE wiring smoke test |
-| Lifecycle, navigation, or DI integration itself | Integration test (`createAndroidComposeRule`, Hilt rule, real graph) |
+| Lifecycle, navigation, or DI integration itself | Integration test (`createAndroidComposeRule`, real graph — no Hilt rule here; this repo has no Hilt) |
 
 **Test clock vs wall clock:** for any Compose-state-observable condition use `mainClock.advanceTimeUntil(ms) { state.value == Done }` (deterministic, fast); use `rule.waitUntil(ms) { … }` only for non-Compose conditions (`Job.isCompleted`, an external counter). Mixing the two in one test is a common flake source. Inside `waitUntil { }` return a Boolean (`onNode(…).isDisplayed()`), or use `waitUntilExactlyOneExists` / `waitUntilDoesNotExist` — a throwing `assertIsDisplayed()` fails the test on the first poll instead of waiting.
 
@@ -77,6 +87,8 @@ A composable's contract is "render state, emit callbacks" — test exactly that;
 
 **Animation tests need `mainClock.autoAdvance = false` set *before* `setContent`** — otherwise the framework's `InfiniteAnimationPolicy` throws `CancellationException` on indeterminate animations, and finite animations finish in one auto-advanced burst with no observable intermediate state. After pausing, drive frames with `advanceTimeByFrame()` (kick-off) then `advanceTimeBy(durationMillis)`.
 
-**Turbine's timeout is wall-clock** — the default 3 seconds ignores `runTest`'s virtual time, so `advanceTimeBy` never trips or avoids it. A slow CI machine can time out a test that virtual time says is instant; pass `test(timeout = …)` when that bites.
+**Turbine's timeout is wall-clock** — the default 3 seconds ignores `runTest`'s virtual time, so `advanceTimeBy` never trips or avoids it. A slow CI machine can time out a test that virtual time says is instant; pass `test(timeout = …)` when that bites. (Turbine is not a repo dependency — add it first; see Prerequisites.)
 
-**Screenshot determinism:** fixed state data (no current time, random seeds, or remote URLs in the screenshot path); frozen clocks (`Clock.fixed(...)`) and animation progress; a fake image loader for image-heavy screens (Coil 3's test double: `LocalImageLoader provides FakeImageLoader(LocalContext.current)`, or `setContentWithFakeImageLoader { … }`); one shot per meaningful state (loading / error / success / empty), not one per UI element.
+For screenshot/preview evidence shapes, see `compose-ui-testing-patterns`.
+
+**Screenshot determinism:** fixed state data (no current time, random seeds, or remote URLs in the screenshot path); frozen clocks (`Clock.fixed(...)`) and animation progress; a fake image loader for image-heavy screens (Coil 3-only test double: `LocalImageLoader provides FakeImageLoader(LocalContext.current)`, or `setContentWithFakeImageLoader { … }`); one shot per meaningful state (loading / error / success / empty), not one per UI element.

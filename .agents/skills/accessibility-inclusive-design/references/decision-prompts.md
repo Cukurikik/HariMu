@@ -24,22 +24,12 @@ Recommended default:
 - Design to WCAG AA-level expectations and the product’s current standard; treat standards as the floor, not the full experience.
 
 Reason:
-- The sources identify WCAG/POUR and common AA targets while emphasizing that usability and inclusion go beyond legal minimums.
+- WCAG/POUR and common AA targets are the baseline, while usability and inclusion go beyond legal minimums.
 
-Question tool pattern:
-```js
-question({
-  question: "What accessibility target should this work aim for?",
-  recommended_default: "WCAG AA-level design and the product’s current standard, because it is a practical baseline while still requiring usability beyond checklist compliance.",
-  options: [
-    "WCAG AA-level design baseline",
-    "Formal compliance audit target",
-    "Internal design-system standard",
-    "Exploratory accessibility critique only",
-    "Other / custom"
-  ]
-})
-```
+Ask in plain text (state the recommended default and the options):
+- Question: What accessibility target should this work aim for?
+- Recommended default: WCAG AA-level design and the product’s current standard, because it is a practical baseline while still requiring usability beyond checklist compliance.
+- Options: WCAG AA-level design baseline; Formal compliance audit target; Internal design-system standard; Exploratory accessibility critique only; Other / custom
 
 ---
 
@@ -59,20 +49,10 @@ Recommended default:
 Reason:
 - Clear purpose reduces clutter, cognitive load, and inconsistent decisions.
 
-Question tool pattern:
-```js
-question({
-  question: "What primary task should this interface help users complete?",
-  recommended_default: "Optimize the most common successful completion path, because clear purpose makes accessibility and usability decisions simpler.",
-  options: [
-    "Complete a transaction or submission",
-    "Find information",
-    "Compare or filter items",
-    "Navigate between sections",
-    "Other / custom"
-  ]
-})
-```
+Ask in plain text (state the recommended default and the options):
+- Question: What primary task should this interface help users complete?
+- Recommended default: Optimize the most common successful completion path, because clear purpose makes accessibility and usability decisions simpler.
+- Options: Complete a transaction or submission; Find information; Compare or filter items; Navigate between sections; Other / custom
 
 ---
 
@@ -91,20 +71,10 @@ Recommended default:
 Reason:
 - Designing for a fictional average user excludes real users.
 
-Question tool pattern:
-```js
-question({
-  question: "Do you have known audience, device, language, or assistive-technology requirements?",
-  recommended_default: "Use broad inclusive web defaults unless you have specific user research, because people vary widely even within disability groups.",
-  options: [
-    "Broad public audience",
-    "Known internal/enterprise audience",
-    "Known assistive technology requirements",
-    "Known language/localization requirements",
-    "Other / custom"
-  ]
-})
-```
+Ask in plain text (state the recommended default and the options):
+- Question: Do you have known audience, device, language, or assistive-technology requirements?
+- Recommended default: Use broad inclusive web defaults unless you have specific user research, because people vary widely even within disability groups.
+- Options: Broad public audience; Known internal/enterprise audience; Known assistive technology requirements; Known language/localization requirements; Other / custom
 
 ---
 
@@ -123,20 +93,10 @@ Recommended default:
 Reason:
 - The uploaded technical source is web-focused and native web semantics are the safest baseline for the target skill.
 
-Question tool pattern:
-```js
-question({
-  question: "What platform should this accessibility guidance target?",
-  recommended_default: "Standards-based web UI, because semantic HTML and progressive enhancement provide the strongest default for browser-based accessibility.",
-  options: [
-    "Web / HTML / CSS / JavaScript",
-    "React or other web component framework",
-    "Native mobile",
-    "Hybrid webview/app shell",
-    "Other / custom"
-  ]
-})
-```
+Ask in plain text (state the recommended default and the options):
+- Question: What platform should this accessibility guidance target?
+- Recommended default: Standards-based web UI, because semantic HTML and progressive enhancement provide the strongest default for browser-based accessibility.
+- Options: Web / HTML / CSS / JavaScript; React or other web component framework; Native mobile; Hybrid webview/app shell; Other / custom
 
 ---
 
@@ -155,20 +115,10 @@ Recommended default:
 Reason:
 - Native controls provide role, state, keyboard behavior, focus behavior, and platform integration with fewer failure modes.
 
-Question tool pattern:
-```js
-question({
-  question: "Does this interaction require custom behavior that native HTML cannot provide?",
-  recommended_default: "Use native HTML and style it, because it already includes reliable semantics and keyboard behavior.",
-  options: [
-    "Native HTML is sufficient",
-    "Custom behavior is required",
-    "Must use existing design-system component",
-    "Unsure / compare native and custom options",
-    "Other / custom"
-  ]
-})
-```
+Ask in plain text (state the recommended default and the options):
+- Question: Does this interaction require custom behavior that native HTML cannot provide?
+- Recommended default: Use native HTML and style it, because it already includes reliable semantics and keyboard behavior.
+- Options: Native HTML is sufficient; Custom behavior is required; Must use existing design-system component; Unsure / compare native and custom options; Other / custom
 
 ---
 
@@ -187,20 +137,10 @@ Recommended default:
 Reason:
 - Familiar navigation and clear orientation reduce cognitive work and help assistive technology users.
 
-Question tool pattern:
-```js
-question({
-  question: "What navigation depth does this experience need?",
-  recommended_default: "Use simple primary navigation; add in-page navigation only when content length or density requires it.",
-  options: [
-    "No global navigation needed",
-    "Simple primary navigation",
-    "Primary navigation + breadcrumbs",
-    "Primary navigation + in-page table of contents",
-    "Other / custom"
-  ]
-})
-```
+Ask in plain text (state the recommended default and the options):
+- Question: What navigation depth does this experience need?
+- Recommended default: Use simple primary navigation; add in-page navigation only when content length or density requires it.
+- Options: No global navigation needed; Simple primary navigation; Primary navigation + breadcrumbs; Primary navigation + in-page table of contents; Other / custom
 
 ---
 
@@ -220,20 +160,10 @@ Recommended default:
 Reason:
 - Hiding functionality adds a user action and state complexity; if fewer than about five items, hiding is often unnecessary.
 
-Question tool pattern:
-```js
-question({
-  question: "Should this navigation be hidden behind a menu button, or kept visible?",
-  recommended_default: "Keep short navigation visible; use a menu button only when space or item count requires hiding it.",
-  options: [
-    "Keep navigation visible",
-    "Use menu button on narrow viewports only",
-    "Use menu button across all viewports",
-    "Use in-page table of contents instead",
-    "Other / custom"
-  ]
-})
-```
+Ask in plain text (state the recommended default and the options):
+- Question: Should this navigation be hidden behind a menu button, or kept visible?
+- Recommended default: Keep short navigation visible; use a menu button only when space or item count requires hiding it.
+- Options: Keep navigation visible; Use menu button on narrow viewports only; Use menu button across all viewports; Use in-page table of contents instead; Other / custom
 
 ---
 
@@ -252,20 +182,10 @@ Recommended default:
 Reason:
 - Simpler forms reduce cognitive load, errors, privacy risk, and motor effort.
 
-Question tool pattern:
-```js
-question({
-  question: "Which fields are truly required for users to complete this task?",
-  recommended_default: "Keep only task-critical fields required, because unnecessary inputs increase errors and abandonment.",
-  options: [
-    "Only account/contact essentials",
-    "Task-critical fields plus optional profile details",
-    "All listed fields are required by policy",
-    "Unknown / audit fields for necessity",
-    "Other / custom"
-  ]
-})
-```
+Ask in plain text (state the recommended default and the options):
+- Question: Which fields are truly required for users to complete this task?
+- Recommended default: Keep only task-critical fields required, because unnecessary inputs increase errors and abandonment.
+- Options: Only account/contact essentials; Task-critical fields plus optional profile details; All listed fields are required by policy; Unknown / audit fields for necessity; Other / custom
 
 ---
 
@@ -285,20 +205,10 @@ Recommended default:
 Reason:
 - Premature validation can be noisy, stressful, and confusing, especially with screen readers.
 
-Question tool pattern:
-```js
-question({
-  question: "When should this form validate user input?",
-  recommended_default: "Validate on submit first, then provide supportive inline feedback while users correct errors, because this avoids noisy premature errors.",
-  options: [
-    "On submit first",
-    "On blur for each field",
-    "After debounced typing",
-    "Immediate validation for high-risk fields",
-    "Other / custom"
-  ]
-})
-```
+Ask in plain text (state the recommended default and the options):
+- Question: When should this form validate user input?
+- Recommended default: Validate on submit first, then provide supportive inline feedback while users correct errors, because this avoids noisy premature errors.
+- Options: On submit first; On blur for each field; After debounced typing; Immediate validation for high-risk fields; Other / custom
 
 ---
 
@@ -318,20 +228,10 @@ Recommended default:
 Reason:
 - Unexpected focus movement can disorient users; separate “something is wrong” from “what to fix.”
 
-Question tool pattern:
-```js
-question({
-  question: "How should this form bring errors to the user’s attention?",
-  recommended_default: "Show and announce a concise error notice near the submit action, then provide field-level repair instructions without unexpectedly moving focus.",
-  options: [
-    "Inline errors only",
-    "Error notice + inline field errors",
-    "Move focus to error summary",
-    "Move focus to first invalid field",
-    "Other / custom"
-  ]
-})
-```
+Ask in plain text (state the recommended default and the options):
+- Question: How should this form bring errors to the user’s attention?
+- Recommended default: Show and announce a concise error notice near the submit action, then provide field-level repair instructions without unexpectedly moving focus.
+- Options: Inline errors only; Error notice + inline field errors; Move focus to error summary; Move focus to first invalid field; Other / custom
 
 ---
 
@@ -351,20 +251,10 @@ Recommended default:
 Reason:
 - Explicit actions preserve user control and avoid surprise, especially for keyboard and screen reader users.
 
-Question tool pattern:
-```js
-question({
-  question: "Should changes apply automatically or only after the user confirms?",
-  recommended_default: "Use an explicit Apply action for consequential content changes, because it preserves user control and reduces unexpected updates.",
-  options: [
-    "Explicit Apply action",
-    "Auto-update after selection",
-    "Auto-update after debounced input",
-    "Auto-update only for low-risk preview changes",
-    "Other / custom"
-  ]
-})
-```
+Ask in plain text (state the recommended default and the options):
+- Question: Should changes apply automatically or only after the user confirms?
+- Recommended default: Use an explicit Apply action for consequential content changes, because it preserves user control and reduces unexpected updates.
+- Options: Explicit Apply action; Auto-update after selection; Auto-update after debounced input; Auto-update only for low-risk preview changes; Other / custom
 
 ---
 
@@ -383,20 +273,10 @@ Recommended default:
 Reason:
 - Infinite scroll can make keyboard navigation endless, displace scroll position, and reduce user control.
 
-Question tool pattern:
-```js
-question({
-  question: "How should long result sets load?",
-  recommended_default: "Use an explicit Load more button or pagination, because it preserves user control and keyboard orientation better than infinite scroll.",
-  options: [
-    "Load more button",
-    "Pagination",
-    "Hybrid pagination + load more",
-    "Infinite scroll with accessible fallback",
-    "Other / custom"
-  ]
-})
-```
+Ask in plain text (state the recommended default and the options):
+- Question: How should long result sets load?
+- Recommended default: Use an explicit Load more button or pagination, because it preserves user control and keyboard orientation better than infinite scroll.
+- Options: Load more button; Pagination; Hybrid pagination + load more; Infinite scroll with accessible fallback; Other / custom
 
 ---
 
@@ -416,20 +296,10 @@ Recommended default:
 Reason:
 - A list is simpler and easier to scan sequentially; a grid can help comparison but increases density.
 
-Question tool pattern:
-```js
-question({
-  question: "What display density should the content use?",
-  recommended_default: "Use a readable list by default and offer grid view when comparison or visual overview matters.",
-  options: [
-    "Readable list",
-    "Compact list",
-    "Grid/cards",
-    "User can switch list/grid",
-    "Other / custom"
-  ]
-})
-```
+Ask in plain text (state the recommended default and the options):
+- Question: What display density should the content use?
+- Recommended default: Use a readable list by default and offer grid view when comparison or visual overview matters.
+- Options: Readable list; Compact list; Grid/cards; User can switch list/grid; Other / custom
 
 ---
 
@@ -448,20 +318,10 @@ Recommended default:
 Reason:
 - Media should not make meaning available through only one sensory channel.
 
-Question tool pattern:
-```js
-question({
-  question: "What purpose does this image or media serve in the user task?",
-  recommended_default: "Describe meaningful content or action; hide purely decorative media from assistive technology.",
-  options: [
-    "Decorative only",
-    "Informative image or illustration",
-    "Chart/diagram/data visualization",
-    "Audio/video with speech",
-    "Other / custom"
-  ]
-})
-```
+Ask in plain text (state the recommended default and the options):
+- Question: What purpose does this image or media serve in the user task?
+- Recommended default: Describe meaningful content or action; hide purely decorative media from assistive technology.
+- Options: Decorative only; Informative image or illustration; Chart/diagram/data visualization; Audio/video with speech; Other / custom
 
 ---
 
@@ -480,20 +340,10 @@ Recommended default:
 Reason:
 - Motion can distract, disorient, or trigger vestibular symptoms; users should control pace.
 
-Question tool pattern:
-```js
-question({
-  question: "What role should motion play in this interface?",
-  recommended_default: "Use minimal, purposeful motion and respect reduced-motion preferences, because motion can create barriers for some users.",
-  options: [
-    "No motion needed",
-    "Subtle state transition only",
-    "Instructional motion with pause/control",
-    "Brand/expressive motion with reduced-motion alternative",
-    "Other / custom"
-  ]
-})
-```
+Ask in plain text (state the recommended default and the options):
+- Question: What role should motion play in this interface?
+- Recommended default: Use minimal, purposeful motion and respect reduced-motion preferences, because motion can create barriers for some users.
+- Options: No motion needed; Subtle state transition only; Instructional motion with pause/control; Brand/expressive motion with reduced-motion alternative; Other / custom
 
 ---
 
@@ -512,20 +362,10 @@ Recommended default:
 Reason:
 - Labels and headings must describe topic or purpose; clever wording can confuse users at the moment of action.
 
-Question tool pattern:
-```js
-question({
-  question: "How much brand personality should task-critical labels and messages carry?",
-  recommended_default: "Professional, direct, and warm, with brand personality secondary to clarity, because users need to understand actions and errors quickly.",
-  options: [
-    "Plain and direct",
-    "Professional but warm",
-    "Playful but clear",
-    "Use established brand voice",
-    "Other / custom"
-  ]
-})
-```
+Ask in plain text (state the recommended default and the options):
+- Question: How much brand personality should task-critical labels and messages carry?
+- Recommended default: Professional, direct, and warm, with brand personality secondary to clarity, because users need to understand actions and errors quickly.
+- Options: Plain and direct; Professional but warm; Playful but clear; Use established brand voice; Other / custom
 
 ---
 
@@ -544,20 +384,10 @@ Recommended default:
 Reason:
 - International variation can break rigid forms, layouts, and assistive technology pronunciation.
 
-Question tool pattern:
-```js
-question({
-  question: "Does this interface need localization, non-Latin text, or right-to-left language support?",
-  recommended_default: "Design flexible labels, fields, and layouts that can tolerate translation and longer strings; add RTL support if needed.",
-  options: [
-    "Single language only",
-    "Multiple left-to-right languages",
-    "Right-to-left language support",
-    "International names/addresses/dates/currency",
-    "Other / custom"
-  ]
-})
-```
+Ask in plain text (state the recommended default and the options):
+- Question: Does this interface need localization, non-Latin text, or right-to-left language support?
+- Recommended default: Design flexible labels, fields, and layouts that can tolerate translation and longer strings; add RTL support if needed.
+- Options: Single language only; Multiple left-to-right languages; Right-to-left language support; International names/addresses/dates/currency; Other / custom
 
 ---
 
@@ -576,20 +406,10 @@ Recommended default:
 Reason:
 - Users configure browsers and OS settings to meet access needs; blocking them creates barriers.
 
-Question tool pattern:
-```js
-question({
-  question: "Are there constraints requiring fixed sizing or blocked user customization?",
-  recommended_default: "Do not block zoom, text resizing, user fonts, or high-contrast preferences, because users rely on these settings for access.",
-  options: [
-    "No, preserve user customization",
-    "Fixed embedded surface",
-    "Brand-controlled kiosk/display",
-    "Legacy constraint to document and mitigate",
-    "Other / custom"
-  ]
-})
-```
+Ask in plain text (state the recommended default and the options):
+- Question: Are there constraints requiring fixed sizing or blocked user customization?
+- Recommended default: Do not block zoom, text resizing, user fonts, or high-contrast preferences, because users rely on these settings for access.
+- Options: No, preserve user customization; Fixed embedded surface; Brand-controlled kiosk/display; Legacy constraint to document and mitigate; Other / custom
 
 ---
 
@@ -608,20 +428,10 @@ Recommended default:
 Reason:
 - Pattern-level fixes prevent repeated defects and scale better than screen-by-screen patches.
 
-Question tool pattern:
-```js
-question({
-  question: "Should this be addressed as a one-off fix or as a reusable design-system pattern?",
-  recommended_default: "Fix the reusable pattern when it appears in multiple places, because that prevents repeated accessibility defects.",
-  options: [
-    "One-off screen fix",
-    "Reusable component fix",
-    "Template-level fix",
-    "Design-system governance change",
-    "Other / custom"
-  ]
-})
-```
+Ask in plain text (state the recommended default and the options):
+- Question: Should this be addressed as a one-off fix or as a reusable design-system pattern?
+- Recommended default: Fix the reusable pattern when it appears in multiple places, because that prevents repeated accessibility defects.
+- Options: One-off screen fix; Reusable component fix; Template-level fix; Design-system governance change; Other / custom
 
 ---
 
@@ -640,17 +450,7 @@ Recommended default:
 Reason:
 - Automation misses structure, comprehension, focus, and real-use issues.
 
-Question tool pattern:
-```js
-question({
-  question: "What level of accessibility validation do you need?",
-  recommended_default: "Use automated checks plus manual keyboard/screen reader/zoom testing for normal product work; add disabled-participant testing for high-impact or public releases.",
-  options: [
-    "Quick design review",
-    "Implementation smoke test",
-    "Pre-release accessibility QA",
-    "Formal audit/remediation plan",
-    "Other / custom"
-  ]
-})
-```
+Ask in plain text (state the recommended default and the options):
+- Question: What level of accessibility validation do you need?
+- Recommended default: Use automated checks plus manual keyboard/screen reader/zoom testing for normal product work; add disabled-participant testing for high-impact or public releases.
+- Options: Quick design review; Implementation smoke test; Pre-release accessibility QA; Formal audit/remediation plan; Other / custom

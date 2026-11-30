@@ -1,9 +1,16 @@
 ---
 name: privacy-and-declarations
 description: Use when filling in or auditing App Store privacy and compliance answers and Google Play App content declarations - Apple App Privacy labels, Play Data safety (CSV import), Health apps declaration and Health Connect permissions, advertising ID, PrivacyInfo.xcprivacy and required-reason APIs, export compliance (ITSAppUsesNonExemptEncryption), age rating, account deletion (in-app, web URL, re-authentication), consent and disclosure for AI features, and rules for health data. Derives every answer from a code and SDK scan so the forms, the privacy policy and the in-app text say the same thing.
+metadata:
+  version: "1.0.0"
+  last-reviewed: "2026-11-30"
 ---
 
 # Privacy and declarations
+
+## Scope — HariMu is Android-only
+
+HariMu ships Android only: no iOS target, no Xcode project. **§3 (Play Data Safety), §4 (other Play declarations), and §8 (account deletion — Play/web half) apply here. §2 (Apple App Privacy), §5 (Privacy manifest / `PrivacyInfo.xcprivacy`), and §6 (export compliance / Info.plist) are iOS-only and do not apply to HariMu** — they are kept as reference for a future iOS target. §7 (age rating) applies in its Play/IARC half only; §9 (AI features) applies — HariMu's third-party AI processor is the `backend/ai-gateway` Cloudflare Worker (Workers AI, with Replicate as fallback); §10 (health data) applies in its Health Connect half only (HealthKit is iOS-only).
 
 ## Purpose
 
@@ -11,7 +18,7 @@ Truthful, consistent privacy answers in both stores, backed by evidence from the
 
 ## Prerequisites
 
-- Source code access (app and backend) and the lock files (`pubspec.lock`, `Podfile.lock`, Gradle dependencies, `package.json`).
+- Source code access (app and backend) and the lock files (`pubspec.lock`, `Podfile.lock`, Gradle dependencies, `package.json`). **HariMu:** the dependency authority is `gradle/libs.versions.toml` — every HariMu dependency lives there, not in a lock file. The Flutter/iOS lock files listed in `scripts/scan-sdks.mjs` do not exist here.
 - The current privacy policy and terms.
 - Knowledge of every backend endpoint and third-party service that receives user data.
 
@@ -30,7 +37,9 @@ Rules:
 
 Save the inventory as `docs/privacy-inventory.md`. Every answer below cites a row.
 
-## 2. Apple App Privacy (App Store Connect › App Privacy)
+**HariMu starting point:** [`docs/PLAY-CHECKLIST.md`](../../../docs/PLAY-CHECKLIST.md) already contains a grounded Data Safety / App Content audit for HariMu (permissions, foreground services, privacy policy) — start the Play half there and extend it into the inventory, rather than starting from a blank form. The Data Safety CSV lives at `store/data-safety.csv`; `store/` does not exist yet — create it when the CSV is first produced.
+
+## 2. Apple App Privacy (App Store Connect › App Privacy) — iOS-only; does not apply to HariMu (see Scope above)
 
 - Map each inventory row to Apple's categories (Contact Info, Health & Fitness, User Content, Identifiers, Purchases, Usage Data, Diagnostics…), purposes, **linked** vs **not linked**, and **tracking**.
 - Tracking = linking your data with third-party data for targeted ads or ad measurement, or sharing with data brokers. No ads SDK and no data broker usually means "No tracking" and no ATT prompt.
@@ -53,14 +62,14 @@ Save the inventory as `docs/privacy-inventory.md`. Every answer below cites a ro
 - **Target audience, content rating (IARC), ads, app access, news, financial features, government**: answer from the inventory. If any part is behind login, give reviewer credentials in App access.
 - **Account deletion**: see section 8.
 
-## 5. Privacy manifest (iOS)
+## 5. Privacy manifest (iOS) — iOS-only; does not apply to HariMu (see Scope above)
 
-- Add `PrivacyInfo.xcprivacy` to the app target (template: [templates/PrivacyInfo.xcprivacy](templates/PrivacyInfo.xcprivacy)).
+- Add `PrivacyInfo.xcprivacy` to the app target (template: [templates/PrivacyInfo.xcprivacy](templates/PrivacyInfo.xcprivacy) — **do not ship as-is**: its collected-data entries are examples, not HariMu's answers; replace them with what the app's own code really does, or delete them).
 - Declare `NSPrivacyTracking`, `NSPrivacyTrackingDomains`, `NSPrivacyCollectedDataTypes` (consistent with App Privacy) and `NSPrivacyAccessedAPITypes` for each **required-reason API** category the app's own code uses: file timestamp, system boot time, disk space, active keyboards, UserDefaults. Choose the approved reason codes from Apple's list. Flutter apps use UserDefaults via plugins such as `shared_preferences` — check each plugin ships its own manifest; add what your code and plugins without manifests use.
 - After building, inspect the App Store Connect email / build warnings for missing manifest reasons.
 - Docs: [Privacy manifest files](https://developer.apple.com/documentation/bundleresources/privacy-manifest-files), [Required reason API](https://developer.apple.com/documentation/bundleresources/describing-use-of-required-reason-api).
 
-## 6. Export compliance (iOS)
+## 6. Export compliance (iOS) — iOS-only; does not apply to HariMu (see Scope above)
 
 - `ITSAppUsesNonExemptEncryption` in Info.plist: `false` is appropriate when the app uses no encryption or only exempt encryption (for example HTTPS through the OS, standard algorithms used only to protect the user's own data in an app whose main function is not security). Setting it skips the per-build questions.
 - If you implement or bundle proprietary cryptography, or encryption is a primary feature, answer the questions instead and check whether documentation or an annual self-classification report applies.
@@ -83,6 +92,7 @@ Save the inventory as `docs/privacy-inventory.md`. Every answer below cites a ro
 
 ## 9. AI features
 
+- **HariMu's AI processor:** user inputs sent to AI go through `backend/ai-gateway` (Cloudflare Workers AI, with Replicate as a fallback provider) — that is the third-party AI processor for the consent sheet, policy wording, and store forms below. Name it (and the fallback) explicitly; do not write "the AI provider" generically.
 - Apple 5.1.2(i): disclose where personal data is shared with third parties, **including third-party AI**, and get explicit permission first.
 - Before first use of an AI feature: a short consent sheet naming the provider and role ("processed by <AI provider> to generate the answer"), what is sent, that it is **not used to train models** (only if the provider's terms say so for your plan), and retention (provider's and yours). A switch in settings to withdraw.
 - Policy wording: the AI provider acts as a **processor/service provider** on your instructions; list it with location and retention.

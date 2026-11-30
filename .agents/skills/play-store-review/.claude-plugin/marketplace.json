@@ -1,23 +1,33 @@
 {
-  "name": "app-store-review",
-  "owner": {
-    "name": "safaiyeh"
-  },
   "metadata": {
-    "description": "Apple App Store Review Guidelines skill for Claude Code"
+    "description": "Google Play Developer Program Policies review skill for Claude Code"
+  },
+  "name": "play-store-review",
+  "owner": {
+    "name": "enes-1"
   },
   "plugins": [
     {
-      "name": "app-store-review",
-      "source": "./",
-      "description": "Evaluates code against Apple's App Store Review Guidelines for iOS, macOS, tvOS, watchOS, and visionOS apps",
-      "version": "1.0.0",
       "author": {
-        "name": "safaiyeh"
+        "name": "enes-1"
       },
       "category": "compliance",
-      "tags": ["apple", "app-store", "review", "guidelines", "ios", "swift", "react-native"],
-      "strict": true
+      "description": "Evaluates code against Google Play Developer Program Policies for Kotlin, Java, React Native, and Expo apps",
+      "name": "play-store-review",
+      "source": "./",
+      "strict": true,
+      "tags": [
+        "google",
+        "play-store",
+        "review",
+        "guidelines",
+        "android",
+        "kotlin",
+        "java",
+        "react-native",
+        "expo"
+      ],
+      "version": "1.0.0"
     }
   ]
 }

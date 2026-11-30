@@ -4,6 +4,7 @@ description: "Use when writing, critiquing, or implementing product UX copy, mic
 license: MIT
 metadata:
   author: hueyexe
+  version: "0.1.0"
 ---
 
 # UX Writing & Content Design
@@ -31,6 +32,17 @@ Do not use this skill as the primary skill for:
 - Pure visual styling, layout, illustration, or animation tasks where no interface text, state, or comprehension issue is involved.
 - Legal, medical, financial, or compliance wording that requires a licensed professional. You may improve clarity, but flag the need for expert review.
 - Translation/localization itself. Use this skill to make source copy localizable and context-safe, then use translation/localization expertise separately.
+
+## Choosing between the design skills
+
+Four skills cover "design this screen" from different angles — use the one that matches the question you are answering, not the one whose name sounds closest:
+
+- **`ui-visual-composition`** — how it looks: hierarchy, spacing, typography, color, depth, imagery, visual states.
+- **`ux-usability-foundations`** — how it behaves: affordances, feedback, errors, navigation, task flow. When the question is whether the interaction works, use that skill; when it is what the words should say, use this one.
+- **`ux-writing-content-design`** (this skill) — what it says: labels, CTAs, errors, empty states, notifications, voice and tone.
+- **`mobile-design`** — broad senior mobile product design: briefs, flows, critique, and adaptivity across platforms. Use it when the task spans the whole design, not one screen's look, behaviour, or words.
+
+For the Android implementation of accessibility (TalkBack, semantics, touch targets), use **`android-accessibility`** alongside whichever design skill you started from. For this app's own tokens and components, use **`design-system`** (`app/src/main/java/com/harimu/app/core/design/`, `HariMuThemeTokens` / `HariMuColors`).
 
 ## Core principles
 
@@ -106,6 +118,7 @@ question({
   ]
 })
 ```
+> If no `question` tool exists in your environment, ask in plain text with the recommended default stated — do not emit a `question({...})` call the environment cannot run.
 
 Use the question-tool-ready prompts in [references/decision-prompts.md](references/decision-prompts.md) for the full decision set.
 
@@ -343,6 +356,20 @@ Document copy for each relevant state:
 - Test truncation behavior for CTAs, tabs, nav, toasts, and table headers.
 - Provide translator comments for variables, tone, and context.
 
+### In this repo: Android string resources and Compose
+
+HariMu's strings live in Android string resources and Compose, not in HTML — the copy guidance above is platform-agnostic, but the implementation translates as follows. Keep the HTML/ARIA guidance for web output; use this mapping for HariMu screens:
+
+| HTML/ARIA guidance in this skill | Android / Compose equivalent in this repo |
+|---|---|
+| Real `<label>` elements connected to inputs | Persistent visible labels on every input (`TextField` `label` parameter); never a placeholder as the only label |
+| `aria-describedby` connecting helper/error text to fields | Group label + helper + error with `semantics(mergeDescendants = true)` so TalkBack reads them together; error text next to the field, `TextField(isError = true)` for the invalid state |
+| `aria-invalid="true"` | `isError = true` on the field plus the error message in words — never a color change alone |
+| `role="alert"` / live regions for urgent updates | `liveRegion` semantics (`LiveRegionMode.Assertive` for urgent status, polite otherwise); avoid excessive announcements |
+| Content tokens / string IDs | Android string resources: source strings in `app/src/main/res/values/strings.xml` (plus `values-en/`), read with `stringResource(R.string...)` in Compose — never hard-code user-facing copy in composables |
+| Quantity strings / plurals | `<plurals>` resources, read with `pluralStringResource()` — never concatenate a number onto a singular string |
+| Translator comments for variables and tone | `translatable` / `xliff:g` annotations and `<!-- -->` comments in `strings.xml` so translators see the variable's meaning and the tone |
+
 ## Quality checklist
 
 Before finalizing UX copy, verify:
@@ -381,9 +408,9 @@ Use the full checklists in [references/checklists.md](references/checklists.md).
 - Creating empty states that are dead ends.
 - Sending notifications that do not help the user act.
 - Writing strings that cannot be localized or announced by assistive technology.
+- Delivering copy without states, constraints, or implementation context.
 
 See [references/anti-patterns.md](references/anti-patterns.md) for the full anti-pattern list.
-- Delivering copy without states, constraints, or implementation context.
 
 ## How to explain recommendations to the user
 

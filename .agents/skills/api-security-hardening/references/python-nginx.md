@@ -35,7 +35,7 @@ async def add_security_headers(request: Request, call_next):
     response = await call_next(request)
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"
-    response.headers["X-XSS-Protection"] = "1; mode=block"
+    # No X-XSS-Protection: deprecated and ignored by modern browsers; CSP is the control.
     response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
     response.headers["Content-Security-Policy"] = "default-src 'self'"
     return response
@@ -50,7 +50,7 @@ async def create_user(request: Request, user: UserCreate):
 ## Input Validation with Pydantic
 
 ```python
-from pydantic import BaseModel, EmailStr, validator
+from pydantic import BaseModel, EmailStr, field_validator
 import re
 
 class UserCreate(BaseModel):
@@ -58,7 +58,8 @@ class UserCreate(BaseModel):
     password: str
     name: str
 
-    @validator('password')
+    @field_validator('password')
+    @classmethod
     def password_strength(cls, v):
         if len(v) < 8:
             raise ValueError('Password must be at least 8 characters')
@@ -70,7 +71,8 @@ class UserCreate(BaseModel):
             raise ValueError('Password must contain special character')
         return v
 
-    @validator('name')
+    @field_validator('name')
+    @classmethod
     def name_length(cls, v):
         if len(v) > 100:
             raise ValueError('Name too long')
@@ -95,7 +97,7 @@ server {
     # Security Headers
     add_header X-Frame-Options "DENY" always;
     add_header X-Content-Type-Options "nosniff" always;
-    add_header X-XSS-Protection "1; mode=block" always;
+    # No X-XSS-Protection: deprecated and ignored by modern browsers; CSP is the control.
     add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
     add_header Content-Security-Policy "default-src 'self'" always;
 

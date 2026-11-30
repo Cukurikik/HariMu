@@ -1,145 +1,677 @@
 {
   "version": 2,
   "skills": {
+    "accessibility-inclusive-design": {
+      "source": null,
+      "commit": null,
+      "sourceType": "local",
+      "skillPath": null,
+      "computedHash": "7e5a195764c002ed4264a5b8dbda2b8b6e96a07f430a0a7e24971c63de93b130",
+      "repoPath": ".agents/skills/accessibility-inclusive-design/SKILL.md"
+    },
+    "agp-9-upgrade": {
+      "source": null,
+      "commit": null,
+      "sourceType": "local",
+      "skillPath": null,
+      "computedHash": "e67ad3494d71111b4ea9045fa60be50ce787d6542a0f5f3603f072a7ca5b2d70",
+      "repoPath": ".agents/skills/agp-9-upgrade/SKILL.md"
+    },
+    "android-accessibility": {
+      "source": null,
+      "commit": null,
+      "sourceType": "local",
+      "skillPath": null,
+      "computedHash": "8d3bbc0b4859eb2772b31527bf4cc8cdf6d42007922768584fa49ee42f956659",
+      "repoPath": ".agents/skills/android-accessibility/SKILL.md"
+    },
+    "android-background-work": {
+      "source": null,
+      "commit": null,
+      "sourceType": "local",
+      "skillPath": null,
+      "computedHash": "77b8b41d5da5798ea1036d9e9f43925dd5966fc6f3f3ea474625e6007d29ff99",
+      "repoPath": ".agents/skills/android-background-work/SKILL.md"
+    },
+    "android-benchmark-comparison": {
+      "source": null,
+      "commit": null,
+      "sourceType": "local",
+      "skillPath": null,
+      "computedHash": "0a785bddee95799d90fdd39291f345cbeeb2f0effa65b836ec9efca544e3b4f9",
+      "repoPath": ".agents/skills/android-benchmark-comparison/SKILL.md"
+    },
+    "android-cli": {
+      "source": null,
+      "commit": null,
+      "sourceType": "local",
+      "skillPath": null,
+      "computedHash": "f6d6a3e4957d9409a1f43b63f70383f866aefb2c96bd1cef8f117ce71b6231ad",
+      "repoPath": ".agents/skills/android-cli/SKILL.md"
+    },
+    "android-coil-compose": {
+      "source": null,
+      "commit": null,
+      "sourceType": "local",
+      "skillPath": null,
+      "computedHash": "453bce05ce9db03b059b6683f0b5f2418840ed4a7a23f0f633269ab8a53e7946",
+      "repoPath": ".agents/skills/android-coil-compose/SKILL.md"
+    },
+    "android-data-persistence": {
+      "source": null,
+      "commit": null,
+      "sourceType": "local",
+      "skillPath": null,
+      "computedHash": "e5640c1ea98f9a668a0880724146c97fe0fe21eeaf52e77903477b3dc0d6b9c6",
+      "repoPath": ".agents/skills/android-data-persistence/SKILL.md"
+    },
+    "android-debugging": {
+      "source": null,
+      "commit": null,
+      "sourceType": "local",
+      "skillPath": null,
+      "computedHash": "6ac14a080508188efc06debcc14d5a6c093a7d5f7af63e5199cb04e6687f7fff",
+      "repoPath": ".agents/skills/android-debugging/SKILL.md"
+    },
+    "android-e2e-verification": {
+      "source": null,
+      "commit": null,
+      "sourceType": "local",
+      "skillPath": null,
+      "computedHash": "bf9c84cf9b866393b60af6869430be3b0b1a14fcccfb37ce305375c20dac829d",
+      "repoPath": ".agents/skills/android-e2e-verification/SKILL.md"
+    },
+    "android-intent-security": {
+      "source": null,
+      "commit": null,
+      "sourceType": "local",
+      "skillPath": null,
+      "computedHash": "d4971fc18b7aa95cbec95c08c73db2db34a0012774e0ef8e127b7973bab26c2c",
+      "repoPath": ".agents/skills/android-intent-security/SKILL.md"
+    },
+    "android-kotlin-coroutines": {
+      "source": null,
+      "commit": null,
+      "sourceType": "local",
+      "skillPath": null,
+      "computedHash": "eee48ec2fe6a41ac71247889adcbf2b35ff5e78bd6185bc945c321103753905f",
+      "repoPath": ".agents/skills/android-kotlin-coroutines/SKILL.md"
+    },
+    "android-media-files-sharing": {
+      "source": null,
+      "commit": null,
+      "sourceType": "local",
+      "skillPath": null,
+      "computedHash": "b0ca787c6b32ff669b799fea3d5527accf21c75f5d5f9bf27cc2edd8f3b1c80b",
+      "repoPath": ".agents/skills/android-media-files-sharing/SKILL.md"
+    },
+    "android-navigation-deeplinks": {
+      "source": null,
+      "commit": null,
+      "sourceType": "local",
+      "skillPath": null,
+      "computedHash": "2541a3944a639997d49f781c368ccd5a4a96f7258455d4a0674efc16eb97ac3c",
+      "repoPath": ".agents/skills/android-navigation-deeplinks/SKILL.md"
+    },
+    "android-performance-observability": {
+      "source": null,
+      "commit": null,
+      "sourceType": "local",
+      "skillPath": null,
+      "computedHash": "8af24c7e8b1bb631d9cd22ae790a0871af52b3fa07fd02bbd6f93f5efbc2fcc9",
+      "repoPath": ".agents/skills/android-performance-observability/SKILL.md"
+    },
+    "android-permissions-activity-results": {
+      "source": null,
+      "commit": null,
+      "sourceType": "local",
+      "skillPath": null,
+      "computedHash": "42203779d168a639b36c7d1439e1cceb3aa4a705395e11c904da291f5137b0fb",
+      "repoPath": ".agents/skills/android-permissions-activity-results/SKILL.md"
+    },
+    "android-permissions-security": {
+      "source": null,
+      "commit": null,
+      "sourceType": "local",
+      "skillPath": null,
+      "computedHash": "dc7e20df20268f30a47bd726bd508d5fc9058fdd77f21c5aab98a548818296d0",
+      "repoPath": ".agents/skills/android-permissions-security/SKILL.md"
+    },
+    "android-profiler": {
+      "source": null,
+      "commit": null,
+      "sourceType": "local",
+      "skillPath": null,
+      "computedHash": "06de9cb243e1382223612c51182cc53c1c2fa8c8b19d080b5fe5ef438cc942f8",
+      "repoPath": ".agents/skills/android-profiler/SKILL.md"
+    },
+    "android-security-best-practices": {
+      "source": null,
+      "commit": null,
+      "sourceType": "local",
+      "skillPath": null,
+      "computedHash": "f134d12eabf68a8c8b4a4b6d69149c16e69540064fd80e5979089a0c5bdf23ba",
+      "repoPath": ".agents/skills/android-security-best-practices/SKILL.md"
+    },
+    "android-security-hardened": {
+      "source": null,
+      "commit": null,
+      "sourceType": "local",
+      "skillPath": null,
+      "computedHash": "a0a50287bc2ba736b1f38992d899544f4ef10e69a12cefe79b426e7eecf379c3",
+      "repoPath": ".agents/skills/android-security-hardened/SKILL.md"
+    },
+    "android-testing": {
+      "source": null,
+      "commit": null,
+      "sourceType": "local",
+      "skillPath": null,
+      "computedHash": "ab8df55e31811dca4a382e72a2497f1ccdc1ddc605f94dfe987a2034e7d830a9",
+      "repoPath": ".agents/skills/android-testing/SKILL.md"
+    },
+    "android-ui-states-validation": {
+      "source": null,
+      "commit": null,
+      "sourceType": "local",
+      "skillPath": null,
+      "computedHash": "377962f288d0441aa2b6e4fdda5ed71e58feb0778021b9f7d8bf01da70853637",
+      "repoPath": ".agents/skills/android-ui-states-validation/SKILL.md"
+    },
+    "anr-audit-and-fix": {
+      "source": null,
+      "commit": null,
+      "sourceType": "local",
+      "skillPath": null,
+      "computedHash": "c4fddf3e08bd12fb6d2141668b1d88016044fb9033fa174a7a34dd570d183db8",
+      "repoPath": ".agents/skills/anr-audit-and-fix/SKILL.md"
+    },
     "antislop": {
       "source": "miqdadbadjuber/anti-slop",
       "commit": "f07c57244fdb1bda0727bee49614cfc159899a09",
       "sourceType": "github",
       "skillPath": "skills/antislop/SKILL.md",
-      "computedHash": "461fe0d1355a364085060a42df11983ff23ac0192bab466f23ae5938f51a9454"
+      "computedHash": "d9b0a3bea101370f71bd691c1182badf6a526327f4293386d0dc33c244ae5457",
+      "repoPath": ".agents/skills/antislop/SKILL.md"
     },
     "antislop-code": {
       "source": "miqdadbadjuber/anti-slop",
       "commit": "f07c57244fdb1bda0727bee49614cfc159899a09",
       "sourceType": "github",
       "skillPath": "skills/antislop-code/SKILL.md",
-      "computedHash": "b5a101fe3c2aa4ebce2ceb4e435ef80272b3b70cc6be647a6aa31fe02452102e"
+      "computedHash": "344a5339ca2148c95c1e3898108608af52fde24ee5f9b3e8dc8a220ea24cbee6",
+      "repoPath": ".agents/skills/antislop-code/SKILL.md"
     },
     "antislop-copywriting": {
       "source": "miqdadbadjuber/anti-slop",
       "commit": "f07c57244fdb1bda0727bee49614cfc159899a09",
       "sourceType": "github",
       "skillPath": "skills/antislop-copywriting/SKILL.md",
-      "computedHash": "a962d0633adffc3dd03737c03c5d6ff0e4b77a13106752fd223849303130b0bd"
+      "computedHash": "ec299be093aec99673c7e34a1bd0e70fd29f054d0bd4314399cd4ad9ea213ae3",
+      "repoPath": ".agents/skills/antislop-copywriting/SKILL.md"
     },
     "antislop-human": {
       "source": "miqdadbadjuber/anti-slop",
       "commit": "f07c57244fdb1bda0727bee49614cfc159899a09",
       "sourceType": "github",
       "skillPath": "skills/antislop-human/SKILL.md",
-      "computedHash": "1d77dac77347852a3d25db479b1bfcbff957590d7775fa76de49e34fe3b93e0b"
+      "computedHash": "f30cf5ef429b67d7f5164a2547498f2b188a6f2ae15613e4a76f156a3bc711ce",
+      "repoPath": ".agents/skills/antislop-human/SKILL.md"
     },
     "antislop-layoutmobile": {
       "source": "miqdadbadjuber/anti-slop",
       "commit": "f07c57244fdb1bda0727bee49614cfc159899a09",
       "sourceType": "github",
       "skillPath": "skills/antislop-layoutmobile/SKILL.md",
-      "computedHash": "c3f54f8a065e9c371a9c5bb5076b41fc06bbeaeaca125f35459a4b8b17be34f2"
+      "computedHash": "609df64c15aa15feacc9789507ab51072d62a13843a480549027a6ed0ffa447e",
+      "repoPath": ".agents/skills/antislop-layoutmobile/SKILL.md"
     },
     "antislop-ui": {
       "source": "miqdadbadjuber/anti-slop",
       "commit": "f07c57244fdb1bda0727bee49614cfc159899a09",
       "sourceType": "github",
       "skillPath": "skills/antislop-ui/SKILL.md",
-      "computedHash": "09c3efcee47866061a1609e298068941eb1d35e73eea95ae67ea2453be3951a9"
+      "computedHash": "c62a6b8bb0124e9786f90d5108dbb8e136d42b6e024466aaffd46fb969a4662d",
+      "repoPath": ".agents/skills/antislop-ui/SKILL.md"
+    },
+    "api-and-interface-design": {
+      "source": null,
+      "commit": null,
+      "sourceType": "local",
+      "skillPath": null,
+      "computedHash": "99c5e3428734ef404a20aef6132ead6aee5d2ce24173796b9bb53d6984f4439d",
+      "repoPath": ".agents/skills/api-and-interface-design/SKILL.md"
     },
     "api-endpoint-creator": {
       "source": "c0x12c/ai-toolkit",
       "commit": "96b2c9d099f8507a95b9e43916f144594720a3c9",
       "sourceType": "github",
       "skillPath": ".claude/skills/api-endpoint-creator/SKILL.md",
-      "computedHash": "88d0a16d9fc1cb44e6d1e30205a334c9bf6789e6733bba36e6f2f7adc3cea833"
+      "computedHash": "e0ba7fc8ef7914658cbb4d86e1a7c6c348a010fd386bec0d7a4400cf98fed035",
+      "repoPath": ".agents/skills/api-endpoint-creator/SKILL.md"
+    },
+    "api-security-hardening": {
+      "source": null,
+      "commit": null,
+      "sourceType": "local",
+      "skillPath": null,
+      "computedHash": "56c5311296c8261139fb6a36761c86ef996f896fbf262bcd11e02194f6b2ed40",
+      "repoPath": ".agents/skills/api-security-hardening/SKILL.md"
     },
     "cloudflare": {
       "source": "cloudflare/skills",
       "commit": "ff191de7d903788eceaf516a514ae7d3b56b924a",
       "sourceType": "github",
       "skillPath": "skills/cloudflare/SKILL.md",
-      "computedHash": "c87fdf5939f1c0b86dc895af18dbff1be369707fc3f1cd9cc038c3c3be5c694f"
+      "computedHash": "3ed5a28134f744bc4626d10d5f6b35ed7757369815be86c57a1aa5579eed83f2",
+      "repoPath": ".agents/skills/cloudflare/SKILL.md"
     },
     "cloudflare-deploy": {
       "source": "JetBrains/skills",
       "commit": "3f53782dec7b5424bf6e8efbb90a46ee26f31798",
       "sourceType": "github",
       "skillPath": "cloudflare-deploy/SKILL.md",
-      "computedHash": "4a6052a97e4785afee8ac92b31491ecd5dd494cc42372adfc2b195f04a094d01"
+      "computedHash": "8c1b3e7e27b4fd266a2faaf2db1200ea564b88d09fb30bfa3893440290281b73",
+      "repoPath": ".agents/skills/cloudflare-deploy/SKILL.md"
+    },
+    "cloudflare-security-hardening": {
+      "source": null,
+      "commit": null,
+      "sourceType": "local",
+      "skillPath": null,
+      "computedHash": "7b72fd70746f001ef78cad0d96b897491e030d9719f020b5cf5523645a6783c7",
+      "repoPath": ".agents/skills/cloudflare-security-hardening/SKILL.md"
+    },
+    "cloudflare-worker-dev": {
+      "source": null,
+      "commit": null,
+      "sourceType": "local",
+      "skillPath": null,
+      "computedHash": "85dd112dcd8419ea541a394ebe75328b95c23387c03b423e68be1e5a73dd72c5",
+      "repoPath": ".agents/skills/cloudflare-worker-dev/SKILL.md"
+    },
+    "cloudflare-workers-ai": {
+      "source": null,
+      "commit": null,
+      "sourceType": "local",
+      "skillPath": null,
+      "computedHash": "f67e6ee17354e19f10e245c8694859c3125046d26da88edce4b7acf543786764",
+      "repoPath": ".agents/skills/cloudflare-workers-ai/SKILL.md"
+    },
+    "compose-animations": {
+      "source": null,
+      "commit": null,
+      "sourceType": "local",
+      "skillPath": null,
+      "computedHash": "2c36f9231c785f551dad148e663261dd6388d057bdf9637654047efa05a9ab7f",
+      "repoPath": ".agents/skills/compose-animations/SKILL.md"
+    },
+    "compose-component-design": {
+      "source": null,
+      "commit": null,
+      "sourceType": "local",
+      "skillPath": null,
+      "computedHash": "05e62e14c8e12aadf9467fdd599b6fdd8fdcd27fe02fc4b47cfed307eb2fe2f4",
+      "repoPath": ".agents/skills/compose-component-design/SKILL.md"
     },
     "compose-multiplatform-patterns": {
       "source": "affaan-m/ecc",
       "commit": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
       "sourceType": "github",
       "skillPath": "skills/compose-multiplatform-patterns/SKILL.md",
-      "computedHash": "daccc6ffb3398e0d656fd9fb69032c7c5c1d546df9832e43799733d54321cb75"
+      "computedHash": "bfe83144165cd9453293c3b5793b767e45bec419a41aadbb1aee5359fb12b33d",
+      "repoPath": ".agents/skills/compose-multiplatform-patterns/SKILL.md"
+    },
+    "compose-state-and-effects": {
+      "source": null,
+      "commit": null,
+      "sourceType": "local",
+      "skillPath": null,
+      "computedHash": "362c9a1613e7e4d80c7ffcdf42eaa827203ce6e76d27fb6687b51c9abd8768d5",
+      "repoPath": ".agents/skills/compose-state-and-effects/SKILL.md"
+    },
+    "compose-ui-testing-patterns": {
+      "source": null,
+      "commit": null,
+      "sourceType": "local",
+      "skillPath": null,
+      "computedHash": "38bba68c1681bd07df38be8475955e84d2864407b0fa5a14798ddb6b3bd33033",
+      "repoPath": ".agents/skills/compose-ui-testing-patterns/SKILL.md"
     },
     "dependency-conflict-resolver": {
       "source": "JetBrains/skills",
       "commit": "3f53782dec7b5424bf6e8efbb90a46ee26f31798",
       "sourceType": "github",
       "skillPath": "dependency-conflict-resolver/SKILL.md",
-      "computedHash": "add3ebdc24847d20a4fdce25cb282a7c0b9ffa88a56becf4e64a2f3f7aa99206"
+      "computedHash": "ba21de27876e5ca785ef97df34740fa4006ff8ec1917f795f4def9c434e20d3c",
+      "repoPath": ".agents/skills/dependency-conflict-resolver/SKILL.md"
     },
     "design-intelligence": {
       "source": "c0x12c/ai-toolkit",
       "commit": "96b2c9d099f8507a95b9e43916f144594720a3c9",
       "sourceType": "github",
       "skillPath": ".claude/skills/design-intelligence/SKILL.md",
-      "computedHash": "b1321e7ee11b8c8eca1a211e1151bf392f2e2818128b587a8e441d1015ce1347"
+      "computedHash": "3792eddb1f6042580853112442ed3235bea14b1732cad42304f06a984b747694",
+      "repoPath": ".agents/skills/design-intelligence/SKILL.md"
     },
     "design-system": {
       "source": "nextlevelbuilder/ui-ux-pro-max-skill",
       "commit": "11ca2b3bdd555649f278ee348c32a9302b24dcf1",
       "sourceType": "github",
       "skillPath": ".claude/skills/design-system/SKILL.md",
-      "computedHash": "9d5c24edd9030632a5fbe859c2b74758433e8788111bd77a25539ee018062c65"
+      "computedHash": "0410ca8af05c29dee14a54747025ddbab876e7d5fc78f1fb7d3be4ac9aca828c",
+      "repoPath": ".agents/skills/design-system/SKILL.md"
     },
     "design-workflow": {
       "source": "c0x12c/ai-toolkit",
       "commit": "96b2c9d099f8507a95b9e43916f144594720a3c9",
       "sourceType": "github",
       "skillPath": ".claude/skills/design-workflow/SKILL.md",
-      "computedHash": "96db20bb63b50752fecba0f13a53e46e93a2d26c4ab1cbb6dd590d6d5807dab5"
+      "computedHash": "d0d497601253cb5694499d08e45cdfc24b1195c7ff248abdf8400e99e21e9841",
+      "repoPath": ".agents/skills/design-workflow/SKILL.md"
+    },
+    "durable-objects": {
+      "source": null,
+      "commit": null,
+      "sourceType": "local",
+      "skillPath": null,
+      "computedHash": "20344b75ac11b3abf90fce7c60965c1454fca0d7227ea6360abd50dea0d168dd",
+      "repoPath": ".agents/skills/durable-objects/SKILL.md"
+    },
+    "ffmpeg": {
+      "source": null,
+      "commit": null,
+      "sourceType": "local",
+      "skillPath": null,
+      "computedHash": "fd82e2bc89c0806603f92b64cba2d0243790294b4e59a5c758c400e01ba2408d",
+      "repoPath": ".agents/skills/ffmpeg/SKILL.md"
     },
     "gateway-workers": {
       "source": "cloudflare/skills",
       "commit": "ff191de7d903788eceaf516a514ae7d3b56b924a",
       "sourceType": "github",
       "skillPath": "skills/gateway-workers/SKILL.md",
-      "computedHash": "bcbf091d931668274961a349c64c38f63aaf0f1fedc93fb61a9c0b8e15ee2160"
+      "computedHash": "89cd01fb5b51297f247a6f67b78e2b155c72873a7a84b3d086ecc88647fcef29",
+      "repoPath": ".agents/skills/gateway-workers/SKILL.md"
     },
     "google-mobile-ads-validate": {
       "source": "google/skills",
       "commit": "27c1beae9cd7c34aa4ebde9de3735898e50a1a19",
       "sourceType": "github",
       "skillPath": "skills/ads/google-mobile-ads-validate/SKILL.md",
-      "computedHash": "792ebe5e4bb275198f0c034c71897553792fd087f1b56573fad35aee1c1961ce"
+      "computedHash": "779ea92f21a70ec2107a4e45d0f4a1b22c9f06cc5ea260e915a9e60cfcc78d85",
+      "repoPath": ".agents/skills/google-mobile-ads-validate/SKILL.md"
+    },
+    "gradle-build-performance": {
+      "source": null,
+      "commit": null,
+      "sourceType": "local",
+      "skillPath": null,
+      "computedHash": "ea2cbdd6bc20f948300783523286ee4a3cbd4d9f6107e8faece6b346a99a76f7",
+      "repoPath": ".agents/skills/gradle-build-performance/SKILL.md"
+    },
+    "gradle-kotlin-dsl-doctor": {
+      "source": null,
+      "commit": null,
+      "sourceType": "local",
+      "skillPath": null,
+      "computedHash": "6780f723849230829950cee7fcf712143de3a8254c4d88cc4b3ccd3c3a195383",
+      "repoPath": ".agents/skills/gradle-kotlin-dsl-doctor/SKILL.md"
+    },
+    "harimu-android-dev": {
+      "source": null,
+      "commit": null,
+      "sourceType": "local",
+      "skillPath": null,
+      "computedHash": "9dc2685a02dbef26984e24333ef796c46588f704e1b17a7649dd1e7d0e8eaf81",
+      "repoPath": "SKILL.md"
+    },
+    "identity-and-signing": {
+      "source": null,
+      "commit": null,
+      "sourceType": "local",
+      "skillPath": null,
+      "computedHash": "97e73da873880f4bdcdb54d57b1c9c15d65549eda48e2c342f9f0ba195a53df9",
+      "repoPath": ".agents/skills/identity-and-signing/SKILL.md"
+    },
+    "impeccable": {
+      "source": null,
+      "commit": null,
+      "sourceType": "local",
+      "skillPath": null,
+      "computedHash": "4f0ac70ccc3b8a2ca9af9b6be5d201e33837252da8d194b16b2f08b2fab6637b",
+      "repoPath": ".agents/skills/impeccable/SKILL.md"
     },
     "investigation-mode": {
       "source": "xebia/gino-gelato-webinar",
       "commit": "a96bb6b42c4e17d74b799333801d5b947f6c449b",
       "sourceType": "github",
       "skillPath": ".github/skills/investigation-mode/SKILL.md",
-      "computedHash": "98dd17376fd631fa74b7618bb37cfb47675f67d535d86ac0bcf325d7a4efdd7d"
+      "computedHash": "d7713719efbb75cac2bce2d28f93f45596fd1b8f6b0f8bda981bad300ca40e59",
+      "repoPath": ".agents/skills/investigation-mode/SKILL.md"
+    },
+    "jetpack-compose-performance": {
+      "source": null,
+      "commit": null,
+      "sourceType": "local",
+      "skillPath": null,
+      "computedHash": "0131d9c596900bd034059cea65a320676897e39878b51b83d0b360717e52c70f",
+      "repoPath": ".agents/skills/jetpack-compose-performance/SKILL.md"
+    },
+    "kotlin-android-ci": {
+      "source": null,
+      "commit": null,
+      "sourceType": "local",
+      "skillPath": null,
+      "computedHash": "b552c281eda1298fc673bb4bc0ed353d0786a60f9d0258fcc87099a34cf6d88c",
+      "repoPath": ".agents/skills/kotlin-android-ci/SKILL.md"
     },
     "kotlin-backend-jpa-entity-mapping": {
       "source": "JetBrains/skills",
       "commit": "3f53782dec7b5424bf6e8efbb90a46ee26f31798",
       "sourceType": "github",
       "skillPath": "kotlin-backend-jpa-entity-mapping/SKILL.md",
-      "computedHash": "52cb0db5c7eb8931b82daa305e5bed89e75d3040f99fdfd8827359dd0c7baee1"
+      "computedHash": "1dddbd0b1fb92477ae673e8b528d7d9f3744b4ff15e84dbb682bcc554e33d3ec",
+      "repoPath": ".agents/skills/kotlin-backend-jpa-entity-mapping/SKILL.md"
     },
     "kotlin-tooling-immutable-collections-0-5-x-migration": {
       "source": "shirulot/codex-skill",
       "commit": "b69de221062b2d747a51b2acb7b324b428382d1f",
       "sourceType": "github",
       "skillPath": "kotlin-tooling-immutable-collections-0-5-x-migration/SKILL.md",
-      "computedHash": "fc7f89299011414be787c09cf6411fff8a0a02439990cd0f988955138544bf7d"
+      "computedHash": "de931dbe71f80a5163752fce2c95219fe90a05aa4e2b1cd1374abf426cb44fd5",
+      "repoPath": ".agents/skills/kotlin-tooling-immutable-collections-0-5-x-migration/SKILL.md"
+    },
+    "litert-runtime": {
+      "source": null,
+      "commit": null,
+      "sourceType": "local",
+      "skillPath": null,
+      "computedHash": "5674ddabf93b74aa7e26d3cb063d4c920930f0c06d6cb573fa52449d96b4c095",
+      "repoPath": ".agents/skills/litert-runtime/SKILL.md"
+    },
+    "media3-inspector-metadata-thumbnails": {
+      "source": null,
+      "commit": null,
+      "sourceType": "local",
+      "skillPath": null,
+      "computedHash": "03d9ab05a58cc6f6f5dbd84d4cd1e555c1df828b3416063f0c17f2c790b2537b",
+      "repoPath": ".agents/skills/media3-inspector-metadata-thumbnails/SKILL.md"
+    },
+    "media3-test-utils-robolectric": {
+      "source": null,
+      "commit": null,
+      "sourceType": "local",
+      "skillPath": null,
+      "computedHash": "e258eff58ebcba5ada547e8faf628726fb99d192d40884b57728e280fecc2468",
+      "repoPath": ".agents/skills/media3-test-utils-robolectric/SKILL.md"
+    },
+    "media3-transformer-editing": {
+      "source": null,
+      "commit": null,
+      "sourceType": "local",
+      "skillPath": null,
+      "computedHash": "e16f41636d4a3f1316b049e848344653946d9211878845c181b2bc11b58ca525",
+      "repoPath": ".agents/skills/media3-transformer-editing/SKILL.md"
+    },
+    "media3-video-effects-lottie-muxer": {
+      "source": null,
+      "commit": null,
+      "sourceType": "local",
+      "skillPath": null,
+      "computedHash": "eee049c6ad6c1079fa099f6b813e890b77fcd67babaf9b6e6c887a0040ca676a",
+      "repoPath": ".agents/skills/media3-video-effects-lottie-muxer/SKILL.md"
+    },
+    "mobile-design": {
+      "source": null,
+      "commit": null,
+      "sourceType": "local",
+      "skillPath": null,
+      "computedHash": "a7543fed673b1a436bdb5302b525e13576f28bcfb15c624bec51e5e3ce391d15",
+      "repoPath": ".agents/skills/mobile-design/SKILL.md"
+    },
+    "mobile-security-coder": {
+      "source": null,
+      "commit": null,
+      "sourceType": "local",
+      "skillPath": null,
+      "computedHash": "fa43a9590fcb1299af5dab8a0d6749b5e72c36ac89670e096abacdd2e36bc439",
+      "repoPath": ".agents/skills/mobile-security-coder/SKILL.md"
+    },
+    "observability-and-instrumentation": {
+      "source": null,
+      "commit": null,
+      "sourceType": "local",
+      "skillPath": null,
+      "computedHash": "f9937410566d7ef26d06b6b7fce55dcedebf4890f81650730ad1c51dfa322968",
+      "repoPath": ".agents/skills/observability-and-instrumentation/SKILL.md"
+    },
+    "play-store-review": {
+      "source": null,
+      "commit": null,
+      "sourceType": "local",
+      "skillPath": null,
+      "computedHash": "061b542ca66fdb9921af3a605aa75aadd1a8fed953235004433833ad9d0885d0",
+      "repoPath": ".agents/skills/play-store-review/SKILL.md"
+    },
+    "privacy-and-declarations": {
+      "source": null,
+      "commit": null,
+      "sourceType": "local",
+      "skillPath": null,
+      "computedHash": "9feaeb69d501893171a0f95bcc7f3ce07e0cebaac0838d7f9b68e8df0aa37982",
+      "repoPath": ".agents/skills/privacy-and-declarations/SKILL.md"
+    },
+    "r8-analyzer": {
+      "source": null,
+      "commit": null,
+      "sourceType": "local",
+      "skillPath": null,
+      "computedHash": "9623afc7e08a51f069b672556cb955663fe3a3421a7bb2c1ad451f0300915110",
+      "repoPath": ".agents/skills/r8-analyzer/SKILL.md"
+    },
+    "release-pipeline": {
+      "source": null,
+      "commit": null,
+      "sourceType": "local",
+      "skillPath": null,
+      "computedHash": "8c8e6fafc9650ccbd1f348607020ce21154e3006e5fc4ceef58b69a766977a91",
+      "repoPath": ".agents/skills/release-pipeline/SKILL.md"
+    },
+    "requesting-code-review": {
+      "source": null,
+      "commit": null,
+      "sourceType": "local",
+      "skillPath": null,
+      "computedHash": "91c512fbe339123db1fe8bb20b163e1f89d57bf38d55c090e0d03df4effe74db",
+      "repoPath": ".agents/skills/requesting-code-review/SKILL.md"
+    },
+    "source-driven-development": {
+      "source": null,
+      "commit": null,
+      "sourceType": "local",
+      "skillPath": null,
+      "computedHash": "7facc0813fe94592881292364c2c0d73b4228740bc23ddaf09210f1dac5bf861",
+      "repoPath": ".agents/skills/source-driven-development/SKILL.md"
+    },
+    "systematic-debugging": {
+      "source": null,
+      "commit": null,
+      "sourceType": "local",
+      "skillPath": null,
+      "computedHash": "1d065a7104ee487fb0ba09ce8f607f5cee14b61fe348bfa00d7328e0c5e078cb",
+      "repoPath": ".agents/skills/systematic-debugging/SKILL.md"
+    },
+    "ui-visual-composition": {
+      "source": null,
+      "commit": null,
+      "sourceType": "local",
+      "skillPath": null,
+      "computedHash": "660814114db75905566a5dcece3cc3e35c4e6254c79267d63458a2144c9a16b4",
+      "repoPath": ".agents/skills/ui-visual-composition/SKILL.md"
+    },
+    "ux-usability-foundations": {
+      "source": null,
+      "commit": null,
+      "sourceType": "local",
+      "skillPath": null,
+      "computedHash": "4e50f150f7163905d4e4f91e2a5f2cb44ef4480204e0f96d98bd3d2e61e1560c",
+      "repoPath": ".agents/skills/ux-usability-foundations/SKILL.md"
+    },
+    "ux-writing-content-design": {
+      "source": null,
+      "commit": null,
+      "sourceType": "local",
+      "skillPath": null,
+      "computedHash": "b2816721cf0dd4ef2ee5ba6916b365763cfe065ad33ac6ec569c8f86bbfae390",
+      "repoPath": ".agents/skills/ux-writing-content-design/SKILL.md"
+    },
+    "workers-best-practices": {
+      "source": null,
+      "commit": null,
+      "sourceType": "local",
+      "skillPath": null,
+      "computedHash": "96dfa36e780239ab7f587f43533b76eb1d0369c943c0a39281f29886aaf30fb5",
+      "repoPath": ".agents/skills/workers-best-practices/SKILL.md"
     },
     "workers-development": {
       "source": "cloudflare/skills",
       "commit": "ff191de7d903788eceaf516a514ae7d3b56b924a",
       "sourceType": "github",
       "skillPath": "skills/workers-development/SKILL.md",
-      "computedHash": "a5b7dd748116d8b83db7d198867badcdde53c9eb13bf884c7557d40d0c965e38"
+      "computedHash": "9ee9bcefe9f1cba250ded7b678865c79b1e581cae832eb0c6d5a182cd52a5f12",
+      "repoPath": ".agents/skills/workers-development/SKILL.md"
+    },
+    "workers-profiling": {
+      "source": null,
+      "commit": null,
+      "sourceType": "local",
+      "skillPath": null,
+      "computedHash": "451a4adb4eeb30e2f6e85bbb20a90f465e2718e8b5ea014323f40d0cbd423393",
+      "repoPath": ".agents/skills/workers-profiling/SKILL.md"
+    },
+    "wrangler": {
+      "source": null,
+      "commit": null,
+      "sourceType": "local",
+      "skillPath": null,
+      "computedHash": "73adda4acae39e1df3c303f8bc727dcdd27aedde01c8a6804883bfa0444c938b",
+      "repoPath": ".agents/skills/wrangler/SKILL.md"
+    },
+    "wrangler-coder": {
+      "source": null,
+      "commit": null,
+      "sourceType": "local",
+      "skillPath": null,
+      "computedHash": "7f743126ed92fc860a23591f75bd3d4f2d948b9931de4a7f8ec0d05cebc2ec46",
+      "repoPath": ".agents/skills/wrangler-coder/SKILL.md"
+    },
+    "writing-plans": {
+      "source": null,
+      "commit": null,
+      "sourceType": "local",
+      "skillPath": null,
+      "computedHash": "09d1d21ae99509d4952f672789f6260903df25d1b48b0b5b99b1f7c9c87dd9a8",
+      "repoPath": ".agents/skills/writing-plans/SKILL.md"
     }
   }
 }

@@ -1,7 +1,7 @@
 Diagnose ANR traces using the following rules and format the output with
-[references/anr_trace_report_template.md](https://developer.android.com/agents/skills/performance/anr-audit-and-fix/references/anr_trace_report_template).
+[references/anr_trace_report_template.md](anr_trace_report_template.md).
 
-*** ** * ** ***
+---
 
 ## 1. Pre-flight context checks
 
@@ -18,7 +18,7 @@ Diagnose ANR traces using the following rules and format the output with
     dispatching timed out` ANR, OR any component, service, job, or startup ANR when **`Foreground: Yes`** (killing a foreground process terminates the user's visible app).
   - **`No` (`Silent background termination`)** : background component or watchdog ANRs when **`Foreground: No`**.
 
-*** ** * ** ***
+---
 
 ## 2. Attribution verdict
 
@@ -44,7 +44,7 @@ without real app-side evidence.
      propose app code fixes or defensive workarounds** . Fill both Section 4 fields with `N/A -- No application code change required (External system
      bottleneck)`.
 
-*** ** * ** ***
+---
 
 ## 3. Root cause and special forensic patterns
 
@@ -64,6 +64,7 @@ without real app-side evidence.
     Store`, and no lock, IPC, or `state=D` I/O wait on `tid=1`.
   - *Remediation and detection* : confine all View mutations to the main thread at the **root scope** (launching on `Dispatchers.Main` or `lifecycleScope` and wrapping only slow I/O in `withContext(Dispatchers.IO)`). When the offending call site isn't on the stack, audit background callbacks and pinpoint it using Android 17's compatibility check (`adb shell am compat
     enable ENFORCE_THREAD_CHECKS_ON_VIEW_ROOT_IMPL_APIS <package>`, debuggable builds only), Android 17's `View#registerCalledFromWrongThreadListener` (requires `compileSdk 37`; guard calls with `Build.VERSION.SDK_INT >= 37`) for production telemetry, the Robolectric unit-test flag `-Drobolectric.enforceViewMethodsCalledOnMainThread=true`, or crash logs for `IllegalStateException` at `MessageQueue.removeSyncBarrier`.
+    - **Repo status:** HariMu is currently on `compileSdk = 36` (`app/build.gradle.kts:12`), so the Android 17 detection paths above (compat flag, `registerCalledFromWrongThreadListener`, `compileSdk 37`) do not apply until the repo moves to compileSdk 37 / Android 17. Do not present them as runnable here.
 - **Blocked or missing unresponsive thread** :
   - If the unresponsive thread is `Blocked` on a lock, identify the holder thread and diagnose what it is doing (app work, GC, I/O, waiting on a lock the unresponsive thread owns, or a lower-priority thread being starved) rather than the waiting thread's own frames; the remediation follows from the holder's workload.
   - If `tid=1` is absent from `DALVIK THREADS`, locate the main thread among the `(not attached)` entries in `DALVIK THREADS` (`sysTid == PID`) before concluding anything; its frames (such as VM teardown waiting on other threads) reveal the actual stall.

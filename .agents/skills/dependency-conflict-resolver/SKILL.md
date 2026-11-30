@@ -1,15 +1,35 @@
 ---
 name: dependency-conflict-resolver
-description: Diagnose and resolve Gradle and Spring classpath conflicts, version drift, and binary incompatibilities in Kotlin applications. Use when `NoSuchMethodError`, `ClassNotFoundException`, linkage errors, duplicate logging bindings, Jackson or Hibernate mismatches, or BOM-versus-explicit-version conflicts appear, and the fix must respect the repository's real version authorities.
+description: Diagnose and resolve Gradle classpath conflicts, version drift, and binary incompatibilities in Android (Gradle version-catalog) applications. Use when `NoSuchMethodError`, `ClassNotFoundException`, linkage errors, duplicate logging bindings, Jackson or Hibernate mismatches (Spring Boot modules only), or BOM-versus-explicit-version conflicts appear, and the fix must respect the repository's real version authorities. Spring Boot / BOM guidance in this skill applies only to Spring Boot modules — HariMu has none (see Scope below).
 metadata:
   short-description: "Untangle Gradle classpath conflicts"
   author: Kotlin
   source: https://github.com/Kotlin/kotlin-backend-agent-skills/tree/main/.agents/skills/dependency-conflict-resolver
+  last-reviewed: "2026-11-30"
 ---
 
 # Dependency Conflict Resolver
 
-Source mapping: Tier 2 high-value skill derived from `Kotlin_Spring_Developer_Pipeline.md` (`SK-05`).
+## Scope — read first
+
+**Android-first default.** For HariMu, the version authority is
+`gradle/libs.versions.toml` (AGP 9.1.1, Kotlin 2.2.10, KSP 2.3.5, Compose
+BOM 2025.05.00, Room 2.7.0, Media3 1.6.1) in the single `:app` module.
+Check the catalog before any pin: the fix for a conflict in this repo is
+almost always a catalog-alias change, not a new platform or BOM. The
+Android-first path is: diagnose the winning version with
+`gradle :app:dependencyInsight --dependency <artifact>`, then align the
+family at the catalog (e.g. Room + KSP, Media3 modules, Compose BOM
+libraries move together).
+
+**Spring Boot guidance is gated.** This skill's Spring/BOM material (Spring
+Boot BOM ownership, Jackson/Hibernate/SLF4J family alignment, shading in a
+Spring Boot app) applies **only if the target module is a Spring Boot
+service**. HariMu has no Spring Boot service: the app is Android-only and
+the only backend is `backend/ai-gateway`, a TypeScript Cloudflare Worker.
+Do not look for a Spring Boot BOM in this repo, and do not present the
+Spring path as the default. Where a Spring-only rule appears below it is
+marked as such.
 
 ## Mission
 
@@ -18,9 +38,11 @@ Treat dependency conflict resolution as a version-authority problem, not a guess
 
 ## Read First
 
-- `./gradlew dependencies` or module-scoped dependencies output.
-- `./gradlew dependencyInsight --dependency <artifact>` for the failing library family.
+- `gradle :app:dependencies` or module-scoped dependencies output.
+- `gradle :app:dependencyInsight --dependency <artifact>` for the failing library family.
 - Root and module build files, version catalogs, imported BOMs, and plugin versions.
+- `gradle/libs.versions.toml` — the version authority for HariMu. Read it
+  before proposing any pin; a fix that contradicts the catalog is wrong.
 - The exact runtime or compile-time error:
   - `NoSuchMethodError`
   - `ClassNotFoundException`
@@ -44,12 +66,12 @@ Treat dependency conflict resolution as a version-authority problem, not a guess
 ## Advanced Classpath Traps
 
 - A compile-time green build and a runtime linkage error usually means binary incompatibility between resolved artifacts, not a missing import.
-- Jackson, Netty, SLF4J, Logback, Kotlin stdlib, and Hibernate families should usually be version-aligned as families, not patched one artifact at a time.
+- Jackson, Netty, SLF4J, Logback, Kotlin stdlib, and Hibernate families should usually be version-aligned as families, not patched one artifact at a time. (Spring/JVM family examples — for HariMu, the same rule applies to its Android families: Room + KSP, Media3 modules, and Compose BOM libraries move together.)
 - Plugin classpath and application classpath are different worlds. A plugin upgrade may not fix a runtime library conflict and vice versa.
 - Test runtime can differ from main runtime. A conflict that appears only in tests may come from test fixtures, mock libraries, or test containers support.
 - `enforcedPlatform`, `strictly`, and exclusions can fix a conflict or silently lock the graph into brittle behavior. Use them deliberately.
 - Multiple logging bindings often create confusing startup behavior long before they fail hard.
-- Shading or relocation is rarely the first answer in an ordinary Spring Boot app. Reach for it only when classpath isolation is truly required.
+- Shading or relocation is rarely the first answer in an ordinary Spring Boot app — **Spring-only; not applicable to HariMu**. Reach for it only when classpath isolation is truly required.
 
 ## Gradle Resolution Nuances
 
@@ -62,13 +84,13 @@ Treat dependency conflict resolution as a version-authority problem, not a guess
 ## Expert Heuristics
 
 - If the symptom is runtime-only, inspect the packaged artifact or runtime classpath, not only IDE dependency trees.
-- If a library family is managed by Spring Boot, prefer returning ownership to the BOM over adding more local pins.
+- If a library family is managed by Spring Boot, prefer returning ownership to the BOM over adding more local pins. **Spring-only** — in HariMu there is no Spring Boot BOM; return ownership to `gradle/libs.versions.toml` instead.
 - If the same conflict recurs across modules, solve it at the platform or convention level instead of patching one module at a time.
 - If a dependency looks unused, verify reflective, auto-configured, or service-loader usage before removing it.
 
 ## Preferred Resolution Strategy
 
-- Prefer removing an unnecessary explicit version when the BOM already manages a compatible one.
+- Prefer removing an unnecessary explicit version when the BOM already manages a compatible one. (For HariMu: when `gradle/libs.versions.toml` already manages the family, remove the local pin.)
 - Prefer aligning the entire affected dependency family.
 - Prefer a direct, documented version override over hidden exclusions if an override is truly needed.
 - Use exclusions only when a dependency is genuinely wrong for the module, not merely inconvenient.

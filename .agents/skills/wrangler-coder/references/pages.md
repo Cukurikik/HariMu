@@ -4,7 +4,7 @@
 
 ```toml
 name = "my-site"
-compatibility_date = "2024-12-01"
+compatibility_date = "2026-11-25"
 pages_build_output_dir = "./dist"
 
 [[kv_namespaces]]

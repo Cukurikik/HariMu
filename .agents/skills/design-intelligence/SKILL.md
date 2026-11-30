@@ -1,7 +1,7 @@
 ---
 name: design-intelligence
-description: "Design system bootstrapping and token generation. Takes project context and outputs ready-to-use design tokens, Tailwind config, and CSS variables."
-allowed_tools:
+description: "Design system bootstrapping and token generation. Takes project context and outputs ready-to-use design tokens, Compose (Material 3) tokens for HariMu, plus Tailwind config and CSS variables for web projects."
+allowed-tools:
   - Read
   - Write
   - Edit
@@ -9,15 +9,18 @@ allowed_tools:
   - Grep
   - Bash
   - WebSearch
+metadata:
+  version: "1.0.0"
+  last-reviewed: "2026-11-30"
 ---
 
 # Design Intelligence — Token Generation & Design System Bootstrapping
 
-This skill helps set up design systems from scratch. Give it your project context (industry, brand, users) and it generates ready-to-use design tokens with Tailwind config snippets and CSS variable files.
+This skill helps set up design systems from scratch. Give it your project context (industry, brand, users) and it generates ready-to-use design tokens. **For HariMu (Jetpack Compose), the consumable output is Format 4 (Compose / Material 3 tokens)** — Tailwind config and CSS variables (Formats 2–3) are web-only and this repo has no Tailwind, no CSS, and no web frontend to consume them.
 
 ## When to Use
 
-- Setting up a new project's design system (`/spartan:ux system`)
+- Setting up a new project's design system
 - Choosing color palettes for a specific industry/brand
 - Generating typography scales
 - Creating spacing systems
@@ -27,7 +30,7 @@ This skill helps set up design systems from scratch. Give it your project contex
 
 1. Takes project context (what, who, industry, personality)
 2. Generates a complete design token set
-3. Outputs in 3 formats: token reference doc, Tailwind config, CSS variables
+3. Outputs in 4 formats: token reference doc, Tailwind config (web-only), CSS variables (web-only), Compose tokens (Material 3 `ColorScheme` / `Color.kt` — the format HariMu consumes)
 4. Creates a component inventory based on the project type
 
 ## How It Works
@@ -154,13 +157,13 @@ xl:   32px  (2rem)
 | Premium | Layered: `0 1px 2px rgba(0,0,0,0.06), 0 4px 12px rgba(0,0,0,0.08)` |
 | Dark theme | Glow: `0 0 20px rgba(primary, 0.15)` |
 
-### Step 5: Output in 3 Formats
+### Step 5: Output in 4 Formats
 
-#### Format 1: Token Reference Doc (`.planning/design/system/tokens.md`)
+#### Format 1: Token Reference Doc (project's design doc — for HariMu: `docs/DESIGN-SYSTEM.md`)
 
 Human-readable markdown with all tokens, used by designers and all commands.
 
-#### Format 2: Tailwind Config Snippet
+#### Format 2: Tailwind Config Snippet (web-only — not consumable by HariMu)
 
 ```typescript
 // Paste into tailwind.config.ts → theme.extend
@@ -186,7 +189,7 @@ Human-readable markdown with all tokens, used by designers and all commands.
 }
 ```
 
-#### Format 3: CSS Variables
+#### Format 3: CSS Variables (web-only — not consumable by HariMu)
 
 ```css
 :root {
@@ -228,6 +231,41 @@ Human-readable markdown with all tokens, used by designers and all commands.
 }
 ```
 
+#### Format 4: Compose Tokens (Material 3) — the format HariMu consumes
+
+Map the generated tokens onto the repo's existing token files — do not invent a new
+token home. Colours go in `app/src/main/java/com/harimu/app/core/design/Tokens.kt`
+(`HariMuColors`, `HariMuSemanticColors`) and the Material 3 schemes in
+`app/src/main/java/com/harimu/app/core/design/Theme.kt`
+(`lightColorScheme` / `darkColorScheme`); spacing, shape, and type scales map onto
+the `HariMu*Tokens` data classes in `Tokens.kt` (`HariMuSpacingTokens`,
+`HariMuShapeTokens`, …). Document the mapping in `docs/DESIGN-SYSTEM.md`.
+
+```kotlin
+// Tokens.kt — add the generated palette to the existing objects
+object HariMuColors {
+    val BrandPrimary = Color(0xFF[rrggbb]) // generated primary
+    val BrandPrimaryDark = Color(0xFF[rrggbb]) // generated primary-hover
+    // ... remaining generated colours
+}
+
+// Theme.kt — wire the generated colours into the existing schemes
+private val LightColors = lightColorScheme(
+    primary = HariMuColors.BrandPrimary,
+    // ... map every generated token to its ColorScheme slot
+)
+private val DarkColors = darkColorScheme(
+    primary = HariMuColors.BrandPrimary,
+    // ... dark variants of the same tokens
+)
+```
+
+Rules for Format 4: never invent a token the repo does not define a home for — if
+a generated token has no `ColorScheme` slot or `HariMu*Tokens` field, record it in
+the token reference doc (Format 1) as "unmapped" instead of adding a one-off
+`Color(...)` literal at a call site. New semantic colours (success / warning /
+info) belong in `HariMuSemanticColors`, following its existing pattern.
+
 ### Step 6: Generate Component Inventory
 
 Based on the project type, list the components needed:
@@ -244,7 +282,7 @@ Based on the project type, list the components needed:
 **Landing page:**
 - Hero section, Feature grid, Testimonials, Pricing table, CTA buttons, Footer, Navigation, Social proof
 
-Save component inventory to `.planning/design/system/components.md`.
+Save component inventory to the project's design doc (for HariMu: `docs/DESIGN-SYSTEM.md`). Use `.planning/design/system/components.md` only for projects that actually use a `.planning/` directory — this repo does not have one.
 
 ---
 
@@ -252,7 +290,7 @@ Save component inventory to `.planning/design/system/components.md`.
 
 **When generating UI code and design tokens already exist:**
 
-Read `.planning/design/system/tokens.md` or `.planning/design-config.md` FIRST. Your code MUST use these tokens. Do NOT use Tailwind defaults, generic colors, or made-up spacing.
+Read the repo's real token source FIRST — for HariMu: `app/src/main/java/com/harimu/app/core/design/` (`Tokens.kt`, `Theme.kt`) and `docs/DESIGN-SYSTEM.md`. Your code MUST use these tokens. Do NOT use Tailwind defaults, generic colors, or made-up spacing. Precondition: if no tokens exist yet, generate them first (Step 5, Format 4 for HariMu); never invent tokens at a call site.
 
 Think of it like a jazz musician: the chord progression is set (tokens). Your job is to build beautifully within it. Don't change the key.
 
@@ -260,9 +298,9 @@ Think of it like a jazz musician: the chord progression is set (tokens). Your jo
 
 ## Checklist Before Delivering
 
-- [ ] All 3 output formats generated (token doc, Tailwind, CSS variables)
-- [ ] Colors have enough contrast (4.5:1 for text)
+- [ ] All applicable output formats generated (token doc + Compose tokens for HariMu; Tailwind + CSS variables only for web projects)
+- [ ] Colors have enough contrast (4.5:1 for text) — verify with the `antislop-human` contrast checker (`.agents/skills/antislop-human/contrast-check.py`); never assert a pairing passes by eye
 - [ ] Typography scale is consistent and readable
 - [ ] Spacing uses the grid (no arbitrary values)
 - [ ] Component inventory matches project type
-- [ ] design-config.md updated (if it existed before)
+- [ ] design doc updated (for HariMu: `docs/DESIGN-SYSTEM.md`) if tokens changed

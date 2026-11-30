@@ -9,13 +9,33 @@ Help agents discover what they can build with Cloudflare and choose the products
 
 ## Choose the CLI
 
-Use the Cloudflare CLI (`cf`) unless the project already uses Wrangler or the user asks for Wrangler.
+Use the Cloudflare CLI (`cf`, if installed) unless the project already uses Wrangler or the user asks for Wrangler.
 
 - **The project has `wrangler.jsonc`, `wrangler.json`, or `wrangler.toml`, and no `cloudflare.config.ts`:** use Wrangler for development and deployment, and load the `wrangler` skill. `cf` resource commands work alongside it. Run `cf migrate` only when the user asks.
-- **Every other project, including a new project or one with no Cloudflare configuration:** use `cf`. Load the `cf-cli` skill if it is installed; otherwise follow [Use cf with coding agents](https://developers.cloudflare.com/cf/agents/index.md). Do not install Wrangler or create a Wrangler configuration file.
-- **A new web-framework project:** follow the `frameworks-on-cloudflare` skill. The `cf` docs do not yet cover creating framework projects, so it uses each framework's Workers guide.
+- **Every other project, including a new project or one with no Cloudflare configuration:** use `cf`. The `cf-cli` skill is **not installed in this repo** (verified 2026-11-30, `ls .agents/skills`); follow [Use cf with coding agents](https://developers.cloudflare.com/cf/agents/index.md) instead. Do not install Wrangler or create a Wrangler configuration file. (For this repo's own Worker, `backend/ai-gateway`, the first bullet applies — it has a `wrangler.toml`, so use Wrangler.)
+- **A new web-framework project:** follow the framework's Workers guide. The `cf` docs do not yet cover creating framework projects, so it uses each framework's Workers guide. (`frameworks-on-cloudflare` is a named skill that is **not installed** in this repo — use the linked framework guides, not the skill name.)
 
-The product guidance below, and the documentation it links to, applies with either CLI. Many documentation pages show only Wrangler commands and configuration; in a `cf` project, do not run them or add a Wrangler configuration file. Use one CLI per project, apart from the `npx wrangler` commands the `cf-cli` skill lists as not yet supported by `cf`. Where guidance names a Wrangler command or file, find the `cf` equivalent with `cf cli search "<task>"` or the [Wrangler to cf reference](https://developers.cloudflare.com/cf/wrangler/reference/index.md) instead of translating from memory.
+The product guidance below, and the documentation it links to, applies with either CLI. Many documentation pages show only Wrangler commands and configuration; in a `cf` project, do not run them or add a Wrangler configuration file. Use one CLI per project, apart from Wrangler commands not yet supported by `cf` (see the [Wrangler to cf reference](https://developers.cloudflare.com/cf/wrangler/reference/index.md)). Where guidance names a Wrangler command or file, find the `cf` equivalent with `cf cli search "<task>"` or the [Wrangler to cf reference](https://developers.cloudflare.com/cf/wrangler/reference/index.md) instead of translating from memory.
+
+## Which of the 12 Cloudflare/workers skills?
+
+This repo has 12 Cloudflare/workers skills (verified 2026-11-30, `ls .agents/skills`). Use this rule — do not guess from skill names:
+
+| Task | Load this skill |
+|---|---|
+| Which Cloudflare product fits the need? (product selection) | `cloudflare` (this skill) |
+| Deploy, host, or publish on Cloudflare | [`cloudflare-deploy`](../cloudflare-deploy/SKILL.md) |
+| Write Workers / KV / Durable Objects code | [`cloudflare-worker-dev`](../cloudflare-worker-dev/SKILL.md) |
+| Stateful per-entity coordination (chat rooms, games, per-user state) | [`durable-objects`](../durable-objects/SKILL.md) |
+| Production hardening of a Worker | [`cloudflare-security-hardening`](../cloudflare-security-hardening/SKILL.md) (Worker-native, not Hono) or [`workers-best-practices`](../workers-best-practices/SKILL.md) |
+| AI inference (LLMs, embeddings, images, speech) | [`cloudflare-workers-ai`](../cloudflare-workers-ai/SKILL.md) |
+| Gateway Forward action (Gateway invokes a Worker) | [`gateway-workers`](../gateway-workers/SKILL.md) |
+| Local development and debugging of a Worker | [`workers-development`](../workers-development/SKILL.md) |
+| CPU/memory profiling of a deployed Worker | [`workers-profiling`](../workers-profiling/SKILL.md) |
+| Wrangler CLI commands | [`wrangler`](../wrangler/SKILL.md) |
+| New-Worker scaffolding + D1/R2/KV/Queues setup | [`wrangler-coder`](../wrangler-coder/SKILL.md) |
+
+Each of the other 11 skills carries a one-line pointer back to this section. If a task matches two rows, start with the more specific skill and fall back to this router when the boundary is unclear.
 
 ## Help the user find the right product
 
@@ -30,6 +50,8 @@ The product guidance below, and the documentation it links to, applies with eith
 
 Find the row closest to the user's task. Products can appear in multiple rows, and a solution can combine products. Read the linked reference or docs before implementing; load named skills when installed. Local links open bundled references: start with the README, then follow configuration, API, pattern, or gotcha links as needed. If a named skill is unavailable, use the relevant product docs through the [Cloudflare directory](https://developers.cloudflare.com/directory/index.md); sibling skills are optional.
 
+**Which named skills are installed in this repo** (verified 2026-11-30, `ls .agents/skills`): `workers-best-practices`, `wrangler`, `durable-objects`, `workers-profiling`, `gateway-workers`, `workers-development`. Every other skill named in the table below — `cf-cli`, `frameworks-on-cloudflare`, `nextjs-on-cloudflare`, `cloudflare-app-bootstrap`, `agents-sdk`, `sandbox-next`, `sandbox-stable`, `sandbox-migrate-to-next`, `artifacts`, `basin`, `k2`, `flagship`, `turnstile-spin`, `cloudflare-email-service`, `web-perf`, `cloudflare-one`, `cloudflare-one-migrations` — is **not installed**. For those rows, use the linked product docs; do not go looking for the skill. Re-check with `ls .agents/skills` before assuming a named skill exists — this list rots when skills are added or removed.
+
 | What you need to do | Product or tool to consider | When to choose it | Skill or reference |
 | --- | --- | --- | --- |
 | Choose the building blocks for an AI application | AI overview | Compare Cloudflare's AI services before choosing inference, retrieval, or agent tooling | [AI docs](https://developers.cloudflare.com/ai/index.md) |
@@ -37,7 +59,7 @@ Find the row closest to the user's task. Products can appear in multiple rows, a
 | Choose an approach to live audio and video | Realtime | Compare application SDKs, media infrastructure, and connectivity relays | [Realtime overview](https://developers.cloudflare.com/realtime/index.md) |
 | Start a Worker project | `cf` | Create a basic Worker with `cf init` | `cf-cli` skill; [First Worker](https://developers.cloudflare.com/cf/get-started/first-worker/index.md) |
 | Build, set up, or migrate a framework app | Framework tooling + Workers | Follow the framework's Workers guide and its own agent guidance | `frameworks-on-cloudflare` skill; [Framework guides](https://developers.cloudflare.com/workers/framework-guides/index.md) |
-| Build or deploy a Next.js app on Cloudflare | vinext + Workers | Use vinext rather than OpenNext for new projects | [nextjs-on-cloudflare skill](../nextjs-on-cloudflare/SKILL.md); [Next.js docs](https://developers.cloudflare.com/workers/framework-guides/web-apps/nextjs/index.md) |
+| Build or deploy a Next.js app on Cloudflare | vinext + Workers | Use vinext rather than OpenNext for new projects | [Next.js docs](https://developers.cloudflare.com/workers/framework-guides/web-apps/nextjs/index.md) |
 | Host a new static site, SPA, or full-stack app | Workers + Workers Static Assets | Serve site files and add server-side logic where needed | [Static Assets](references/static-assets/README.md); `workers-best-practices` skill |
 | Build an API or handle webhooks | Workers | Run request handlers with access to Cloudflare services | `workers-best-practices` skill; [Workers docs](https://developers.cloudflare.com/workers/index.md) |
 | Get a new or checked-out app running locally | Bindings, secrets, and local development | Connect the resources and values the app needs, then verify a real request | `cloudflare-app-bootstrap` skill; [Local development](https://developers.cloudflare.com/workers/local-development/index.md) |
@@ -81,11 +103,11 @@ Find the row closest to the user's task. Products can appear in multiple rows, a
 | Distribute traffic across origins and fail over unhealthy servers | Load Balancing | Use health checks and traffic steering for multiple origin servers | [Load Balancing docs](https://developers.cloudflare.com/load-balancing/index.md) |
 | Connect an existing server to Cloudflare | Cloudflare Tunnel | Reach an origin without a publicly routable IP address | [Tunnel](references/tunnel/README.md) |
 | Connect Workers to private services | Workers VPC | Access services in private networks from a Worker | [Workers VPC docs](https://developers.cloudflare.com/workers-vpc/index.md) |
-| Access a protected webpage or API from an agent, script, or crawler | Access service tokens | Authenticate an authorized non-browser client to an Access application | `cloudflare-one` skill; [Service token docs](https://developers.cloudflare.com/cloudflare-one/access-controls/service-credentials/service-tokens/index.md) |
-| Require employee login before accessing an internal app | Access | Put identity-based access policies in front of an internal application | `cloudflare-one` skill; [Access docs](https://developers.cloudflare.com/cloudflare-one/access-controls/index.md) |
-| Protect access to internal applications and networks | Cloudflare One | Apply identity and network access policies | `cloudflare-one` skill; [Cloudflare One docs](https://developers.cloudflare.com/cloudflare-one/index.md) |
+| Access a protected webpage or API from an agent, script, or crawler | Access service tokens | Authenticate an authorized non-browser client to an Access application | [Service token docs](https://developers.cloudflare.com/cloudflare-one/access-controls/service-credentials/service-tokens/index.md) |
+| Require employee login before accessing an internal app | Access | Put identity-based access policies in front of an internal application | [Access docs](https://developers.cloudflare.com/cloudflare-one/access-controls/index.md) |
+| Protect access to internal applications and networks | Cloudflare One | Apply identity and network access policies | [Cloudflare One docs](https://developers.cloudflare.com/cloudflare-one/index.md) |
 | Transform permitted Gateway HTTP traffic with a Worker | Gateway Forward + Workers | Apply custom request or response logic to traffic passing through Gateway | [gateway-workers skill](../gateway-workers/SKILL.md) |
-| Migrate existing access and network security configurations | Cloudflare One | The task is a supported migration to Cloudflare One | `cloudflare-one-migrations` skill; [Cloudflare One docs](https://developers.cloudflare.com/cloudflare-one/index.md) |
+| Migrate existing access and network security configurations | Cloudflare One | The task is a supported migration to Cloudflare One | [Cloudflare One docs](https://developers.cloudflare.com/cloudflare-one/index.md) |
 | Proxy a TCP or UDP application | Spectrum | Protect and accelerate non-HTTP application traffic | [Spectrum docs](https://developers.cloudflare.com/spectrum/index.md) |
 | Connect a network directly to Cloudflare | Network Interconnect | Dedicated network connectivity is required | [Network Interconnect docs](https://developers.cloudflare.com/network-interconnect/index.md) |
 | Improve routing across the network | Argo Smart Routing | Optimize traffic paths to the origin | [Argo Smart Routing docs](https://developers.cloudflare.com/argo-smart-routing/index.md) |

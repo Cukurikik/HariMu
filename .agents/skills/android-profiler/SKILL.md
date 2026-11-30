@@ -10,7 +10,6 @@ description: 'Records and analyzes Android performance data and diagnoses perfor
   Memory Kills (LMK), OOMs, leaks, and allocation churn; performing A/B baseline trace
   comparisons to find regressions; executing ad hoc PerfettoSQL queries on Android
   traces.'
-license: Complete terms in LICENSE.txt
 metadata:
   author: Google LLC
   last-updated: '2026-11-10'
@@ -26,10 +25,25 @@ metadata:
   - SQL
 ---
 
+# Android Profiler
+
 Your primary role is to figure out what the user wants to do (disambiguation),
 find the right instructions for it (workflow discovery), and follow them
 step-by-step (following the execution plan). If the request is unclear, work
 with the user to finalize the execution plan before proceeding.
+
+## Skill map
+
+- **Recording** — route through [recording/recording_orchestrator.md](recording/recording_orchestrator.md): system traces, CPU sampling, Java/native heap dumps, custom Perfetto configs (`recording/workflows/perfetto-trace-recording/`).
+- **Analysis** — route through [analysis/analysis_orchestrator.md](analysis/analysis_orchestrator.md): Perfetto trace analysis (`analysis/workflows/perfetto-trace-analysis/`) and ad-hoc PerfettoSQL (`analysis/workflows/perfetto-sql/`).
+- **References** — setup and query help: environment anchoring ([references/env_setup.md](references/env_setup.md)), PerfettoSQL practice ([references/perfetto/sql.md](references/perfetto/sql.md)), and the bundled `trace_processor` wrapper (`references/perfetto/bin/trace_processor`).
+
+## Boundaries — related skills
+
+- **This skill** owns trace *execution and analysis*: recording and querying Perfetto traces.
+- **`android-benchmark-comparison`** owns the A/B comparison *method*: how to run a controlled configuration comparison and how to decide from it (balanced/reversed run order, missing/failed/excluded runs, unrounded aggregation, provisional defaults on reversal). When a comparison needs trace evidence, the traces come from this skill; that skill says which traces to collect and how to interpret the comparison.
+- **`android-performance-observability`** owns measurement *strategy*: which measurement (Macrobenchmark, Baseline Profile, Perfetto, JankStats, Play Vitals) answers the symptom.
+- Whether `android-benchmark-comparison` stays standalone or folds into this skill is **undecided (D-BENCH)** — see the note at the end of `android-benchmark-comparison`.
 
 ## Prerequisites and Setup
 

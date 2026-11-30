@@ -34,23 +34,41 @@ class UserViewModel : ViewModel() {
         }
     }
 
-    // For operations that return a value
-    fun fetchUserAsync(id: String): Deferred<User> {
-        return viewModelScope.async {
-            userRepository.getUser(id)
+    // For operations that return a value, expose a suspend function or a
+    // StateFlow — do NOT return a bare Deferred from the ViewModel. An
+    // exposed Deferred invites un-awaited work and unstructured
+    // concurrency: nobody owns awaiting or cancelling it.
+    fun loadUserState(id: String) {
+        viewModelScope.launch {
+            _uiState.value = UiState.Success(userRepository.getUser(id))
         }
     }
-}
 
-// Suspend functions
-suspend fun fetchUserFromNetwork(id: String): User {
-    return withContext(Dispatchers.IO) {
-        api.getUser(id)
+    // If async work is needed, keep the Deferred private and await/cancel
+    // it in the same owner — never return it to a caller without that
+    // contract.
+    fun loadUserDeferred(id: String) {
+        viewModelScope.launch {
+            val deferred = async { userRepository.getUser(id) }
+            _uiState.value = UiState.Success(deferred.await())
+        }
+    }
+
+    // Suspend functions — no dispatcher hop for main-safe APIs.
+    // Room suspend DAOs and Retrofit suspend calls are main-safe: do NOT
+    // wrap them in withContext(Dispatchers.IO). Switch dispatchers only
+    // for genuinely blocking work (file I/O, blocking network calls).
+    // Note: HariMu has no Retrofit UserApi — repositories here go through
+    // Room DAOs or AiClient, not a fictional api.getUser(id).
+    suspend fun fetchUserFromNetwork(id: String): User {
+        return userRepository.getUser(id)
     }
 }
 ```
 
 ### Dispatchers
+
+The `api`/`UserApi` in the samples below is a generic placeholder, not a HariMu class (HariMu has no Retrofit `UserApi` — see the note at `fetchUserFromNetwork` above).
 
 ```kotlin
 // Main - UI operations
@@ -194,19 +212,23 @@ fun loadUser() {
     }
 }
 
-// SupervisorJob for independent child failures
+// SupervisorJob for independent child failures — scoped to the ViewModel.
+// Do NOT build a standalone CoroutineScope(Dispatchers.Main + SupervisorJob())
+// in a ViewModel: it is never cancelled in onCleared() and leaks. Use
+// supervisorScope inside viewModelScope instead (cancelled with the ViewModel).
 class MyViewModel : ViewModel() {
-    private val supervisorJob = SupervisorJob()
-    private val scope = CoroutineScope(Dispatchers.Main + supervisorJob)
-
     fun loadMultiple() {
-        scope.launch {
-            // This failure won't cancel other children
-            userRepository.getUser()
-        }
-        scope.launch {
-            // This continues even if above fails
-            orderRepository.getOrders()
+        viewModelScope.launch {
+            supervisorScope {
+                launch {
+                    // This failure won't cancel other children
+                    userRepository.getUser()
+                }
+                launch {
+                    // This continues even if above fails
+                    orderRepository.getOrders()
+                }
+            }
         }
     }
 }
@@ -239,10 +261,13 @@ searchQuery
     .collect { results -> updateResults(results) }
 
 // Retry with exponential backoff
+// (kotlin.math.pow; `attempt` is 0-based, so delays are 1s, 2s, 4s)
 api.fetchData()
-    .retry(3) { cause ->
-        if (cause is IOException) {
-            delay(1000 * (2.0.pow(retryCount)).toLong())
+    .retryWhen { cause, attempt ->
+        // Only retryWhen provides the attempt count — Flow.retry's predicate
+        // is just (cause) -> Boolean and has no retryCount to read.
+        if (cause is IOException && attempt < 3) {
+            delay((1000 * 2.0.pow(attempt.toDouble())).toLong())
             true
         } else false
     }
@@ -251,9 +276,12 @@ api.fetchData()
 ### Lifecycle-Aware Collection
 
 ```kotlin
-// In Compose - collectAsStateWithLifecycle
+// In Compose — manual ViewModel provisioning (no Hilt in this project;
+// root skill §3). Each ViewModel exposes a Factory taking AppContainer, and
+// screens receive the container as a parameter (e.g. AreaLookupScreen):
 @Composable
-fun UserScreen(viewModel: UserViewModel = hiltViewModel()) {
+fun UserScreen(container: AppContainer) {
+    val viewModel: UserViewModel = viewModel(factory = UserViewModel.Factory(container))
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
     UserContent(uiState)
@@ -475,5 +503,5 @@ val users: StateFlow<List<User>> = userDao.getAllUsers()
 
 ## Related Skills
 
-- **android-jetpack-compose**: UI integration with coroutines
-- **android-architecture**: Architectural patterns using coroutines
+- **compose-state-and-effects**: StateFlow / `collectAsStateWithLifecycle` and effect patterns in Compose
+- **harimu-android-dev** (root skill): manual `AppContainer` DI and the app's ViewModel provisioning pattern
