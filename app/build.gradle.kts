@@ -193,4 +193,8 @@ dependencies {
     androidTestImplementation(libs.junit)
     androidTestImplementation(libs.androidx.test.core)
     androidTestImplementation(libs.androidx.test.ext.junit)
+    // runner (iter 19): dibutuhkan saat runtime oleh testInstrumentationRunner
+    // (AndroidJUnitRunner) meski tidak ada impor yang memakainya — tanpa ini
+    // connectedDebugAndroidTest crash ClassNotFoundException di emulator.
+    androidTestImplementation(libs.androidx.test.runner)
 }

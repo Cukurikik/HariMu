@@ -1,3 +1,5 @@
+@file:androidx.annotation.OptIn(UnstableApi::class)
+
 package com.harimu.app.feature.toolscreen
 
 import android.Manifest
@@ -54,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.media3.common.util.UnstableApi
 import com.harimu.app.AppContainer
 import com.harimu.app.R
 import com.harimu.app.core.data.AppSettings

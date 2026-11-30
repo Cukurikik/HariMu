@@ -1,3 +1,5 @@
+@file:androidx.annotation.OptIn(UnstableApi::class)
+
 package com.harimu.app.feature.studios
 
 import android.content.Intent

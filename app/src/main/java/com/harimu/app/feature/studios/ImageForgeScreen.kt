@@ -1,3 +1,5 @@
+@file:androidx.annotation.OptIn(UnstableApi::class)
+
 package com.harimu.app.feature.studios
 
 import androidx.activity.compose.BackHandler
@@ -45,6 +47,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.media3.common.util.UnstableApi
 import com.harimu.app.AppContainer
 import com.harimu.app.R
 import com.harimu.app.core.design.EmptyState

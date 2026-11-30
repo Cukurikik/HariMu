@@ -633,6 +633,8 @@
     <string name="pdf_studio_merge_section">Merge File Order</string>
     <string name="pdf_studio_meta_apply">Apply Metadata</string>
     <string name="pdf_studio_meta_section">Metadata</string>
+    <string name="pdf_studio_inspect_text_title">Inspect Text</string>
+    <string name="pdf_studio_inspect_no_text">No text found.</string>
     <string name="pdf_studio_ocr_lang">OCR Language</string>
     <string name="pdf_studio_ocr_limit_note">OCR Limit: %1$s</string>
     <string name="pdf_studio_ocr_need_download">OCR traineddata needs to be downloaded.</string>
