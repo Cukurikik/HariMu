@@ -9,7 +9,6 @@ import java.io.FileOutputStream
 import java.io.InputStream
 import java.util.Locale
 import java.util.zip.ZipEntry
-import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
 import net.lingala.zip4j.ZipFile as Zip4jFile
 import net.lingala.zip4j.model.ZipParameters
@@ -283,31 +282,36 @@ object ArchiveEngine {
         // JANGAN pakai ZipInputStream.getNextEntry: di Android, validator
         // jalurnya (SafeZipPathValidatorCallback) MELEMPAR saat bertemu entri
         // "../" sebelum sanitizeEntryName sempat melihat namanya, sehingga
-        // ok.txt pun tidak terekstrak (log: getNextEntry:135 ->
-        // extractZip:287). java.util.zip.ZipFile membaca central directory
-        // tanpa validator itu, jadi nama tak aman bisa dilewati satu per satu.
-        // ZipFile butuh File (bukan stream), jadi salin dulu ke temp.
+        // ok.txt pun tidak terekstrak (log iter-20: getNextEntry:135 ->
+        // extractZip:287). java.util.zip.ZipFile JUGA tidak bisa: konstruktornya
+        // memvalidasi SEMUA nama entri central directory dan melempar
+        // "restricted zip entry name" saat dibuka (log iter-20: ZipFile.open ->
+        // extractZip:295). zip4j (2.11.5, sudah dependensi) membaca central
+        // directory sendiri tanpa validator platform itu — terverifikasi lokal:
+        // ZipFile zip4j mendaftar ../evil.txt, /absolute.txt,
+        // folder/../traversal.txt dan membaca ok.txt tanpa lemparan.
+        // Zip4jFile butuh File (bukan stream), jadi salin dulu ke temp.
         val temp = storage.createTempFile("zipextract", "zip")
         try {
             context.contentResolver.openInputStream(uri)?.use { input ->
                 temp.outputStream().use { out -> input.copyTo(out, 64 * 1024) }
             } ?: error("Gagal membuka arsip ZIP")
-            ZipFile(temp).use { zip ->
+            Zip4jFile(temp).use { zip ->
                 ZipOutputStream(FileOutputStream(destZip).buffered()).use { zos ->
-                    for (entry in zip.entries().toList()) {
-                        val name = sanitizeEntryName(entry.name)
+                    for (header in zip.fileHeaders) {
+                        val name = sanitizeEntryName(header.fileName)
                         if (name == null) {
-                            budget.skipped.add("${entry.name} (nama tidak aman)")
-                        } else if (entry.isDirectory) {
+                            budget.skipped.add("${header.fileName} (nama tidak aman)")
+                        } else if (header.isDirectory) {
                             budget.register(Entry(name, 0, true), 0, 0)
                         } else {
-                            val stream = zip.getInputStream(entry)
+                            val stream = runCatching { zip.getInputStream(header) }.getOrNull()
                             if (stream == null) {
                                 budget.skipped.add("$name (tidak dapat dibaca)")
                             } else if (budget.register(
-                                    Entry(name, entry.size, false),
-                                    entry.size,
-                                    entry.compressedSize
+                                    Entry(name, header.uncompressedSize, false),
+                                    header.uncompressedSize,
+                                    header.compressedSize
                                 )
                             ) {
                                 zos.putNextEntry(ZipEntry(name))

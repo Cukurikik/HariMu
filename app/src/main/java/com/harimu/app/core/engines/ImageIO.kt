@@ -318,7 +318,24 @@ object ImageIO {
         context.contentResolver.openInputStream(uri)?.use { stream ->
             val exif = ExifInterface(stream)
             exifReportTags.mapNotNull { (label, tag) ->
-                exif.getAttribute(tag)?.let { label to it }
+                exif.getAttribute(tag)?.let { value ->
+                    // ExifInterface mengembalikan "0" (ORIENTATION_UNDEFINED)
+                    // untuk TAG_ORIENTATION yang TIDAK ADA di file — bukan tag
+                    // yang benar-benar tertulis. Terbukti repro lokal iter-21:
+                    // PNG 199 byte tanpa chunk eXIf tetap melaporkan
+                    // Orientation=0 bahkan sebelum stripMetadata dipanggil,
+                    // dan filenya tetap identik byte-per-byte sesudah strip.
+                    // Abaikan nilai itu agar laporan hanya berisi tag yang
+                    // benar-benar ada; tanpanya, tes strip selalu gagal dengan
+                    // "EXIF masih terbaca setelah strip: [(Orientation, 0)]".
+                    if (tag == ExifInterface.TAG_ORIENTATION &&
+                        value == ExifInterface.ORIENTATION_UNDEFINED.toString()
+                    ) {
+                        null
+                    } else {
+                        label to value
+                    }
+                }
             }
         } ?: emptyList()
     }.getOrDefault(emptyList())
