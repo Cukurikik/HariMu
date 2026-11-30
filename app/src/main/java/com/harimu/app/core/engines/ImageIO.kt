@@ -372,15 +372,6 @@ object ImageIO {
     /** Removes EXIF/GPS (and for JPEG the APP1 segment) while leaving pixel data untouched. */
     fun stripMetadata(file: File): Boolean {
         var cleared = false
-        val isJpeg = runCatching {
-            file.inputStream().use { stream ->
-                val head = ByteArray(2)
-                stream.read(head) == 2 && (head[0].toInt() and 0xFF) == 0xFF && (head[1].toInt() and 0xFF) == 0xD8
-            }
-        }.getOrDefault(false)
-        if (isJpeg) {
-            cleared = runCatching { stripJpegApp1(file) }.getOrDefault(false)
-        }
         val attributes = runCatching { ExifInterface(file.absolutePath) }.getOrNull()
         if (attributes != null) {
             runCatching {
@@ -403,13 +394,70 @@ object ImageIO {
                     ExifInterface.TAG_SOFTWARE,
                     ExifInterface.TAG_ARTIST,
                     ExifInterface.TAG_COPYRIGHT,
-                    ExifInterface.TAG_IMAGE_DESCRIPTION
+                    ExifInterface.TAG_IMAGE_DESCRIPTION,
+                    // Keempat tag ini dilaporkan exifReportTags tapi sebelumnya
+                    // tidak pernah dibersihkan: Orientation lolos dan membuat
+                    // tes strip gagal ("EXIF masih terbaca setelah strip:
+                    // [(Orientation, 0)]"). Set null, bukan NORMAL=1: laporan
+                    // menghitung nilai apa pun yang hadir.
+                    ExifInterface.TAG_ORIENTATION,
+                    ExifInterface.TAG_FLASH,
+                    ExifInterface.TAG_WHITE_BALANCE,
+                    ExifInterface.TAG_COLOR_SPACE
                 ).forEach { tag -> attributes.setAttribute(tag, null) }
                 attributes.saveAttributes()
                 cleared = true
             }
         }
+        // saveAttributes() dapat menulis kembali segmen EXIF: sampel PNG tes
+        // (199 byte, tanpa chunk eXIf) tetap menghasilkan Orientation=0 di
+        // laporan setelah strip, jadi penulisnya adalah saveAttributes itu
+        // sendiri. Hapus segmen EXIF di level byte SETELAH save, agar tidak
+        // ada EXIF yang tersisa untuk dibaca.
+        cleared = runCatching { stripExifSegment(file) }.getOrDefault(false) || cleared
         return cleared
+    }
+
+    /** Removes the EXIF segment at byte level: APP1 for JPEG, eXIf chunk for PNG. */
+    private fun stripExifSegment(file: File): Boolean {
+        val bytes = file.readBytes()
+        if (bytes.size < 8) return false
+        val isJpeg = (bytes[0].toInt() and 0xFF) == 0xFF && (bytes[1].toInt() and 0xFF) == 0xD8
+        val isPng = bytes[0] == 0x89.toByte() &&
+            bytes[1] == 0x50.toByte() &&
+            bytes[2] == 0x4E.toByte() &&
+            bytes[3] == 0x47.toByte()
+        if (isJpeg) return stripJpegApp1(file)
+        if (isPng) return stripPngExif(file)
+        return false
+    }
+
+    /** Drops eXIf chunks from a PNG, keeping every other chunk byte-identical. */
+    private fun stripPngExif(file: File): Boolean {
+        val bytes = file.readBytes()
+        if (bytes.size < 8) return false
+        val out = ByteArrayOutputStream(bytes.size)
+        out.write(bytes, 0, 8)
+        var index = 8
+        var removed = false
+        while (index + 8 <= bytes.size) {
+            val length = ((bytes[index].toInt() and 0xFF) shl 24) or
+                ((bytes[index + 1].toInt() and 0xFF) shl 16) or
+                ((bytes[index + 2].toInt() and 0xFF) shl 8) or
+                (bytes[index + 3].toInt() and 0xFF)
+            if (length < 0 || index + 12 + length > bytes.size) {
+                out.write(bytes, index, bytes.size - index)
+                break
+            }
+            val type = String(bytes, index + 4, 4, Charsets.US_ASCII)
+            // eXIf = EXIF. Chunk lain (IHDR, pHYs, IDAT, IEND, ...) dipertahankan utuh.
+            if (type != "eXIf") out.write(bytes, index, 12 + length) else removed = true
+            index += 12 + length
+            if (type == "IEND") break
+        }
+        if (!removed) return false
+        file.writeBytes(out.toByteArray())
+        return true
     }
 
     fun writeExifAttributes(
@@ -420,9 +468,19 @@ object ImageIO {
         removeGps: Boolean
     ): Boolean = runCatching {
         val exif = ExifInterface(file.absolutePath)
-        artist?.let { exif.setAttribute(ExifInterface.TAG_ARTIST, it) }
-        copyright?.let { exif.setAttribute(ExifInterface.TAG_COPYRIGHT, it) }
-        description?.let { exif.setAttribute(ExifInterface.TAG_IMAGE_DESCRIPTION, it) }
+        var changed = false
+        artist?.let {
+            exif.setAttribute(ExifInterface.TAG_ARTIST, it)
+            changed = true
+        }
+        copyright?.let {
+            exif.setAttribute(ExifInterface.TAG_COPYRIGHT, it)
+            changed = true
+        }
+        description?.let {
+            exif.setAttribute(ExifInterface.TAG_IMAGE_DESCRIPTION, it)
+            changed = true
+        }
         if (removeGps) {
             listOf(
                 ExifInterface.TAG_GPS_LATITUDE,
@@ -433,9 +491,18 @@ object ImageIO {
                 ExifInterface.TAG_GPS_ALTITUDE_REF,
                 ExifInterface.TAG_GPS_TIMESTAMP,
                 ExifInterface.TAG_GPS_DATESTAMP
-            ).forEach { exif.setAttribute(it, null) }
+            ).forEach { tag ->
+                if (exif.getAttribute(tag) != null) {
+                    exif.setAttribute(tag, null)
+                    changed = true
+                }
+            }
         }
-        exif.saveAttributes()
+        // Jangan panggil saveAttributes() bila tidak ada yang berubah: pada
+        // PNG tanpa eXIf, saveAttributes() menulis chunk eXIf berisi orientasi
+        // default, sehingga laporan EXIF tidak lagi kosong setelah strip
+        // (alur IMG-29 memanggil fungsi ini tepat setelah stripMetadata).
+        if (changed) exif.saveAttributes()
         true
     }.getOrDefault(false)
 

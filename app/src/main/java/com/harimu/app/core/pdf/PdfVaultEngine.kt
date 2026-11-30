@@ -219,16 +219,25 @@ object PdfVaultEngine {
     fun merge(context: Context, storage: FileStorageManager, uris: List<Uri>, dest: File): Int {
         ensureInit(context)
         PDDocument().use { target ->
-            uris.forEach { uri ->
-                load(context, storage, uri).use { source ->
+            // Semua sumber harus tetap terbuka sampai target.save selesai:
+            // importPage hanya mengklon dangkal, stream halaman (gambar/font)
+            // baru dibaca saat save. Menutup sumber sebelum save menyebabkan
+            // "COSStream has been closed" (lihat split/reorder/extract yang
+            // save di dalam blok .use sumbernya dan lolos).
+            val sources = mutableListOf<Loaded>()
+            try {
+                uris.forEach { uri -> sources += load(context, storage, uri) }
+                sources.forEach { source ->
                     for (index in 0 until source.doc.numberOfPages) {
                         target.importPage(source.doc.getPage(index))
                     }
                 }
+                val total = target.numberOfPages
+                target.save(dest)
+                return total
+            } finally {
+                sources.forEach { runCatching { it.close() } }
             }
-            val total = target.numberOfPages
-            target.save(dest)
-            return total
         }
     }
 

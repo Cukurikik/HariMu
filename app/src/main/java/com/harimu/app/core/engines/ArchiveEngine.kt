@@ -9,7 +9,7 @@ import java.io.FileOutputStream
 import java.io.InputStream
 import java.util.Locale
 import java.util.zip.ZipEntry
-import java.util.zip.ZipInputStream
+import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
 import net.lingala.zip4j.ZipFile as Zip4jFile
 import net.lingala.zip4j.model.ZipParameters
@@ -280,32 +280,48 @@ object ArchiveEngine {
             }
         }
         val budget = Budget()
-        val input = context.contentResolver.openInputStream(uri) ?: error("Gagal membuka arsip ZIP")
-        input.use { raw ->
-            ZipInputStream(raw).use { zis ->
+        // JANGAN pakai ZipInputStream.getNextEntry: di Android, validator
+        // jalurnya (SafeZipPathValidatorCallback) MELEMPAR saat bertemu entri
+        // "../" sebelum sanitizeEntryName sempat melihat namanya, sehingga
+        // ok.txt pun tidak terekstrak (log: getNextEntry:135 ->
+        // extractZip:287). java.util.zip.ZipFile membaca central directory
+        // tanpa validator itu, jadi nama tak aman bisa dilewati satu per satu.
+        // ZipFile butuh File (bukan stream), jadi salin dulu ke temp.
+        val temp = storage.createTempFile("zipextract", "zip")
+        try {
+            context.contentResolver.openInputStream(uri)?.use { input ->
+                temp.outputStream().use { out -> input.copyTo(out, 64 * 1024) }
+            } ?: error("Gagal membuka arsip ZIP")
+            ZipFile(temp).use { zip ->
                 ZipOutputStream(FileOutputStream(destZip).buffered()).use { zos ->
-                    var entry = zis.nextEntry
-                    while (entry != null) {
+                    for (entry in zip.entries().toList()) {
                         val name = sanitizeEntryName(entry.name)
-                        val isDirectory = entry.isDirectory
-                        val encrypted = false
                         if (name == null) {
                             budget.skipped.add("${entry.name} (nama tidak aman)")
-                        } else if (isDirectory) {
+                        } else if (entry.isDirectory) {
                             budget.register(Entry(name, 0, true), 0, 0)
-                        } else if (encrypted) {
-                            budget.skipped.add("$name (terenkripsi, perlu kata sandi)")
-                        } else if (budget.register(Entry(name, entry.size, false), entry.size, entry.compressedSize)) {
-                            zos.putNextEntry(ZipEntry(name))
-                            copyBounded(zis, zos, name, budget)
-                            zos.closeEntry()
-                            budget.extracted++
+                        } else {
+                            val stream = zip.getInputStream(entry)
+                            if (stream == null) {
+                                budget.skipped.add("$name (tidak dapat dibaca)")
+                            } else if (budget.register(
+                                    Entry(name, entry.size, false),
+                                    entry.size,
+                                    entry.compressedSize
+                                )
+                            ) {
+                                zos.putNextEntry(ZipEntry(name))
+                                stream.use { copyBounded(it, zos, name, budget) }
+                                zos.closeEntry()
+                                budget.extracted++
+                            }
                         }
                         if (budget.truncated) break
-                        entry = zis.nextEntry
                     }
                 }
             }
+        } finally {
+            temp.delete()
         }
         return Result(
             Kind.ZIP,
