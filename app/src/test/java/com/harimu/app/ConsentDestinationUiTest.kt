@@ -36,7 +36,11 @@ import org.robolectric.shadows.ShadowLooper
 class ConsentDestinationUiTest {
 
     @Test
-    @Config(qualifiers = "w360dp-h640dp")
+    // Locale ID dipaksa: Robolectric default en-US sehingga stringResource
+    // mengambil values-en; test ini meng-assert copy Indonesia (body dialog
+    // + "Batal"). Mekanisme: @Config qualifiers bahasa (dok. Robolectric
+    // "Device Configuration": locale default en-rUS bila tak disebut).
+    @Config(qualifiers = "in-rID-w360dp-h640dp")
     fun dedicatedToolYangMengirimData_menampilkanDialogDenganDestinasiBenar() {
         withMainActivity { activity ->
             openNusantaraHub(activity)
@@ -71,7 +75,7 @@ class ConsentDestinationUiTest {
     }
 
     @Test
-    @Config(qualifiers = "w360dp-h640dp")
+    @Config(qualifiers = "in-rID-w360dp-h640dp")
     fun dedicatedToolTanpaDataPengguna_membukaLayarLangsungTanpaDialog() {
         withMainActivity { activity ->
             openNusantaraHub(activity)
@@ -84,7 +88,10 @@ class ConsentDestinationUiTest {
             // ter-composer sehingga tag itu tidak pernah muncul di sini.
             // Tag kartu utama layar gempa adalah "earthquake_latest_card"
             // (preseden: NusantaraAndUtilitiesUiTest menunggu tag yang sama).
-            val quakeNodes = waitUntilNodes(activity) { nodes ->
+            // Fetch BMKG ASLI (3 feed: autogempa/gempaterkini/gempadirasakan
+            // lewat NusantaraHttp, cache kosong di CI) — butuh anggaran
+            // tunggu jauh lebih besar dari default 60 iterasi (~3 dtk).
+            val quakeNodes = waitUntilNodes(activity, iterations = 300) { nodes ->
                 findByTag(nodes, "earthquake_latest_card") != null
             }
             assertNotNull(findByTag(quakeNodes, "earthquake_latest_card"))
@@ -96,11 +103,11 @@ class ConsentDestinationUiTest {
     }
 
     @Test
-    @Config(qualifiers = "w360dp-h640dp")
+    @Config(qualifiers = "in-rID-w360dp-h640dp")
     fun bagianBaru_menampilkanToolGelombang2() {
         withMainActivity { activity ->
             listOf("CORE-22", "CORE-23", "CORE-24").forEach { id ->
-                val card = scrollUntilTag(activity, "home_new_card_$id")
+                val card = scrollNewRowUntilTag(activity, "home_new_card_$id")
                 assertNotNull("Expected $id in the home Baru section (G-02, gelombang 2)", card)
             }
         }
@@ -156,11 +163,13 @@ class ConsentDestinationUiTest {
 
     private fun waitUntilNodes(
         activity: MainActivity,
+        iterations: Int = 60,
         predicate: (List<SemanticsNode>) -> Boolean
     ): List<SemanticsNode> {
-        // 60 iterasi — sama dengan preseden NusantaraAndUtilitiesUiTest;
-        // layar gempa memuat feed BMKG lewat jaringan sebelum kartunya muncul.
-        repeat(60) {
+        // Default 60 iterasi — sama dengan preseden NusantaraAndUtilitiesUiTest.
+        // Layar gempa memuat 3 feed BMKG lewat jaringan sebelum kartunya muncul,
+        // jadi test NUS-01 memakai 300 iterasi (~15-20 dtk wall time).
+        repeat(iterations) {
             flushMainUi(activity, frames = 2)
             val nodes = collectAllWindowSemanticsNodes(activity)
             if (predicate(nodes)) return nodes
@@ -209,6 +218,30 @@ class ConsentDestinationUiTest {
             } ?: nodes.lastOrNull { it.config.getOrNull(SemanticsActions.ScrollBy) != null }
                 ?: return null
             scrollable.config.getOrNull(SemanticsActions.ScrollBy)?.action?.invoke(0f, 900f)
+            flushMainUi(activity, frames = 2)
+        }
+        return findByTag(collectSemanticsNodes(activity.window.decorView), tag)
+    }
+
+    /**
+     * Scroll LazyRow "Baru" (home_new_list) secara horizontal sampai kartu
+     * ter-compose. scrollUntilTag hanya men-scroll vertikal, sementara kartu
+     * ke-7 (CORE-22, 196dp, viewport 360dp) tidak pernah ter-compose tanpa
+     * scroll horizontal. Fase 1 membawa section ke viewport vertikal dulu
+     * (LazyRow hanya ter-compose bila terlihat), fase 2 men-scroll row-nya.
+     */
+    private fun scrollNewRowUntilTag(activity: MainActivity, tag: String): SemanticsNode? {
+        scrollUntilTag(activity, "home_new_list") ?: return null
+        repeat(25) {
+            flushMainUi(activity, frames = 2)
+            val nodes = collectSemanticsNodes(activity.window.decorView)
+            findByTag(nodes, tag)?.let { return it }
+            val row = findByTag(nodes, "home_new_list")
+                ?: nodes.lastOrNull { node ->
+                    node.config.getOrNull(SemanticsProperties.HorizontalScrollAxisRange) != null &&
+                        node.config.getOrNull(SemanticsActions.ScrollBy) != null
+                } ?: return null
+            row.config.getOrNull(SemanticsActions.ScrollBy)?.action?.invoke(600f, 0f)
             flushMainUi(activity, frames = 2)
         }
         return findByTag(collectSemanticsNodes(activity.window.decorView), tag)
