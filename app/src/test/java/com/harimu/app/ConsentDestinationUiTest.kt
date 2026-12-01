@@ -8,7 +8,10 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getAllSemanticsNodes
 import androidx.compose.ui.semantics.getOrNull
+import com.harimu.app.core.network.ApiCache
+import com.harimu.app.core.network.CacheTtlClass
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -78,6 +81,23 @@ class ConsentDestinationUiTest {
     @Config(qualifiers = "in-rID-w360dp-h640dp")
     fun dedicatedToolTanpaDataPengguna_membukaLayarLangsungTanpaDialog() {
         withMainActivity { activity ->
+            // Fase 12, perbaikan-2: layar gempa tidak boleh bergantung pada
+            // fetch BMKG ASLI di JVM test CI. Bukti: tidak ada satu pun test
+            // JVM lain yang melakukan network call asli (semua memakai
+            // fake/fixture — grep HarimuHttp/OkHttpClient/URL di app/src/test
+            // kosong), dan test ini gagal di 2 run CI meski wait sudah
+            // 300 iterasi (~15-20 dtk) — bukan masalah waktu tunggu.
+            // Data disuap lewat ApiCache (kontrak offline C-05/F-6):
+            // loadDetailed() membaca cache dulu dan tidak pernah menyentuh
+            // jaringan bila entri masih segar (HarimuHttp.run tidak
+            // melakukan pre-check konektivitas; pre-check hanya ada di
+            // jalur fetch). Payload = respons asli BMKG yang ditangkap
+            // 2026-11-26 (fixture yang sama dipakai NusantaraTest dan
+            // lolos di CI). Alur tetap end-to-end: navigasi asli, VM asli,
+            // repository asli — hanya sumber datanya cache, bukan jaringan.
+            // Assertion TIDAK berubah: kartu muncul + tidak ada dialog.
+            val container = (activity.application as HariMuApp).container
+            runBlocking { seedGempaCache(container.apiCache) }
             openNusantaraHub(activity)
 
             val quakeNode = scrollUntilTag(activity, "nusantara_tool_NUS-01")
@@ -88,10 +108,7 @@ class ConsentDestinationUiTest {
             // ter-composer sehingga tag itu tidak pernah muncul di sini.
             // Tag kartu utama layar gempa adalah "earthquake_latest_card"
             // (preseden: NusantaraAndUtilitiesUiTest menunggu tag yang sama).
-            // Fetch BMKG ASLI (3 feed: autogempa/gempaterkini/gempadirasakan
-            // lewat NusantaraHttp, cache kosong di CI) — butuh anggaran
-            // tunggu jauh lebih besar dari default 60 iterasi (~3 dtk).
-            val quakeNodes = waitUntilNodes(activity, iterations = 300) { nodes ->
+            val quakeNodes = waitUntilNodes(activity) { nodes ->
                 findByTag(nodes, "earthquake_latest_card") != null
             }
             assertNotNull(findByTag(quakeNodes, "earthquake_latest_card"))
@@ -112,6 +129,39 @@ class ConsentDestinationUiTest {
             }
         }
     }
+
+    /**
+     * Suap ketiga feed gempa ke ApiCache agar loadDetailed() tidak pernah
+     * menyentuh jaringan. Kunci sama persis dengan yang dipakai
+     * EarthquakeRepository.cachedFeed ("NUS-01", "latest"/"recent"/"felt").
+     * "felt" memakai fixture recent (bentuk respons gempadirasakan.json
+     * sama: daftar gempa, parser yang sama).
+     */
+    private suspend fun seedGempaCache(apiCache: ApiCache) {
+        apiCache.putRaw(apiCache.key("NUS-01", "latest"), "NUS-01", "BMKG", latestQuakeFixture, CacheTtlClass.SHORT)
+        apiCache.putRaw(apiCache.key("NUS-01", "recent"), "NUS-01", "BMKG", recentQuakesFixture, CacheTtlClass.SHORT)
+        apiCache.putRaw(apiCache.key("NUS-01", "felt"), "NUS-01", "BMKG", recentQuakesFixture, CacheTtlClass.SHORT)
+    }
+
+    // Respons asli data.bmkg.go.id/DataMKG/TEWS/autogempa.json (diambil
+    // 2026-11-26). Disalin dari NusantaraTest (fixture yang sama).
+    private val latestQuakeFixture = """
+        {"Infogempa":{"gempa":{"Tanggal":"08 Nov 2026","Jam":"01:54:12 WIB",
+        "DateTime":"2026-11-07T18:54:12+00:00","Coordinates":"-4.01,122.69",
+        "Magnitude":"3.3","Kedalaman":"5 km",
+        "Wilayah":"Pusat gempa berada di darat 20 km timur Kendari",
+        "Potensi":"Gempa ini dirasakan untuk diteruskan pada masyarakat","Dirasakan":"",
+        "Shakemap":"20261108015412.mmi.jpg"}}}
+    """.trimIndent()
+
+    private val recentQuakesFixture = """
+        {"Infogempa":{"gempa":[
+          {"Tanggal":"08 Nov 2026","Jam":"01:54:12 WIB","Magnitude":"3.3","Kedalaman":"5 km",
+           "Wilayah":"Pusat gempa berada di darat 20 km timur Kendari","Potensi":"-","Dirasakan":"II Kendari"},
+          {"Tanggal":"07 Nov 2026","Jam":"22:10:30 WIB","Magnitude":"4.1","Kedalaman":"10 km",
+           "Wilayah":"Pusat gempa berada di laut 45 km barat daya Bima","Potensi":"-","Dirasakan":""}
+        ]}}
+    """.trimIndent()
 
     private fun openNusantaraHub(activity: MainActivity) {
         val groupCard = scrollUntilTag(activity, "group_card_NUSANTARA")
@@ -167,8 +217,8 @@ class ConsentDestinationUiTest {
         predicate: (List<SemanticsNode>) -> Boolean
     ): List<SemanticsNode> {
         // Default 60 iterasi — sama dengan preseden NusantaraAndUtilitiesUiTest.
-        // Layar gempa memuat 3 feed BMKG lewat jaringan sebelum kartunya muncul,
-        // jadi test NUS-01 memakai 300 iterasi (~15-20 dtk wall time).
+        // Data gempa kini disuap dari cache (seedGempaCache), jadi kartu
+        // muncul tanpa menunggu jaringan.
         repeat(iterations) {
             flushMainUi(activity, frames = 2)
             val nodes = collectAllWindowSemanticsNodes(activity)
@@ -272,8 +322,20 @@ class ConsentDestinationUiTest {
     }
 
     private fun clickNode(node: SemanticsNode) {
-        val action = node.config.getOrNull(SemanticsActions.OnClick)?.action
-            ?: error("Semantics node ${node.config.getOrNull(SemanticsProperties.TestTag)} has no OnClick action")
-        action.invoke()
+        // Node teks (leaf) di dalam tombol tidak membawa OnClick; aksinya
+        // ada di node tombol induknya (mis. teks "Batal" di dalam
+        // TextButton pada UploadConsentDialog — run CI GREEN 2 gagal di
+        // sini). Naik lewat parent sampai ketemu ancestor dengan OnClick
+        // (SemanticsNode.getParent() terverifikasi ada di Compose 1.8.1).
+        var current: SemanticsNode? = node
+        while (current != null) {
+            val action = current.config.getOrNull(SemanticsActions.OnClick)?.action
+            if (action != null) {
+                action.invoke()
+                return
+            }
+            current = current.parent
+        }
+        error("Semantics node ${node.config.getOrNull(SemanticsProperties.TestTag)} has no OnClick action")
     }
 }
