@@ -24,8 +24,10 @@ import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -84,6 +86,7 @@ import com.harimu.app.feature.studios.VoiceRecorderScreen
 import com.harimu.app.feature.tools.RadioScreen
 import com.harimu.app.feature.tools.TriviaScreen
 import com.harimu.app.feature.toolscreen.ToolScreen
+import com.harimu.app.feature.toolscreen.UploadConsentDialog
 import com.harimu.app.navigation.HariMuAppShell
 import com.harimu.app.navigation.SHELL_UP_BUTTON_TAG
 import com.harimu.app.navigation.TopLevelDestination
@@ -241,6 +244,9 @@ private fun HariMuRoot(
 ) {
     val navController = rememberNavController()
     val scope = rememberCoroutineScope()
+    // Fase 12, U-01: tool dedicated yang menunggu persetujuan consent
+    // sebelum navigasi (dialog ditampilkan di bawah, setelah NavHost).
+    var pendingDedicatedTool by remember { mutableStateOf<Tool?>(null) }
     val favoriteIdsOrNull by container.workspace.favoriteIdsFlow.collectAsStateWithLifecycle(initialValue = null)
     val favoriteIds = favoriteIdsOrNull ?: emptySet()
     val favoritesLoaded = favoriteIdsOrNull != null
@@ -295,7 +301,21 @@ private fun HariMuRoot(
     fun openTool(tool: Tool, jobId: String? = null) {
         val dedicated = tool.dedicatedRoute
         if (dedicated != null) {
-            navigateToStudio(dedicated)
+            // Fase 12, U-01: gate consent untuk tool dedicated (pola yang
+            // sama dengan tombol Run di ToolScreen). Tool generik sudah
+            // di-gate di ToolScreen — jangan di-gate ganda di sini.
+            if (tool.requiresNetwork && tool.requiresUploadConsent) {
+                scope.launch {
+                    val consent = runCatching { container.aiClient.hasUploadConsent() }.getOrDefault(false)
+                    if (consent) {
+                        navigateToStudio(dedicated)
+                    } else {
+                        pendingDedicatedTool = tool
+                    }
+                }
+            } else {
+                navigateToStudio(dedicated)
+            }
         } else {
             navController.navigate(ToolRoute(tool.id, jobId))
         }
@@ -608,6 +628,25 @@ private fun HariMuRoot(
                         onBack = { navController.popBackStack() }
                     )
                 }
+            }
+
+            // Fase 12, U-01: dialog consent tool dedicated (AlertDialog
+            // membuka window sendiri; penempatan di sini hanya soal komposisi).
+            pendingDedicatedTool?.let { pendingTool ->
+                UploadConsentDialog(
+                    onConfirm = {
+                        pendingDedicatedTool = null
+                        scope.launch {
+                            container.settings.setAiUploadConsent(true)
+                            pendingTool.dedicatedRoute?.let { navigateToStudio(it) }
+                        }
+                    },
+                    onDismiss = { pendingDedicatedTool = null },
+                    isEnglish = settings.isEnglish,
+                    // Fase 11, S-6: tool API langsung menampilkan provider
+                    // sebenarnya, bukan host gateway.
+                    directDestination = pendingTool.consentDestination
+                )
             }
         }
     }

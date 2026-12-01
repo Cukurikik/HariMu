@@ -214,6 +214,7 @@ fun coreTools(): List<Tool> = listOf(
         icon = Icons.Filled.Mosque,
         dedicatedRoute = DedicatedScreenRoute.PRAYER_TIMES,
         requiresNetwork = true,
+        consentDestination = "api.myquran.com",
         titleId = "Jadwal Sholat",
         titleEn = "Prayer Times",
         descId = "Jadwal sholat hari ini untuk kota/kabupaten di Indonesia lewat API Quran API ID (tanpa kunci).",
@@ -226,6 +227,7 @@ fun coreTools(): List<Tool> = listOf(
         icon = Icons.Filled.Map,
         dedicatedRoute = DedicatedScreenRoute.AREA_LOOKUP,
         requiresNetwork = true,
+        consentDestination = "alamat.thecloudalert.com",
         titleId = "Cari Kode Pos & Wilayah",
         titleEn = "Postal Code & Area Search",
         descId = "Cari desa/kelurahan, kecamatan, kabupaten/kota, atau kode pos di seluruh Indonesia " +
@@ -263,7 +265,9 @@ class DedicatedTool(
     private val descEn: String,
     override val requiresNetwork: Boolean = false,
     /** Fase 11, S-6: false hanya bila tool tidak mengirim data pengguna apa pun. */
-    override val requiresUploadConsent: Boolean = true
+    override val requiresUploadConsent: Boolean = true,
+    /** Fase 12, U-01: host primer tool API langsung (null = gateway). */
+    override val consentDestination: String? = null
 ) : Tool {
     override val inputSpec = InputSpec.None
     override val params = emptyList<ToolParam>()

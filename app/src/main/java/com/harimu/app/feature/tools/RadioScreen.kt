@@ -1,5 +1,6 @@
 package com.harimu.app.feature.tools
 
+import android.content.res.Resources
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -137,7 +138,7 @@ fun RadioScreen(isEnglish: Boolean, onBack: () -> Unit) {
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
                             )
-                            val detail = radioStationDetail(playingStation, isEnglish)
+                            val detail = radioStationDetail(playingStation, context.resources)
                             if (detail.isNotBlank()) {
                                 Text(
                                     text = detail,
@@ -242,7 +243,7 @@ fun RadioScreen(isEnglish: Boolean, onBack: () -> Unit) {
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis
                                 )
-                                val detail = radioStationDetail(station, isEnglish)
+                                val detail = radioStationDetail(station, context.resources)
                                 if (detail.isNotBlank()) {
                                     Text(
                                         text = detail,
@@ -281,16 +282,16 @@ fun RadioScreen(isEnglish: Boolean, onBack: () -> Unit) {
 }
 
 /** "Indonesia • Indonesian • 128 kbps • 1.234 suara" (bagian kosong dilewati). */
-private fun radioStationDetail(station: RadioStation, isEnglish: Boolean): String {
+private fun radioStationDetail(station: RadioStation, resources: Resources): String {
     val parts = mutableListOf<String>()
     station.country?.takeIf { it.isNotBlank() }?.let { parts.add(it) }
     station.language?.takeIf { it.isNotBlank() }?.let { parts.add(it) }
     if (station.bitrate > 0) parts.add("${station.bitrate} kbps")
     station.codec?.takeIf { it.isNotBlank() }?.let { parts.add(it.uppercase()) }
     if (station.votes > 0) {
-        parts.add(
-            if (isEnglish) "${station.votes} votes" else "${station.votes} suara"
-        )
+        // Fase 12, U-04: plurals pertama di repo — "1 vote" vs "N votes",
+        // "1 suara" vs "N suara" (ID tidak membedakan bentuk jamak).
+        parts.add(resources.getQuantityString(R.plurals.radio_votes, station.votes, station.votes))
     }
     return parts.joinToString(" • ")
 }

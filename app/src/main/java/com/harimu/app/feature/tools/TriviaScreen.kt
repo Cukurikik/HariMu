@@ -1,5 +1,6 @@
 package com.harimu.app.feature.tools
 
+import android.content.res.Resources
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -19,6 +20,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -51,6 +53,7 @@ fun TriviaScreen(isEnglish: Boolean, onBack: () -> Unit) {
     val vm: TriviaViewModel = viewModel(factory = TriviaViewModel.Factory())
     val state by vm.state.collectAsStateWithLifecycle()
     val spacing = HariMuThemeTokens.spacing
+    val resources = LocalContext.current.resources
 
     UtilityScreenScaffold(
         title = stringResource(R.string.trivia_title),
@@ -97,7 +100,7 @@ fun TriviaScreen(isEnglish: Boolean, onBack: () -> Unit) {
                                 items = TRIVIA_CATEGORIES,
                                 selectedKey = state.category?.toString() ?: "all",
                                 keyOf = { it?.toString() ?: "all" },
-                                labelOf = { categoryLabel(it, isEnglish) },
+                                labelOf = { categoryLabel(it, resources) },
                                 label = stringResource(R.string.trivia_category_label),
                                 tag = "trivia_categories",
                                 onSelect = { vm.selectCategory(it) }
@@ -106,7 +109,7 @@ fun TriviaScreen(isEnglish: Boolean, onBack: () -> Unit) {
                                 items = TRIVIA_DIFFICULTIES,
                                 selectedKey = state.difficulty ?: "all",
                                 keyOf = { it ?: "all" },
-                                labelOf = { difficultyLabel(it, isEnglish) },
+                                labelOf = { difficultyLabel(it, resources) },
                                 label = stringResource(R.string.trivia_difficulty_label),
                                 tag = "trivia_difficulties",
                                 onSelect = { vm.selectDifficulty(it) }
@@ -309,24 +312,25 @@ private val TRIVIA_DIFFICULTIES: List<String?> = listOf(null, "easy", "medium", 
 
 private val TRIVIA_AMOUNTS: List<Int> = listOf(5, 10, 15, 20)
 
-private fun categoryLabel(category: Int?, isEnglish: Boolean): String = when (category) {
-    null -> if (isEnglish) "Mixed" else "Campuran"
-    9 -> if (isEnglish) "General Knowledge" else "Pengetahuan Umum"
-    11 -> if (isEnglish) "Film" else "Film"
-    12 -> if (isEnglish) "Music" else "Musik"
-    17 -> if (isEnglish) "Science & Nature" else "Sains & Alam"
-    18 -> if (isEnglish) "Computers" else "Komputer"
-    21 -> if (isEnglish) "Sports" else "Olahraga"
-    22 -> if (isEnglish) "Geography" else "Geografi"
-    23 -> if (isEnglish) "History" else "Sejarah"
-    27 -> if (isEnglish) "Animals" else "Hewan"
-    else -> if (isEnglish) "Mixed" else "Campuran"
+/** Label kategori dari strings.xml (Fase 12, U-03) — bukan hardcode. */
+private fun categoryLabel(category: Int?, resources: Resources): String = when (category) {
+    null -> resources.getString(R.string.trivia_mixed)
+    9 -> resources.getString(R.string.trivia_category_general)
+    11 -> resources.getString(R.string.trivia_category_film)
+    12 -> resources.getString(R.string.trivia_category_music)
+    17 -> resources.getString(R.string.trivia_category_science)
+    18 -> resources.getString(R.string.trivia_category_computers)
+    21 -> resources.getString(R.string.trivia_category_sports)
+    22 -> resources.getString(R.string.trivia_category_geography)
+    23 -> resources.getString(R.string.trivia_category_history)
+    27 -> resources.getString(R.string.trivia_category_animals)
+    else -> resources.getString(R.string.trivia_mixed)
 }
 
-private fun difficultyLabel(difficulty: String?, isEnglish: Boolean): String = when (difficulty) {
-    null -> if (isEnglish) "Mixed" else "Campuran"
-    "easy" -> if (isEnglish) "Easy" else "Mudah"
-    "medium" -> if (isEnglish) "Medium" else "Sedang"
-    "hard" -> if (isEnglish) "Hard" else "Sulit"
+private fun difficultyLabel(difficulty: String?, resources: Resources): String = when (difficulty) {
+    null -> resources.getString(R.string.trivia_mixed)
+    "easy" -> resources.getString(R.string.trivia_difficulty_easy)
+    "medium" -> resources.getString(R.string.trivia_difficulty_medium)
+    "hard" -> resources.getString(R.string.trivia_difficulty_hard)
     else -> difficulty
 }

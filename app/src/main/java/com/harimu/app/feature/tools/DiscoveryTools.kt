@@ -545,7 +545,18 @@ private fun globalQuakeTool(): Tool = object : Tool {
                     appendLine(detail)
                     appendLine()
                 }
-                append(sourceLine(ctx.isEnglish, "USGS (earthquake.usgs.gov), data domain publik"))
+                append(
+                    sourceLine(
+                        ctx.isEnglish,
+                        // Fase 12, U-05: sumber USGS per bahasa (sebelumnya
+                        // "data domain publik" juga di mode EN).
+                        if (ctx.isEnglish) {
+                            "USGS (earthquake.usgs.gov), public domain data"
+                        } else {
+                            "USGS (earthquake.usgs.gov), data domain publik"
+                        }
+                    )
+                )
             }.trim()
         }
         val dest = ctx.storage.createOutputFile("GLOBAL_QUAKES", "txt")
@@ -814,6 +825,7 @@ private fun radioTool(): Tool = DedicatedTool(
     icon = Icons.Filled.Radio,
     dedicatedRoute = DedicatedScreenRoute.RADIO,
     requiresNetwork = true,
+    consentDestination = "de1.api.radio-browser.info",
     titleId = "Radio Internet",
     titleEn = "Internet Radio",
     descId = "Dengarkan ribuan stasiun radio dunia (Radio Browser): terpopuler, cari, lalu putar stream langsung.",

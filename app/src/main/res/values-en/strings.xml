@@ -1145,14 +1145,27 @@
     <string name="trivia_amount_label">Question Count</string>
     <string name="trivia_badge">Quiz</string>
     <string name="trivia_category_label">Category</string>
+    <string name="trivia_category_animals">Animals</string>
+    <string name="trivia_category_computers">Computers</string>
+    <string name="trivia_category_film">Film</string>
+    <string name="trivia_category_general">General Knowledge</string>
+    <string name="trivia_category_geography">Geography</string>
+    <string name="trivia_category_history">History</string>
+    <string name="trivia_category_music">Music</string>
+    <string name="trivia_category_science">Science &amp; Nature</string>
+    <string name="trivia_category_sports">Sports</string>
     <string name="trivia_english_note">Questions are in English (EN). Translate them with the AI Translate tool (CORE-11).</string>
     <string name="trivia_correct">Correct!</string>
     <string name="trivia_correct_answer">Correct answer: %1$s</string>
+    <string name="trivia_difficulty_easy">Easy</string>
+    <string name="trivia_difficulty_hard">Hard</string>
     <string name="trivia_difficulty_label">Difficulty</string>
+    <string name="trivia_difficulty_medium">Medium</string>
     <string name="trivia_finished_desc">You answered %1$d of %2$d questions correctly.</string>
     <string name="trivia_finished_title">Quiz Finished!</string>
     <string name="trivia_intro">A multiple-choice quiz from Open Trivia DB: pick a category and difficulty, then answer the questions.</string>
     <string name="trivia_loading">Fetching questions…</string>
+    <string name="trivia_mixed">Mixed</string>
     <string name="trivia_next">Next Question</string>
     <string name="trivia_play_again">Play Again</string>
     <string name="trivia_question_of">Question %1$d of %2$d</string>
@@ -1178,6 +1191,10 @@
     <string name="radio_pause">Pause</string>
     <string name="radio_play">Play</string>
     <string name="radio_source">Radio Browser (radio-browser.info)</string>
+    <plurals name="radio_votes">
+        <item quantity="one">%1$d vote</item>
+        <item quantity="other">%1$d votes</item>
+    </plurals>
 
     <string name="regions_append_error">Failed to load regions</string>
     <string name="regions_badge">Regions</string>

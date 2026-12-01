@@ -640,7 +640,10 @@ private fun HomeNewToolsSection(isEnglish: Boolean, newTools: List<Tool>, onOpen
 }
 
 /** ID tool baru yang ditampilkan di bagian "Baru" (G-02) — hapus di rilis 1.2.0. */
-private val NEW_TOOL_IDS = listOf("CORE-17", "CORE-18", "CORE-19", "CORE-20", "CORE-21", "NUS-13")
+private val NEW_TOOL_IDS = listOf(
+    "CORE-17", "CORE-18", "CORE-19", "CORE-20", "CORE-21", "NUS-13",
+    "CORE-22", "CORE-23", "CORE-24"
+)
 
 @Composable
 private fun HomeInlineStatusRow(

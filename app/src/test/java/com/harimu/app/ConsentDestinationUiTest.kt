@@ -79,10 +79,15 @@ class ConsentDestinationUiTest {
             val quakeNode = scrollUntilTag(activity, "nusantara_tool_NUS-01")
             assertNotNull("Expected nusantara_tool_NUS-01 in hub", quakeNode)
             clickNode(quakeNode!!)
+            // Fase 12: "nusantara_quake_card" adalah banner LiveQuake di HUB
+            // (NusantaraHubScreen) — setelah navigasi, hub tidak lagi
+            // ter-composer sehingga tag itu tidak pernah muncul di sini.
+            // Tag kartu utama layar gempa adalah "earthquake_latest_card"
+            // (preseden: NusantaraAndUtilitiesUiTest menunggu tag yang sama).
             val quakeNodes = waitUntilNodes(activity) { nodes ->
-                findByTag(nodes, "nusantara_quake_card") != null
+                findByTag(nodes, "earthquake_latest_card") != null
             }
-            assertNotNull(findByTag(quakeNodes, "nusantara_quake_card"))
+            assertNotNull(findByTag(quakeNodes, "earthquake_latest_card"))
             assertNull(
                 "No consent dialog must appear for a public-feed tool",
                 findByText(quakeNodes, "Persetujuan Unggahan")
@@ -153,7 +158,9 @@ class ConsentDestinationUiTest {
         activity: MainActivity,
         predicate: (List<SemanticsNode>) -> Boolean
     ): List<SemanticsNode> {
-        repeat(50) {
+        // 60 iterasi — sama dengan preseden NusantaraAndUtilitiesUiTest;
+        // layar gempa memuat feed BMKG lewat jaringan sebelum kartunya muncul.
+        repeat(60) {
             flushMainUi(activity, frames = 2)
             val nodes = collectAllWindowSemanticsNodes(activity)
             if (predicate(nodes)) return nodes
