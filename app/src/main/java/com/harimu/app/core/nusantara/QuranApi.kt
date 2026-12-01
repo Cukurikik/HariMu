@@ -1,5 +1,7 @@
 package com.harimu.app.core.nusantara
 
+import com.harimu.app.core.network.ApiCache
+import com.harimu.app.core.network.CacheTtlClass
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -32,15 +34,34 @@ interface QuranApi {
     suspend fun surah(number: Int): QuranSurahDetail
 }
 
-class HttpQuranApi(private val baseUrl: String = DEFAULT_BASE_URL) : QuranApi {
+class HttpQuranApi(private val cache: ApiCache? = null, private val baseUrl: String = DEFAULT_BASE_URL) : QuranApi {
 
     override suspend fun surahs(): List<QuranSurah> = QuranJson.parseSurahs(
         NusantaraHttp.getText(NusantaraHttp.url(baseUrl, "surah").toString(), SERVICE)
     )
 
-    override suspend fun surah(number: Int): QuranSurahDetail = QuranJson.parseSurah(
-        NusantaraHttp.getText(NusantaraHttp.url(baseUrl, "surah", number.toString()).toString(), SERVICE)
-    )
+    /**
+     * Rincian surah (C-06): respons kanonik ~349 KB diunduh ulang pada setiap
+     * buka sebelum perbaikan ini. Kini di-cache STATIC (30 hari) bila [cache]
+     * tersedia — teks surah tidak berubah; bila cache mati, jalur lama
+     * (unduh langsung) tetap dipakai.
+     */
+    override suspend fun surah(number: Int): QuranSurahDetail {
+        val url = NusantaraHttp.url(baseUrl, "surah", number.toString()).toString()
+        val body = if (cache != null) {
+            cache.getOrFetch(
+                key = cache.key("NUS-10", "surah-kanonik", number.toString()),
+                functionId = "NUS-10",
+                providerId = "quran-api-id",
+                ttl = CacheTtlClass.STATIC,
+                parse = { it },
+                fetchRaw = { NusantaraHttp.getText(url, SERVICE) }
+            ).value
+        } else {
+            NusantaraHttp.getText(url, SERVICE)
+        }
+        return QuranJson.parseSurah(body)
+    }
 
     companion object {
         const val DEFAULT_BASE_URL = "https://quran-api-id.vercel.app"

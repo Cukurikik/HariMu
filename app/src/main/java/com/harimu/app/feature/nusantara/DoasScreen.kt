@@ -41,7 +41,9 @@ import com.harimu.app.AppContainer
 import com.harimu.app.R
 import com.harimu.app.core.design.HariMuDivider
 import com.harimu.app.core.design.HariMuInsetPanel
+import com.harimu.app.core.design.HariMuStatusBanner
 import com.harimu.app.core.design.HariMuThemeTokens
+import com.harimu.app.core.design.StatusTone
 import com.harimu.app.core.design.utilities.UtilityAttributionFooter
 import com.harimu.app.core.design.utilities.UtilityEmptyState
 import com.harimu.app.core.design.utilities.UtilityErrorCard
@@ -104,6 +106,14 @@ fun DoasScreen(container: AppContainer, isEnglish: Boolean, onBack: () -> Unit) 
                         message = message,
                         onRetry = { vm.load(isEnglish) },
                         testTag = "doas_retry_button"
+                    )
+                }
+            }
+            if (state.isStale) {
+                item(key = "stale") {
+                    HariMuStatusBanner(
+                        message = stringResource(R.string.utility_stale_data_notice),
+                        tone = StatusTone.WARNING
                     )
                 }
             }

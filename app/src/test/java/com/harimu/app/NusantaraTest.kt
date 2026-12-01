@@ -24,6 +24,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -160,6 +161,35 @@ class NusantaraTest {
         val snapshot = EarthquakeRepository(api).load().getOrThrow()
         assertEquals("3.3", snapshot.latest.magnitude)
         assertEquals(1, snapshot.recent.size)
+        // R-18: daftar pengganti [latest] ditandai — bukan daftar lengkap.
+        assertTrue(snapshot.recentFeedFailed)
+        assertFalse(snapshot.feltFeedFailed)
+    }
+
+    @Test
+    fun repositoryMarksFeltFeedFailure() = runBlocking {
+        val api = FakeEarthquakeApi(feltFails = true)
+        val snapshot = EarthquakeRepository(api).load().getOrThrow()
+        assertTrue(snapshot.felt.isEmpty())
+        assertTrue(snapshot.feltFeedFailed)
+        assertFalse(snapshot.recentFeedFailed)
+    }
+
+    @Test
+    fun repositoryPropagatesFeedErrorsInsteadOfMarkingThemFailed() {
+        // A5-B20: Error pada feed bukan "feed gagal" — ia harus merambat,
+        // bukan ditandai recentFeedFailed lalu disembunyikan.
+        val api = FakeEarthquakeApi(recentError = OutOfMemoryError("boom"))
+        assertThrows(OutOfMemoryError::class.java) {
+            runBlocking { EarthquakeRepository(api).load() }
+        }
+    }
+
+    @Test
+    fun repositoryLoadsFeltFeed() = runBlocking {
+        val snapshot = EarthquakeRepository(FakeEarthquakeApi()).load().getOrThrow()
+        assertEquals(1, snapshot.felt.size)
+        assertEquals("II Kendari", snapshot.felt.first().felt)
     }
 
     @Test
@@ -210,11 +240,15 @@ class NusantaraTest {
             assertTrue(tool.description(isEnglish = false).isNotBlank())
             assertTrue(tool.description(isEnglish = true).isNotBlank())
         }
-        assertEquals(12, ToolRegistry.byGroup(ToolGroup.NUSANTARA).size)
+        assertEquals(13, ToolRegistry.byGroup(ToolGroup.NUSANTARA).size)
     }
 
-    private class FakeEarthquakeApi(private val failure: Throwable? = null, private val recentFails: Boolean = false) :
-        EarthquakeApi {
+    private class FakeEarthquakeApi(
+        private val failure: Throwable? = null,
+        private val recentFails: Boolean = false,
+        private val feltFails: Boolean = false,
+        private val recentError: Throwable? = null
+    ) : EarthquakeApi {
         override suspend fun latest(): com.harimu.app.core.nusantara.Earthquake {
             failure?.let { throw it }
             return BmkgGempaJson.parseLatest(latestQuakeFixtureForTest())
@@ -222,9 +256,22 @@ class NusantaraTest {
 
         override suspend fun recent(): List<com.harimu.app.core.nusantara.Earthquake> {
             failure?.let { throw it }
+            recentError?.let { throw it }
             if (recentFails) throw IOException("feed down")
             return BmkgGempaJson.parseRecent(recentFixtureForTest())
         }
+
+        override suspend fun felt(): List<com.harimu.app.core.nusantara.Earthquake> {
+            failure?.let { throw it }
+            if (feltFails) throw IOException("feed down")
+            return BmkgGempaJson.parseRecent(feltFixtureForTest())
+        }
+
+        private fun feltFixtureForTest() = """
+            {"Infogempa":{"gempa":[{"Tanggal":"08 Nov 2026","Jam":"01:54:12 WIB","Magnitude":"3.3",
+            "Kedalaman":"5 km","Wilayah":"Pusat gempa di darat 20 km timur Kendari",
+            "Dirasakan":"II Kendari"}]}}
+        """.trimIndent()
 
         private fun latestQuakeFixtureForTest() = """
             {"Infogempa":{"gempa":{"Tanggal":"08 Nov 2026","Jam":"01:54:12 WIB","Magnitude":"3.3",

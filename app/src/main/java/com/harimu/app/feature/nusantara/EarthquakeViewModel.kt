@@ -37,15 +37,16 @@ class EarthquakeViewModel(private val repository: EarthquakeRepository) : ViewMo
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
             _state.update { it.copy(isLoading = true, error = null) }
-            val result = withContext(Dispatchers.IO) { repository.load() }
+            val result = withContext(Dispatchers.IO) { repository.loadDetailed() }
             _state.update { current ->
                 result.fold(
-                    onSuccess = {
+                    onSuccess = { cached ->
                         current.copy(
                             isLoading = false,
-                            snapshot = it,
+                            snapshot = cached.value,
                             error = null,
-                            fetchedAtMillis = System.currentTimeMillis()
+                            isStale = cached.isStale,
+                            fetchedAtMillis = cached.fetchedAtMillis
                         )
                     },
                     onFailure = { failure ->

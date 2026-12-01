@@ -1,8 +1,15 @@
 package com.harimu.app.core.cloud
 
 import android.content.Context
+import androidx.work.Constraints
+import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.workDataOf
 import java.io.File
 import java.util.UUID
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -37,10 +44,20 @@ data class UploadTask(
 /** Kebijakan retry murni (diuji unit): 3 percobaan, jeda 2 s → 8 s → 30 s. */
 object UploadRetryPolicy {
     const val MAX_ATTEMPTS = 3
-    fun delayMillis(attempt: Int): Long = when (attempt) {
-        1 -> 2_000L
-        2 -> 8_000L
-        else -> 30_000L
+
+    /**
+     * Jeda sebelum percobaan ulang ke-[attempt]. Bila provider mengirim
+     * `Retry-After` ([retryAfterSec] > 0, sudah dibaca dari header),
+     * nilai header yang dipakai (clamp 1–30 dtk, mengikuti C-04);
+     * tanpa header, jadwal tetap yang dipakai (F7).
+     */
+    fun delayMillis(attempt: Int, retryAfterSec: Long = 0): Long {
+        if (retryAfterSec > 0) return retryAfterSec.coerceIn(1, 30) * 1_000L
+        return when (attempt) {
+            1 -> 2_000L
+            2 -> 8_000L
+            else -> 30_000L
+        }
     }
 
     fun shouldRetry(task: UploadTask, error: CloudException?): Boolean {
@@ -57,15 +74,28 @@ object UploadRetryPolicy {
  * berurutan dengan retry eksponensial. Status dapat diamati secara reaktif lewat [tasksFlow]
  * atau dibaca seketika lewat [snapshot].
  *
+ * Penjadwalan (F-12, C-15-A): setiap tugas dijadwalkan sebagai kerja unik WorkManager
+ * (`UploadWork-<taskId>`, KEEP, `Constraints(CONNECTED)`) lewat [scheduleUploadWork];
+ * tugas `QUEUED` lama dimigrasi ke WorkManager saat startup
+ * ([schedulePendingUploads], dipanggil setelah [recoverStaleRunning]).
+ * `queue.json` tetap sumber kebenaran untuk daftar UI + riwayat; WorkManager
+ * adalah penjadwal, bukan penyimpanan. [processPending] dipertahankan sebagai
+ * jalur manual/sinkron bila WorkManager tidak tersedia.
+ *
  * Batas jujur:
- * - Antrean berjalan selama proses aplikasi hidup. Setelah proses mati, tugas berstatus QUEUED
- *   dilanjutkan saat [processPending] dipanggil lagi (dari UI/Pengaturan), bukan oleh WorkManager.
+ * - Penjadwalan ulang setelah proses mati dapat menduplikasi unggahan pada
+ *   provider yang tidak idempotent (Drive, Dropbox, REST kustom); S3 PUT
+ *   dengan key yang sama menimpa. Jendela duplikasi kecil dan sudah ada
+ *   pada loop in-process lama.
  * - Tidak ada unggahan paralel; satu berkas pada satu waktu agar hemat data.
  */
 class UploadQueue(
     context: Context,
     private val uploader: CloudUploader = CloudUploader(),
-    private val sleeper: suspend (Long) -> Unit = { delay(it) }
+    private val sleeper: suspend (Long) -> Unit = { delay(it) },
+    private val workScheduler: (String) -> Unit = { taskId ->
+        defaultScheduleWork(context.applicationContext, taskId)
+    }
 ) {
     private val queueDir = File(context.filesDir, "cloud_queue").apply { mkdirs() }
     private val stateFile = File(context.filesDir, "cloud/queue.json").apply { parentFile?.mkdirs() }
@@ -84,6 +114,49 @@ class UploadQueue(
             _tasksFlow.value = loaded
             loaded
         }
+    }
+
+    /**
+     * Penahan sementara (F-9/R-01, C-15 §1): reset tugas `RUNNING` → `QUEUED`
+     * saat startup. Dipanggil sekali dari `HariMuApp.onCreate()` di samping
+     * `JobManager.recoverPendingJobs()` — pola pemulihan proses-mati yang sama.
+     * Tugas yang terjebak RUNNING karena proses mati dapat di-retry/dihapus
+     * lagi (A5-B01). Idempotent; mengembalikan jumlah tugas yang direset.
+     *
+     * Sengaja TIDAK dipanggil dari [snapshot]: saat unggah sedang berjalan,
+     * tugas memang berstatus RUNNING dan tidak boleh direset.
+     */
+    suspend fun recoverStaleRunning(): Int = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            val tasks = readLocked()
+            val stale = tasks.filter { it.status == UploadStatus.RUNNING }
+            if (stale.isEmpty()) return@withContext 0
+            val recovered = tasks.map {
+                if (it.status == UploadStatus.RUNNING) it.copy(status = UploadStatus.QUEUED) else it
+            }
+            writeLocked(recovered)
+            stale.size
+        }
+    }
+
+    /**
+     * Menjadwalkan satu tugas ke WorkManager (F-12). Idempotent: nama kerja
+     * unik per tugas + `ExistingWorkPolicy.KEEP` — penjadwalan dua kali
+     * adalah no-op di sisi WorkManager.
+     */
+    fun scheduleUploadWork(taskId: String) {
+        workScheduler(taskId)
+    }
+
+    /**
+     * Migrasi antrean lama (C-15-A): menjadwalkan semua tugas `QUEUED` ke
+     * WorkManager. Dipanggil saat startup setelah [recoverStaleRunning].
+     * Mengembalikan jumlah tugas yang dijadwalkan.
+     */
+    suspend fun schedulePendingUploads(): Int = withContext(Dispatchers.IO) {
+        val queued = mutex.withLock { readLocked().filter { it.status == UploadStatus.QUEUED } }
+        queued.forEach { scheduleUploadWork(it.id) }
+        queued.size
     }
 
     suspend fun enqueue(file: File, mimeType: String, provider: CloudProvider): UploadTask =
@@ -105,6 +178,7 @@ class UploadQueue(
                 tasks.add(0, task)
                 writeLocked(tasks)
             }
+            scheduleUploadWork(task.id)
             task
         }
 
@@ -128,8 +202,80 @@ class UploadQueue(
     }
 
     /**
-     * Proses semua tugas QUEUED. [configProvider] dipanggil tiap tugas agar token hasil refresh
-     * langsung dipakai; [persistConfig] menyimpan token baru secara terenkripsi.
+     * Proses satu tugas sampai selesai (DONE) atau gagal (FAILED), dengan retry
+     * [UploadRetryPolicy] di dalamnya. Dipakai [UploadWorker] (F-12) dan
+     * [processPending]. Mengembalikan tugas final, atau null bila tugas
+     * dihapus sebelum/saat berjalan. Tugas yang sudah DONE dikembalikan
+     * tanpa dikerjakan; tugas RUNNING (dikerjakan executor lain) dilewati
+     * agar tidak ada dua unggahan bersamaan untuk berkas yang sama.
+     */
+    suspend fun processOne(
+        taskId: String,
+        configProvider: suspend () -> CloudConfig,
+        persistConfig: suspend (CloudConfig) -> Unit,
+        onProgress: suspend (UploadTask) -> Unit = {}
+    ): UploadTask? = withContext(Dispatchers.IO) {
+        val original = mutex.withLock { readLocked().firstOrNull { it.id == taskId } }
+            ?: return@withContext null
+        if (original.status == UploadStatus.DONE || original.status == UploadStatus.RUNNING) {
+            return@withContext original
+        }
+        var task = original.copy(status = UploadStatus.RUNNING)
+        update(task)
+        onProgress(task)
+        var lastError: CloudException? = null
+        while (true) {
+            val config = runCatching { configProvider() }
+                .getOrElse { error ->
+                    lastError = CloudException(error.message ?: "Konfigurasi tidak terbaca", retryable = false)
+                    null
+                }
+            if (config == null) break
+            try {
+                val refreshed = uploader.refreshTokenIfNeeded(config)
+                if (refreshed != config) persistConfig(refreshed)
+                val outcome = uploader.upload(File(task.filePath), task.displayName, task.mimeType, refreshed)
+                task = task.copy(
+                    status = UploadStatus.DONE,
+                    remoteUrl = outcome.remoteUrl,
+                    bytes = outcome.bytes,
+                    lastError = ""
+                )
+                val finished = File(task.filePath)
+                finished.delete()
+                lastError = null
+                break
+            } catch (cancelled: CancellationException) {
+                // F2: pembatalan BUKAN kegagalan — merambat apa adanya agar
+                // tugas tetap RUNNING (attempts tidak hangus) dan dipulihkan
+                // saat startup (F-9); jangan dibungkus jadi FAILED.
+                throw cancelled
+            } catch (error: CloudException) {
+                lastError = error
+                task = task.copy(attempts = task.attempts + 1, lastError = error.message.orEmpty())
+                if (!UploadRetryPolicy.shouldRetry(task, error)) break
+                update(task)
+                onProgress(task)
+                sleeper(UploadRetryPolicy.delayMillis(task.attempts, error.retryAfterSec))
+            } catch (error: Exception) {
+                lastError = CloudException(error.message ?: "Unggah gagal", retryable = false, cause = error)
+                task = task.copy(attempts = task.attempts + 1, lastError = lastError.message.orEmpty())
+                break
+            }
+        }
+        if (task.status != UploadStatus.DONE) {
+            task = task.copy(status = UploadStatus.FAILED, lastError = lastError?.message ?: task.lastError)
+        }
+        update(task)
+        onProgress(task)
+        task
+    }
+
+    /**
+     * Proses semua tugas QUEUED secara sinkron di proses ini (jalur manual).
+     * Jalur utama setelah F-12 adalah WorkManager ([schedulePendingUploads]);
+     * metode ini dipertahankan sebagai fallback bila WorkManager tidak
+     * tersedia dan untuk retry manual dari UI.
      */
     suspend fun processPending(
         configProvider: suspend () -> CloudConfig,
@@ -139,59 +285,17 @@ class UploadQueue(
         var uploaded = 0
         val initial = mutex.withLock { readLocked() }
         for (original in initial.filter { it.status == UploadStatus.QUEUED }) {
-            var task = original.copy(status = UploadStatus.RUNNING)
-            update(task)
-            onProgress(task)
-            var lastError: CloudException? = null
-            while (true) {
-                val config = runCatching { configProvider() }
-                    .getOrElse { error ->
-                        lastError = CloudException(error.message ?: "Konfigurasi tidak terbaca", retryable = false)
-                        null
-                    }
-                if (config == null) break
-                try {
-                    val refreshed = uploader.refreshTokenIfNeeded(config)
-                    if (refreshed != config) persistConfig(refreshed)
-                    val outcome = uploader.upload(File(task.filePath), task.displayName, task.mimeType, refreshed)
-                    task = task.copy(
-                        status = UploadStatus.DONE,
-                        remoteUrl = outcome.remoteUrl,
-                        bytes = outcome.bytes,
-                        lastError = ""
-                    )
-                    val finished = File(task.filePath)
-                    finished.delete()
-                    uploaded++
-                    lastError = null
-                    break
-                } catch (error: CloudException) {
-                    lastError = error
-                    task = task.copy(attempts = task.attempts + 1, lastError = error.message.orEmpty())
-                    if (!UploadRetryPolicy.shouldRetry(task, error)) break
-                    update(task)
-                    onProgress(task)
-                    sleeper(UploadRetryPolicy.delayMillis(task.attempts))
-                } catch (error: Exception) {
-                    lastError = CloudException(error.message ?: "Unggah gagal", retryable = false, cause = error)
-                    task = task.copy(attempts = task.attempts + 1, lastError = lastError.message.orEmpty())
-                    break
-                }
-            }
-            if (task.status != UploadStatus.DONE) {
-                task = task.copy(status = UploadStatus.FAILED, lastError = lastError?.message ?: task.lastError)
-            }
-            update(task)
-            onProgress(task)
+            val finished = processOne(original.id, configProvider, persistConfig, onProgress)
+            if (finished?.status == UploadStatus.DONE) uploaded++
         }
         uploaded
     }
 
-    suspend fun retryFailed(
-        configProvider: suspend () -> CloudConfig,
-        persistConfig: suspend (CloudConfig) -> Unit,
-        onProgress: suspend (UploadTask) -> Unit = {}
-    ): Int = withContext(Dispatchers.IO) {
+    /**
+     * Reset semua tugas FAILED ke QUEUED lalu jadwalkan ke WorkManager (F-12).
+     * Mengembalikan jumlah tugas yang dijadwalkan.
+     */
+    suspend fun retryFailed(): Int = withContext(Dispatchers.IO) {
         mutex.withLock {
             val tasks = readLocked().map {
                 if (it.status ==
@@ -204,15 +308,15 @@ class UploadQueue(
             }
             writeLocked(tasks)
         }
-        processPending(configProvider, persistConfig, onProgress)
+        schedulePendingUploads()
     }
 
-    suspend fun retryTask(
-        taskId: String,
-        configProvider: suspend () -> CloudConfig,
-        persistConfig: suspend (CloudConfig) -> Unit,
-        onProgress: suspend (UploadTask) -> Unit = {}
-    ): Int = withContext(Dispatchers.IO) {
+    /**
+     * Reset satu tugas FAILED ke QUEUED lalu jadwalkan ke WorkManager (F-12).
+     * Mengembalikan 1 bila tugas dijadwalkan, 0 bila tugas tidak ditemukan
+     * atau tidak berstatus FAILED.
+     */
+    suspend fun retryTask(taskId: String): Int = withContext(Dispatchers.IO) {
         mutex.withLock {
             val tasks = readLocked().map {
                 if (it.id == taskId && it.status == UploadStatus.FAILED) {
@@ -223,7 +327,15 @@ class UploadQueue(
             }
             writeLocked(tasks)
         }
-        processPending(configProvider, persistConfig, onProgress)
+        val queued = mutex.withLock {
+            readLocked().firstOrNull { it.id == taskId && it.status == UploadStatus.QUEUED }
+        }
+        if (queued != null) {
+            scheduleUploadWork(taskId)
+            1
+        } else {
+            0
+        }
     }
 
     private suspend fun update(task: UploadTask) = mutex.withLock {
@@ -253,6 +365,29 @@ class UploadQueue(
     }
 
     companion object {
+        fun uniqueWorkName(taskId: String): String = "UploadWork-$taskId"
+
+        /**
+         * Penjadwal default (F-12): satu kerja unik per tugas, KEEP (idempotent),
+         * hanya jalan saat ada jaringan. Dipakai sebagai default [workScheduler];
+         * test menginjeksi lambda pencatat agar tidak menyentuh WorkManager.
+         */
+        fun defaultScheduleWork(appContext: Context, taskId: String) {
+            WorkManager.getInstance(appContext).enqueueUniqueWork(
+                uniqueWorkName(taskId),
+                ExistingWorkPolicy.KEEP,
+                OneTimeWorkRequestBuilder<UploadWorker>()
+                    .setInputData(workDataOf(UploadWorker.KEY_TASK_ID to taskId))
+                    .setConstraints(
+                        Constraints.Builder()
+                            .setRequiredNetworkType(NetworkType.CONNECTED)
+                            .build()
+                    )
+                    .addTag(UploadWorker.TAG_UPLOAD)
+                    .build()
+            )
+        }
+
         fun findLatestForFile(filePath: String, tasks: List<UploadTask>): UploadTask? {
             if (filePath.isBlank()) return null
             return tasks.firstOrNull { it.sourceFilePath == filePath || it.filePath == filePath }

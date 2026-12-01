@@ -122,7 +122,7 @@ fun CloudConnectionsCard(container: AppContainer, isEnglish: Boolean) {
 
     fun exchangeCode(code: String, expectedState: String) {
         val provider = PendingOAuth.provider ?: return
-        if (expectedState.isNotBlank() && PendingOAuth.state.isNotBlank() && expectedState != PendingOAuth.state) {
+        if (!OAuthPkce.isStateValid(expectedState, PendingOAuth.state)) {
             status = resources.getString(R.string.cloud_oauth_state_mismatch)
             statusIsError = true
             return
@@ -637,7 +637,9 @@ fun CloudConnectionsCard(container: AppContainer, isEnglish: Boolean) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            tasks.take(5).forEach { task ->
+            // R-02: tampilkan semua tugas (bukan 5 pertama) — tugas basi yang
+            // direset F-9 ke QUEUED harus terlihat agar dapat di-retry/dihapus.
+            tasks.forEach { task ->
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -665,11 +667,7 @@ fun CloudConnectionsCard(container: AppContainer, isEnglish: Boolean) {
                                     scope.launch(Dispatchers.IO) {
                                         isQueueBusy = true
                                         runCatching {
-                                            container.uploadQueue.retryTask(
-                                                taskId = task.id,
-                                                configProvider = { container.cloudStore.load() },
-                                                persistConfig = { container.cloudStore.save(it) }
-                                            )
+                                            container.uploadQueue.retryTask(taskId = task.id)
                                         }
                                         isQueueBusy = false
                                     }
@@ -701,13 +699,6 @@ fun CloudConnectionsCard(container: AppContainer, isEnglish: Boolean) {
                     }
                 }
             }
-            if (tasks.size > 5) {
-                Text(
-                    text = stringResource(R.string.cloud_queue_overflow_fmt, tasks.size),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -718,16 +709,15 @@ fun CloudConnectionsCard(container: AppContainer, isEnglish: Boolean) {
                         scope.launch(Dispatchers.IO) {
                             isQueueBusy = true
                             val result = runCatching {
-                                container.uploadQueue.processPending(
-                                    configProvider = { container.cloudStore.load() },
-                                    persistConfig = { container.cloudStore.save(it) }
-                                )
+                                // F-12: tombol ini menjadwalkan antrean ke WorkManager,
+                                // bukan lagi menjalankan loop in-process.
+                                container.uploadQueue.schedulePendingUploads()
                             }
                             withContext(Dispatchers.Main) {
-                                result.onSuccess { uploaded ->
-                                    if (uploaded > 0) {
+                                result.onSuccess { scheduled ->
+                                    if (scheduled > 0) {
                                         statusIsError = false
-                                        status = resources.getString(R.string.cloud_queue_processed_fmt, uploaded)
+                                        status = resources.getString(R.string.cloud_queue_scheduled_fmt, scheduled)
                                     } else {
                                         statusIsError = true
                                         status = resources.getString(R.string.cloud_queue_none_uploaded)
@@ -749,10 +739,7 @@ fun CloudConnectionsCard(container: AppContainer, isEnglish: Boolean) {
                         scope.launch(Dispatchers.IO) {
                             isQueueBusy = true
                             runCatching {
-                                container.uploadQueue.retryFailed(
-                                    configProvider = { container.cloudStore.load() },
-                                    persistConfig = { container.cloudStore.save(it) }
-                                )
+                                container.uploadQueue.retryFailed()
                             }
                             isQueueBusy = false
                         }

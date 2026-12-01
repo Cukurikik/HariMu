@@ -6,6 +6,7 @@ import androidx.work.Configuration
 import androidx.work.WorkManager
 import com.harimu.app.core.ai.AiClient
 import com.harimu.app.core.area.AreaLookupRepository
+import com.harimu.app.core.area.HttpVanmasonAreaApi
 import com.harimu.app.core.cloud.CloudCredentialStore
 import com.harimu.app.core.cloud.CloudUploader
 import com.harimu.app.core.cloud.UploadQueue
@@ -15,10 +16,18 @@ import com.harimu.app.core.data.WorkspaceRepository
 import com.harimu.app.core.files.FileStorageManager
 import com.harimu.app.core.files.ModelManager
 import com.harimu.app.core.jobs.JobManager
+import com.harimu.app.core.network.ApiCache
+import com.harimu.app.core.network.HarimuHttp
+import com.harimu.app.core.network.ProviderHealthRecorder
 import com.harimu.app.core.nusantara.DoaRepository
 import com.harimu.app.core.nusantara.EarthquakeRepository
 import com.harimu.app.core.nusantara.FootballRepository
+import com.harimu.app.core.nusantara.HttpDevapiSchoolApi
+import com.harimu.app.core.nusantara.HttpQuranApi
+import com.harimu.app.core.nusantara.HttpQuranCloudApi
+import com.harimu.app.core.nusantara.HttpQuranFirebaseApi
 import com.harimu.app.core.nusantara.PesantrenRepository
+import com.harimu.app.core.nusantara.QuranFallbackApi
 import com.harimu.app.core.nusantara.QuranRepository
 import com.harimu.app.core.nusantara.ReferenceRepository
 import com.harimu.app.core.nusantara.RegionRepository
@@ -26,6 +35,7 @@ import com.harimu.app.core.nusantara.SchoolRepository
 import com.harimu.app.core.nusantara.SundaneseRepository
 import com.harimu.app.core.nusantara.TtsRepository
 import com.harimu.app.core.nusantara.WeatherRepository
+import com.harimu.app.core.prayer.HttpPrayerC04Api
 import com.harimu.app.core.prayer.PrayerTimesRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -33,6 +43,12 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
 class AppContainer(app: Application) {
+    init {
+        // Lapisan HTTP bersama (F-1): daftarkan konteks aplikasi untuk
+        // pre-check ConnectivityManager; tanpa init, pre-check dilewati.
+        HarimuHttp.init(app)
+    }
+
     val database = AppDatabase.create(app)
     val storage = FileStorageManager(app)
     val modelManager = ModelManager(app)
@@ -42,17 +58,53 @@ class AppContainer(app: Application) {
     val cloudUploader = CloudUploader()
     val uploadQueue = UploadQueue(app, cloudUploader)
     val aiClient: AiClient by lazy { AiClient(settings) }
-    val prayerTimes: PrayerTimesRepository by lazy { PrayerTimesRepository() }
-    val areaLookup: AreaLookupRepository by lazy { AreaLookupRepository() }
-    val earthquakes: EarthquakeRepository by lazy { EarthquakeRepository() }
+
+    /** Cache respons API (F-6, C-05) + pencatat kesehatan provider (F-7, C-11). */
+    val apiCache: ApiCache by lazy {
+        ApiCache(database.apiCacheDao(), isEnabled = { settings.apiCacheEnabled() })
+    }
+    val providerHealthRecorder: ProviderHealthRecorder by lazy {
+        ProviderHealthRecorder(database.providerHealthDao())
+    }
+    val prayerTimes: PrayerTimesRepository by lazy {
+        PrayerTimesRepository(
+            cache = apiCache,
+            fallbackApi = HttpPrayerC04Api(),
+            health = providerHealthRecorder,
+            settings = settings
+        )
+    }
+    val areaLookup: AreaLookupRepository by lazy {
+        AreaLookupRepository(
+            fallbackApi = HttpVanmasonAreaApi(),
+            health = providerHealthRecorder,
+            settings = settings
+        )
+    }
+    val earthquakes: EarthquakeRepository by lazy { EarthquakeRepository(cache = apiCache) }
     val weather: WeatherRepository by lazy { WeatherRepository() }
     val regions: RegionRepository by lazy { RegionRepository() }
-    val references: ReferenceRepository by lazy { ReferenceRepository() }
-    val doas: DoaRepository by lazy { DoaRepository() }
-    val schools: SchoolRepository by lazy { SchoolRepository() }
+    val references: ReferenceRepository by lazy { ReferenceRepository(cache = apiCache) }
+    val doas: DoaRepository by lazy { DoaRepository(cache = apiCache) }
+    val schools: SchoolRepository by lazy {
+        SchoolRepository(
+            fallbackApi = HttpDevapiSchoolApi(),
+            health = providerHealthRecorder,
+            settings = settings
+        )
+    }
     val sundanese: SundaneseRepository by lazy { SundaneseRepository() }
     val tts: TtsRepository by lazy { TtsRepository() }
-    val quran: QuranRepository by lazy { QuranRepository() }
+    val quran: QuranRepository by lazy {
+        QuranRepository(
+            api = HttpQuranApi(apiCache),
+            fallbackApi = QuranFallbackApi(apiCache),
+            cloudApi = HttpQuranCloudApi(apiCache),
+            firebaseApi = HttpQuranFirebaseApi(apiCache),
+            health = providerHealthRecorder,
+            settings = settings
+        )
+    }
     val football: FootballRepository by lazy { FootballRepository() }
     val pesantren: PesantrenRepository by lazy { PesantrenRepository() }
     val jobManager: JobManager by lazy {
@@ -86,6 +138,12 @@ class HariMuApp :
                 container.storage.clearTempCache()
             }
             container.jobManager.recoverPendingJobs()
+            // F-9/R-01: tugas unggah yang terjebak RUNNING karena proses mati
+            // direset ke QUEUED agar dapat di-retry/dihapus lagi (A5-B01).
+            container.uploadQueue.recoverStaleRunning()
+            // F-12/C-15-A: tugas QUEUED lama dimigrasi ke WorkManager
+            // (bukan drain-first); tugas baru dijadwalkan saat enqueue().
+            container.uploadQueue.schedulePendingUploads()
         }
     }
 }

@@ -24,8 +24,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.harimu.app.AppContainer
 import com.harimu.app.R
+import com.harimu.app.core.design.HariMuStatusBanner
 import com.harimu.app.core.design.HariMuThemeTokens
 import com.harimu.app.core.design.MonoTextStyle
+import com.harimu.app.core.design.StatusTone
 import com.harimu.app.core.design.utilities.UtilityActionButton
 import com.harimu.app.core.design.utilities.UtilityAttributionFooter
 import com.harimu.app.core.design.utilities.UtilityBadgePill
@@ -127,6 +129,14 @@ fun TtsScreen(container: AppContainer, isEnglish: Boolean, onBack: () -> Unit) {
                         message = message,
                         onRetry = { vm.search(isEnglish) },
                         testTag = "tts_retry_button"
+                    )
+                }
+            }
+            if (state.isStale) {
+                item(key = "stale") {
+                    HariMuStatusBanner(
+                        message = stringResource(R.string.utility_stale_data_notice),
+                        tone = StatusTone.WARNING
                     )
                 }
             }

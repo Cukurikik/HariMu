@@ -13,8 +13,11 @@ interface DoaApi {
 class HttpDoaApi(private val baseUrl: String = DEFAULT_BASE_URL) : DoaApi {
 
     override suspend fun all(): List<Doa> = DoaJson.parse(
-        NusantaraHttp.getText(NusantaraHttp.url(baseUrl, "api").toString(), SERVICE)
+        NusantaraHttp.getText(allUrl(), SERVICE)
     )
+
+    /** URL mentah — dipakai repository untuk cache teks respons (F-6). */
+    fun allUrl(): String = NusantaraHttp.url(baseUrl, "api").toString()
 
     companion object {
         const val DEFAULT_BASE_URL = "https://doa-doa-api-ahmadramadhan.fly.dev"

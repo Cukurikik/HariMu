@@ -2,6 +2,29 @@
 <resources>
     <string name="app_name">HariMu</string>
 
+    <!-- Diagnostik API (F-11) -->
+    <string name="api_diag_title">Diagnostik API</string>
+    <string name="api_diag_desc">Status provider API, isi cache, kuota gateway, dan paksa provider per fungsi. Data ini hanya untuk diagnosis; tidak dikirim ke mana pun.</string>
+    <string name="api_diag_cache_toggle">Cache API</string>
+    <string name="api_diag_cache_subtitle">Simpan respons API di perangkat agar bisa dipakai luring. Matikan untuk selalu mengambil baru.</string>
+    <string name="api_diag_enabled_toggle">Diagnostik API</string>
+    <string name="api_diag_enabled_subtitle">Tampilkan status provider, cache, kuota, dan pemilih provider.</string>
+    <string name="api_diag_health_title">Status provider</string>
+    <string name="api_diag_health_empty">Belum ada data provider. Pakai salah satu tool API dulu, lalu segarkan.</string>
+    <string name="api_diag_loading">Memuat diagnostik…</string>
+    <string name="api_diag_refresh">Segarkan</string>
+    <string name="api_diag_cache_title">Cache API</string>
+    <string name="api_diag_cache_stats_fmt">%1$d entri • %2$s</string>
+    <string name="api_diag_clear_btn">Hapus Cache API</string>
+    <string name="api_diag_clear_confirm_title">Hapus semua cache API?</string>
+    <string name="api_diag_clear_confirm_body">Semua respons API yang tersimpan di perangkat akan dihapus. Pemuatan berikutnya mengunduh ulang dari provider.</string>
+    <string name="api_diag_clear_confirm_btn">Hapus</string>
+    <string name="api_diag_cancel">Batal</string>
+    <string name="api_diag_quota_title">Kuota gateway</string>
+    <string name="api_diag_override_title">Paksa provider</string>
+    <string name="api_diag_override_desc">Pilih provider tertentu untuk satu fungsi (diagnostik/darurat). \"Otomatis\" memakai rantai fallback normal.</string>
+    <string name="api_diag_override_auto">Otomatis</string>
+
     <!-- Navigasi & Tema -->
     <string name="nav_home">Beranda</string>
     <string name="nav_catalog">Katalog</string>
@@ -582,7 +605,8 @@
     <string name="action_run_tool">Jalankan Tool</string>
     <string name="upload_consent_title">Persetujuan Unggahan</string>
     <string name="upload_consent_host_fmt">Host: %1$s</string>
-    <string name="upload_consent_body">Setujui unggahan ke cloud?</string>
+    <string name="upload_consent_body">Prompt atau berkas pilihan Anda akan dikirim ke gateway AI Cloudflare yang Anda konfigurasikan.</string>
+    <string name="upload_consent_body_direct">Data yang Anda masukkan akan dikirim ke penyedia di atas.</string>
     <string name="upload_consent_confirm">Setuju</string>
     <string name="upload_consent_cancel">Batal</string>
     <string name="tool_ai_gateway_card_title">AI Gateway</string>
@@ -614,6 +638,11 @@
     <!-- Tool Result Export Handlers -->
     <string name="cd_close">Tutup</string>
     <string name="label_output">Keluaran</string>
+    <string name="chart_min_max_fmt">Min %1$s • Maks %2$s</string>
+    <string name="failure_try_other_provider">Coba provider lain</string>
+    <string name="failure_provider_choice_note">Pilihan provider tersimpan di Pengaturan, bagian Diagnostik API.</string>
+    <string name="gateway_onboarding_body_configured_fmt">Gateway aktif di %1$s. Tool cloud seperti Terjemah dan Cuaca memakai gateway ini. Kurs dan Kamus tetap berfungsi tanpa gateway lewat fallback langsung.</string>
+    <string name="gateway_onboarding_body_missing">Gateway belum diatur. Tool cloud seperti Terjemah dan Cuaca belum bisa dipakai. Kurs dan Kamus tetap berfungsi tanpa gateway lewat fallback langsung.</string>
     <string name="workspace_export_in_progress">Sedang mengekspor %1$s…</string>
     <string name="workspace_export_success">Berhasil mengekspor %1$s</string>
     <string name="workspace_export_failed">Gagal mengekspor %1$s</string>
@@ -697,6 +726,7 @@
     <string name="area_province_label">Provinsi: %1$s</string>
     <string name="area_results_count">%1$d hasil</string>
     <string name="area_results_for">%1$d wilayah cocok untuk \"%2$s\"</string>
+    <string name="area_load_more">Muat Lebih Banyak</string>
     <string name="area_search_cta">Cari</string>
     <string name="area_source">Sumber</string>
     <string name="area_title">Pencarian Wilayah</string>
@@ -796,11 +826,11 @@
     <string name="cloud_oauth_state_mismatch">State tidak cocok.</string>
     <string name="cloud_queue_empty">Antrian Kosong</string>
     <string name="cloud_queue_none_uploaded">Belum ada yang diunggah.</string>
-    <string name="cloud_queue_overflow_fmt">Antrian penuh: %1$d</string>
     <string name="cloud_queue_processed_fmt">%1$d diproses</string>
+    <string name="cloud_queue_scheduled_fmt">%1$d tugas dijadwalkan</string>
     <string name="cloud_queue_summary_fmt">%1$d antre · %2$d jalan · %3$d gagal · %4$d selesai</string>
     <string name="cloud_queue_title">Antrian Cloud</string>
-    <string name="cloud_rest_http_warning">Peringatan HTTP REST</string>
+    <string name="cloud_rest_http_warning">Disarankan HTTPS untuk endpoint REST kustom.</string>
     <string name="cloud_s3_probe_note">Probe S3 diperlukan.</string>
     <string name="cloud_saved_status">Tersimpan</string>
     <string name="cloud_state_error">Error</string>
@@ -836,6 +866,9 @@
     <string name="earthquake_no_recent">Tidak ada gempa terkini.</string>
     <string name="earthquake_potential">Potensi: %1$s</string>
     <string name="earthquake_recent_title">Gempa Terkini (%1$d)</string>
+    <string name="earthquake_recent_failed">Daftar gempa terkini gagal dimuat. Yang tampil hanya gempa terbaru, bukan daftar lengkap.</string>
+    <string name="earthquake_felt_failed">Daftar gempa dirasakan gagal dimuat.</string>
+    <string name="earthquake_felt_title">Gempa Dirasakan (%1$d)</string>
     <string name="earthquake_shakemap">ShakeMap</string>
     <string name="earthquake_source">Sumber</string>
     <string name="earthquake_title">Gempa Bumi</string>
@@ -889,6 +922,8 @@
     <string name="home_favorites_empty_inline">Belum ada favorit.</string>
     <string name="home_job_banner_active">%1$d aktif</string>
     <string name="home_job_banner_attention">%1$d perlu perhatian</string>
+    <string name="home_new_badge">BARU</string>
+    <string name="home_new_title">Baru</string>
     <string name="home_job_banner_cta">Lihat Pekerjaan</string>
     <string name="home_job_banner_title">Pekerjaan</string>
     <string name="home_loading_workspace">Memuat ruang kerja…</string>
@@ -1050,6 +1085,8 @@
     <string name="prayer_next_label">Salat berikutnya</string>
     <string name="prayer_presets_label">Preset</string>
     <string name="prayer_source">Sumber</string>
+    <string name="prayer_source_c04">Sumber: jadwalsholatorg (cadangan)</string>
+    <string name="prayer_previous_month_notice">Jadwal bulan lalu (%1$s), bukan jadwal hari ini.</string>
     <string name="prayer_title">Waktu Sholat</string>
     <string name="quran_audio_error">Error Audio Quran</string>
     <string name="quran_back_list">Kembali ke Daftar</string>
@@ -1058,12 +1095,54 @@
     <string name="quran_count">%1$d</string>
     <string name="quran_empty_desc">Tidak ada ayat yang ditemukan.</string>
     <string name="quran_empty_title">Tidak Ada Ayat</string>
+    <string name="quran_editions_title">Terjemahan</string>
+    <string name="quran_editions_note">Edisi dari katalog Quran-api (jalur cadangan). Memilih edisi memuat ulang surah dari katalog itu; transliterasi dan audio tidak tersedia di jalur ini.</string>
+    <string name="quran_editions_pick">Pilih edisi</string>
+    <string name="quran_editions_close">Tutup</string>
+    <string name="quran_editions_default">Bawaan</string>
+    <string name="quran_editions_active_fmt">Edisi aktif: %1$s • %2$s</string>
     <string name="quran_play_audio">Mainkan Audio</string>
     <string name="quran_search_hint">Cari Quran…</string>
     <string name="quran_source">Sumber</string>
     <string name="quran_stop_audio">Hentikan Audio</string>
     <string name="quran_title">Quran</string>
     <string name="quran_verify_mushaf">Verifikasi Mushaf</string>
+    <string name="trivia_amount_label">Jumlah Soal</string>
+    <string name="trivia_badge">Kuis</string>
+    <string name="trivia_category_label">Kategori</string>
+    <string name="trivia_english_note">Soal berbahasa Inggris (EN). Terjemahkan dengan tool Terjemah AI (CORE-11).</string>
+    <string name="trivia_correct">Benar!</string>
+    <string name="trivia_correct_answer">Jawaban benar: %1$s</string>
+    <string name="trivia_difficulty_label">Tingkat Kesulitan</string>
+    <string name="trivia_finished_desc">Kamu menjawab %1$d dari %2$d soal dengan benar.</string>
+    <string name="trivia_finished_title">Kuis Selesai!</string>
+    <string name="trivia_intro">Kuis pilihan ganda dari Open Trivia DB: pilih kategori dan tingkat kesulitan, lalu jawab soalnya.</string>
+    <string name="trivia_loading">Mengambil soal…</string>
+    <string name="trivia_next">Soal Berikutnya</string>
+    <string name="trivia_play_again">Main Lagi</string>
+    <string name="trivia_question_of">Soal %1$d dari %2$d</string>
+    <string name="trivia_score">Skor: %1$d</string>
+    <string name="trivia_see_results">Lihat Hasil</string>
+    <string name="trivia_source">Sumber</string>
+    <string name="trivia_start">Mulai Kuis</string>
+    <string name="trivia_title">Kuis Trivia</string>
+    <string name="trivia_wrong">Salah</string>
+
+    <string name="radio_title">Radio Internet</string>
+    <string name="radio_intro">Dengarkan ribuan stasiun radio dari seluruh dunia, langsung dari Radio Browser — tanpa unduhan.</string>
+    <string name="radio_badge">Radio</string>
+    <string name="radio_search_label">Cari stasiun</string>
+    <string name="radio_search_placeholder">Nama stasiun, mis. Prambors</string>
+    <string name="radio_top_voted">Terpopuler</string>
+    <string name="radio_search_results">Hasil pencarian</string>
+    <string name="radio_loading">Memuat stasiun…</string>
+    <string name="radio_empty">Tidak ada stasiun ditemukan.</string>
+    <string name="radio_empty_hint">Coba nama lain, atau muat ulang daftar terpopuler.</string>
+    <string name="radio_now_playing">Sedang diputar</string>
+    <string name="radio_stop">Berhenti</string>
+    <string name="radio_pause">Jeda</string>
+    <string name="radio_play">Putar</string>
+    <string name="radio_source">Radio Browser (radio-browser.info)</string>
     <string name="recently_used_empty">Tidak ada yang digunakan terbaru.</string>
     <string name="recently_used_title">Digunakan Terbaru</string>
     <string name="regions_append_error">Error Menambahkan Wilayah</string>

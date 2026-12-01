@@ -32,8 +32,10 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.harimu.app.AppContainer
 import com.harimu.app.R
 import com.harimu.app.core.design.HariMuInsetPanel
+import com.harimu.app.core.design.HariMuStatusBanner
 import com.harimu.app.core.design.HariMuThemeTokens
 import com.harimu.app.core.design.MonoTextStyle
+import com.harimu.app.core.design.StatusTone
 import com.harimu.app.core.design.utilities.UtilityActionButton
 import com.harimu.app.core.design.utilities.UtilityAttributionFooter
 import com.harimu.app.core.design.utilities.UtilityBadgePill
@@ -42,11 +44,14 @@ import com.harimu.app.core.design.utilities.UtilityEmptyState
 import com.harimu.app.core.design.utilities.UtilityErrorCard
 import com.harimu.app.core.design.utilities.UtilityHeroBanner
 import com.harimu.app.core.design.utilities.UtilityLoadingCard
+import com.harimu.app.core.design.utilities.UtilityQuickChips
 import com.harimu.app.core.design.utilities.UtilityResultHeader
 import com.harimu.app.core.design.utilities.UtilityScreenScaffold
 import com.harimu.app.core.design.utilities.UtilitySearchBar
 import com.harimu.app.core.design.utilities.UtilitySectionCard
 import com.harimu.app.core.nusantara.School
+import com.harimu.app.core.nusantara.SchoolStatus
+import com.harimu.app.core.nusantara.statusLabel
 
 @Composable
 fun SchoolScreen(container: AppContainer, isEnglish: Boolean, onBack: () -> Unit) {
@@ -134,15 +139,65 @@ fun SchoolScreen(container: AppContainer, isEnglish: Boolean, onBack: () -> Unit
                     )
                 }
             }
+            if (state.isStale) {
+                item(key = "stale") {
+                    HariMuStatusBanner(
+                        message = stringResource(R.string.utility_stale_data_notice),
+                        tone = StatusTone.WARNING
+                    )
+                }
+            }
 
             if (state.searched && !state.isLoading && state.error == null) {
                 item(key = "count") {
                     UtilityResultHeader(
-                        countText = stringResource(R.string.schools_count, state.schools.size, state.total)
+                        countText = stringResource(R.string.schools_count, state.visibleSchools.size, state.total)
                     )
                 }
 
-                if (state.schools.isEmpty()) {
+                // R-07 (B-09): filter negeri/swasta + jenjang, client-side atas
+                // halaman yang sudah dimuat.
+                if (state.schools.isNotEmpty()) {
+                    item(key = "filters") {
+                        Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                            UtilityQuickChips(
+                                items = listOf(null, SchoolStatus.PUBLIC, SchoolStatus.PRIVATE),
+                                selectedKey = state.statusFilter?.name ?: "ALL",
+                                keyOf = { it?.name ?: "ALL" },
+                                labelOf = { status ->
+                                    when (status) {
+                                        null -> if (isEnglish) "All" else "Semua"
+                                        SchoolStatus.PUBLIC -> if (isEnglish) "Public" else "Negeri"
+                                        SchoolStatus.PRIVATE -> if (isEnglish) "Private" else "Swasta"
+                                        // A5-B19: tidak ada chip filter "Tidak diketahui" —
+                                        // sekolah berkode tak dikenal tampil dengan
+                                        // badge itu saat tanpa filter, dan
+                                        // tersaring saat filter Negeri/Swasta aktif.
+                                        SchoolStatus.UNKNOWN -> if (isEnglish) "Unknown" else "Tidak diketahui"
+                                    }
+                                },
+                                label = if (isEnglish) "Status" else "Status",
+                                tag = "schools_status_filter",
+                                onSelect = { vm.setStatusFilter(it) }
+                            )
+                            if (state.availableForms.isNotEmpty()) {
+                                UtilityQuickChips(
+                                    items = listOf("") + state.availableForms,
+                                    selectedKey = state.formFilter.ifBlank { "ALL" },
+                                    keyOf = { it.ifBlank { "ALL" } },
+                                    labelOf = { form ->
+                                        form.ifBlank { if (isEnglish) "All levels" else "Semua jenjang" }
+                                    },
+                                    label = if (isEnglish) "Level" else "Jenjang",
+                                    tag = "schools_form_filter",
+                                    onSelect = { vm.setFormFilter(it) }
+                                )
+                            }
+                        }
+                    }
+                }
+
+                if (state.visibleSchools.isEmpty()) {
                     item(key = "empty") {
                         UtilityEmptyState(
                             icon = Icons.Filled.School,
@@ -152,7 +207,7 @@ fun SchoolScreen(container: AppContainer, isEnglish: Boolean, onBack: () -> Unit
                     }
                 }
 
-                items(state.schools, key = { it.npsn.ifBlank { it.name } }) { school ->
+                items(state.visibleSchools, key = { it.npsn.ifBlank { it.name } }) { school ->
                     SchoolCard(school = school, isEnglish = isEnglish)
                 }
 
@@ -219,12 +274,8 @@ private fun SchoolCard(school: School, isEnglish: Boolean) {
                         UtilityBadgePill(text = school.form, mono = false)
                     }
                     if (school.status.isNotBlank()) {
-                        val statusLabel = if (isEnglish) {
-                            if (school.status.equals("S", true)) "Private" else "Public"
-                        } else {
-                            if (school.status.equals("S", true)) "Swasta" else "Negeri"
-                        }
-                        UtilityBadgePill(text = statusLabel, mono = false)
+                        // R-06: pemetaan status eksplisit satu sumber.
+                        UtilityBadgePill(text = school.statusLabel(isEnglish), mono = false)
                     }
                 }
             }

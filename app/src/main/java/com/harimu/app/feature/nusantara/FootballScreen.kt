@@ -33,7 +33,9 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.harimu.app.AppContainer
 import com.harimu.app.R
 import com.harimu.app.core.design.HariMuInsetPanel
+import com.harimu.app.core.design.HariMuStatusBanner
 import com.harimu.app.core.design.HariMuThemeTokens
+import com.harimu.app.core.design.StatusTone
 import com.harimu.app.core.design.utilities.UtilityAttributionFooter
 import com.harimu.app.core.design.utilities.UtilityBadgePill
 import com.harimu.app.core.design.utilities.UtilityEmptyState
@@ -115,6 +117,14 @@ fun FootballScreen(container: AppContainer, isEnglish: Boolean, onBack: () -> Un
                         )
                     }
                 }
+                if (state.isStale) {
+                    item(key = "stale") {
+                        HariMuStatusBanner(
+                            message = stringResource(R.string.utility_stale_data_notice),
+                            tone = StatusTone.WARNING
+                        )
+                    }
+                }
 
                 item(key = "count") {
                     UtilityResultHeader(
@@ -176,6 +186,14 @@ fun FootballScreen(container: AppContainer, isEnglish: Boolean, onBack: () -> Un
                             message = message,
                             onRetry = { vm.loadStandings(isEnglish) },
                             testTag = "football_standings_retry"
+                        )
+                    }
+                }
+                if (state.isStale) {
+                    item(key = "stale") {
+                        HariMuStatusBanner(
+                            message = stringResource(R.string.utility_stale_data_notice),
+                            tone = StatusTone.WARNING
                         )
                     }
                 }

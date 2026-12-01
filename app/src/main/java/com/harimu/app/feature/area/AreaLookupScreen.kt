@@ -14,7 +14,9 @@ import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.SearchOff
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -86,7 +88,7 @@ fun AreaLookupScreen(container: AppContainer, isEnglish: Boolean, onBack: () -> 
                 UtilitySectionCard {
                     UtilitySearchBar(
                         value = state.keyword,
-                        onValueChange = vm::onKeywordChange,
+                        onValueChange = { vm.onKeywordChange(it, isEnglish) },
                         label = stringResource(R.string.area_keyword_label),
                         placeholder = stringResource(R.string.area_keyword_placeholder),
                         tag = "area_keyword_input",
@@ -183,8 +185,22 @@ fun AreaLookupScreen(container: AppContainer, isEnglish: Boolean, onBack: () -> 
                         }
                     )
                 }
-                items(state.entries, key = { entryKey(it) }) { entry ->
+                // C-03: hanya 50 baris pertama yang dirender; sisanya lewat tombol.
+                items(state.visibleEntries, key = { entryKey(it) }) { entry ->
                     AreaCard(entry = entry)
+                }
+                if (state.hasMoreResults) {
+                    item(key = "load-more") {
+                        OutlinedButton(
+                            onClick = { vm.loadMore() },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .minimumInteractiveComponentSize()
+                                .testTag("area_load_more")
+                        ) {
+                            Text(stringResource(R.string.area_load_more))
+                        }
+                    }
                 }
             }
 

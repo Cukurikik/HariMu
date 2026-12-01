@@ -71,6 +71,7 @@ import com.harimu.app.R
 import com.harimu.app.core.ai.AiException
 import com.harimu.app.core.ai.AiQuota
 import com.harimu.app.core.data.AppSettings
+import com.harimu.app.core.design.GatewayOnboardingCard
 import com.harimu.app.core.design.HariMuThemeTokens
 import com.harimu.app.core.design.MonoTextStyle
 import com.harimu.app.core.design.ParamSlider
@@ -434,6 +435,15 @@ fun SettingsScreen(
                 }
             }
 
+            // G-05: kartu onboarding gateway — selalu tampil di Pengaturan,
+            // tepat di atas kolom URL gateway (tanpa tombol, kolomnya ada di bawah).
+            item {
+                GatewayOnboardingCard(
+                    gatewayUrl = settings.aiGatewayUrl,
+                    isEnglish = settings.isEnglish
+                )
+            }
+
             item {
                 var gatewayUrl by rememberSaveable(settings.aiGatewayUrl) { mutableStateOf(settings.aiGatewayUrl) }
                 var aiStatus by remember { mutableStateOf("") }
@@ -767,6 +777,14 @@ fun SettingsScreen(
 
             item {
                 CloudConnectionsCard(container = container, isEnglish = settings.isEnglish)
+            }
+
+            item {
+                ApiDiagnosticsCard(
+                    container = container,
+                    settings = settings,
+                    isEnglish = settings.isEnglish
+                )
             }
 
             item {

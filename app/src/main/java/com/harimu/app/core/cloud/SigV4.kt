@@ -33,6 +33,32 @@ object SigV4 {
         service: String = "s3",
         extraHeaders: Map<String, String> = emptyMap(),
         clock: () -> Long = { System.currentTimeMillis() }
+    ): SignedHeaders = signPutHashed(
+        url = url,
+        region = region,
+        accessKeyId = accessKeyId,
+        secretAccessKey = secretAccessKey,
+        payloadHash = sha256Hex(payload),
+        service = service,
+        extraHeaders = extraHeaders,
+        clock = clock
+    )
+
+    /**
+     * Seperti [signPut], tetapi memakai hash payload yang sudah dihitung
+     * sebelumnya (F5): unggah S3 streaming menghitung hash dari berkas
+     * tanpa memuat seluruh isinya ke memori. Hasilnya identik dengan
+     * [signPut] untuk payload yang sama (dibuktikan SigV4Test).
+     */
+    fun signPutHashed(
+        url: String,
+        region: String,
+        accessKeyId: String,
+        secretAccessKey: String,
+        payloadHash: String,
+        service: String = "s3",
+        extraHeaders: Map<String, String> = emptyMap(),
+        clock: () -> Long = { System.currentTimeMillis() }
     ): SignedHeaders {
         val uri = URI(url)
         require(uri.scheme == "https" || uri.scheme == "http") { "URL S3 harus http(s)" }
@@ -40,7 +66,6 @@ object SigV4 {
         val now = clock()
         val amzDate = amzDate(now)
         val dateStamp = amzDate.substring(0, 8)
-        val payloadHash = sha256Hex(payload)
         val canonicalUri = canonicalUri(uri.rawPath.orEmpty().ifBlank { "/" })
         val query = canonicalQuery(uri.rawQuery.orEmpty())
 
@@ -135,6 +160,20 @@ object SigV4 {
     }
 
     fun sha256Hex(data: ByteArray): String = hex(MessageDigest.getInstance("SHA-256").digest(data))
+
+    /**
+     * Hash SHA-256 dari stream (F5): membaca bertahap dengan buffer 8 KB
+     * sehingga berkas besar tidak pernah dimuat utuh ke memori.
+     */
+    fun sha256Hex(input: java.io.InputStream): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        val buffer = ByteArray(8 * 1024)
+        var read: Int
+        while (input.read(buffer).also { read = it } >= 0) {
+            if (read > 0) digest.update(buffer, 0, read)
+        }
+        return hex(digest.digest())
+    }
 
     fun hex(bytes: ByteArray): String = bytes.joinToString("") { "%02x".format(it) }
 

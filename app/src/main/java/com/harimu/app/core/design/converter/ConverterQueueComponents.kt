@@ -36,6 +36,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -54,6 +55,7 @@ import com.harimu.app.core.design.HariMuColors
 import com.harimu.app.core.design.HariMuThemeTokens
 import com.harimu.app.core.design.MonoTextStyle
 import com.harimu.app.core.design.ToolIdBadge
+import com.harimu.app.core.design.filesInfoState
 import com.harimu.app.core.design.jobs.UploadTaskStatusRow
 import com.harimu.app.core.design.jobs.decodeJobOutputs
 import com.harimu.app.core.files.FileStorageManager
@@ -385,8 +387,14 @@ private fun ConverterJobCard(
                 }
 
                 val outputs = decodeJobOutputs(job)
-                val primaryOut = outputs.firstOrNull { it.file.exists() }
-                if (outputs.isNotEmpty() && primaryOut == null && job.textOutput.isBlank()) {
+                // A5-B10: status berkas dibaca di IO (filesInfoState), bukan
+                // saat komposisi. Sampai `loaded`, jangan simpulkan hilang.
+                // Refresh ikut `job.updatedAt` (A9-B03), bukan lastModified.
+                val filesInfo by filesInfoState(outputs.map { it.file }, refreshKey = job.updatedAt)
+                val infoByPath = filesInfo.infos.associateBy { it.file.absolutePath }
+                val existingOutputs = outputs.filter { infoByPath[it.file.absolutePath]?.exists == true }
+                val primaryOut = existingOutputs.firstOrNull()
+                if (filesInfo.loaded && outputs.isNotEmpty() && primaryOut == null && job.textOutput.isBlank()) {
                     Surface(
                         shape = HariMuThemeTokens.shapes.control,
                         color = semantic.warningContainer,
@@ -412,7 +420,6 @@ private fun ConverterJobCard(
                     }
                 }
 
-                val existingOutputs = outputs.filter { it.file.exists() }
                 if (existingOutputs.size > 1) {
                     Text(
                         text = stringResource(R.string.converter_queue_extra_outputs, existingOutputs.size - 1),
@@ -470,7 +477,7 @@ private fun ConverterJobCard(
                     val uploadTask = UploadQueue.findLatestForFile(outFile.absolutePath, uploadTasks)
                     Text(
                         text = "${primaryOut.displayName} • ${FileStorageManager.companionFormatBytes(
-                            outFile.length()
+                            infoByPath[outFile.absolutePath]?.sizeBytes ?: 0L
                         )}",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -554,7 +561,9 @@ private fun ConverterJobCard(
                                         R.string.converter_output_item_fmt,
                                         itemNum,
                                         extraOut.displayName,
-                                        FileStorageManager.companionFormatBytes(extraOut.file.length())
+                                        FileStorageManager.companionFormatBytes(
+                                            infoByPath[extraOut.file.absolutePath]?.sizeBytes ?: 0L
+                                        )
                                     ),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,

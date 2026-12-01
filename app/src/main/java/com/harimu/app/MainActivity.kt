@@ -81,6 +81,8 @@ import com.harimu.app.feature.studios.UniversalConverterScreen
 import com.harimu.app.feature.studios.VideoEditorScreen
 import com.harimu.app.feature.studios.VideoForgeScreen
 import com.harimu.app.feature.studios.VoiceRecorderScreen
+import com.harimu.app.feature.tools.RadioScreen
+import com.harimu.app.feature.tools.TriviaScreen
 import com.harimu.app.feature.toolscreen.ToolScreen
 import com.harimu.app.navigation.HariMuAppShell
 import com.harimu.app.navigation.SHELL_UP_BUTTON_TAG
@@ -160,6 +162,10 @@ import kotlinx.serialization.Serializable
 @Serializable data object FootballRoute
 
 @Serializable data object PesantrenRoute
+
+@Serializable data object TriviaRoute
+
+@Serializable data object RadioRoute
 
 @Serializable data object OpenSourceLicensesRoute
 
@@ -280,6 +286,8 @@ private fun HariMuRoot(
             DedicatedScreenRoute.QURAN -> navController.navigate(QuranRoute)
             DedicatedScreenRoute.FOOTBALL -> navController.navigate(FootballRoute)
             DedicatedScreenRoute.PESANTREN -> navController.navigate(PesantrenRoute)
+            DedicatedScreenRoute.TRIVIA -> navController.navigate(TriviaRoute)
+            DedicatedScreenRoute.RADIO -> navController.navigate(RadioRoute)
             DedicatedScreenRoute.SETTINGS -> navController.navigateToTopLevel(TopLevelDestination.SETTINGS)
         }
     }
@@ -354,7 +362,9 @@ private fun HariMuRoot(
                         onOpenFavorites = { navController.navigateToTopLevel(TopLevelDestination.FAVORITES) },
                         onSearchInCatalog = { query ->
                             navController.navigate(CatalogRoute(groupName = null, initialQuery = query))
-                        }
+                        },
+                        gatewayUrl = settings.aiGatewayUrl,
+                        onOpenSettings = { navController.navigateToTopLevel(TopLevelDestination.SETTINGS) }
                     )
                 }
                 composable<HistoryRoute> {
@@ -541,6 +551,12 @@ private fun HariMuRoot(
                 }
                 composable<EarthquakeRoute> {
                     EarthquakeScreen(container, settings.isEnglish) { navController.popBackStack() }
+                }
+                composable<TriviaRoute> {
+                    TriviaScreen(settings.isEnglish) { navController.popBackStack() }
+                }
+                composable<RadioRoute> {
+                    RadioScreen(settings.isEnglish) { navController.popBackStack() }
                 }
                 composable<BmkgWeatherRoute> { entry ->
                     val args = entry.toRoute<BmkgWeatherRoute>()

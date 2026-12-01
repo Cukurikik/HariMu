@@ -23,6 +23,8 @@ data class DoasUiState(
     val isLoading: Boolean = false,
     val loaded: Boolean = false,
     val error: String? = null,
+    /** True ketika data yang tampil berasal dari pemuatan sebelumnya dan pembaruan gagal. */
+    val isStale: Boolean = false,
     val fetchedAtMillis: Long? = null
 ) {
     val visible: List<Doa> get() = doas.filterByQuery(query)
@@ -47,19 +49,26 @@ class DoasViewModel(private val repository: DoaRepository) : ViewModel() {
         job?.cancel()
         job = viewModelScope.launch {
             _state.update { it.copy(isLoading = true, error = null) }
-            val result = withContext(Dispatchers.IO) { repository.all() }
+            val result = withContext(Dispatchers.IO) { repository.allDetailed() }
             _state.update { current ->
                 result.fold(
-                    onSuccess = {
+                    onSuccess = { cached ->
                         current.copy(
                             isLoading = false,
-                            doas = it,
+                            doas = cached.value,
                             loaded = true,
                             error = null,
-                            fetchedAtMillis = System.currentTimeMillis()
+                            isStale = cached.isStale,
+                            fetchedAtMillis = cached.fetchedAtMillis
                         )
                     },
-                    onFailure = { current.copy(isLoading = false, error = it.toNusantaraMessage(isEnglish)) }
+                    onFailure = {
+                        current.copy(
+                            isLoading = false,
+                            error = it.toNusantaraMessage(isEnglish),
+                            isStale = current.doas.isNotEmpty()
+                        )
+                    }
                 )
             }
         }

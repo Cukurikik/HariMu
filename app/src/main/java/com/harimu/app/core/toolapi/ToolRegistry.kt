@@ -7,12 +7,10 @@ import com.harimu.app.feature.tools.audioTools
 import com.harimu.app.feature.tools.converterSuiteTools
 import com.harimu.app.feature.tools.converterTools
 import com.harimu.app.feature.tools.coreTools
+import com.harimu.app.feature.tools.discoveryTools
 import com.harimu.app.feature.tools.imageTools
 import com.harimu.app.feature.tools.nusantaraTools
 import com.harimu.app.feature.tools.pdfVaultTools
-import com.harimu.app.feature.tools.stubAudioTools
-import com.harimu.app.feature.tools.stubImageTools
-import com.harimu.app.feature.tools.stubVideoTools
 import com.harimu.app.feature.tools.utilityApiTools
 import com.harimu.app.feature.tools.videoTools
 
@@ -21,10 +19,11 @@ object ToolRegistry {
     /** Daftar mentah sebelum dedup — dipakai [duplicateIds] untuk menangkap tabrakan ID. */
     private val requestedTools: List<Tool> by lazy {
         coreTools() + aiCloudTools() + utilityApiTools() +
+            discoveryTools() +
             aiLocalTools() +
-            videoTools() + stubVideoTools() +
-            audioTools() + stubAudioTools() +
-            imageTools() + stubImageTools() +
+            videoTools() +
+            audioTools() +
+            imageTools() +
             pdfVaultTools() +
             converterTools() + converterSuiteTools() +
             nusantaraTools()

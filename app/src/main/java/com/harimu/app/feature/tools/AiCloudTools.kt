@@ -18,7 +18,23 @@ import androidx.compose.material.icons.filled.Star
 import com.harimu.app.core.ai.AiClient
 import com.harimu.app.core.ai.AiException
 import com.harimu.app.core.ai.AiMessage
+import com.harimu.app.core.ai.FrankfurterHistoryJson
+import com.harimu.app.core.ai.GeocodeRepository
+import com.harimu.app.core.ai.HttpCurrencyApiDirectApi
+import com.harimu.app.core.ai.HttpDirectDictionaryApi
+import com.harimu.app.core.ai.HttpFrankfurterDirectApi
+import com.harimu.app.core.ai.HttpFrankfurterHistoryApi
+import com.harimu.app.core.ai.HttpWiktionaryDirectApi
+import com.harimu.app.core.ai.RateHistoryPoint
+import com.harimu.app.core.ai.rateHistoryWindow
 import com.harimu.app.core.engines.ImageIO
+import com.harimu.app.core.network.ApiErrorKind
+import com.harimu.app.core.network.CacheOutcome
+import com.harimu.app.core.network.CacheTtlClass
+import com.harimu.app.core.network.FallbackStep
+import com.harimu.app.core.network.HarimuHttp
+import com.harimu.app.core.network.ProviderChain
+import com.harimu.app.core.toolapi.ChartPoint
 import com.harimu.app.core.toolapi.InputSpec
 import com.harimu.app.core.toolapi.Tool
 import com.harimu.app.core.toolapi.ToolContext
@@ -29,7 +45,9 @@ import com.harimu.app.core.toolapi.ToolParam
 import com.harimu.app.core.toolapi.ToolProgress
 import com.harimu.app.core.toolapi.ToolResult
 import java.io.File
+import java.time.LocalDate
 import java.util.Locale
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
@@ -572,6 +590,7 @@ private fun weatherTool(): Tool = object : Tool {
             }
         }
         val coordinates = COORDINATE_INPUT.find(raw)
+        var geocodedViaFallback = false
         val result = if (coordinates != null) {
             val lat = coordinates.groupValues[1].toDoubleOrNull()
                 ?: throw IllegalArgumentException("Latitude tidak valid")
@@ -581,9 +600,37 @@ private fun weatherTool(): Tool = object : Tool {
             client.weather(lat, lon)
         } else {
             emit(ToolProgress.Running(20, "Mencari lokasi \"$raw\" lalu mengambil cuaca…"))
-            client.weatherAtPlace(raw)
+            try {
+                client.weatherAtPlace(raw)
+            } catch (error: Throwable) {
+                // E-08: geocoding gateway gagal (tempat tak ditemukan / error
+                // sementara) → geocode via Nominatim, lalu cuaca via gateway.
+                // Tidak berlaku bila gateway belum dikonfigurasi / tidak sah /
+                // payload terlalu besar — cuaca tetap butuh gateway
+                // (E-16, K1-held), jadi error asli diteruskan.
+                val kind = ProviderChain.kindOf(error)
+                if (kind == ApiErrorKind.NOT_CONFIGURED ||
+                    kind == ApiErrorKind.UNAUTHORIZED ||
+                    kind == ApiErrorKind.PAYLOAD_TOO_LARGE
+                ) {
+                    throw error
+                }
+                val geocoded = GeocodeRepository(
+                    aiClient = client,
+                    health = ctx.providerHealth,
+                    settings = ctx.settings
+                ).geocode(raw, if (ctx.isEnglish) "en" else "id")
+                    .getOrElse { throw error }
+                geocodedViaFallback = true
+                client.weather(geocoded.latitude, geocoded.longitude)
+            }
         }
-        val text = """Cuaca di ${result.location}: ${result.temperature}°C, ${result.condition}""".trimIndent()
+        val text = buildString {
+            append("Cuaca di ${result.location}: ${result.temperature}°C, ${result.condition}")
+            if (geocodedViaFallback) {
+                append("\nGeocode: Nominatim (OpenStreetMap)")
+            }
+        }
         val dest = ctx.storage.createOutputFile("AI_WEATHER", "txt")
         dest.writeText(text)
         emit(
@@ -626,19 +673,19 @@ private fun exchangeRateTool(): Tool = object : Tool {
     override val requiresNetwork = true
     override val params = listOf(
         ToolParam.DropdownParam("base", "Dari", "From", CURRENCY_CODES, "IDR"),
-        ToolParam.DropdownParam("target", "Ke", "To", CURRENCY_CODES, "USD")
+        ToolParam.DropdownParam("target", "Ke", "To", CURRENCY_CODES, "USD"),
+        // B-01: rentang riwayat kurs (hari kalender; ECB hanya hari kerja).
+        ToolParam.DropdownParam("range", "Riwayat (hari)", "History (days)", listOf("7", "30"), "7")
     )
 
     override fun title(isEnglish: Boolean) = if (isEnglish) "Currency Converter" else "Konversi Mata Uang"
     override fun description(isEnglish: Boolean) = if (isEnglish) {
-        "Reference exchange rates (Frankfurter / central banks) through the gateway. Daily reference rates, not live quotes."
+        "Reference exchange rates (Frankfurter / central banks) through the gateway. Daily reference rates, not live quotes. Works without a gateway (direct fallback)."
     } else {
-        "Kurs referensi (Frankfurter / bank sentral) lewat gateway. Kurs harian, bukan kuotasi langsung."
+        "Kurs referensi (Frankfurter / bank sentral) lewat gateway. Kurs harian, bukan kuotasi langsung. Tetap berfungsi tanpa gateway (fallback langsung)."
     }
 
     override suspend fun run(ctx: ToolContext, input: ToolInput): Flow<ToolProgress> = flow {
-        val client = ctx.aiOrFail()
-        ensureConsent(client, ctx.isEnglish)
         val amount = input.textInput.trim().ifBlank { "1" }.replace(",", ".").toDoubleOrNull()
             ?: throw IllegalArgumentException(
                 if (ctx.isEnglish) "Amount must be a number, e.g. 100" else "Jumlah harus berupa angka, contoh: 100"
@@ -657,7 +704,40 @@ private fun exchangeRateTool(): Tool = object : Tool {
             }
         }
         emit(ToolProgress.Running(20, "Mengambil kurs $base → $target…"))
-        val result = client.exchangeRates(base, listOf(target))
+        // Rantai fallback (E-01/E-02, C-06): gateway → Frankfurter langsung
+        // → Currency-api langsung. `NOT_CONFIGURED` (gateway belum diatur)
+        // JUGA dapat di-fallback di sini (C-03 + arsitektur §6.3) — tool
+        // tetap berfungsi tanpa gateway. Penolakan consent gateway juga
+        // jatuh ke langsung (bukan cloud). Override provider (F-11, C-12)
+        // dari Settings memaksa satu langkah saja.
+        val outcome = ProviderChain.run(
+            functionId = "CORE-13",
+            steps = ProviderChain.applyOverride(
+                listOf(
+                    FallbackStep("gateway-rates", "AI Gateway") {
+                        val client = ctx.aiOrFail()
+                        ensureConsent(client, ctx.isEnglish)
+                        client.exchangeRates(base, listOf(target))
+                    },
+                    FallbackStep(
+                        HttpFrankfurterDirectApi.PROVIDER_ID,
+                        "Frankfurter langsung"
+                    ) {
+                        HttpFrankfurterDirectApi().exchangeRates(base, listOf(target))
+                    },
+                    FallbackStep(
+                        HttpCurrencyApiDirectApi.PROVIDER_ID,
+                        "Currency-api langsung"
+                    ) {
+                        HttpCurrencyApiDirectApi().exchangeRates(base, listOf(target))
+                    }
+                ),
+                ctx.settings?.providerOverride("CORE-13").orEmpty()
+            ),
+            health = ctx.providerHealth,
+            allowNotConfiguredFallback = true
+        ).getOrThrow()
+        val result = outcome.value
         val rate = result.rates[target]
             ?: throw IllegalStateException(
                 if (ctx.isEnglish) {
@@ -668,16 +748,88 @@ private fun exchangeRateTool(): Tool = object : Tool {
                 }
             )
         val converted = amount * rate
+        // B-01: riwayat kurs dari Frankfurter v2 langsung (ECB-only, sama
+        // seperti kurs v1 yang dipakai konversi — tidak tercampur blend v2).
+        // Riwayat bersifat tambahan: bila gagal, konversi tetap berhasil dan
+        // hasilnya mencatat riwayat tidak tersedia (bukan gagal total).
+        val rangeDays = input.getString("range", "7").toIntOrNull()
+            ?.takeIf { it == 7 || it == 30 } ?: 7
+        val (historyFrom, historyTo) = rateHistoryWindow(rangeDays, LocalDate.now())
+        var historyError: String? = null
+        val historyOutcome: CacheOutcome<List<RateHistoryPoint>>? = try {
+            val api = HttpFrankfurterHistoryApi()
+            val cache = ctx.apiCache
+            if (cache != null) {
+                cache.getOrFetch(
+                    cache.key("CORE-13", "history", base, target, rangeDays.toString()),
+                    "CORE-13",
+                    HttpFrankfurterHistoryApi.PROVIDER_ID,
+                    CacheTtlClass.RATES,
+                    FrankfurterHistoryJson::parse,
+                    fetchRaw = { api.historyRaw(base, target, historyFrom, historyTo) }
+                )
+            } else {
+                val points = api.history(base, target, historyFrom, historyTo)
+                CacheOutcome.Fresh(points, System.currentTimeMillis(), HttpFrankfurterHistoryApi.PROVIDER_ID)
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (e: Exception) {
+            historyError = e.localizedMessage?.take(120)
+            null
+        }
+        val historyPoints = historyOutcome?.value.orEmpty()
+        val sourceLabel = when (outcome.providerId) {
+            "gateway-rates" -> if (ctx.isEnglish) "Source: via gateway" else "Sumber: via gateway"
+            HttpCurrencyApiDirectApi.PROVIDER_ID -> if (ctx.isEnglish) {
+                "Source: direct, Currency-api (cdn.jsdelivr.net)"
+            } else {
+                "Sumber: langsung, Currency-api (cdn.jsdelivr.net)"
+            }
+            else -> if (ctx.isEnglish) {
+                "Source: direct, Frankfurter (api.frankfurter.dev)"
+            } else {
+                "Sumber: langsung, Frankfurter (api.frankfurter.dev)"
+            }
+        }
         val text = buildString {
             appendLine(String.format(Locale.US, "%,.2f %s = %,.2f %s", amount, base, converted, target))
             appendLine("1 $base = ${formatRate(rate)} $target")
             appendLine(
                 if (result.mock) {
-                    if (ctx.isEnglish) "MOCK rate — not real data" else "Kurs MOCK — bukan data nyata"
+                    if (ctx.isEnglish) "MOCK rate, not real data" else "Kurs MOCK, bukan data nyata"
                 } else {
                     "Kurs referensi ${result.date} • ${result.source}"
                 }
             )
+            appendLine(sourceLabel)
+            // B-01: tabel riwayat di output teks (catatan tahan lama; grafik
+            // hanya tampil di tampilan hasil saat itu juga).
+            if (historyOutcome != null && historyPoints.isNotEmpty()) {
+                val staleNote = if (historyOutcome is CacheOutcome.Stale) {
+                    if (ctx.isEnglish) " (stale data)" else " (data basi)"
+                } else {
+                    ""
+                }
+                appendLine(
+                    if (ctx.isEnglish) {
+                        "History $historyFrom to $historyTo • Frankfurter (ECB)$staleNote"
+                    } else {
+                        "Riwayat $historyFrom s.d. $historyTo • Frankfurter (ECB)$staleNote"
+                    }
+                )
+                historyPoints.forEach { point ->
+                    appendLine("${point.date}: ${formatRate(point.rate)}")
+                }
+            } else if (historyError != null) {
+                appendLine(
+                    if (ctx.isEnglish) {
+                        "Rate history unavailable (${historyError.orEmpty()})"
+                    } else {
+                        "Riwayat kurs tidak tersedia (${historyError.orEmpty()})"
+                    }
+                )
+            }
         }.trim()
         val dest = ctx.storage.createOutputFile("AI_RATES", "txt")
         dest.writeText(text)
@@ -687,9 +839,28 @@ private fun exchangeRateTool(): Tool = object : Tool {
                     outputs = listOf(ToolOutputFile(dest, "text/plain", dest.name)),
                     textOutput = text,
                     summary = if (result.mock) {
-                        "Kurs MOCK — bukan data nyata"
-                    } else {
+                        "Kurs MOCK, bukan data nyata"
+                    } else if (outcome.providerId == "gateway-rates") {
                         "Kurs ${result.date} • sisa kuota: ${result.quotaRemaining ?: 0}"
+                    } else if (outcome.providerId == HttpCurrencyApiDirectApi.PROVIDER_ID) {
+                        "Kurs ${result.date} • langsung: Currency-api"
+                    } else {
+                        "Kurs ${result.date} • langsung: Frankfurter"
+                    },
+                    // B-01: grafik garis riwayat (minimal 2 titik; bila
+                    // riwayat gagal, grafik tidak tampil tetapi konversi
+                    // tetap berhasil — tabel riwayat di teks juga absen dan
+                    // diganti catatan "tidak tersedia").
+                    chartSeries = historyPoints.map { ChartPoint(it.date, it.rate) }
+                        .takeIf { it.size >= 2 },
+                    chartTitle = if (historyPoints.size >= 2) {
+                        if (ctx.isEnglish) {
+                            "Rate history $base to $target ($rangeDays days)"
+                        } else {
+                            "Riwayat kurs $base ke $target ($rangeDays hari)"
+                        }
+                    } else {
+                        null
                     }
                 )
             )
@@ -720,44 +891,129 @@ private fun dictionaryTool(): Tool = object : Tool {
 
     override fun title(isEnglish: Boolean) = if (isEnglish) "Dictionary" else "Kamus"
     override fun description(isEnglish: Boolean) = if (isEnglish) {
-        "Definitions from Wiktionary through the gateway (dictionaryapi.dev). Not every word or language has an entry."
+        "Free Dictionary API (data Wiktionary, CC BY-SA) through the gateway. Not every word or language has an entry. Works without a gateway (direct fallback)."
     } else {
-        "Definisi dari Wiktionary lewat gateway (dictionaryapi.dev). Tidak semua kata/bahasa punya entri."
+        "Free Dictionary API (data Wiktionary, CC BY-SA) lewat gateway. Tidak semua kata/bahasa punya entri. Tetap berfungsi tanpa gateway (fallback langsung)."
     }
 
     override suspend fun run(ctx: ToolContext, input: ToolInput): Flow<ToolProgress> = flow {
-        val client = ctx.aiOrFail()
-        ensureConsent(client, ctx.isEnglish)
         val word = input.textInput.trim()
         require(word.isNotEmpty()) {
             if (ctx.isEnglish) "Type the word to look up" else "Tulis kata yang ingin dicari"
         }
         val language = input.getString("lang", "en")
         emit(ToolProgress.Running(20, "Mencari \"$word\" di kamus $language…"))
-        val result = client.dictionary(word, language)
+        // Rantai fallback (E-03/E-04, C-06): gateway (kontrak v2) → Free Dictionary
+        // langsung (skema v2 yang sama) → Wiktionary langsung. `NOT_CONFIGURED`
+        // dapat di-fallback. Override provider (F-11, C-12) dari Settings
+        // memaksa satu langkah saja.
+        val outcome = ProviderChain.run(
+            functionId = "CORE-14",
+            steps = ProviderChain.applyOverride(
+                listOf(
+                    FallbackStep("gateway-dictionary", "AI Gateway") {
+                        val client = ctx.aiOrFail()
+                        ensureConsent(client, ctx.isEnglish)
+                        client.dictionary(word, language)
+                    },
+                    FallbackStep(
+                        HttpDirectDictionaryApi.PROVIDER_ID,
+                        "Free Dictionary langsung"
+                    ) {
+                        HttpDirectDictionaryApi().lookup(word, language)
+                    },
+                    FallbackStep(
+                        HttpWiktionaryDirectApi.PROVIDER_ID,
+                        "Wiktionary langsung"
+                    ) {
+                        HttpWiktionaryDirectApi().lookup(word, language)
+                    }
+                ),
+                ctx.settings?.providerOverride("CORE-14").orEmpty()
+            ),
+            health = ctx.providerHealth,
+            allowNotConfiguredFallback = true
+        ).getOrThrow()
+        val result = outcome.value
+        val sourceLabel = when (outcome.providerId) {
+            "gateway-dictionary" -> if (ctx.isEnglish) "Source: via gateway" else "Sumber: via gateway"
+            HttpWiktionaryDirectApi.PROVIDER_ID -> if (ctx.isEnglish) {
+                "Source: direct, Wiktionary (en.wiktionary.org)"
+            } else {
+                "Sumber: langsung, Wiktionary (en.wiktionary.org)"
+            }
+            else -> if (ctx.isEnglish) {
+                "Source: direct, Free Dictionary API"
+            } else {
+                "Sumber: langsung, Free Dictionary API"
+            }
+        }
         val text = buildString {
             appendLine(listOf(result.word, result.phonetic.orEmpty()).filter { it.isNotBlank() }.joinToString(" "))
             result.meanings.forEach { meaning ->
                 appendLine()
                 if (meaning.partOfSpeech.isNotBlank()) appendLine(meaning.partOfSpeech)
                 meaning.definitions.forEachIndexed { index, definition ->
-                    appendLine("${index + 1}. $definition")
+                    appendLine("${index + 1}. ${definition.definition}")
+                    definition.example?.takeIf { it.isNotBlank() }?.let { example ->
+                        appendLine("   ${if (ctx.isEnglish) "Example" else "Contoh"}: $example")
+                    }
                 }
+                if (meaning.synonyms.isNotEmpty()) {
+                    appendLine(
+                        "   ${if (ctx.isEnglish) "Synonyms" else "Sinonim"}: ${meaning.synonyms.joinToString(", ")}"
+                    )
+                }
+                if (meaning.antonyms.isNotEmpty()) {
+                    appendLine(
+                        "   ${if (ctx.isEnglish) "Antonyms" else "Antonim"}: ${meaning.antonyms.joinToString(", ")}"
+                    )
+                }
+            }
+            if (result.truncated) {
+                val shown = result.meanings.sumOf { it.definitions.size }
+                appendLine()
+                appendLine(
+                    if (ctx.isEnglish) {
+                        "Showing $shown of ${result.totalDefinitions} definitions"
+                    } else {
+                        "Menampilkan $shown dari ${result.totalDefinitions} definisi"
+                    }
+                )
             }
             appendLine()
             append(result.source)
+            appendLine()
+            append(sourceLabel)
         }.trim()
+        val outputs = mutableListOf<ToolOutputFile>()
         val dest = ctx.storage.createOutputFile("AI_DICTIONARY", "txt")
         dest.writeText(text)
+        outputs.add(ToolOutputFile(dest, "text/plain", dest.name))
+        // Audio pengucapan (C-09): unduh sebagai output agar layar hasil
+        // dapat memutarnya (AudioResultPreview). Gagal unduh tidak fatal —
+        // hasil teks tetap ditampilkan.
+        result.audioUrl?.takeIf { it.isNotBlank() }?.let { audioUrl ->
+            runCatching {
+                val bytes = HarimuHttp.getBytes(audioUrl, "Free Dictionary API")
+                val audioFile = ctx.storage.createOutputFile("AI_DICTIONARY_AUDIO", "mp3")
+                audioFile.writeBytes(bytes)
+                outputs.add(ToolOutputFile(audioFile, "audio/mpeg", "pengucapan.mp3"))
+            }
+        }
         emit(
             ToolProgress.Done(
                 ToolResult(
-                    outputs = listOf(ToolOutputFile(dest, "text/plain", dest.name)),
+                    outputs = outputs,
                     textOutput = text,
                     summary = if (result.mock) {
-                        "Kamus MOCK — bukan data Wiktionary"
-                    } else {
+                        "Kamus MOCK, bukan data Wiktionary"
+                    } else if (outcome.providerId == "gateway-dictionary") {
                         "${result.word} • ${result.meanings.size} makna • sisa kuota: ${result.quotaRemaining ?: 0}"
+                    } else if (outcome.providerId == HttpWiktionaryDirectApi.PROVIDER_ID) {
+                        "${result.word} • ${result.meanings.size} makna • langsung: Wiktionary"
+                    } else {
+                        "${result.word} • ${result.meanings.size} makna • langsung: Free Dictionary"
                     }
                 )
             )

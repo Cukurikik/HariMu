@@ -33,12 +33,18 @@ interface ReferenceApi {
 class HttpReferenceApi(private val baseUrl: String = DEFAULT_BASE_URL) : ReferenceApi {
 
     override suspend fun heroes(): List<Hero> = ReferenceJson.parseHeroes(
-        NusantaraHttp.getText(NusantaraHttp.url(baseUrl, "api", "heroes").toString(), SERVICE)
+        NusantaraHttp.getText(heroesUrl(), SERVICE)
     )
 
     override suspend fun volcanoes(): List<Volcano> = ReferenceJson.parseVolcanoes(
-        NusantaraHttp.getText(NusantaraHttp.url(baseUrl, "api", "volcanoes").toString(), SERVICE)
+        NusantaraHttp.getText(volcanoesUrl(), SERVICE)
     )
+
+    /** URL mentah — dipakai repository untuk cache teks respons (F-6). */
+    fun heroesUrl(): String = NusantaraHttp.url(baseUrl, "api", "heroes").toString()
+
+    /** URL mentah — dipakai repository untuk cache teks respons (F-6). */
+    fun volcanoesUrl(): String = NusantaraHttp.url(baseUrl, "api", "volcanoes").toString()
 
     companion object {
         const val DEFAULT_BASE_URL = "https://indonesia-public-static-api.vercel.app"

@@ -5,8 +5,11 @@ import android.net.Uri
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.harimu.app.R
 import com.harimu.app.core.ai.AiClient
+import com.harimu.app.core.data.SettingsRepository
 import com.harimu.app.core.files.FileStorageManager
 import com.harimu.app.core.files.ModelManager
+import com.harimu.app.core.network.ApiCache
+import com.harimu.app.core.network.ProviderHealthRecorder
 import java.io.File
 import kotlinx.coroutines.flow.Flow
 
@@ -99,6 +102,8 @@ enum class DedicatedScreenRoute {
     QURAN,
     FOOTBALL,
     PESANTREN,
+    TRIVIA,
+    RADIO,
     SETTINGS
 }
 
@@ -180,7 +185,13 @@ data class ToolContext(
     /** Klien AI Gateway; null pada tes/lingkungan tanpa container (tool cloud akan memberi error jelas). */
     val ai: AiClient? = null,
     /** Pengelola model on-device untuk unduh/checksum/hapus. */
-    val models: ModelManager? = null
+    val models: ModelManager? = null,
+    /** Cache respons API (F-6); null bila tool tidak memakai cache. */
+    val apiCache: ApiCache? = null,
+    /** Pencatat kesehatan provider pasif (F-7); null bila tool tidak mencatat. */
+    val providerHealth: ProviderHealthRecorder? = null,
+    /** Repository pengaturan (F-11); null bila tool tidak membaca override provider. */
+    val settings: SettingsRepository? = null
 )
 
 data class ToolInput(
@@ -217,17 +228,45 @@ data class ToolOutputFile(
     val summary: String = ""
 )
 
+/** Satu titik deret waktu untuk grafik garis di hasil tool (B-01). */
+data class ChartPoint(val label: String, val value: Double)
+
 data class ToolResult(
     val outputs: List<ToolOutputFile> = emptyList(),
     val summary: String,
-    val textOutput: String? = null
+    val textOutput: String? = null,
+    /**
+     * Deret waktu opsional untuk grafik garis di tampilan hasil (mis. riwayat
+     * kurs CORE-13). Tidak disimpan ke riwayat — saat hasil dibuka ulang dari
+     * Riwayat, deretnya tetap ada sebagai tabel di [textOutput].
+     */
+    val chartSeries: List<ChartPoint>? = null,
+    val chartTitle: String? = null
 )
+
+/** Satu provider alternatif untuk sebuah fungsi API (G-04/F-11). */
+data class ProviderAlternative(val providerId: String, val displayName: String)
+
+/**
+ * Aksi terstruktur saat tool gagal (G-04): apa yang bisa dilakukan pengguna
+ * selain "coba lagi". Saat ini satu jenis aksi — mencoba provider lain dari
+ * rantai fungsi itu (override F-11). Nullable di [ToolProgress.Failed]:
+ * null berarti tidak ada aksi (tool bukan tool rantai provider).
+ */
+sealed interface ToolFailureAction {
+    data class TryOtherProvider(
+        val functionId: String,
+        val alternatives: List<ProviderAlternative>,
+        /** Provider yang sedang dipaksa override; null berarti otomatis (seluruh rantai). */
+        val currentOverrideProviderId: String?
+    ) : ToolFailureAction
+}
 
 sealed interface ToolProgress {
     data object Queued : ToolProgress
     data class Running(val percent: Int, val message: String) : ToolProgress
     data class Done(val result: ToolResult) : ToolProgress
-    data class Failed(val error: String) : ToolProgress
+    data class Failed(val error: String, val action: ToolFailureAction? = null) : ToolProgress
 }
 
 interface Tool {
@@ -239,6 +278,28 @@ interface Tool {
     val params: List<ToolParam> get() = emptyList()
     val isStub: Boolean get() = false
     val requiresNetwork: Boolean get() = false
+
+    /**
+     * True bila tool mengirim data pengguna ke luar perangkat dan karena itu wajib
+     * meminta persetujuan unggah (Fase 11, S-6 — menutup celah Fase 7B).
+     *
+     * Consent BUKAN soal gateway saja: setiap tool yang mengirim data pengguna
+     * (teks pencarian, koordinat, barcode, …) ke provider mana pun — gateway
+     * maupun API langsung — wajib consent. Tool yang tidak mengirim data pengguna
+     * (mis. Trivia, USGS, OpenLigaDB, F1: hanya membaca katalog publik) boleh
+     * opt-out dengan `false`. Default true agar semua tool existing berperilaku
+     * sama seperti sebelumnya.
+     */
+    val requiresUploadConsent: Boolean get() = true
+
+    /**
+     * Destinasi yang ditampilkan di dialog consent untuk tool API langsung
+     * (Fase 11, S-6). Null = gateway yang dikonfigurasi (perilaku lama).
+     * Wajib diisi bila tool langsung mengirim data pengguna dan
+     * [requiresUploadConsent] true — agar pengguna menyetujui tujuan yang
+     * sebenarnya, bukan host gateway.
+     */
+    val consentDestination: String? get() = null
     val requiresModel: ModelSpec? get() = null
     val dedicatedRoute: DedicatedScreenRoute? get() = null
     val heavyBackground: Boolean get() = false

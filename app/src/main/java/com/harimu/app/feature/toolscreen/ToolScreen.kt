@@ -475,7 +475,8 @@ fun ToolScreen(
                                 onCancel = vm::cancel,
                                 onRetry = { vm.retry(isEnglish) },
                                 jobId = state.activeJobId ?: state.lastJobId,
-                                onViewJobCenter = onOpenJobCenter
+                                onViewJobCenter = onOpenJobCenter,
+                                onTryProvider = { providerId -> vm.retryWithProvider(providerId, isEnglish) }
                             )
                         )
                         if (doneResult != null) {
@@ -573,7 +574,8 @@ fun ToolScreen(
                                 onCancel = vm::cancel,
                                 onRetry = { vm.retry(isEnglish) },
                                 jobId = state.activeJobId ?: state.lastJobId,
-                                onViewJobCenter = onOpenJobCenter
+                                onViewJobCenter = onOpenJobCenter,
+                                onTryProvider = { providerId -> vm.retryWithProvider(providerId, isEnglish) }
                             )
                         )
                         if (doneResult != null) {
@@ -642,7 +644,9 @@ fun ToolScreen(
             },
             onDismiss = { showUploadConsentDialog = false },
             isEnglish = isEnglish,
-            gatewayUrl = settings.aiGatewayUrl
+            gatewayUrl = settings.aiGatewayUrl,
+            // Fase 11, S-6: tool API langsung menampilkan provider sebenarnya.
+            directDestination = tool.consentDestination
         )
     }
 }

@@ -576,7 +576,7 @@ fun RunButtonSection(
         }
         Button(
             onClick = {
-                if (tool.requiresNetwork && !state.isRunning) {
+                if (tool.requiresNetwork && tool.requiresUploadConsent && !state.isRunning) {
                     scope.launch {
                         val consent = runCatching { container.aiClient.hasUploadConsent() }.getOrDefault(false)
                         if (consent) onExecute() else showUploadConsent()
@@ -608,9 +608,11 @@ fun UploadConsentDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
     isEnglish: Boolean = false,
-    gatewayUrl: String = ""
+    gatewayUrl: String = "",
+    /** Fase 11, S-6: bila diisi, dialog menampilkan destinasi ini (tool API langsung). */
+    directDestination: String? = null
 ) {
-    val destinationLabel = remember(gatewayUrl) {
+    val destinationLabel = directDestination ?: remember(gatewayUrl) {
         val trimmed = gatewayUrl.trim()
         if (trimmed.isBlank()) {
             "Cloudflare AI Gateway"
@@ -629,7 +631,15 @@ fun UploadConsentDialog(
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.primary
                 )
-                Text(stringResource(R.string.upload_consent_body))
+                Text(
+                    stringResource(
+                        if (directDestination != null) {
+                            R.string.upload_consent_body_direct
+                        } else {
+                            R.string.upload_consent_body
+                        }
+                    )
+                )
             }
         },
         confirmButton = {
@@ -649,7 +659,10 @@ fun UploadConsentDialog(
 
 @Composable
 fun AiToolGatewayCard(tool: Tool, gatewayUrl: String, hasUploadConsent: Boolean, onOpenSettings: (() -> Unit)? = null) {
-    if (!tool.requiresNetwork) return
+    // Kartu gateway hanya relevan untuk tool yang memakai gateway. Tool API
+    // langsung (consentDestination != null) tidak menampilkannya, sekalipun
+    // meminta consent — datanya tidak pernah menyentuh gateway (Fase 11, S-6).
+    if (!tool.requiresNetwork || !tool.requiresUploadConsent || tool.consentDestination != null) return
     val trimmedUrl = gatewayUrl.trim()
     val isConfigured = trimmedUrl.isNotBlank()
     val hostLabel = remember(trimmedUrl) {

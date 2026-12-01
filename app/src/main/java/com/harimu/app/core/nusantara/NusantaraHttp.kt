@@ -1,17 +1,15 @@
 package com.harimu.app.core.nusantara
 
+import com.harimu.app.core.network.ApiErrorKind
+import com.harimu.app.core.network.HarimuHttp
+import com.harimu.app.core.network.HarimuHttpException
+import com.harimu.app.core.network.HttpProfile
 import java.io.IOException
-import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import okhttp3.HttpUrl
-import okhttp3.HttpUrl.Companion.toHttpUrl
-import okhttp3.OkHttpClient
-import okhttp3.Request
 
-enum class NusantaraErrorKind { HTTP, INVALID_RESPONSE, NETWORK }
+enum class NusantaraErrorKind { EMPTY_INPUT, HTTP, INVALID_RESPONSE, NETWORK }
 
 class NusantaraException(
     val kind: NusantaraErrorKind,
@@ -23,6 +21,11 @@ class NusantaraException(
 
 /** Pesan siap tampil untuk setiap kegagalan layanan data publik Indonesia. */
 fun NusantaraException.userMessage(isEnglish: Boolean): String = when (kind) {
+    NusantaraErrorKind.EMPTY_INPUT -> if (isEnglish) {
+        "Enter a value first."
+    } else {
+        "Masukkan nilai terlebih dahulu."
+    }
     NusantaraErrorKind.HTTP -> if (isEnglish) {
         "The $service service answered HTTP $httpCode. Try again in a moment."
     } else {
@@ -40,60 +43,88 @@ fun NusantaraException.userMessage(isEnglish: Boolean): String = when (kind) {
     }
 }
 
-/** Klien HTTP bersama untuk seluruh data publik Indonesia (tanpa kunci API). */
+/**
+ * Petakan exception terpadu [HarimuHttpException] ke [NusantaraException]
+ * (C-03 §3: enum lama menjadi alias/konversi ke enum terpadu). Exception
+ * asli dipertahankan sebagai `cause` agar klasifikasinya tidak hilang.
+ */
+fun HarimuHttpException.toNusantaraException(): NusantaraException = when (kind) {
+    ApiErrorKind.HTTP -> NusantaraException(NusantaraErrorKind.HTTP, service, httpCode = httpCode, cause = this)
+    ApiErrorKind.RATE_LIMITED -> NusantaraException(
+        NusantaraErrorKind.HTTP,
+        service,
+        httpCode = httpCode.ifBlank(429),
+        cause = this
+    )
+    ApiErrorKind.NOT_FOUND -> NusantaraException(
+        NusantaraErrorKind.HTTP,
+        service,
+        httpCode = httpCode.ifBlank(404),
+        cause = this
+    )
+    ApiErrorKind.UNAUTHORIZED -> NusantaraException(
+        NusantaraErrorKind.HTTP,
+        service,
+        httpCode = httpCode.ifBlank(401),
+        cause = this
+    )
+    ApiErrorKind.INVALID_RESPONSE,
+    ApiErrorKind.PAYLOAD_TOO_LARGE,
+    ApiErrorKind.NOT_CONFIGURED -> NusantaraException(
+        NusantaraErrorKind.INVALID_RESPONSE,
+        service,
+        cause = this
+    )
+    ApiErrorKind.NO_NETWORK,
+    ApiErrorKind.TIMEOUT,
+    ApiErrorKind.PROVIDER_DOWN -> NusantaraException(NusantaraErrorKind.NETWORK, service, cause = this)
+}
+
+private fun Int.ifBlank(default: Int): Int = if (this == 0) default else this
+
+/**
+ * Klien HTTP bersama untuk seluruh data publik Indonesia (tanpa kunci API).
+ *
+ * Fasad tipis di atas [HarimuHttp] (F-2): transport, retry, pre-check,
+ * throttle, dan `Json` berasal dari lapisan bersama; bentuk `run`/`getText`
+ * dan pesan error tidak berubah agar 12 repository dan tes regresi tidak
+ * perlu diubah.
+ */
 object NusantaraHttp {
 
-    private val client: OkHttpClient by lazy {
-        OkHttpClient.Builder()
-            .connectTimeout(15, TimeUnit.SECONDS)
-            .readTimeout(20, TimeUnit.SECONDS)
-            .callTimeout(25, TimeUnit.SECONDS)
-            .build()
-    }
+    fun url(baseUrl: String, vararg segments: String): HttpUrl = HarimuHttp.url(baseUrl, *segments)
 
-    fun url(baseUrl: String, vararg segments: String): HttpUrl =
-        "${baseUrl.trimEnd('/')}/".toHttpUrl().newBuilder().apply {
-            segments.forEach { addPathSegments(it.trim('/')) }
-        }.build()
-
-    suspend fun getText(url: String, service: String): String = withContext(Dispatchers.IO) {
-        val request = Request.Builder()
-            .url(url)
-            .header("Accept", "application/json")
-            .build()
-        client.newCall(request).execute().use { response ->
-            val body = response.body?.string().orEmpty()
-            if (!response.isSuccessful) {
-                throw NusantaraException(NusantaraErrorKind.HTTP, service, httpCode = response.code)
-            }
-            body
-        }
+    suspend fun getText(url: String, service: String): String = try {
+        HarimuHttp.getText(url, service, HttpProfile.TEXT)
+    } catch (error: HarimuHttpException) {
+        throw error.toNusantaraException()
     }
 
     /** Bungkus panggilan jaringan menjadi `Result` dengan pemetaan error yang seragam. */
-    suspend fun <T> run(service: String, block: suspend () -> T): Result<T> = try {
-        Result.success(block())
-    } catch (cancelled: CancellationException) {
-        throw cancelled
-    } catch (t: Throwable) {
-        Result.failure(
-            t as? NusantaraException ?: NusantaraException(
-                kind = if (t is IOException) NusantaraErrorKind.NETWORK else NusantaraErrorKind.INVALID_RESPONSE,
-                service = service,
-                cause = t
-            )
+    suspend fun <T> run(service: String, block: suspend () -> T): Result<T> {
+        val result = HarimuHttp.run(service, block)
+        return result.fold(
+            onSuccess = { Result.success(it) },
+            onFailure = { error ->
+                val converted = when (error) {
+                    is HarimuHttpException -> error.toNusantaraException()
+                    is NusantaraException -> error
+                    is IOException -> NusantaraException(NusantaraErrorKind.NETWORK, service, cause = error)
+                    else -> NusantaraException(NusantaraErrorKind.INVALID_RESPONSE, service, cause = error)
+                }
+                Result.failure(converted)
+            }
         )
     }
 }
 
-internal val nusantaraJson = Json {
-    ignoreUnknownKeys = true
-    isLenient = true
-}
+/** Instance `Json` bersama (C-01 §6); dipertahankan sebagai alias agar parser lama tetap jalan. */
+internal val nusantaraJson: Json get() = HarimuHttp.json
 
 internal inline fun <reified T> decodeNusantara(body: String, service: String): T = try {
-    nusantaraJson.decodeFromString<T>(body)
-} catch (t: Throwable) {
-    if (t is IOException) throw t
-    throw NusantaraException(NusantaraErrorKind.INVALID_RESPONSE, service, cause = t)
+    HarimuHttp.decode<T>(body, service)
+} catch (error: HarimuHttpException) {
+    throw error.toNusantaraException()
+} catch (cancelled: CancellationException) {
+    throw cancelled
 }

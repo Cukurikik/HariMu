@@ -374,8 +374,11 @@ async function route(request: Request, env: Env, requestId: string): Promise<Res
       {
         word: result.word,
         phonetic: result.phonetic,
+        audioUrl: result.audioUrl,
         meanings: result.meanings,
         source: result.source,
+        totalDefinitions: result.totalDefinitions,
+        truncated: result.truncated,
         mock: result.mock === true,
         attribution: result.source,
         quotaRemaining: Math.max(0, quota.limit - quota.used),

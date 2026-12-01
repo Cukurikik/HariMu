@@ -21,6 +21,9 @@ data class Earthquake(
 interface EarthquakeApi {
     suspend fun latest(): Earthquake
     suspend fun recent(): List<Earthquake>
+
+    /** Gempa yang dirasakan (C-01): feed `gempadirasakan.json`, envelope sama dengan terkini. */
+    suspend fun felt(): List<Earthquake>
 }
 
 class HttpEarthquakeApi(private val baseUrl: String = DEFAULT_BASE_URL) : EarthquakeApi {
@@ -32,6 +35,13 @@ class HttpEarthquakeApi(private val baseUrl: String = DEFAULT_BASE_URL) : Earthq
     override suspend fun recent(): List<Earthquake> = BmkgGempaJson.parseRecent(
         NusantaraHttp.getText(url("gempaterkini.json"), SERVICE)
     )
+
+    override suspend fun felt(): List<Earthquake> = BmkgGempaJson.parseRecent(
+        NusantaraHttp.getText(url("gempadirasakan.json"), SERVICE)
+    )
+
+    /** URL mentah satu feed — dipakai repository untuk cache teks respons (F-6). */
+    fun feedUrl(file: String): String = url(file)
 
     private fun url(file: String): String = NusantaraHttp.url(baseUrl, "DataMKG", "TEWS", file).toString()
 

@@ -61,6 +61,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.harimu.app.R
 import com.harimu.app.core.design.EmptyState
+import com.harimu.app.core.design.GatewayOnboardingCard
 import com.harimu.app.core.design.HariMuSearchBar
 import com.harimu.app.core.design.HariMuTextAction
 import com.harimu.app.core.design.HariMuThemeTokens
@@ -69,6 +70,7 @@ import com.harimu.app.core.design.ToolIdBadge
 import com.harimu.app.core.design.ToolRowCard
 import com.harimu.app.core.design.accentColor
 import com.harimu.app.core.design.icon
+import com.harimu.app.core.design.utilities.UtilityBadgePill
 import com.harimu.app.core.toolapi.Tool
 import com.harimu.app.core.toolapi.ToolGroup
 import com.harimu.app.core.toolapi.ToolRegistry
@@ -87,7 +89,10 @@ fun HomeScreen(
     isLoadingWorkspace: Boolean = false,
     onOpenCatalog: () -> Unit = {},
     onOpenFavorites: () -> Unit = {},
-    onSearchInCatalog: (String) -> Unit = {}
+    onSearchInCatalog: (String) -> Unit = {},
+    /** URL gateway (kosong = belum diatur) — kartu onboarding G-05 hanya tampil bila kosong. */
+    gatewayUrl: String = "",
+    onOpenSettings: (() -> Unit)? = null
 ) {
     val spacing = HariMuThemeTokens.spacing
     val fontScale = LocalDensity.current.fontScale
@@ -105,6 +110,11 @@ fun HomeScreen(
         recentToolIds.distinct()
             .mapNotNull { id -> ToolRegistry.findById(id)?.takeUnless { it.id.startsWith("DEV-") } }
             .take(8)
+    }
+    // Tool baru Gelombang 1 (Fase 7B, G-02): tampil di bagian "Baru" sampai
+    // 2 rilis setelahnya (versi saat ini 1.0.0 → hapus daftar ini di 1.2.0).
+    val newTools = remember {
+        NEW_TOOL_IDS.mapNotNull { id -> ToolRegistry.findById(id) }
     }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
@@ -182,7 +192,8 @@ fun HomeScreen(
                             isFavorite = tool.id in favoriteIds,
                             onClick = { onOpenTool(tool) },
                             onToggleFavorite = { onToggleFavorite(tool.id) },
-                            showGroupBadge = true
+                            showGroupBadge = true,
+                            isNew = tool.id in NEW_TOOL_IDS
                         )
                     }
                 }
@@ -215,6 +226,25 @@ fun HomeScreen(
                         recentTools = recentTools,
                         onOpenTool = onOpenTool
                     )
+                }
+
+                item(key = "home_new_section") {
+                    HomeNewToolsSection(
+                        isEnglish = isEnglish,
+                        newTools = newTools,
+                        onOpenTool = onOpenTool
+                    )
+                }
+
+                // G-05: onboarding gateway — hanya bila gateway belum diatur.
+                if (gatewayUrl.isBlank()) {
+                    item(key = "home_gateway_onboarding") {
+                        GatewayOnboardingCard(
+                            gatewayUrl = gatewayUrl,
+                            isEnglish = isEnglish,
+                            onOpenSettings = onOpenSettings
+                        )
+                    }
                 }
 
                 item(key = "home_groups_header") {
@@ -537,6 +567,80 @@ private fun HomeRecentToolsSection(
         }
     }
 }
+
+@Composable
+private fun HomeNewToolsSection(isEnglish: Boolean, newTools: List<Tool>, onOpenTool: (Tool) -> Unit) {
+    if (newTools.isEmpty()) return
+    val spacing = HariMuThemeTokens.spacing
+    val semantic = HariMuThemeTokens.semantic
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("home_new_section"),
+        verticalArrangement = Arrangement.spacedBy(spacing.xs)
+    ) {
+        Text(
+            text = stringResource(R.string.home_new_title),
+            style = MaterialTheme.typography.titleLarge
+        )
+        LazyRow(
+            modifier = Modifier.testTag("home_new_list"),
+            horizontalArrangement = Arrangement.spacedBy(spacing.xs)
+        ) {
+            items(newTools, key = { it.id }) { tool ->
+                val accent = tool.group.accentColor()
+                Card(
+                    modifier = Modifier
+                        .width(196.dp)
+                        .testTag("home_new_card_${tool.id}")
+                        .clip(HariMuThemeTokens.shapes.card)
+                        .clickable(role = Role.Button) { onOpenTool(tool) },
+                    shape = HariMuThemeTokens.shapes.card,
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(
+                        HariMuThemeTokens.borders.hairline,
+                        MaterialTheme.colorScheme.outline.copy(alpha = HariMuThemeTokens.layout.cardBorderAlpha)
+                    )
+                ) {
+                    Column(
+                        modifier = Modifier.padding(spacing.sm),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            ToolIdBadge(id = tool.id, accent = accent)
+                            UtilityBadgePill(
+                                text = stringResource(R.string.home_new_badge),
+                                accent = accent
+                            )
+                        }
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = tool.title(isEnglish),
+                            style = MaterialTheme.typography.titleSmall,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = tool.description(isEnglish),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** ID tool baru yang ditampilkan di bagian "Baru" (G-02) — hapus di rilis 1.2.0. */
+private val NEW_TOOL_IDS = listOf("CORE-17", "CORE-18", "CORE-19", "CORE-20", "CORE-21", "NUS-13")
 
 @Composable
 private fun HomeInlineStatusRow(

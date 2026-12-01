@@ -22,6 +22,25 @@ data class SchoolPage(val schools: List<School>, val page: Int, val perPage: Int
     val hasMore: Boolean get() = schools.isNotEmpty() && page * perPage < total
 }
 
+/**
+ * Status sekolah — pemetaan eksplisit (R-06, A5-B19): "S" = swasta,
+ * "N" = negeri, kode lain (termasuk kosong) = tidak diketahui, bukan "Negeri".
+ * Dipakai badge kartu dan filter B-09 agar pemetaannya satu sumber.
+ */
+enum class SchoolStatus { PUBLIC, PRIVATE, UNKNOWN }
+
+fun School.statusKind(): SchoolStatus = when {
+    status.equals("S", ignoreCase = true) -> SchoolStatus.PRIVATE
+    status.equals("N", ignoreCase = true) -> SchoolStatus.PUBLIC
+    else -> SchoolStatus.UNKNOWN
+}
+
+fun School.statusLabel(isEnglish: Boolean): String = when (statusKind()) {
+    SchoolStatus.PRIVATE -> if (isEnglish) "Private" else "Swasta"
+    SchoolStatus.PUBLIC -> if (isEnglish) "Public" else "Negeri"
+    SchoolStatus.UNKNOWN -> if (isEnglish) "Unknown" else "Tidak diketahui"
+}
+
 /** Data source daftar sekolah Indonesia (api-sekolah-indonesia, tanpa kunci). */
 interface SchoolApi {
     suspend fun search(query: String, page: Int): SchoolPage

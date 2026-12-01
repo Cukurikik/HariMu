@@ -1,6 +1,7 @@
 package com.harimu.app.core.data
 
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.PrimaryKey
 import kotlinx.serialization.Serializable
 
@@ -126,4 +127,48 @@ data class AudioProjectEntity(
     val lastExportPath: String = "",
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis()
+)
+
+// ---------------------------------------------------------------------------
+// Room v6 — cache respons API + kesehatan provider (F-5, C-05/C-11).
+// Hanya aditif: tidak ada perubahan pada 6 tabel existing.
+// ---------------------------------------------------------------------------
+
+/**
+ * Satu entri cache respons API (C-05). Kunci: `"{function}:{params-hash}"`.
+ * Hanya respons sukses yang lolos validasi yang ditulis; respons error tidak
+ * pernah menimpa cache baik. Data cache selalu ditampilkan dengan penanda
+ * "data per {waktu}" / "luring" (C-05 §4–§5).
+ */
+@Entity(
+    tableName = "api_cache",
+    indices = [Index("functionId"), Index("expiresAt")]
+)
+data class ApiCacheEntity(
+    @PrimaryKey val key: String,
+    val functionId: String,
+    val providerId: String,
+    val responseJson: String,
+    val fetchedAt: Long,
+    val expiresAt: Long,
+    val etag: String? = null
+)
+
+/**
+ * Kesehatan provider yang dicatat secara pasif (C-11, ADR-06-13): satu
+ * tulis Room per percobaan repository; tanpa probe berkala, tanpa
+ * penonaktifan otomatis. `consecutiveFailures` hanya untuk peringatan di
+ * Diagnostik API (F-11, batch 7C).
+ */
+@Entity(tableName = "provider_health")
+data class ProviderHealthEntity(
+    @PrimaryKey val providerId: String,
+    val functionId: String,
+    val lastSuccessAt: Long = 0,
+    val lastFailureAt: Long = 0,
+    val lastFailureKind: String = "",
+    val consecutiveFailures: Int = 0,
+    val totalSuccess: Int = 0,
+    val totalFailure: Int = 0,
+    val updatedAt: Long
 )

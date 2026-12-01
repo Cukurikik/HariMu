@@ -7,6 +7,8 @@ import com.harimu.app.core.area.AreaLookupException
 import com.harimu.app.core.area.AreaLookupJson
 import com.harimu.app.core.area.AreaLookupRepository
 import com.harimu.app.core.area.HttpAreaLookupApi
+import com.harimu.app.core.area.HttpVanmasonAreaApi
+import com.harimu.app.core.area.VanmasonAreaJson
 import com.harimu.app.core.area.dedupeEntries
 import com.harimu.app.core.area.userMessage
 import com.harimu.app.core.toolapi.DedicatedScreenRoute
@@ -17,6 +19,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -113,6 +116,16 @@ class AreaLookupTest {
     }
 
     @Test
+    fun repositoryPropagatesErrorsInsteadOfWrappingThem() {
+        // A5-B20: Error (bukan Exception) tidak boleh dibungkus jadi
+        // AreaLookupException — ia harus merambat apa adanya.
+        val repo = AreaLookupRepository(FakeAreaLookupApi(failure = OutOfMemoryError("boom")))
+        assertThrows(OutOfMemoryError::class.java) {
+            runBlocking { repo.load("soreang") }
+        }
+    }
+
+    @Test
     fun repositoryDeduplicatesIdenticalRowsAndCapsResultSize() = runBlocking {
         val repeated = listOf(sampleEntry(), sampleEntry(), sampleEntry())
         assertEquals(1, repeated.dedupeEntries().size)
@@ -148,6 +161,72 @@ class AreaLookupTest {
         assertEquals("https://alamat.thecloudalert.com/api/cari/index/", url.toString().substringBefore("?"))
         assertEquals("kota bandung", url.queryParameter("keyword"))
         assertTrue(url.encodedQuery?.contains("%20") == true)
+    }
+
+    // Respons asli nbc.vanmason.web.id/service/kodepos/42173 (diambil 2026-12-01, dipotong).
+    private val vanmasonFixture = """
+        {"kodepos":[
+          {"kelurahan":"Baros","kecamatan":"Baros"},
+          {"kelurahan":"Tejamari","kecamatan":"Baros"},
+          {"kelurahan":"Panyirapan","kecamatan":"Baros"}
+        ]}
+    """.trimIndent()
+
+    @Test
+    fun vanmasonParserMapsLiveResponse() {
+        assertEquals("https://nbc.vanmason.web.id", HttpVanmasonAreaApi.DEFAULT_BASE_URL)
+        val entries = VanmasonAreaJson.parse(vanmasonFixture, "42173")
+        assertEquals(3, entries.size)
+        assertEquals(
+            AreaEntry(
+                negara = "Indonesia",
+                provinsi = "",
+                kabkota = "",
+                kecamatan = "Baros",
+                desakel = "Baros",
+                kodepos = "42173"
+            ),
+            entries.first()
+        )
+        assertEquals("Tejamari", entries[1].desakel)
+    }
+
+    @Test
+    fun postalCodeQueryFallsBackToVanmason() = runBlocking {
+        val canonical = FakeAreaLookupApi(
+            failure = AreaLookupException(AreaErrorKind.HTTP, httpCode = 503)
+        )
+        val fallback = FakeAreaLookupApi(
+            entries = listOf(sampleEntry().copy(desakel = "Baros", kodepos = "42173"))
+        )
+        val result = AreaLookupRepository(canonical, fallback).load("42173")
+        assertTrue(result.isSuccess)
+        assertEquals("Baros", result.getOrThrow().first().desakel)
+        assertEquals(1, canonical.calls)
+        assertEquals(1, fallback.calls)
+    }
+
+    @Test
+    fun keywordQueryDoesNotCallVanmason() = runBlocking {
+        val canonical = FakeAreaLookupApi(
+            failure = AreaLookupException(AreaErrorKind.HTTP, httpCode = 503)
+        )
+        val fallback = FakeAreaLookupApi(entries = listOf(sampleEntry()))
+        val result = AreaLookupRepository(canonical, fallback).load("soreang")
+        assertTrue(result.isFailure)
+        assertEquals(1, canonical.calls)
+        assertEquals(0, fallback.calls)
+    }
+
+    @Test
+    fun canonicalSuccessDoesNotCallFallbackForPostalCode() = runBlocking {
+        val canonical = FakeAreaLookupApi(entries = listOf(sampleEntry()))
+        val fallback = FakeAreaLookupApi(entries = listOf(sampleEntry().copy(desakel = "Baros")))
+        val result = AreaLookupRepository(canonical, fallback).load("42173")
+        assertTrue(result.isSuccess)
+        assertEquals("Bukit Harapan", result.getOrThrow().first().desakel)
+        assertEquals(1, canonical.calls)
+        assertEquals(0, fallback.calls)
     }
 
     private fun sampleEntry() = AreaEntry(

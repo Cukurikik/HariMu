@@ -57,8 +57,10 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -89,6 +91,7 @@ import com.harimu.app.core.files.FileStorageManager
 import com.harimu.app.core.toolapi.ToolOutputFile
 import com.harimu.app.core.toolapi.ToolResult
 import com.harimu.app.feature.toolscreen.WaveformView
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -104,6 +107,21 @@ data class ResultActions(
     val onCopyText: ((String) -> Unit)? = null,
     val onViewDetails: ((ToolOutputFile) -> Unit)? = null
 )
+
+/**
+ * Baca status berkas di IO (R-10): `File.exists()`/`length()` tidak boleh
+ * dipanggil saat komposisi (I/O blokir di UI thread). Mengembalikan
+ * `exists to sizeBytes`; dimuat ulang bila path/lastModified berubah.
+ */
+@Composable
+private fun fileInfoState(file: File?): State<Pair<Boolean, Long>> = produceState(
+    initialValue = false to 0L,
+    key1 = file?.absolutePath,
+    key2 = file?.lastModified()
+) {
+    // A5-B10: baca lewat helper bersama agar logikanya satu sumber.
+    value = withContext(Dispatchers.IO) { readFileInfo(file) }
+}
 
 /**
  * Preview content generator for different MIME types.
@@ -148,6 +166,8 @@ internal fun ImageResultPreview(
 ) {
     val context = LocalContext.current
     val outputUri = remember(output.file.absolutePath, output.file.lastModified()) { output.file.toUri() }
+    // R-10: ukuran berkas dibaca di IO, bukan saat komposisi.
+    val fileInfo by fileInfoState(output.file)
     var sourceInfo by remember(output.file.absolutePath, output.file.lastModified()) {
         mutableStateOf<ImageIO.SourceInfo?>(null)
     }
@@ -201,10 +221,10 @@ internal fun ImageResultPreview(
             val metaText = if (sourceInfo != null) {
                 val info = sourceInfo!!
                 "${info.displayWidth}×${info.displayHeight} • ${info.formatLabel} • ${storage.formatBytes(
-                    output.file.length()
+                    fileInfo.second
                 )}"
             } else {
-                "${output.displayName} • ${storage.formatBytes(output.file.length())}"
+                "${output.displayName} • ${storage.formatBytes(fileInfo.second)}"
             }
             Text(
                 text = metaText,
@@ -221,6 +241,8 @@ internal fun ImageResultPreview(
 @Composable
 private fun VideoResultPreview(output: ToolOutputFile, storage: FileStorageManager, modifier: Modifier) {
     val context = LocalContext.current
+    // R-10: ukuran berkas dibaca di IO, bukan saat komposisi.
+    val fileInfo by fileInfoState(output.file)
     val exoPlayer = remember(output.file.toUri()) {
         androidx.media3.exoplayer.ExoPlayer.Builder(context).build().apply {
             setMediaItem(androidx.media3.common.MediaItem.fromUri(output.file.toUri()))
@@ -278,7 +300,7 @@ private fun VideoResultPreview(output: ToolOutputFile, storage: FileStorageManag
                 }
             }
             Text(
-                text = "${output.displayName} • ${storage.formatBytes(output.file.length())}",
+                text = "${output.displayName} • ${storage.formatBytes(fileInfo.second)}",
                 style = MonoTextStyle,
                 color = MaterialTheme.colorScheme.secondary,
                 maxLines = 1,
@@ -398,6 +420,8 @@ private fun PdfResultPreview(output: ToolOutputFile, storage: FileStorageManager
 @Composable
 private fun TextResultPreview(output: ToolOutputFile, storage: FileStorageManager, modifier: Modifier) {
     val maxPreviewChars = 65_536
+    // R-10: ukuran berkas dibaca di IO, bukan saat komposisi.
+    val fileInfo by fileInfoState(output.file)
     var text by remember(output.file.absolutePath, output.file.lastModified()) { mutableStateOf("") }
     var isTruncated by remember(output.file.absolutePath, output.file.lastModified()) { mutableStateOf(false) }
 
@@ -443,7 +467,7 @@ private fun TextResultPreview(output: ToolOutputFile, storage: FileStorageManage
             )
             Text(
                 text = if (isTruncated) {
-                    stringResource(R.string.result_text_truncated, storage.formatBytes(output.file.length()))
+                    stringResource(R.string.result_text_truncated, storage.formatBytes(fileInfo.second))
                 } else {
                     "${text.length} chars"
                 },
@@ -513,7 +537,9 @@ fun ToolResultCard(
     val spacing = HariMuThemeTokens.spacing
     val semantic = HariMuThemeTokens.semantic
     val primaryOutput = result.outputs.firstOrNull()
-    val primaryExists = primaryOutput != null && primaryOutput.file.exists()
+    // R-10: keberadaan/ukuran berkas dibaca di IO, bukan saat komposisi.
+    val primaryFileInfo by fileInfoState(primaryOutput?.file)
+    val primaryExists = primaryOutput != null && primaryFileInfo.first
 
     HariMuSectionCard(
         modifier = modifier,
@@ -567,7 +593,7 @@ fun ToolResultCard(
         if (primaryOutput != null && primaryExists) {
             Text(
                 text = "${primaryOutput.displayName} • ${storage.formatBytes(
-                    primaryOutput.file.length()
+                    primaryFileInfo.second
                 )} • ${primaryOutput.mimeType}",
                 style = MonoTextStyle,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -758,7 +784,9 @@ private fun ResultItemRow(
     onAction: ((ResultAction) -> Unit)?
 ) {
     val mime = output.mimeType.lowercase()
-    val exists = output.file.exists()
+    // R-10: keberadaan/ukuran berkas dibaca di IO, bukan saat komposisi.
+    val fileInfo by fileInfoState(output.file)
+    val exists = fileInfo.first
     val (icon, color) = when {
         mime.startsWith("image/") -> Icons.Filled.Image to MaterialTheme.colorScheme.primary
         mime.startsWith("video/") -> Icons.Filled.PlayCircle to HariMuColors.GroupVideo
@@ -767,6 +795,8 @@ private fun ResultItemRow(
         mime.startsWith("text/") -> Icons.Filled.TextSnippet to HariMuColors.GroupConverter
         else -> Icons.Filled.Description to MaterialTheme.colorScheme.onSurfaceVariant
     }
+    // R-04: tint ikon memakai contrastSafeAccent agar kontras aman di tema terang.
+    val iconTint = HariMuThemeTokens.semantic.contrastSafeAccent(color)
 
     Card(
         modifier = Modifier
@@ -790,7 +820,12 @@ private fun ResultItemRow(
                     ).clip(RoundedCornerShape(8.dp)).background(color.copy(alpha = 0.15f)),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(imageVector = icon, contentDescription = null, tint = color, modifier = Modifier.size(20.dp))
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = iconTint,
+                        modifier = Modifier.size(20.dp)
+                    )
                 }
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
@@ -801,7 +836,7 @@ private fun ResultItemRow(
                         overflow = TextOverflow.Ellipsis
                     )
                     val subtitle = if (exists) {
-                        "${storage.formatBytes(output.file.length())} • ${output.mimeType}"
+                        "${storage.formatBytes(fileInfo.second)} • ${output.mimeType}"
                     } else {
                         stringResource(R.string.job_file_missing)
                     }

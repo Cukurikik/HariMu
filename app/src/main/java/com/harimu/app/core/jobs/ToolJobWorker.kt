@@ -260,7 +260,10 @@ class ToolJobWorker(appContext: Context, params: WorkerParameters) : CoroutineWo
             storage = storage,
             isEnglish = isEnglish,
             ai = container?.aiClient,
-            models = container?.modelManager
+            models = container?.modelManager,
+            apiCache = container?.apiCache,
+            providerHealth = container?.providerHealthRecorder,
+            settings = container?.settings
         )
         val input = ToolInputCodec.decode(inputJson)
         val retryableOnFail = JobInputValidator.canRetryStoredInput(applicationContext, tool, input)

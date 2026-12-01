@@ -1,13 +1,13 @@
 package com.harimu.app.core.files
 
 import android.content.Context
+import com.harimu.app.core.network.HarimuHttpClientFactory
+import com.harimu.app.core.network.HttpProfile
 import com.harimu.app.core.toolapi.ModelSpec
 import java.io.File
 import java.security.MessageDigest
-import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import okhttp3.OkHttpClient
 import okhttp3.Request
 
 data class LocalModelStatus(val spec: ModelSpec, val isDownloaded: Boolean, val localSizeBytes: Long)
@@ -49,6 +49,9 @@ object ModelRegistry {
 }
 
 class ModelManager(private val context: Context) {
+
+    /** Transport unduh model memakai factory bersama (F-8b, profil `MODEL_DOWNLOAD`). */
+    private val downloadClient by lazy { HarimuHttpClientFactory.create(HttpProfile.MODEL_DOWNLOAD) }
 
     val modelsDir: File
         get() = File(context.noBackupFilesDir, "models").apply { mkdirs() }
@@ -107,10 +110,7 @@ class ModelManager(private val context: Context) {
         val target = modelFile(spec.id)
         target.parentFile?.mkdirs()
         val temp = File(target.parentFile, "${target.name}.part")
-        val client = OkHttpClient.Builder()
-            .connectTimeout(20, TimeUnit.SECONDS)
-            .readTimeout(300, TimeUnit.SECONDS)
-            .build()
+        val client = downloadClient
         try {
             val response = client.newCall(Request.Builder().url(url).get().build()).execute()
             response.use { res ->

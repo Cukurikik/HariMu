@@ -10,6 +10,7 @@ import com.harimu.app.core.area.AreaLookupRepository
 import com.harimu.app.core.area.userMessage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -27,8 +28,16 @@ data class AreaLookupUiState(
     val resultKeyword: String = "",
     /** True ketika [entries] berasal dari pencarian sebelumnya dan pencarian ulang gagal. */
     val isStale: Boolean = false,
-    val fetchedAtMillis: Long? = null
-)
+    val fetchedAtMillis: Long? = null,
+    /** Jumlah baris yang ditampilkan saat ini (C-03: paging 50/halaman). */
+    val visibleCount: Int = AreaLookupRepository.PAGE_SIZE
+) {
+    /** Baris yang tampil di layar (halaman saat ini). */
+    val visibleEntries: List<AreaEntry> get() = entries.take(visibleCount)
+
+    /** True bila masih ada baris di luar halaman saat ini. */
+    val hasMoreResults: Boolean get() = entries.size > visibleCount
+}
 
 class AreaLookupViewModel(private val repository: AreaLookupRepository) : ViewModel() {
 
@@ -36,9 +45,28 @@ class AreaLookupViewModel(private val repository: AreaLookupRepository) : ViewMo
     val state: StateFlow<AreaLookupUiState> = _state.asStateFlow()
 
     private var searchJob: Job? = null
+    private var debounceJob: Job? = null
 
-    fun onKeywordChange(value: String) {
+    /**
+     * Mengetik memicu pencarian otomatis sesudah 400 mdt tanpa ketikan baru (C-03/C-08,
+     * debounce) — tombol Cari tetap tersedia untuk pencarian langsung.
+     */
+    fun onKeywordChange(value: String, isEnglish: Boolean) {
         _state.update { it.copy(keyword = value, error = null) }
+        debounceJob?.cancel()
+        val query = value.trim()
+        if (query.length < AreaLookupRepository.MIN_QUERY_LENGTH) return
+        debounceJob = viewModelScope.launch {
+            delay(DEBOUNCE_MS)
+            if (_state.value.keyword.trim() == query) {
+                search(isEnglish)
+            }
+        }
+    }
+
+    /** Tampilkan 50 baris berikutnya (C-03). */
+    fun loadMore() {
+        _state.update { it.copy(visibleCount = it.visibleCount + AreaLookupRepository.PAGE_SIZE) }
     }
 
     fun selectPresetAndSearch(keyword: String, isEnglish: Boolean) {
@@ -48,6 +76,7 @@ class AreaLookupViewModel(private val repository: AreaLookupRepository) : ViewMo
 
     fun clearSearch() {
         searchJob?.cancel()
+        debounceJob?.cancel()
         _state.update {
             it.copy(
                 keyword = "",
@@ -56,7 +85,8 @@ class AreaLookupViewModel(private val repository: AreaLookupRepository) : ViewMo
                 hasSearched = false,
                 error = null,
                 resultKeyword = "",
-                isStale = false
+                isStale = false,
+                visibleCount = AreaLookupRepository.PAGE_SIZE
             )
         }
     }
@@ -77,7 +107,8 @@ class AreaLookupViewModel(private val repository: AreaLookupRepository) : ViewMo
                             error = null,
                             resultKeyword = current.keyword.trim(),
                             isStale = false,
-                            fetchedAtMillis = System.currentTimeMillis()
+                            fetchedAtMillis = System.currentTimeMillis(),
+                            visibleCount = AreaLookupRepository.PAGE_SIZE
                         )
                     },
                     onFailure = { failure ->
@@ -100,5 +131,10 @@ class AreaLookupViewModel(private val repository: AreaLookupRepository) : ViewMo
     class Factory(private val container: AppContainer) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T = AreaLookupViewModel(container.areaLookup) as T
+    }
+
+    companion object {
+        /** Jeda debounce ketikan sebelum pencarian otomatis (C-08). */
+        const val DEBOUNCE_MS = 400L
     }
 }

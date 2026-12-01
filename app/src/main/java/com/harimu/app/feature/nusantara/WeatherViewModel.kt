@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.harimu.app.AppContainer
+import com.harimu.app.core.data.SettingsRepository
 import com.harimu.app.core.nusantara.Region
 import com.harimu.app.core.nusantara.RegionRepository
 import com.harimu.app.core.nusantara.WeatherForecast
@@ -34,7 +35,11 @@ data class WeatherUiState(
     val error: String? = null,
     /** True ketika prakiraan yang tampil berasal dari pemuatan sebelumnya dan pembaruan gagal. */
     val isStale: Boolean = false,
-    val fetchedAtMillis: Long? = null
+    val fetchedAtMillis: Long? = null,
+    /** Kota favorit cuaca (B-08, kunci C-12 `api_favorite_cities`). */
+    val favoriteCities: List<FavoriteCity> = emptyList(),
+    /** Kota terakhir yang prakiraannya dimuat (B-08, kunci C-12 `api_last_city`). */
+    val lastCity: FavoriteCity? = null
 ) {
     val visibleProvinces: List<Region> get() = provinces.filterRegionName(regionFilter)
     val visibleRegencies: List<Region> get() = regencies.filterRegionName(regionFilter)
@@ -48,13 +53,81 @@ internal fun List<Region>.filterRegionName(query: String): List<Region> {
     return filter { it.name.lowercase().contains(needle) || it.id.contains(needle) }
 }
 
-class WeatherViewModel(private val regions: RegionRepository, private val weather: WeatherRepository) : ViewModel() {
+/** Kota favorit/last cuaca (B-08): disimpan sebagai "adm4|nama". */
+data class FavoriteCity(val adm4: String, val name: String)
+
+internal fun encodeFavoriteCity(adm4: String, name: String): String =
+    "${adm4.trim()}|${name.trim().ifBlank { adm4.trim() }}"
+
+internal fun decodeFavoriteCity(raw: String): FavoriteCity? {
+    val parts = raw.split("|", limit = 2)
+    val adm4 = parts.getOrNull(0)?.trim().orEmpty()
+    if (adm4.isBlank()) return null
+    return FavoriteCity(adm4, parts.getOrNull(1)?.trim().ifNullOrBlank { adm4 })
+}
+
+private fun String?.ifNullOrBlank(default: () -> String): String = if (this.isNullOrBlank()) default() else this
+
+class WeatherViewModel(
+    private val regions: RegionRepository,
+    private val weather: WeatherRepository,
+    private val settings: SettingsRepository? = null
+) : ViewModel() {
 
     private val _state = MutableStateFlow(WeatherUiState())
     val state: StateFlow<WeatherUiState> = _state.asStateFlow()
 
     private var job: Job? = null
     private var provincesJob: Job? = null
+
+    init {
+        // B-08: muat favorit + kota terakhir dari DataStore.
+        viewModelScope.launch {
+            val repo = settings ?: return@launch
+            val favorites = repo.favoriteCities().mapNotNull { decodeFavoriteCity(it) }
+            val last = repo.lastCity().takeIf { it.isNotBlank() }?.let { decodeFavoriteCity(it) }
+            _state.update { it.copy(favoriteCities = favorites, lastCity = last) }
+        }
+    }
+
+    /** Muat prakiraan kota terakhir bila ada (B-08); tidak melakukan apa-apa bila belum ada. */
+    fun loadLastCityIfAny(isEnglish: Boolean) {
+        viewModelScope.launch {
+            val last = settings?.lastCity()?.takeIf { it.isNotBlank() }?.let { decodeFavoriteCity(it) }
+                ?: return@launch
+            if (_state.value.forecast == null) {
+                loadForecastForAdm4(last.adm4, isEnglish)
+            }
+        }
+    }
+
+    /** Buka prakiraan kota favorit (B-08). */
+    fun openFavorite(city: FavoriteCity, isEnglish: Boolean) {
+        loadForecastForAdm4(city.adm4, isEnglish)
+    }
+
+    /** Tambah/hapus kota yang sedang tampil dari favorit (B-08). */
+    fun toggleFavoriteCurrent() {
+        val current = _state.value
+        val adm4 = current.village?.id
+            ?: current.directAdm4
+            ?: current.forecast?.location?.adm4
+            ?: return
+        val name = current.village?.name
+            ?: current.forecast?.location?.village
+            ?: adm4
+        val city = FavoriteCity(adm4, name)
+        val repo = settings ?: return
+        viewModelScope.launch {
+            val updated = if (current.favoriteCities.any { it.adm4 == adm4 }) {
+                current.favoriteCities.filter { it.adm4 != adm4 }
+            } else {
+                (current.favoriteCities + city).distinctBy { it.adm4 }
+            }
+            repo.setFavoriteCities(updated.map { encodeFavoriteCity(it.adm4, it.name) })
+            _state.update { it.copy(favoriteCities = updated) }
+        }
+    }
 
     fun onRegionFilterChange(value: String) {
         _state.update { it.copy(regionFilter = value) }
@@ -189,6 +262,11 @@ class WeatherViewModel(private val regions: RegionRepository, private val weathe
         _state.update { current ->
             current.copy(forecast = forecast, fetchedAtMillis = System.currentTimeMillis())
         }
+        // B-08: simpan sebagai kota terakhir.
+        val name = _state.value.village?.name ?: forecast.location.village.ifBlank { adm4 }
+        val city = FavoriteCity(adm4, name)
+        settings?.setLastCity(encodeFavoriteCity(city.adm4, city.name))
+        _state.update { it.copy(lastCity = city) }
     }
 
     private fun runStep(isEnglish: Boolean, step: suspend () -> Unit) {
@@ -218,6 +296,6 @@ class WeatherViewModel(private val regions: RegionRepository, private val weathe
     class Factory(private val container: AppContainer) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T =
-            WeatherViewModel(container.regions, container.weather) as T
+            WeatherViewModel(container.regions, container.weather, container.settings) as T
     }
 }

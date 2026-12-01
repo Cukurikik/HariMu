@@ -149,3 +149,42 @@ interface AudioProjectDao {
     @Query("DELETE FROM audio_projects WHERE id = :id")
     suspend fun deleteById(id: String)
 }
+
+@Dao
+interface ApiCacheDao {
+    @Query("SELECT * FROM api_cache WHERE `key` = :key LIMIT 1")
+    suspend fun getByKey(key: String): ApiCacheEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun put(entity: ApiCacheEntity)
+
+    @Query("DELETE FROM api_cache WHERE `key` = :key")
+    suspend fun deleteByKey(key: String)
+
+    @Query("DELETE FROM api_cache WHERE expiresAt <= :now")
+    suspend fun deleteExpired(now: Long): Int
+
+    @Query("DELETE FROM api_cache")
+    suspend fun clearAll()
+
+    @Query("SELECT COUNT(*) FROM api_cache")
+    suspend fun count(): Int
+
+    @Query("SELECT COALESCE(SUM(LENGTH(responseJson)), 0) FROM api_cache")
+    suspend fun totalBytes(): Long
+
+    @Query("DELETE FROM api_cache WHERE `key` IN (SELECT `key` FROM api_cache ORDER BY fetchedAt ASC LIMIT :count)")
+    suspend fun pruneOldest(count: Int)
+}
+
+@Dao
+interface ProviderHealthDao {
+    @Query("SELECT * FROM provider_health WHERE providerId = :providerId LIMIT 1")
+    suspend fun getById(providerId: String): ProviderHealthEntity?
+
+    @Query("SELECT * FROM provider_health ORDER BY updatedAt DESC")
+    suspend fun getAll(): List<ProviderHealthEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(entity: ProviderHealthEntity)
+}

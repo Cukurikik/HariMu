@@ -7,6 +7,8 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,11 +22,13 @@ import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.VerifiedUser
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -32,6 +36,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,8 +53,10 @@ import com.harimu.app.AppContainer
 import com.harimu.app.R
 import com.harimu.app.core.design.HariMuDivider
 import com.harimu.app.core.design.HariMuInsetPanel
+import com.harimu.app.core.design.HariMuStatusBanner
 import com.harimu.app.core.design.HariMuThemeTokens
 import com.harimu.app.core.design.MonoTextStyle
+import com.harimu.app.core.design.StatusTone
 import com.harimu.app.core.design.utilities.UtilityAttributionFooter
 import com.harimu.app.core.design.utilities.UtilityBadgePill
 import com.harimu.app.core.design.utilities.UtilityCopyIconButton
@@ -62,6 +69,7 @@ import com.harimu.app.core.design.utilities.UtilityScreenScaffold
 import com.harimu.app.core.design.utilities.UtilitySearchBar
 import com.harimu.app.core.design.utilities.UtilitySectionCard
 import com.harimu.app.core.nusantara.QuranSurah
+import com.harimu.app.core.nusantara.QuranTranslationEdition
 import com.harimu.app.core.nusantara.QuranVerse
 
 @Composable
@@ -75,6 +83,9 @@ fun QuranScreen(container: AppContainer, isEnglish: Boolean, onBack: () -> Unit)
 
     var activePlayer by remember { mutableStateOf<MediaPlayer?>(null) }
     var playingVerseNumber by remember { mutableStateOf<Int?>(null) }
+    // Pemilih edisi terjemahan (B-03): dibuka-tutup per layar; daftar edisi
+    // dimuat malas saat pertama dibuka (indeks di-cache STATIC).
+    var editionsExpanded by rememberSaveable { mutableStateOf(false) }
 
     fun stopAudio() {
         runCatching {
@@ -134,6 +145,31 @@ fun QuranScreen(container: AppContainer, isEnglish: Boolean, onBack: () -> Unit)
 
     LaunchedEffect(isEnglish) {
         if (!state.loaded && !state.isLoading) vm.load(isEnglish)
+    }
+
+    // Penanda sumber (E-05/E-06/E-07, C-06 §3): provider mana yang melayani data terakhir.
+    val sourceNote = when (state.sourceProviderId) {
+        "quran-api-jsdelivr" -> if (isEnglish) {
+            "Source: Quran API, jsDelivr fallback (fawazahmed0)"
+        } else {
+            "Sumber: Quran API, cadangan jsDelivr (fawazahmed0)"
+        }
+        "quran-cloud" -> if (isEnglish) {
+            "Source: Quran Cloud (api.alquran.cloud)"
+        } else {
+            "Sumber: Quran Cloud (api.alquran.cloud)"
+        }
+        "quran-firebaseio" -> if (isEnglish) {
+            "Source: Quran Firebase (al-quran-8d642.firebaseio.com)"
+        } else {
+            "Sumber: Quran Firebase (al-quran-8d642.firebaseio.com)"
+        }
+        null -> null
+        else -> if (isEnglish) {
+            "Source: Quran API ID (quran-api-id.vercel.app)"
+        } else {
+            "Sumber: Quran API ID (quran-api-id.vercel.app)"
+        }
     }
 
     UtilityScreenScaffold(
@@ -198,6 +234,14 @@ fun QuranScreen(container: AppContainer, isEnglish: Boolean, onBack: () -> Unit)
                         )
                     }
                 }
+                if (state.isStale) {
+                    item(key = "stale") {
+                        HariMuStatusBanner(
+                            message = stringResource(R.string.utility_stale_data_notice),
+                            tone = StatusTone.WARNING
+                        )
+                    }
+                }
 
                 item(key = "count") {
                     UtilityResultHeader(
@@ -237,6 +281,7 @@ fun QuranScreen(container: AppContainer, isEnglish: Boolean, onBack: () -> Unit)
                 item(key = "source") {
                     UtilityAttributionFooter(
                         sourceText = stringResource(R.string.quran_source),
+                        freshnessNote = sourceNote,
                         fetchedAtMillis = state.fetchedAtMillis
                     )
                 }
@@ -299,6 +344,19 @@ fun QuranScreen(container: AppContainer, isEnglish: Boolean, onBack: () -> Unit)
                     }
                 }
 
+                item(key = "detail-editions") {
+                    QuranEditionPicker(
+                        state = state,
+                        isEnglish = isEnglish,
+                        expanded = editionsExpanded,
+                        onToggleExpanded = {
+                            editionsExpanded = !editionsExpanded
+                            if (editionsExpanded) vm.loadEditions(isEnglish)
+                        },
+                        onSelectEdition = { vm.selectEdition(it, isEnglish) }
+                    )
+                }
+
                 items(detail.verses, key = { it.number }) { verse ->
                     VerseCard(
                         surahName = detail.surah.name,
@@ -327,8 +385,89 @@ fun QuranScreen(container: AppContainer, isEnglish: Boolean, onBack: () -> Unit)
                 item(key = "source") {
                     UtilityAttributionFooter(
                         sourceText = stringResource(R.string.quran_source),
+                        freshnessNote = sourceNote,
                         fetchedAtMillis = state.detailFetchedAtMillis ?: state.fetchedAtMillis
                     )
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun QuranEditionPicker(
+    state: QuranUiState,
+    isEnglish: Boolean,
+    expanded: Boolean,
+    onToggleExpanded: () -> Unit,
+    onSelectEdition: (QuranTranslationEdition?) -> Unit
+) {
+    UtilitySectionCard {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = stringResource(R.string.quran_editions_title),
+                    style = MaterialTheme.typography.titleSmall
+                )
+                TextButton(
+                    onClick = onToggleExpanded,
+                    modifier = Modifier.testTag("quran_editions_toggle")
+                ) {
+                    Text(
+                        stringResource(
+                            if (expanded) R.string.quran_editions_close else R.string.quran_editions_pick
+                        )
+                    )
+                }
+            }
+            Text(
+                text = stringResource(R.string.quran_editions_note),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            state.selectedEdition?.let { edition ->
+                Text(
+                    text = stringResource(
+                        R.string.quran_editions_active_fmt,
+                        edition.language.uppercase(),
+                        edition.author
+                    ),
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+            if (expanded) {
+                if (state.isLoadingEditions) {
+                    UtilityLoadingCard()
+                }
+                state.editionsError?.let { message ->
+                    Text(
+                        text = message,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(
+                        selected = state.selectedEdition == null,
+                        onClick = { onSelectEdition(null) },
+                        label = { Text(stringResource(R.string.quran_editions_default)) },
+                        modifier = Modifier.testTag("quran_edition_default")
+                    )
+                    state.translationEditions.forEach { edition ->
+                        FilterChip(
+                            selected = state.selectedEdition?.id == edition.id,
+                            onClick = { onSelectEdition(edition) },
+                            label = {
+                                Text("${edition.language.uppercase()} • ${edition.author}")
+                            },
+                            modifier = Modifier.testTag("quran_edition_${edition.id}")
+                        )
+                    }
                 }
             }
         }

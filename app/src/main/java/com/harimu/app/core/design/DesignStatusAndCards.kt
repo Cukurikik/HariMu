@@ -260,7 +260,9 @@ fun ToolCard(
     isStub: Boolean = false,
     requiresNetwork: Boolean = false,
     requiresModel: ModelSpec? = null,
-    groupLabel: String? = null
+    groupLabel: String? = null,
+    /** Tampilkan lencana "BARU" (G-02) untuk tool baru Gelombang 1. */
+    isNew: Boolean = false
 ) {
     val spacing = HariMuThemeTokens.spacing
     val shapes = HariMuThemeTokens.shapes
@@ -314,6 +316,13 @@ fun ToolCard(
                 ) {
                     ToolIdBadge(id = id, accent = accent)
                     EngineBadge(engine = engineLabel)
+                    if (isNew) {
+                        CapabilityBadge(
+                            label = stringResource(R.string.home_new_badge),
+                            containerColor = accent.copy(alpha = 0.16f),
+                            contentColor = iconTint
+                        )
+                    }
                     if (!groupLabel.isNullOrBlank()) {
                         CapabilityBadge(
                             label = groupLabel,
@@ -380,7 +389,9 @@ fun ToolRowCard(
     onClick: () -> Unit,
     onToggleFavorite: () -> Unit,
     modifier: Modifier = Modifier,
-    showGroupBadge: Boolean = false
+    showGroupBadge: Boolean = false,
+    /** Teruskan lencana "BARU" (G-02) ke [ToolCard]. */
+    isNew: Boolean = false
 ) {
     ToolCard(
         id = tool.id,
@@ -396,7 +407,8 @@ fun ToolRowCard(
         isStub = tool.isStub,
         requiresNetwork = tool.requiresNetwork,
         requiresModel = tool.requiresModel,
-        groupLabel = if (showGroupBadge) stringResource(tool.group.titleRes) else null
+        groupLabel = if (showGroupBadge) stringResource(tool.group.titleRes) else null,
+        isNew = isNew
     )
 }
 

@@ -203,6 +203,16 @@ fun DetailedResultView(
         onViewJobCenter = onOpenJobCenter
     )
 
+    // B-01: grafik garis deret waktu (mis. riwayat kurs CORE-13). Hanya
+    // tampil bila deretnya punya minimal 2 titik nyata.
+    val chartPoints = effectiveResult.chartSeries
+    if (!chartPoints.isNullOrEmpty() && chartPoints.size >= 2) {
+        TimeSeriesChart(
+            points = chartPoints,
+            title = effectiveResult.chartTitle
+        )
+    }
+
     if (effectiveResult.outputs.size > 1) {
         ToolMultiResultCard(
             outputs = effectiveResult.outputs,
@@ -410,17 +420,14 @@ fun retryCloudUpload(
 ) {
     scope.launch(Dispatchers.IO) {
         val outcome = runCatching {
-            container.uploadQueue.retryTask(
-                taskId = task.id,
-                configProvider = { container.cloudStore.load() },
-                persistConfig = { container.cloudStore.save(it) }
-            )
+            container.uploadQueue.retryTask(taskId = task.id)
         }
         val refreshedTask = container.uploadQueue.snapshot().firstOrNull { it.id == task.id }
         val toastText = outcome.fold(
-            onSuccess = { uploaded ->
+            onSuccess = { scheduled ->
                 when {
-                    uploaded > 0 -> context.getString(R.string.cloud_upload_done)
+                    // F-12: retry hanya menjadwalkan; unggahan jalan di Worker.
+                    scheduled > 0 -> context.getString(R.string.cloud_upload_queued)
                     refreshedTask?.lastError?.isNotBlank() == true ->
                         context.getString(R.string.cloud_upload_failed_detail, refreshedTask.lastError)
                     else -> context.getString(R.string.cloud_upload_still_pending)

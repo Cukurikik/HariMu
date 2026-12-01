@@ -3,6 +3,8 @@ package com.harimu.app.core.design
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,8 +21,10 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PauseCircleOutline
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.WorkHistory
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -29,10 +33,13 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -43,6 +50,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.harimu.app.R
 import com.harimu.app.core.jobs.ToolJobWorker
+import com.harimu.app.core.toolapi.ToolFailureAction
 import com.harimu.app.core.toolapi.ToolProgress
 
 /**
@@ -55,7 +63,12 @@ sealed interface ToolProgressState {
     data class Running(val percent: Int, val message: String) : ToolProgressState
     data class Paused(val percent: Int, val message: String) : ToolProgressState
     data class Done(val result: ToolResultSummary) : ToolProgressState
-    data class Failed(val error: String, val isRetryable: Boolean = true) : ToolProgressState
+    data class Failed(
+        val error: String,
+        val isRetryable: Boolean = true,
+        /** Aksi terstruktur G-04 (null bila tool bukan tool rantai provider). */
+        val action: ToolFailureAction? = null
+    ) : ToolProgressState
     data class Interrupted(val message: String, val isRetryable: Boolean = false) : ToolProgressState
     data class Cancelled(val isRetryable: Boolean = true) : ToolProgressState
 }
@@ -76,7 +89,12 @@ data class ProgressCallbacks(
     val onPause: (() -> Unit)? = null,
     val onResume: (() -> Unit)? = null,
     val jobId: String? = null,
-    val onViewJobCenter: (() -> Unit)? = null
+    val onViewJobCenter: (() -> Unit)? = null,
+    /**
+     * G-04: coba provider lain — dipanggil dengan id provider yang dipilih,
+     * atau string kosong untuk kembali ke otomatis (hapus override).
+     */
+    val onTryProvider: ((String) -> Unit)? = null
 )
 
 /**
@@ -138,7 +156,9 @@ fun ToolProgressView(
         is ToolProgressState.Failed -> FailedProgressCard(
             error = state.error,
             isRetryable = state.isRetryable,
+            action = state.action,
             onRetry = callbacks.onRetry,
+            onTryProvider = callbacks.onTryProvider,
             onViewJobCenter = callbacks.onViewJobCenter,
             modifier = modifier
         )
@@ -518,15 +538,20 @@ private fun DoneProgressCard(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun FailedProgressCard(
     error: String,
     isRetryable: Boolean,
-    onRetry: (() -> Unit)?,
-    onViewJobCenter: (() -> Unit)?,
+    action: ToolFailureAction? = null,
+    onRetry: (() -> Unit)? = null,
+    onTryProvider: ((String) -> Unit)? = null,
+    onViewJobCenter: (() -> Unit)? = null,
     modifier: Modifier
 ) {
+    // G-04: daftar provider hanya dibuka atas permintaan — kartu gagal tetap
+    // ringkas bila pengguna hanya ingin coba lagi.
+    var showProviders by remember { mutableStateOf(false) }
     HariMuSectionCard(
         modifier = modifier.jobOutcomeLiveRegion(),
         containerColor = MaterialTheme.colorScheme.errorContainer,
@@ -557,6 +582,38 @@ private fun FailedProgressCard(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onErrorContainer
             )
+        }
+        if (action is ToolFailureAction.TryOtherProvider && onTryProvider != null) {
+            HariMuTextAction(
+                text = stringResource(R.string.failure_try_other_provider),
+                onClick = { showProviders = !showProviders },
+                icon = Icons.Filled.SwapHoriz,
+                color = MaterialTheme.colorScheme.onErrorContainer,
+                modifier = Modifier.testTag("try_other_provider_button")
+            )
+            if (showProviders) {
+                Text(
+                    text = stringResource(R.string.failure_provider_choice_note),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onErrorContainer
+                )
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(HariMuThemeTokens.spacing.xs)) {
+                    FilterChip(
+                        selected = action.currentOverrideProviderId == null,
+                        onClick = { onTryProvider("") },
+                        label = { Text(stringResource(R.string.api_diag_override_auto)) },
+                        modifier = Modifier.testTag("try_provider_auto_chip")
+                    )
+                    action.alternatives.forEach { provider ->
+                        FilterChip(
+                            selected = action.currentOverrideProviderId == provider.providerId,
+                            onClick = { onTryProvider(provider.providerId) },
+                            label = { Text(provider.displayName) },
+                            modifier = Modifier.testTag("try_provider_chip_${provider.providerId}")
+                        )
+                    }
+                }
+            }
         }
         Row(
             horizontalArrangement = Arrangement.spacedBy(HariMuThemeTokens.spacing.xs),
@@ -720,7 +777,7 @@ fun ToolProgress.toProgressState(): ToolProgressState = when (this) {
             hasTextOutput = result.textOutput != null
         )
     )
-    is ToolProgress.Failed -> ToolProgressState.Failed(error = error, isRetryable = true)
+    is ToolProgress.Failed -> ToolProgressState.Failed(error = error, isRetryable = true, action = action)
 }
 
 /**

@@ -261,7 +261,9 @@ class DedicatedTool(
     private val titleEn: String,
     private val descId: String,
     private val descEn: String,
-    override val requiresNetwork: Boolean = false
+    override val requiresNetwork: Boolean = false,
+    /** Fase 11, S-6: false hanya bila tool tidak mengirim data pengguna apa pun. */
+    override val requiresUploadConsent: Boolean = true
 ) : Tool {
     override val inputSpec = InputSpec.None
     override val params = emptyList<ToolParam>()

@@ -1,12 +1,14 @@
 package com.harimu.app.core.ai
 
 import com.harimu.app.core.data.SettingsRepository
+import com.harimu.app.core.network.HarimuHttp
+import com.harimu.app.core.network.HarimuHttpClientFactory
+import com.harimu.app.core.network.HttpProfile
 import java.io.File
 import java.io.IOException
 import java.io.InterruptedIOException
 import java.net.URLEncoder
 import java.util.Locale
-import java.util.concurrent.TimeUnit
 import kotlin.math.min
 import kotlin.math.pow
 import kotlinx.coroutines.CancellationException
@@ -73,7 +75,13 @@ class AiException(
         } else {
             "Token instal ditolak. Hubungkan ulang gateway."
         }
-        else -> message
+        // R-22: kode tak dikenal memakai pesan generik (bukan pesan mentah
+        // server, bukan crash, bukan pesan kosong).
+        else -> if (isEnglish) {
+            "The AI service failed (code: $code). Try again."
+        } else {
+            "Layanan AI gagal (kode: $code). Coba lagi."
+        }
     }
 }
 
@@ -109,6 +117,19 @@ data class AiWeatherResult(
     val quotaRemaining: Int?
 )
 
+/** Hasil geocode dari gateway (`GET /v1/geocode`, Open-Meteo, CC BY 4.0). */
+data class AiGeocodeResult(
+    val name: String,
+    val label: String,
+    val latitude: Double,
+    val longitude: Double,
+    val country: String,
+    val admin1: String,
+    val timezone: String,
+    val mock: Boolean,
+    val quotaRemaining: Int?
+)
+
 /** Kurs referensi (Frankfurter/bank sentral) dari gateway. */
 data class AiRatesResult(
     val base: String,
@@ -119,14 +140,30 @@ data class AiRatesResult(
     val quotaRemaining: Int?
 )
 
-data class AiDictionaryMeaning(val partOfSpeech: String, val definitions: List<String>)
+data class AiDictionaryDefinition(val definition: String, val example: String?)
 
-/** Definisi kamus (Wiktionary via dictionaryapi.dev) dari gateway. */
+/** Satu makna kamus v2 (C-09): definisi berisi contoh + sinonim/antonim. */
+data class AiDictionaryMeaning(
+    val partOfSpeech: String,
+    val definitions: List<AiDictionaryDefinition>,
+    val synonyms: List<String> = emptyList(),
+    val antonyms: List<String> = emptyList()
+)
+
+/**
+ * Definisi kamus (Wiktionary via dictionaryapi.dev) dari gateway — kontrak v2
+ * (C-09): sinonim, antonim, contoh, dan URL audio pengucapan tidak lagi
+ * dibuang gateway. `totalDefinitions`/`truncated` memberi tahu bila definisi
+ * dipotong (maks 3 per makna, maks 4 makna).
+ */
 data class AiDictionaryResult(
     val word: String,
     val phonetic: String?,
+    val audioUrl: String?,
     val meanings: List<AiDictionaryMeaning>,
     val source: String,
+    val totalDefinitions: Int,
+    val truncated: Boolean,
     val mock: Boolean,
     val quotaRemaining: Int?
 )
@@ -138,22 +175,19 @@ data class AiDictionaryResult(
  * - Retry eksponensial hanya untuk error `retryable`, menghormati `retry-after` (maks 30 detik).
  * - Unggahan melaporkan progres per 64 KB, dan pembatalan coroutine membatalkan panggilan HTTP.
  * - Semua hasil membawa flag `mock` supaya UI/katalog bisa jujur soal asal output.
+ * - Transport memakai factory bersama (F-8, C-01 §9): profil gateway per kelas
+ *   operasi — teks 30/60 dtk (bukan lagi 300 dtk untuk kamus/kurs, D11),
+ *   biner 180/300 dtk, job 30/60 dtk. Retry interceptor factory DIMATIKAN di
+ *   sini karena `execute()` sudah punya retry sendiri; auth/token/retry tidak berubah.
  */
 class AiClient(private val settings: SettingsRepository) {
 
-    private val json = Json {
-        ignoreUnknownKeys = true
-        isLenient = true
-        explicitNulls = false
-    }
+    /** `Json` bersama (C-01 §6) — konfigurasinya identik dengan instance lama. */
+    private val json: Json get() = HarimuHttp.json
 
-    private val http = OkHttpClient.Builder()
-        .connectTimeout(20, TimeUnit.SECONDS)
-        .readTimeout(180, TimeUnit.SECONDS)
-        .writeTimeout(180, TimeUnit.SECONDS)
-        .callTimeout(300, TimeUnit.SECONDS)
-        .retryOnConnectionFailure(false)
-        .build()
+    private val textHttp = HarimuHttpClientFactory.create(HttpProfile.GATEWAY_TEXT, enableRetry = false)
+    private val binaryHttp = HarimuHttpClientFactory.create(HttpProfile.GATEWAY_BINARY, enableRetry = false)
+    private val jobHttp = HarimuHttpClientFactory.create(HttpProfile.GATEWAY_JOB, enableRetry = false)
 
     private val cachedTokenLock = Any()
     private var cachedToken: String? = null
@@ -238,12 +272,26 @@ class AiClient(private val settings: SettingsRepository) {
 
     // --------------------------------------------------------------- request
 
-    private suspend fun execute(request: Request): Response {
+    private suspend fun execute(request: Request, profile: HttpProfile = HttpProfile.GATEWAY_TEXT): Response {
+        // Pre-check (F-4/F-8): offline → gagal cepat tanpa menunggu timeout.
+        // `null` = konektivitas belum di-init (tes) — lanjutkan tanpa pre-check.
+        if (HarimuHttp.isOnline() == false) {
+            throw AiException(
+                "network_error",
+                "Tidak dapat menghubungi AI Gateway: perangkat sedang offline",
+                retryable = true
+            )
+        }
+        val client = when (profile) {
+            HttpProfile.GATEWAY_BINARY -> binaryHttp
+            HttpProfile.GATEWAY_JOB -> jobHttp
+            else -> textHttp
+        }
         var attempt = 0
         while (true) {
             currentCoroutineContext().ensureActive()
             val response = try {
-                blockingCall(request)
+                blockingCall(request, client)
             } catch (cancel: CancellationException) {
                 throw cancel
             } catch (io: IOException) {
@@ -272,8 +320,8 @@ class AiClient(private val settings: SettingsRepository) {
     }
 
     /** Panggilan di IO dengan pembatalan: coroutine cancel → call.cancel(). */
-    private suspend fun blockingCall(request: Request): Response = withContext(Dispatchers.IO) {
-        val call = http.newCall(request)
+    private suspend fun blockingCall(request: Request, client: OkHttpClient): Response = withContext(Dispatchers.IO) {
+        val call = client.newCall(request)
         val job = currentCoroutineContext()[Job]
         val handle = job?.invokeOnCompletion { cause ->
             if (cause is CancellationException) runCatching { call.cancel() }
@@ -291,7 +339,8 @@ class AiClient(private val settings: SettingsRepository) {
     private suspend fun authed(
         path: String,
         method: String = "GET",
-        bodyFactory: (() -> RequestBody)? = null
+        bodyFactory: (() -> RequestBody)? = null,
+        profile: HttpProfile = HttpProfile.GATEWAY_TEXT
     ): Response {
         val base = requireBaseUrl()
         var token = ensureToken()
@@ -308,11 +357,11 @@ class AiClient(private val settings: SettingsRepository) {
             }
             return builder.build()
         }
-        var response = execute(build(token))
+        var response = execute(build(token), profile)
         if (response.code == 401) {
             response.close()
             token = ensureToken(forceRefresh = true)
-            response = execute(build(token))
+            response = execute(build(token), profile)
         }
         return response
     }
@@ -350,14 +399,14 @@ class AiClient(private val settings: SettingsRepository) {
         }
         val requestBody = body.toRequestBody(JSON_MEDIA)
         onUploadProgress(0, body.toByteArray().size.toLong())
-        val response = authed("/v1/text-to-speech", "POST") { requestBody }
+        val response = authed("/v1/text-to-speech", "POST", { requestBody }, HttpProfile.GATEWAY_BINARY)
         return response.use { toBinary(it, onUploadProgress) }
     }
 
     suspend fun generateImage(prompt: String, size: String = "1024x1024"): AiBinary {
         val body = """{"prompt":${jsonString(prompt)},"size":${jsonString(size)}}"""
             .toRequestBody(JSON_MEDIA)
-        val response = authed("/v1/image-generate", "POST") { body }
+        val response = authed("/v1/image-generate", "POST", { body }, HttpProfile.GATEWAY_BINARY)
         return response.use { toBinary(it) }
     }
 
@@ -368,13 +417,13 @@ class AiClient(private val settings: SettingsRepository) {
         prompt: String = "",
         onUploadProgress: (Long, Long) -> Unit = { _, _ -> }
     ): AiBinary {
-        val response = authed("/v1/image-edit/$operation", "POST") {
+        val response = authed("/v1/image-edit/$operation", "POST", {
             MultipartBody.Builder()
                 .setType(MultipartBody.FORM)
                 .addFormDataPart("image", "input.png", ProgressRequestBody(bytes, mime, onUploadProgress))
                 .addFormDataPart("prompt", prompt)
                 .build()
-        }
+        }, HttpProfile.GATEWAY_BINARY)
         return response.use { toBinary(it) }
     }
 
@@ -384,13 +433,13 @@ class AiClient(private val settings: SettingsRepository) {
         question: String,
         onUploadProgress: (Long, Long) -> Unit = { _, _ -> }
     ): AiTextResult {
-        val response = authed("/v1/image-analyze", "POST") {
+        val response = authed("/v1/image-analyze", "POST", {
             MultipartBody.Builder()
                 .setType(MultipartBody.FORM)
                 .addFormDataPart("image", "input.png", ProgressRequestBody(bytes, mime, onUploadProgress))
                 .addFormDataPart("question", question)
                 .build()
-        }
+        }, HttpProfile.GATEWAY_BINARY)
         val payload = response.use { readJsonObject(it, "image-analyze") }
         return AiTextResult(
             text = payload.string("text").orEmpty(),
@@ -405,13 +454,13 @@ class AiClient(private val settings: SettingsRepository) {
         language: String? = null,
         onUploadProgress: (Long, Long) -> Unit = { _, _ -> }
     ): AiTextResult {
-        val response = authed("/v1/speech-to-text", "POST") {
+        val response = authed("/v1/speech-to-text", "POST", {
             val builder = MultipartBody.Builder()
                 .setType(MultipartBody.FORM)
                 .addFormDataPart("audio", "audio.wav", ProgressRequestBody(bytes, mime, onUploadProgress))
             if (!language.isNullOrBlank()) builder.addFormDataPart("language", language)
             builder.build()
-        }
+        }, HttpProfile.GATEWAY_BINARY)
         val payload = response.use { readJsonObject(it, "speech-to-text") }
         return AiTextResult(
             text = payload.string("text").orEmpty(),
@@ -432,7 +481,7 @@ class AiClient(private val settings: SettingsRepository) {
             append("}")
         }
         val requestBody = body.toRequestBody(JSON_MEDIA)
-        val response = authed("/v1/chat", "POST") { requestBody }
+        val response = authed("/v1/chat", "POST", { requestBody })
         return response.use {
             val payload = readJsonObject(it, "chat")
             AiTextResult(
@@ -451,7 +500,7 @@ class AiClient(private val settings: SettingsRepository) {
             append("}")
         }
         val requestBody = body.toRequestBody(JSON_MEDIA)
-        val response = authed("/v1/translate", "POST") { requestBody }
+        val response = authed("/v1/translate", "POST", { requestBody })
         return response.use {
             val payload = readJsonObject(it, "translate")
             AiTextResult(
@@ -472,6 +521,31 @@ class AiClient(private val settings: SettingsRepository) {
         val encoded = URLEncoder.encode(place.trim(), "UTF-8")
         val response = authed("/v1/weather?q=$encoded", "GET")
         return response.use { readWeather(it) }
+    }
+
+    /**
+     * Geocode nama tempat via gateway (E-08, `GET /v1/geocode`): hasil pertama
+     * Open-Meteo, cache KV 30 hari di server. Dipakai rantai geocode sebelum
+     * jatuh ke Nominatim langsung.
+     */
+    suspend fun geocode(place: String, language: String = "id"): AiGeocodeResult {
+        val encoded = URLEncoder.encode(place.trim(), "UTF-8")
+        val lang = language.trim().lowercase().takeIf { it.length == 2 } ?: "id"
+        val response = authed("/v1/geocode?q=$encoded&lang=$lang", "GET")
+        return response.use {
+            val payload = readJsonObject(it, "geocode")
+            AiGeocodeResult(
+                name = payload.string("name").orEmpty(),
+                label = payload.string("label").orEmpty(),
+                latitude = payload["latitude"]?.jsonPrimitive?.doubleOrNull ?: 0.0,
+                longitude = payload["longitude"]?.jsonPrimitive?.doubleOrNull ?: 0.0,
+                country = payload.string("country").orEmpty(),
+                admin1 = payload.string("admin1").orEmpty(),
+                timezone = payload.string("timezone").orEmpty(),
+                mock = payload.boolean("mock") ?: false,
+                quotaRemaining = payload.int("quotaRemaining")
+            )
+        }
     }
 
     private suspend fun readWeather(response: Response): AiWeatherResult {
@@ -515,7 +589,13 @@ class AiClient(private val settings: SettingsRepository) {
         }
     }
 
-    /** Definisi kamus; bahasa yang didukung gateway: en, hi, es, fr, ja, ru, de, it, ko, pt, ar, tr. */
+    /**
+     * Definisi kamus; bahasa yang didukung gateway: en, hi, es, fr, ja, ru, de, it, ko, pt, ar, tr.
+     * Kontrak v2 (C-09): definisi membawa contoh, makna membawa sinonim/antonim,
+     * hasil membawa URL audio + penanda pemotongan. Parser toleran terhadap
+     * bentuk v1 (definisi string polos) agar tidak pecah bila gateway belum
+     * ter-deploy ulang saat rilis bertahap.
+     */
     suspend fun dictionary(word: String, language: String = "en"): AiDictionaryResult {
         val encodedWord = URLEncoder.encode(word.trim(), "UTF-8")
         val encodedLang = URLEncoder.encode(language.trim(), "UTF-8")
@@ -525,23 +605,53 @@ class AiClient(private val settings: SettingsRepository) {
             val meanings = payload["meanings"]?.jsonArray?.mapNotNull { element ->
                 val obj = element.jsonObject
                 val definitions = obj["definitions"]?.jsonArray
-                    ?.mapNotNull { definition -> definition.jsonObject.string("definition") }
-                    ?.filter { it.isNotBlank() }
+                    ?.mapNotNull { definitionElement ->
+                        val definitionObj = definitionElement as? JsonObject
+                        if (definitionObj != null) {
+                            val text = definitionObj.string("definition").orEmpty().trim()
+                            if (text.isBlank()) {
+                                null
+                            } else {
+                                AiDictionaryDefinition(
+                                    definition = text,
+                                    example = definitionObj.string("example")?.trim()?.ifBlank { null }
+                                )
+                            }
+                        } else {
+                            // Bentuk v1: definisi berupa string polos.
+                            val text = definitionElement.jsonPrimitive.contentOrNull.orEmpty().trim()
+                            if (text.isBlank()) null else AiDictionaryDefinition(definition = text, example = null)
+                        }
+                    }
+                    ?.filter { it.definition.isNotBlank() }
                     ?: emptyList()
                 if (definitions.isEmpty()) {
                     null
                 } else {
                     AiDictionaryMeaning(
                         partOfSpeech = obj.string("partOfSpeech").orEmpty(),
-                        definitions = definitions
+                        definitions = definitions,
+                        synonyms = obj["synonyms"]?.jsonArray
+                            ?.mapNotNull { item -> item.jsonPrimitive.contentOrNull?.trim() }
+                            ?.filter { it.isNotBlank() }
+                            ?: emptyList(),
+                        antonyms = obj["antonyms"]?.jsonArray
+                            ?.mapNotNull { item -> item.jsonPrimitive.contentOrNull?.trim() }
+                            ?.filter { it.isNotBlank() }
+                            ?: emptyList()
                     )
                 }
             } ?: emptyList()
+            val totalDefinitions = payload.int("totalDefinitions")
+                ?: meanings.sumOf { it.definitions.size }
             AiDictionaryResult(
                 word = payload.string("word").orEmpty(),
                 phonetic = payload.string("phonetic"),
+                audioUrl = payload.string("audioUrl")?.trim()?.ifBlank { null },
                 meanings = meanings,
                 source = payload.string("source").orEmpty(),
+                totalDefinitions = totalDefinitions,
+                truncated = payload.boolean("truncated") ?: false,
                 mock = payload.boolean("mock") ?: false,
                 quotaRemaining = payload.int("quotaRemaining")
             )
@@ -551,7 +661,9 @@ class AiClient(private val settings: SettingsRepository) {
     suspend fun startVideoJob(prompt: String, durationSec: Int, aspect: String): AiVideoJob {
         val body = """{"prompt":${jsonString(prompt)},"durationSec":$durationSec,"aspect":${jsonString(aspect)}}"""
             .toRequestBody(JSON_MEDIA)
-        val payload = authed("/v1/video-generate", "POST") { body }.use { readJsonObject(it, "video-generate") }
+        val payload = authed("/v1/video-generate", "POST", {
+            body
+        }, HttpProfile.GATEWAY_JOB).use { readJsonObject(it, "video-generate") }
         val jobId = payload.string("jobId")
             ?: throw AiException("bad_response", "Gateway tidak mengembalikan jobId")
         return AiVideoJob(
@@ -562,7 +674,7 @@ class AiClient(private val settings: SettingsRepository) {
     }
 
     suspend fun pollVideoJob(jobId: String): AiVideoStatus {
-        val payload = authed("/v1/jobs/$jobId").use { readJsonObject(it, "jobs") }
+        val payload = authed("/v1/jobs/$jobId", profile = HttpProfile.GATEWAY_JOB).use { readJsonObject(it, "jobs") }
         return AiVideoStatus(
             status = payload.string("status") ?: "unknown",
             progress = payload.int("progress") ?: 0,
@@ -581,7 +693,7 @@ class AiClient(private val settings: SettingsRepository) {
     ): File {
         val base = requireBaseUrl()
         val url = if (relativeOrAbsoluteUrl.startsWith("http")) relativeOrAbsoluteUrl else base + relativeOrAbsoluteUrl
-        val response = execute(Request.Builder().url(url).get().build())
+        val response = execute(Request.Builder().url(url).get().build(), HttpProfile.GATEWAY_BINARY)
         response.use { res ->
             val body = res.body ?: throw AiException("bad_response", "Unduhan kosong")
             val total = body.contentLength()

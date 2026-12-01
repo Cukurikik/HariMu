@@ -262,9 +262,14 @@ class NusantaraAndUtilitiesUiTest {
             val loaded = waitUntilNodes(activity) { nodes ->
                 findByTag(nodes, "prayer_schedule_card") != null
             }
-            assertNotNull(findByTag(loaded, "prayer_copy_schedule"))
-            assertTrue(hasTextContaining(loaded, "KOTA YOGYAKARTA"))
-            assertTrue(hasTextContaining(loaded, "Next prayer"))
+            // Banner bulan lalu (R-14, 7C) menambah satu item sebelum kartu
+            // jadwal, sehingga pada h640dp tombol salin berada di bawah lipatan
+            // dan baru ter-composed setelah scroll (pola yang sama dengan
+            // banner stale di bawah).
+            assertNotNull(scrollUntilTag(activity, "prayer_copy_schedule"))
+            val loadedVisible = collectSemanticsNodes(activity.window.decorView)
+            assertTrue(hasTextContaining(loadedVisible, "KOTA YOGYAKARTA"))
+            assertTrue(hasTextContaining(loadedVisible, "Next prayer"))
 
             // Trigger an error state and verify retry recovery
             fakeApi.shouldFail = true
@@ -288,11 +293,12 @@ class NusantaraAndUtilitiesUiTest {
 
             fakeApi.shouldFail = false
             clickNode(findByTag(errored, "prayer_retry_button")!!)
-            val recovered = waitUntilNodes(activity) { nodes ->
+            waitUntilNodes(activity) { nodes ->
                 findByTag(nodes, "prayer_schedule_card") != null &&
                     findByTag(nodes, "prayer_retry_button") == null
             }
-            assertNotNull(findByTag(recovered, "prayer_schedule_card"))
+            // Kartu bisa berada di bawah lipatan karena banner bulan lalu (R-14, 7C).
+            assertNotNull(scrollUntilTag(activity, "prayer_schedule_card"))
             assertFalse("A successful reload must clear the stale marker", vm.state.value.isStale)
         }
     }
@@ -536,7 +542,11 @@ class NusantaraAndUtilitiesUiTest {
             setText(findByTag(schoolInit, "schools_search")!!, "SMA")
             val schoolReady = waitUntilNodes(activity) { findByTag(it, "schools_min_chars_hint") == null }
             clickNode(findByTag(schoolReady, "schools_search_button")!!)
-            val schoolResults = waitUntilNodes(activity) { findByTag(it, "school_copy_npsn_20104775") != null }
+            // Kartu hasil berada di bawah lipatan pada viewport compact
+            // (seksi filter R-07 menambah tinggi daftar) — gulir dulu.
+            val schoolCard = scrollUntilTag(activity, "school_copy_npsn_20104775")
+            assertNotNull(schoolCard)
+            val schoolResults = collectSemanticsNodes(activity.window.decorView)
             assertTrue(hasTextContaining(schoolResults, "SMAN 1"))
 
             // SundaneseScreen presets & Undak Usuk Basa levels
@@ -830,6 +840,8 @@ class NusantaraAndUtilitiesUiTest {
         )
 
         override suspend fun recent() = listOf(latest())
+
+        override suspend fun felt() = listOf(latest())
     }
 
     private class FakeRegionApi : RegionApi {

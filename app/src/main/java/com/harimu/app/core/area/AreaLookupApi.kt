@@ -1,15 +1,12 @@
 package com.harimu.app.core.area
 
-import java.io.IOException
-import java.util.concurrent.TimeUnit
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import com.harimu.app.core.network.ApiErrorKind
+import com.harimu.app.core.network.HarimuHttp
+import com.harimu.app.core.network.HarimuHttpException
+import com.harimu.app.core.network.HttpProfile
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
-import okhttp3.OkHttpClient
-import okhttp3.Request
 
 /** Satu baris alamat: desa/kelurahan lengkap dengan kecamatan, kabupaten/kota, provinsi, dan kode pos. */
 data class AreaEntry(
@@ -56,42 +53,65 @@ fun AreaLookupException.userMessage(isEnglish: Boolean): String = when (kind) {
 }
 
 /**
+ * Petakan exception terpadu ke [AreaLookupException] (C-03 §3). Exception
+ * asli dipertahankan sebagai `cause` agar klasifikasinya tidak hilang.
+ */
+fun HarimuHttpException.toAreaLookupException(): AreaLookupException = when (kind) {
+    ApiErrorKind.HTTP -> AreaLookupException(AreaErrorKind.HTTP, httpCode = httpCode, cause = this)
+    ApiErrorKind.RATE_LIMITED -> AreaLookupException(
+        AreaErrorKind.HTTP,
+        httpCode = httpCode.ifBlank(429),
+        cause = this
+    )
+    ApiErrorKind.NOT_FOUND -> AreaLookupException(
+        AreaErrorKind.HTTP,
+        httpCode = httpCode.ifBlank(404),
+        cause = this
+    )
+    ApiErrorKind.UNAUTHORIZED -> AreaLookupException(
+        AreaErrorKind.HTTP,
+        httpCode = httpCode.ifBlank(401),
+        cause = this
+    )
+    ApiErrorKind.INVALID_RESPONSE,
+    ApiErrorKind.PAYLOAD_TOO_LARGE,
+    ApiErrorKind.NOT_CONFIGURED -> AreaLookupException(AreaErrorKind.INVALID_RESPONSE, cause = this)
+    ApiErrorKind.NO_NETWORK,
+    ApiErrorKind.TIMEOUT,
+    ApiErrorKind.PROVIDER_DOWN -> AreaLookupException(AreaErrorKind.NETWORK, cause = this)
+}
+
+private fun Int.ifBlank(default: Int): Int = if (this == 0) default else this
+
+/**
  * Data source pencarian alamat Indonesia (Indonesian Address Provider API — `alamat.thecloudalert.com`,
  * tanpa autentikasi). Dokumentasi: https://alamat.thecloudalert.com
+ *
+ * Transport memakai [HarimuHttp] (F-3): profil `TEXT`, retry terpadu,
+ * pre-check konektivitas, dan `Json` bersama. Interface tidak berubah.
  */
 interface AreaLookupApi {
     suspend fun search(keyword: String): List<AreaEntry>
 }
 
-class HttpAreaLookupApi(
-    baseUrl: String = DEFAULT_BASE_URL,
-    private val client: OkHttpClient = OkHttpClient.Builder()
-        .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(15, TimeUnit.SECONDS)
-        .callTimeout(20, TimeUnit.SECONDS)
-        .build()
-) : AreaLookupApi {
+class HttpAreaLookupApi(baseUrl: String = DEFAULT_BASE_URL) : AreaLookupApi {
 
     private val rootUrl = baseUrl.trimEnd('/')
 
     override suspend fun search(keyword: String): List<AreaEntry> = AreaLookupJson.parseSearch(get(keyword.trim()))
 
-    private suspend fun get(keyword: String): String = withContext(Dispatchers.IO) {
-        val request = Request.Builder()
-            .url(searchUrl(rootUrl, keyword))
-            .header("Accept", "application/json")
-            .build()
-        client.newCall(request).execute().use { response ->
-            val body = response.body?.string().orEmpty()
-            if (!response.isSuccessful) {
-                throw AreaLookupException(AreaErrorKind.HTTP, httpCode = response.code)
-            }
-            body
+    private suspend fun get(keyword: String): String {
+        val url = searchUrl(rootUrl, keyword)
+        return try {
+            HarimuHttp.getText(url.toString(), SERVICE, HttpProfile.TEXT)
+        } catch (error: HarimuHttpException) {
+            throw error.toAreaLookupException()
         }
     }
 
     companion object {
         const val DEFAULT_BASE_URL = "https://alamat.thecloudalert.com"
+        internal const val SERVICE = "alamat.thecloudalert.com"
 
         /** Bangun URL `api/cari/index/?keyword=…` dengan keyword yang sudah di-encode. */
         internal fun searchUrl(baseUrl: String, keyword: String): HttpUrl =
@@ -105,17 +125,11 @@ class HttpAreaLookupApi(
 /** Pemetaan JSON mentah ke model domain; dipisah agar bisa diuji tanpa jaringan. */
 object AreaLookupJson {
 
-    private val json = Json {
-        ignoreUnknownKeys = true
-        isLenient = true
-    }
-
     fun parseSearch(body: String): List<AreaEntry> {
         val response = try {
-            json.decodeFromString<SearchResponse>(body)
-        } catch (t: Throwable) {
-            if (t is IOException) throw t
-            throw AreaLookupException(AreaErrorKind.INVALID_RESPONSE, cause = t)
+            HarimuHttp.decode<SearchResponse>(body, HttpAreaLookupApi.SERVICE)
+        } catch (error: HarimuHttpException) {
+            throw error.toAreaLookupException()
         }
         if (response.status != 200) throw AreaLookupException(AreaErrorKind.INVALID_RESPONSE)
         return response.result.mapNotNull { dto ->

@@ -11,7 +11,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Cloud
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.StarBorder
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -56,6 +60,9 @@ fun WeatherScreen(container: AppContainer, isEnglish: Boolean, onBack: () -> Uni
     LaunchedEffect(initialAdm4) {
         if (!initialAdm4.isNullOrBlank()) {
             vm.loadForecastForAdm4(initialAdm4, isEnglish)
+        } else {
+            // B-08: tanpa deep-link, muat prakiraan kota terakhir bila ada.
+            vm.loadLastCityIfAny(isEnglish)
         }
     }
 
@@ -95,6 +102,21 @@ fun WeatherScreen(container: AppContainer, isEnglish: Boolean, onBack: () -> Uni
             if (breadcrumbs.isNotEmpty()) {
                 item(key = "breadcrumbs") {
                     UtilityBreadcrumbBar(segments = breadcrumbs, tag = "weather_breadcrumbs")
+                }
+            }
+
+            // B-08: kota favorit — ketuk untuk langsung memuat prakiraannya.
+            if (state.favoriteCities.isNotEmpty()) {
+                item(key = "favorites") {
+                    UtilityQuickChips(
+                        items = state.favoriteCities,
+                        selectedKey = state.village?.id ?: state.directAdm4,
+                        keyOf = { it.adm4 },
+                        labelOf = { it.name },
+                        label = if (isEnglish) "Favorite cities" else "Kota favorit",
+                        tag = "weather_favorites",
+                        onSelect = { vm.openFavorite(it, isEnglish) }
+                    )
                 }
             }
 
@@ -211,6 +233,28 @@ fun WeatherScreen(container: AppContainer, isEnglish: Boolean, onBack: () -> Uni
             if (forecast != null) {
                 item(key = "forecast-header") {
                     ForecastHeader(forecast = forecast)
+                }
+                // B-08: simpan/hapus kota yang sedang tampil sebagai favorit.
+                item(key = "forecast-favorite") {
+                    val currentAdm4 = state.village?.id ?: state.directAdm4 ?: forecast.location.adm4
+                    val isFavorite = state.favoriteCities.any { it.adm4 == currentAdm4 }
+                    OutlinedButton(
+                        onClick = { vm.toggleFavoriteCurrent() },
+                        modifier = Modifier.fillMaxWidth().testTag("weather_toggle_favorite")
+                    ) {
+                        Icon(
+                            imageVector = if (isFavorite) Icons.Filled.Star else Icons.Filled.StarBorder,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = if (isFavorite) {
+                                if (isEnglish) "Remove from favorites" else "Hapus dari favorit"
+                            } else {
+                                if (isEnglish) "Save as favorite" else "Simpan sebagai favorit"
+                            }
+                        )
+                    }
                 }
                 item(key = "slots-count") {
                     UtilityResultHeader(

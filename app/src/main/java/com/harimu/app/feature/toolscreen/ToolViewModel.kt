@@ -14,9 +14,11 @@ import com.harimu.app.core.design.jobs.decodeJobOutputs
 import com.harimu.app.core.design.toProgressState
 import com.harimu.app.core.jobs.JobInputValidator
 import com.harimu.app.core.jobs.ToolJobWorker
+import com.harimu.app.core.network.failureActionFor
 import com.harimu.app.core.toolapi.InputSpec
 import com.harimu.app.core.toolapi.Tool
 import com.harimu.app.core.toolapi.ToolContext
+import com.harimu.app.core.toolapi.ToolFailureAction
 import com.harimu.app.core.toolapi.ToolGroup
 import com.harimu.app.core.toolapi.ToolInput
 import com.harimu.app.core.toolapi.ToolInputCodec
@@ -75,7 +77,8 @@ data class ToolUiState(
         isCancelled -> ToolProgressState.Cancelled(isRetryable = isRetryable)
         progress is ToolProgress.Failed -> ToolProgressState.Failed(
             error = progress.error,
-            isRetryable = isRetryable
+            isRetryable = isRetryable,
+            action = progress.action
         )
         else -> progress?.toProgressState() ?: ToolProgressState.Idle
     }
@@ -219,8 +222,11 @@ class ToolViewModel(
                 val outputs = jobOutputs.ifEmpty { decodedWorkOutputs }
                 val workerText = job.textOutput.takeIf { it.isNotBlank() }
                     ?: workData?.getString(ToolJobWorker.KEY_TEXT_OUTPUT)?.takeIf { it.isNotBlank() }
-                val fallbackText = outputs.firstOrNull { it.file.exists() && it.mimeType.startsWith("text/") }
-                    ?.file?.takeIf { f -> f.length() < 16384L }?.runCatching { readText() }?.getOrNull()
+                // R-10: baca berkas (meta preview) di IO, bukan di Main.
+                val fallbackText = withContext(Dispatchers.IO) {
+                    outputs.firstOrNull { it.file.exists() && it.mimeType.startsWith("text/") }
+                        ?.file?.takeIf { f -> f.length() < 16384L }?.runCatching { readText() }?.getOrNull()
+                }
                 _state.update {
                     it.copy(
                         isRunning = false,
@@ -244,6 +250,7 @@ class ToolViewModel(
             ToolJobWorker.STATUS_FAILED -> {
                 val retryable = container.jobManager.canRetry(job)
                 val msg = job.errorMessage.ifBlank { "Job failed" }
+                val action = failureActionForCurrentTool()
                 _state.update {
                     it.copy(
                         isRunning = false,
@@ -254,7 +261,7 @@ class ToolViewModel(
                         isInterrupted = false,
                         isCancelled = false,
                         jobErrorMessage = msg,
-                        progress = ToolProgress.Failed(msg)
+                        progress = ToolProgress.Failed(msg, action)
                     )
                 }
             }
@@ -419,6 +426,11 @@ class ToolViewModel(
                 }
                 val job = container.jobManager.enqueueToolJob(tool, input, isEnglish)
                 sessionJobId = job.jobId
+                val failedAction = if (job.status == ToolJobWorker.STATUS_FAILED) {
+                    failureActionForCurrentTool()
+                } else {
+                    null
+                }
                 _state.update {
                     it.copy(
                         isRunning = ToolJobWorker.isActiveStatus(job.status),
@@ -428,7 +440,7 @@ class ToolViewModel(
                         isRetryable = job.isRetryable,
                         jobErrorMessage = if (job.status == ToolJobWorker.STATUS_FAILED) job.errorMessage else "",
                         progress = if (job.status == ToolJobWorker.STATUS_FAILED) {
-                            ToolProgress.Failed(job.errorMessage.ifBlank { "Job gagal" })
+                            ToolProgress.Failed(job.errorMessage.ifBlank { "Job gagal" }, failedAction)
                         } else {
                             ToolProgress.Queued
                         }
@@ -479,7 +491,10 @@ class ToolViewModel(
                 storage = container.storage,
                 isEnglish = isEnglish,
                 ai = container.aiClient,
-                models = container.modelManager
+                models = container.modelManager,
+                apiCache = container.apiCache,
+                providerHealth = container.providerHealthRecorder,
+                settings = container.settings
             )
             var lastDbPct = -1
             var lastDbStatus = ToolJobWorker.STATUS_PREPARING
@@ -491,6 +506,7 @@ class ToolViewModel(
                         ?: "Error"
                     container.jobManager.failInProcessJob(trackedJob.jobId, err)
                     val retryable = JobInputValidator.canRetryStoredInput(ctxRef, tool, input)
+                    val action = failureActionForCurrentTool()
                     _state.update {
                         it.copy(
                             isRunning = false,
@@ -501,7 +517,7 @@ class ToolViewModel(
                             isInterrupted = false,
                             isCancelled = false,
                             jobErrorMessage = err,
-                            progress = ToolProgress.Failed(err)
+                            progress = ToolProgress.Failed(err, action)
                         )
                     }
                 }
@@ -561,6 +577,7 @@ class ToolViewModel(
                         is ToolProgress.Failed -> {
                             container.jobManager.failInProcessJob(trackedJob.jobId, p.error)
                             val retryable = JobInputValidator.canRetryStoredInput(ctxRef, tool, input)
+                            val action = p.action ?: failureActionForCurrentTool()
                             _state.update {
                                 it.copy(
                                     isRunning = false,
@@ -571,7 +588,7 @@ class ToolViewModel(
                                     isInterrupted = false,
                                     isCancelled = false,
                                     jobErrorMessage = p.error,
-                                    progress = p
+                                    progress = p.copy(action = action)
                                 )
                             }
                         }
@@ -621,6 +638,35 @@ class ToolViewModel(
                 isRetryable = canRetryCurrent,
                 progress = null
             )
+        }
+    }
+
+    /**
+     * G-04: aksi "coba provider lain" untuk tool saat ini — null bila tool
+     * bukan tool rantai provider. Override dibaca dari Settings (F-11);
+     * bila pembacaan gagal, dianggap otomatis.
+     */
+    private suspend fun failureActionForCurrentTool(): ToolFailureAction? {
+        val tool = _state.value.tool ?: return null
+        val override = runCatching { container.settings.providerOverride(tool.id) }.getOrNull()
+        return failureActionFor(tool.id, override)
+    }
+
+    /**
+     * G-04: ulangi tool dengan satu provider yang dipaksa ([providerId]),
+     * atau kembali ke otomatis (seluruh rantai) bila kosong. Pilihan
+     * disimpan sebagai override F-11 yang sama seperti di kartu diagnostik
+     * Pengaturan — persisten sampai diubah di sana.
+     */
+    fun retryWithProvider(providerId: String, isEnglish: Boolean) {
+        val tool = _state.value.tool ?: return
+        viewModelScope.launch {
+            if (providerId.isBlank()) {
+                container.settings.clearProviderOverride(tool.id)
+            } else {
+                container.settings.setProviderOverride(tool.id, providerId)
+            }
+            retry(isEnglish)
         }
     }
 

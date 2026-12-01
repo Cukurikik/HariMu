@@ -15,8 +15,11 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -49,6 +52,8 @@ import com.harimu.app.core.prayer.PrayerSchedule
 import com.harimu.app.core.toolapi.ToolGroup
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.temporal.ChronoUnit
+import kotlinx.coroutines.delay
 
 private val POPULAR_PRAYER_CITIES = listOf(
     "Jakarta",
@@ -65,6 +70,10 @@ private val POPULAR_PRAYER_CITIES = listOf(
 fun PrayerTimesScreen(container: AppContainer, isEnglish: Boolean, onBack: () -> Unit) {
     val vm: PrayerTimesViewModel = viewModel(factory = PrayerTimesViewModel.Factory(container))
     val state by vm.state.collectAsStateWithLifecycle()
+    // A5-B13: tanpa jadwal, muat jadwal kota terakhir bila ada (pola B-08 cuaca).
+    LaunchedEffect(Unit) {
+        vm.loadLastCityIfAny(isEnglish)
+    }
     val spacing = HariMuThemeTokens.spacing
     val todayLabel = remember { LocalDate.now().toString() }
     // Tanggal dari API lebih dipercaya daripada jam perangkat; perangkat hanya cadangan.
@@ -155,6 +164,18 @@ fun PrayerTimesScreen(container: AppContainer, isEnglish: Boolean, onBack: () ->
                 }
             }
 
+            if (state.isPreviousMonthData) {
+                item(key = "previous-month") {
+                    HariMuStatusBanner(
+                        message = stringResource(
+                            R.string.prayer_previous_month_notice,
+                            scheduleDateLabel.ifBlank { scheduleIsoDate }
+                        ),
+                        tone = StatusTone.WARNING
+                    )
+                }
+            }
+
             val schedule = state.schedule
             if (schedule != null && !state.isLoading) {
                 item(key = "schedule") {
@@ -172,7 +193,11 @@ fun PrayerTimesScreen(container: AppContainer, isEnglish: Boolean, onBack: () ->
 
             item(key = "attribution") {
                 UtilityAttributionFooter(
-                    sourceText = stringResource(R.string.prayer_source),
+                    sourceText = if (state.sourceProviderId == "c04-statically") {
+                        stringResource(R.string.prayer_source_c04)
+                    } else {
+                        stringResource(R.string.prayer_source)
+                    },
                     freshnessNote = stringResource(R.string.prayer_freshness, freshnessDate),
                     fetchedAtMillis = state.fetchedAtMillis,
                     onlineOnlyNote = null
@@ -194,7 +219,17 @@ private fun ScheduleCard(schedule: PrayerSchedule, isEnglish: Boolean) {
         "Maghrib" to schedule.maghrib,
         (if (isEnglish) "Isha" else "Isya") to schedule.isya
     )
-    val nextIdx = remember(schedule) { findNextPrayerIndex(schedule, LocalTime.now()) }
+    // B-04: hitung mundur diperbarui tiap menit (ticker), bukan sekali saat kartu dibuat.
+    var nowMinute by remember { mutableStateOf(LocalTime.now().truncatedTo(ChronoUnit.MINUTES)) }
+    LaunchedEffect(Unit) {
+        // Ticker per menit; dibatalkan otomatis saat kartu keluar dari komposisi.
+        while (true) {
+            delay(60_000L)
+            nowMinute = LocalTime.now().truncatedTo(ChronoUnit.MINUTES)
+        }
+    }
+    val countdown = remember(schedule, nowMinute) { nextPrayerCountdown(schedule, nowMinute) }
+    val nextIdx = countdown?.index
     val copyText = remember(schedule, rows) {
         buildString {
             appendLine(schedule.city.ifBlank { schedule.cityId })
@@ -261,6 +296,22 @@ private fun ScheduleCard(schedule: PrayerSchedule, isEnglish: Boolean) {
                                 text = nextLabel,
                                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
                             )
+                            // B-04: "Maghrib dalam 2 j 14 mnt".
+                            if (countdown != null) {
+                                Text(
+                                    text = buildString {
+                                        append(nextLabel)
+                                        append(if (isEnglish) " in " else " dalam ")
+                                        append(formatCountdownMinutes(countdown.minutesUntil, isEnglish))
+                                        if (countdown.isTomorrow) {
+                                            append(if (isEnglish) " (tomorrow)" else " (besok)")
+                                        }
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.testTag("prayer_countdown")
+                                )
+                            }
                         }
                     }
                     UtilityBadgePill(

@@ -28,6 +28,8 @@ data class PesantrenUiState(
     val query: String = "",
     val isLoading: Boolean = false,
     val error: String? = null,
+    /** True ketika data yang tampil berasal dari pemuatan sebelumnya dan pembaruan gagal. */
+    val isStale: Boolean = false,
     val fetchedAtMillis: Long? = null
 ) {
     val visibleProvinces: List<PesantrenRegion> get() = provinces.filterPesantrenRegion(regionQuery)
@@ -145,7 +147,15 @@ class PesantrenViewModel(private val repository: PesantrenRepository) : ViewMode
                     t
                 }
             }
-            _state.update { it.copy(isLoading = false, error = failure?.toNusantaraMessage(isEnglish)) }
+            _state.update {
+                it.copy(
+                    isLoading = false,
+                    error = failure?.toNusantaraMessage(isEnglish),
+                    isStale =
+                    failure != null &&
+                        (it.provinces.isNotEmpty() || it.regencies.isNotEmpty() || it.pesantren.isNotEmpty())
+                )
+            }
         }
     }
 

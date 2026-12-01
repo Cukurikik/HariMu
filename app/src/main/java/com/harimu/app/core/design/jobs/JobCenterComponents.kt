@@ -37,6 +37,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.StrokeCap
@@ -55,6 +56,7 @@ import com.harimu.app.core.design.HariMuThemeTokens
 import com.harimu.app.core.design.MonoTextStyle
 import com.harimu.app.core.design.ToolIdBadge
 import com.harimu.app.core.design.accentColor
+import com.harimu.app.core.design.filesInfoState
 import com.harimu.app.core.files.FileStorageManager
 import com.harimu.app.core.jobs.ToolJobWorker
 import com.harimu.app.core.toolapi.ToolGroup
@@ -320,8 +322,14 @@ fun JobExecutionCard(
     }
 
     val outputs = decodeJobOutputs(job)
-    val existingOutputs = outputs.filter { it.file.exists() }
-    val missingOutputs = job.status == ToolJobWorker.STATUS_SUCCEEDED &&
+    // A5-B10: status berkas dibaca di IO (filesInfoState), bukan saat
+    // komposisi. Sampai `loaded`, jangan simpulkan hilang.
+    // Refresh ikut `job.updatedAt` (A9-B03), bukan lastModified.
+    val filesInfo by filesInfoState(outputs.map { it.file }, refreshKey = job.updatedAt)
+    val infoByPath = filesInfo.infos.associateBy { it.file.absolutePath }
+    val existingOutputs = outputs.filter { infoByPath[it.file.absolutePath]?.exists == true }
+    val missingOutputs = filesInfo.loaded &&
+        job.status == ToolJobWorker.STATUS_SUCCEEDED &&
         outputs.isNotEmpty() &&
         existingOutputs.isEmpty() &&
         job.textOutput.isBlank()
@@ -391,7 +399,11 @@ fun JobExecutionCard(
                 }
                 val firstExisting = existingOutputs.firstOrNull()
                 if (firstExisting != null) {
-                    add(FileStorageManager.companionFormatBytes(firstExisting.file.length()))
+                    add(
+                        FileStorageManager.companionFormatBytes(
+                            infoByPath[firstExisting.file.absolutePath]?.sizeBytes ?: 0L
+                        )
+                    )
                 }
             }
             Text(

@@ -27,6 +27,14 @@
 | CORE-14 | Kamus | CL | P15 | 🟢 | ✅ (butuh gateway) | dictionaryapi.dev/Wiktionary (CC BY-SA), 12 bahasa, cache 7 hari; kegagalan provider ditampilkan sebagai kegagalan |
 | CORE-15 | Jadwal Sholat | REST | P16 | 🟢 | ✅ | Quran API ID (`api.myquran.com`, tanpa kunci) — cari kota/kabupaten lalu tampilkan jadwal hari ini; entri katalog `docs/DATA_PUBLIC_API_INDONESIA_NONE.json` ("Quran API ID"). Batas: jadwal mengikuti tanggal perangkat, butuh internet |
 | CORE-16 | Cari Kode Pos & Wilayah | REST | P17 | 🟢 | ✅ | Indonesian Address Provider API (`alamat.thecloudalert.com`, tanpa kunci, MIT) — satu pencarian kata kunci mengembalikan desa/kelurahan + kecamatan + kab/kota + provinsi + kode pos; entri katalog `docs/DATA_PUBLIC_API_INDONESIA_NONE.json` ("API alamat Desa Kelurahan, kecamatan, kabkota, dan kodepos"). Hasil kosong ditampilkan sebagai "tidak ditemukan", bukan error |
+| CORE-17 | Wikipedia | REST | 7B | 🟢 | ✅ | Wikipedia id/en (tanpa kunci): Action API untuk pencarian + REST `page/summary` untuk ringkasan artikel; atribusi CC BY-SA 4.0. Batas: ringkasan bisa kosong untuk sebagian artikel |
+| CORE-18 | Kuis Trivia | REST | 7B | 🟢 | ✅ | Open Trivia DB (`opentdb.com`, tanpa kunci); layar khusus: kategori/kesulitan/jumlah 5-20, jawaban diacak, skor. Batas: soal bahasa Inggris |
+| CORE-19 | Matahari Terbit/Terbenam | REST | 7B | 🟢 | ✅ | `api.sunrise-sunset.org` (tanpa kunci); koordinat via param, default Jakarta; waktu UTC dikonversi ke zona perangkat. Batas: tanggal hari ini saja |
+| CORE-20 | Info Produk Pangan | REST | 7B | 🟢 | ✅ | Open Food Facts v3 (`world.openfoodfacts.org`, tanpa kunci); lookup barcode 8-14 digit; nutrisi/100 g, Nutri-/Eco-Score, NOVA, alergen; atribusi ODbL + peringatan periksa kemasan. Batas: tanpa pencarian (endpoint v3 search 503 saat verifikasi), tanpa pemindai |
+| CORE-21 | Inspirasi Harian | REST | 7B | 🟢 | ✅ | Bundle 6 provider tanpa kunci (Advice Slip, Zen Quotes, JokeAPI safe-mode, icanhazdadjoke, Cat Facts, Dog Facts); gagal 1 provider lalu coba 1 lagi. Batas: tanpa Quotable/Official Joke (UNAVAILABLE) |
+| CORE-22 | Sepak Bola Jerman | REST | 7C | 🟢 | ✅ | OpenLigaDB (`api.openligadb.de`, tanpa kunci); hasil Bundesliga/2. Bundesliga/3. Liga per pekan (1-34) per musim; skor akhir dari "Endergebnis". Batas: khusus liga Jerman (cakupan liga lain tidak diverifikasi) |
+| CORE-23 | Formula 1 | REST | 7C | 🟢 | ✅ | Jolpica (`api.jolpi.ca`, tanpa kunci, data format Ergast — Ergast asli sudah tutup); jadwal musim + hasil per seri (1-24): posisi, pembalap, konstruktor, grid, lap, status, poin. Batas: tanpa kualifikasi/lap tercepat |
+| CORE-24 | Radio Internet | REST | 7C | 🟢 | ✅ | Radio Browser (`de1/de2/nl1.api.radio-browser.info`, tanpa kunci); stasiun terpopuler + cari nama, putar stream langsung via ExoPlayer (tanpa unduhan). Batas: host `www` mengembalikan HTML SPA — tidak dipakai; kualitas stream tergantung stasiun |
 
 ## 2. Video Forge
 
@@ -227,6 +235,7 @@ Semua tool di grup ini memakai API publik Indonesia tanpa autentikasi dari `docs
 | NUS-10 | Al-Qur'an | REST | P19 | 🟢 | ✅ | `quran-api-id.vercel.app/surah` dan `/surah/{n}`; 114 surah, teks Arab, transliterasi, terjemahan id/en, audio per ayat. Peringatan mencocokkan dengan mushaf |
 | NUS-11 | Klasemen Sepak Bola | REST | P19 | 🟢 | ✅ | `football-standings-api-azharimm.vercel.app/leagues` + `/leagues/{id}/standings?season=`; pilih liga, musim 2026/2025/2024, statistik main–menang–seri–kalah–SG–poin |
 | NUS-12 | Data Pesantren | REST | P19 | 🟢 | ✅ | `api-pesantren-indonesia.vercel.app/provinsi.json` → `/kabupaten/{id}.json` → `/pesantren/{id}.json`; nama, NSPP, alamat, kiai, dengan penyaring lokal |
+| NUS-13 | Gempa Global (USGS) | REST | 7B | 🟢 | ✅ | USGS FDSN GeoJSON (`earthquake.usgs.gov`, tanpa kunci); 30 hari terakhir, M≥4.5 default, limit 5-30; peringatan tsunami + alert USGS. Data domain publik |
 
 Status sweep seluruh 102 entri katalog ada di `docs/PUBLIC_API_STATUS.md`.
 
@@ -236,14 +245,14 @@ Status sweep seluruh 102 entri katalog ada di `docs/PUBLIC_API_STATUS.md`.
 
 | Grup | Jumlah tool | Fase |
 |---|---|---|
-| Core | 16 | P2, P5, P11, P14, P15, P16, P17 |
+| Core | 21 | P2, P5, P11, P14, P15, P16, P17, 7B |
 | Video Forge | 30 | P4, P5, P11 |
 | Audio Forge/Studio | 28 | P6, P7, P8, P11 |
 | Image Forge/Matrix | 47 | P9, P10, P11 |
 | PDF Vault | 21 | P12 |
 | Universal Converter | 28 | P13 |
-| Nusantara | 12 | P18, P19 |
-| **Total entri** | **182** (±156 implementasi unik setelah alias digabung) | |
+| Nusantara | 13 | P18, P19, 7B |
+| **Total entri** | **188** (±162 implementasi unik setelah alias digabung) | |
 
 ## Item yang butuh keputusan Andikaa sebelum dikerjakan
 

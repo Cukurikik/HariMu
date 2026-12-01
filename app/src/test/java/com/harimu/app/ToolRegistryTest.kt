@@ -10,18 +10,18 @@ import org.junit.Test
 class ToolRegistryTest {
 
     @Test
-    fun registryContainsAll182CatalogEntriesAcrossSevenGroups() {
+    fun registryContainsAll191CatalogEntriesAcrossSevenGroups() {
         val all = ToolRegistry.allTools
-        assertEquals("Catalog must register all 182 tools", 182, all.size)
-        assertEquals("All tool IDs must be unique", 182, all.map { it.id }.toSet().size)
+        assertEquals("Catalog must register all 191 tools", 191, all.size)
+        assertEquals("All tool IDs must be unique", 191, all.map { it.id }.toSet().size)
 
-        assertEquals(16, ToolRegistry.countByGroup(ToolGroup.CORE))
+        assertEquals(24, ToolRegistry.countByGroup(ToolGroup.CORE))
         assertEquals(30, ToolRegistry.countByGroup(ToolGroup.VIDEO))
         assertEquals(28, ToolRegistry.countByGroup(ToolGroup.AUDIO))
         assertEquals(47, ToolRegistry.countByGroup(ToolGroup.IMAGE))
         assertEquals(21, ToolRegistry.countByGroup(ToolGroup.PDF))
         assertEquals(28, ToolRegistry.countByGroup(ToolGroup.CONVERTER))
-        assertEquals(12, ToolRegistry.countByGroup(ToolGroup.NUSANTARA))
+        assertEquals(13, ToolRegistry.countByGroup(ToolGroup.NUSANTARA))
     }
 
     @Test
@@ -38,15 +38,15 @@ class ToolRegistryTest {
     @Test
     fun everyCatalogIdFrom02KatalogFiturIsResolvable() {
         val expectedIds = buildList {
-            (1..16).forEach { add("CORE-%02d".format(it)) }
+            (1..24).forEach { add("CORE-%02d".format(it)) }
             (1..30).forEach { add("VID-%02d".format(it)) }
             (1..28).forEach { add("AUD-%02d".format(it)) }
             (1..47).forEach { add("IMG-%02d".format(it)) }
             (1..21).forEach { add("PDF-%02d".format(it)) }
             (1..28).forEach { add("CNV-%02d".format(it)) }
-            (1..12).forEach { add("NUS-%02d".format(it)) }
+            (1..13).forEach { add("NUS-%02d".format(it)) }
         }
-        assertEquals(182, expectedIds.size)
+        assertEquals(191, expectedIds.size)
         expectedIds.forEach { id ->
             val tool = ToolRegistry.findById(id)
             assertNotNull("Missing tool $id in ToolRegistry", tool)

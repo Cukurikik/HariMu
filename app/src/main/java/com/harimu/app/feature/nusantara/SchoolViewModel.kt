@@ -7,6 +7,8 @@ import com.harimu.app.AppContainer
 import com.harimu.app.core.nusantara.School
 import com.harimu.app.core.nusantara.SchoolPage
 import com.harimu.app.core.nusantara.SchoolRepository
+import com.harimu.app.core.nusantara.SchoolStatus
+import com.harimu.app.core.nusantara.statusKind
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -26,8 +28,24 @@ data class SchoolUiState(
     val isLoadingMore: Boolean = false,
     val searched: Boolean = false,
     val error: String? = null,
-    val fetchedAtMillis: Long? = null
-)
+    /** True ketika data yang tampil berasal dari pemuatan sebelumnya dan pembaruan gagal. */
+    val isStale: Boolean = false,
+    val fetchedAtMillis: Long? = null,
+    /** Filter client-side B-09 (R-07): null = semua status, "" = semua jenjang. */
+    val statusFilter: SchoolStatus? = null,
+    val formFilter: String = ""
+) {
+    /** Sekolah yang tampil setelah filter client-side atas halaman yang sudah dimuat. */
+    val visibleSchools: List<School>
+        get() = schools.filter { school ->
+            (statusFilter == null || school.statusKind() == statusFilter) &&
+                (formFilter.isBlank() || school.form.equals(formFilter, ignoreCase = true))
+        }
+
+    /** Jenjang yang ada di data yang sudah dimuat (untuk chip filter). */
+    val availableForms: List<String>
+        get() = schools.map { it.form }.filter { it.isNotBlank() }.distinct().sorted()
+}
 
 /** Pencarian sekolah per nama; halaman berikutnya ditambahkan ke daftar yang sama. */
 class SchoolViewModel(private val repository: SchoolRepository) : ViewModel() {
@@ -43,11 +61,33 @@ class SchoolViewModel(private val repository: SchoolRepository) : ViewModel() {
 
     fun search(isEnglish: Boolean) {
         val query = _state.value.query.trim()
-        if (query.length < MIN_QUERY_LENGTH) return
+        if (query.length < MIN_QUERY_LENGTH) {
+            // R-06: umpan balik eksplisit, bukan diam-diam tidak melakukan apa-apa.
+            _state.update {
+                it.copy(
+                    isLoading = false,
+                    searched = true,
+                    error = if (isEnglish) {
+                        "Enter at least 3 characters"
+                    } else {
+                        "Masukkan minimal 3 karakter"
+                    }
+                )
+            }
+            return
+        }
         job?.cancel()
         job = viewModelScope.launch {
             _state.update {
-                it.copy(isLoading = true, isLoadingMore = false, error = null, searched = true)
+                it.copy(
+                    isLoading = true,
+                    isLoadingMore = false,
+                    error = null,
+                    searched = true,
+                    // Pencarian baru = kumpulan data baru; filter lama direset.
+                    statusFilter = null,
+                    formFilter = ""
+                )
             }
             val result = withContext(Dispatchers.IO) { repository.search(query, page = 1) }
             apply(result, isEnglish) { current, page ->
@@ -60,6 +100,14 @@ class SchoolViewModel(private val repository: SchoolRepository) : ViewModel() {
                 )
             }
         }
+    }
+
+    fun setStatusFilter(status: SchoolStatus?) {
+        _state.update { it.copy(statusFilter = status) }
+    }
+
+    fun setFormFilter(form: String) {
+        _state.update { it.copy(formFilter = form) }
     }
 
     fun loadMore(isEnglish: Boolean) {
@@ -92,13 +140,17 @@ class SchoolViewModel(private val repository: SchoolRepository) : ViewModel() {
         _state.update { current ->
             result.fold(
                 onSuccess = { page ->
-                    onSuccess(current, page).copy(isLoading = false, isLoadingMore = false, error = null)
+                    onSuccess(
+                        current,
+                        page
+                    ).copy(isLoading = false, isLoadingMore = false, error = null, isStale = false)
                 },
                 onFailure = {
                     current.copy(
                         isLoading = false,
                         isLoadingMore = false,
-                        error = it.toNusantaraMessage(isEnglish)
+                        error = it.toNusantaraMessage(isEnglish),
+                        isStale = current.schools.isNotEmpty()
                     )
                 }
             )

@@ -212,5 +212,14 @@ data class CloudConfig(
 @Serializable
 data class UploadOutcome(val remoteUrl: String, val bytes: Long, val provider: CloudProvider)
 
-class CloudException(message: String, val retryable: Boolean = false, cause: Throwable? = null) :
-    Exception(message, cause)
+/**
+ * Kegagalan cloud. [retryAfterSec] membawa nilai header `Retry-After`
+ * (detik, 0 = tidak ada) agar retry antrean menghormatinya (F7, C-04);
+ * tanpa header, jadwal tetap [UploadRetryPolicy] yang dipakai.
+ */
+class CloudException(
+    message: String,
+    val retryable: Boolean = false,
+    val retryAfterSec: Long = 0,
+    cause: Throwable? = null
+) : Exception(message, cause)

@@ -21,6 +21,8 @@ data class TtsUiState(
     val isLoading: Boolean = false,
     val searched: Boolean = false,
     val error: String? = null,
+    /** True ketika data yang tampil berasal dari pemuatan sebelumnya dan pembaruan gagal. */
+    val isStale: Boolean = false,
     val fetchedAtMillis: Long? = null
 ) {
     val answers get() = result?.answers.orEmpty()
@@ -56,11 +58,17 @@ class TtsViewModel(private val repository: TtsRepository) : ViewModel() {
                             isLoading = false,
                             result = it,
                             error = null,
+                            isStale = false,
                             fetchedAtMillis = System.currentTimeMillis()
                         )
                     },
                     onFailure = {
-                        current.copy(isLoading = false, error = it.toNusantaraMessage(isEnglish))
+                        current.copy(
+                            isLoading = false,
+                            error = it.toNusantaraMessage(isEnglish),
+                            isStale =
+                            current.result != null
+                        )
                     }
                 )
             }

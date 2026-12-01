@@ -110,6 +110,24 @@ fun EarthquakeScreen(container: AppContainer, isEnglish: Boolean, onBack: () -> 
                 item(key = "latest") {
                     LatestEarthquakeCard(earthquake = snapshot.latest)
                 }
+                // R-18: daftar pengganti [latest] bukan daftar lengkap — tandai
+                // dengan jujur; begitu pula bila feed "dirasakan" gagal.
+                if (snapshot.recentFeedFailed) {
+                    item(key = "recent-failed") {
+                        HariMuStatusBanner(
+                            message = stringResource(R.string.earthquake_recent_failed),
+                            tone = StatusTone.WARNING
+                        )
+                    }
+                }
+                if (snapshot.feltFeedFailed) {
+                    item(key = "felt-failed") {
+                        HariMuStatusBanner(
+                            message = stringResource(R.string.earthquake_felt_failed),
+                            tone = StatusTone.WARNING
+                        )
+                    }
+                }
                 item(key = "recent-title") {
                     UtilityResultHeader(
                         countText = stringResource(R.string.earthquake_recent_title, snapshot.recent.size)
@@ -125,6 +143,18 @@ fun EarthquakeScreen(container: AppContainer, isEnglish: Boolean, onBack: () -> 
                     }
                 } else {
                     items(snapshot.recent, key = { "${it.dateTime}-${it.date}-${it.time}-${it.region}" }) { quake ->
+                        EarthquakeRow(quake = quake)
+                    }
+                }
+                // C-01: seksi "Dirasakan" dari feed gempadirasakan.json; disembunyikan
+                // bila feed kosong (bukan error — memang tidak ada gempa yang dirasakan).
+                if (snapshot.felt.isNotEmpty()) {
+                    item(key = "felt-title") {
+                        UtilityResultHeader(
+                            countText = stringResource(R.string.earthquake_felt_title, snapshot.felt.size)
+                        )
+                    }
+                    items(snapshot.felt, key = { "felt-${it.dateTime}-${it.date}-${it.time}-${it.region}" }) { quake ->
                         EarthquakeRow(quake = quake)
                     }
                 }

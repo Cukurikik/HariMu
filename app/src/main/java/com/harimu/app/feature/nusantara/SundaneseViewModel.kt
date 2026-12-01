@@ -22,6 +22,8 @@ data class SundaneseUiState(
     val isLoading: Boolean = false,
     val searched: Boolean = false,
     val error: String? = null,
+    /** True ketika data yang tampil berasal dari pemuatan sebelumnya dan pembaruan gagal. */
+    val isStale: Boolean = false,
     val fetchedAtMillis: Long? = null
 )
 
@@ -56,11 +58,16 @@ class SundaneseViewModel(private val repository: SundaneseRepository) : ViewMode
                             entries = it,
                             lookedUpWord = word,
                             error = null,
+                            isStale = false,
                             fetchedAtMillis = System.currentTimeMillis()
                         )
                     },
                     onFailure = {
-                        current.copy(isLoading = false, error = it.toNusantaraMessage(isEnglish))
+                        current.copy(
+                            isLoading = false,
+                            error = it.toNusantaraMessage(isEnglish),
+                            isStale = current.entries.isNotEmpty()
+                        )
                     }
                 )
             }

@@ -7,7 +7,8 @@ class WeatherRepository(private val api: WeatherApi = HttpWeatherApi()) {
         val code = adm4.trim()
         if (code.isEmpty()) {
             return Result.failure(
-                NusantaraException(NusantaraErrorKind.INVALID_RESPONSE, SERVICE)
+                // R-23: adm4 kosong adalah input kosong, bukan respons tak terbaca.
+                NusantaraException(NusantaraErrorKind.EMPTY_INPUT, SERVICE)
             )
         }
         return NusantaraHttp.run(SERVICE) { api.forecast(code) }

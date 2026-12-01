@@ -78,5 +78,17 @@ object OAuthPkce {
 
     fun newState(): String = base64Url(ByteArray(16).also { SecureRandom().nextBytes(it) })
 
+    /**
+     * Validasi `state` callback OAuth (Fase 11, S-5).
+     *
+     * State HANYA valid bila keduanya tidak kosong DAN sama. Sebelumnya pemeriksaan
+     * dilewati bila salah satu kosong (`expectedState.isNotBlank() &&
+     * PendingOAuth.state.isNotBlank() && …`) — callback tanpa state (atau dengan
+     * state yang hilang di sisi aplikasi) bisa menukar kode otorisasi tanpa
+     * verifikasi CSRF. Fungsi ini murni agar bisa diuji tanpa Compose.
+     */
+    fun isStateValid(expectedState: String, pendingState: String): Boolean =
+        expectedState.isNotBlank() && pendingState.isNotBlank() && expectedState == pendingState
+
     private fun encode(value: String): String = SigV4.encode(value)
 }

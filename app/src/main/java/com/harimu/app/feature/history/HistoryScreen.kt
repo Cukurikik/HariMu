@@ -570,10 +570,8 @@ fun HistoryScreen(
                         Button(
                             onClick = {
                                 scope.launch(Dispatchers.IO) {
-                                    container.uploadQueue.processPending(
-                                        configProvider = { container.cloudStore.load() },
-                                        persistConfig = { container.cloudStore.save(it) }
-                                    )
+                                    // F-12: menjadwalkan ke WorkManager, bukan loop in-process.
+                                    container.uploadQueue.schedulePendingUploads()
                                 }
                             },
                             modifier = Modifier.minimumInteractiveComponentSize()
@@ -581,10 +579,7 @@ fun HistoryScreen(
                         OutlinedButton(
                             onClick = {
                                 scope.launch(Dispatchers.IO) {
-                                    container.uploadQueue.retryFailed(
-                                        configProvider = { container.cloudStore.load() },
-                                        persistConfig = { container.cloudStore.save(it) }
-                                    )
+                                    container.uploadQueue.retryFailed()
                                 }
                             },
                             modifier = Modifier.minimumInteractiveComponentSize()

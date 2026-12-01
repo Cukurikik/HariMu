@@ -488,7 +488,7 @@ object ToolWorkspaceValidator {
         )
         val missingModel = tool.requiresModel?.takeIf { !isModelDownloaded }
         val needsNotifications = (usesWorker || tool.isStub) && !hasNotificationPermission
-        val needsConsent = tool.requiresNetwork && !hasUploadConsent
+        val needsConsent = tool.requiresNetwork && tool.requiresUploadConsent && !hasUploadConsent
 
         return when (validation.stage) {
             WorkspaceStage.INPUT_MISSING -> WorkspaceReadiness(

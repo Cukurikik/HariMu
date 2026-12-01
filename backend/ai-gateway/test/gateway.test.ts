@@ -589,19 +589,35 @@ describe("public data utilities", () => {
     expect(body.code).toBe("bad_request");
   });
 
-  it("returns dictionary meanings in mock mode", async () => {
+  it("returns dictionary meanings in mock mode (v2 contract)", async () => {
     const token = await issueToken(installId("dict"));
     const response = await SELF.fetch(`${BASE}/v1/dictionary?word=hello`, { headers: auth(token) });
     expect(response.status).toBe(200);
     const body = (await response.json()) as {
       word: string;
-      meanings: Array<{ partOfSpeech: string; definitions: string[] }>;
-      mock: boolean;
+      phonetic?: string;
+      audioUrl?: string;
+      meanings: Array<{
+        partOfSpeech: string;
+        definitions: Array<{ definition: string; example?: string }>;
+        synonyms: string[];
+        antonyms: string[];
+      }>;
       source: string;
+      totalDefinitions: number;
+      truncated: boolean;
+      mock: boolean;
     };
     expect(body.word).toBe("hello");
     expect(body.meanings.length).toBeGreaterThan(0);
     expect(body.meanings[0].definitions.length).toBeGreaterThan(0);
+    // Kontrak v2 (F-10): definisi adalah objek {definition, example?},
+    // makna membawa sinonim/antonim, hasil membawa total/truncated.
+    expect(typeof body.meanings[0].definitions[0].definition).toBe("string");
+    expect(Array.isArray(body.meanings[0].synonyms)).toBe(true);
+    expect(Array.isArray(body.meanings[0].antonyms)).toBe(true);
+    expect(body.totalDefinitions).toBeGreaterThan(0);
+    expect(typeof body.truncated).toBe("boolean");
     expect(body.mock).toBe(true);
     expect(body.source).toContain("MOCK");
   });

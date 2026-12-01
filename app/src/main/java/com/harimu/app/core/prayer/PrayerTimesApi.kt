@@ -1,17 +1,14 @@
 package com.harimu.app.core.prayer
 
-import java.io.IOException
+import com.harimu.app.core.network.ApiErrorKind
+import com.harimu.app.core.network.HarimuHttp
+import com.harimu.app.core.network.HarimuHttpException
+import com.harimu.app.core.network.HttpProfile
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
-import java.util.concurrent.TimeUnit
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
-import okhttp3.OkHttpClient
-import okhttp3.Request
 
 /** Satu kota/kabupaten yang dikenali layanan jadwal sholat. */
 data class PrayerCity(val id: String, val name: String)
@@ -68,22 +65,49 @@ fun PrayerTimesException.userMessage(isEnglish: Boolean): String = when (kind) {
 }
 
 /**
+ * Petakan exception terpadu ke [PrayerTimesException] (C-03 §3). Exception
+ * asli dipertahankan sebagai `cause` agar klasifikasinya tidak hilang.
+ */
+fun HarimuHttpException.toPrayerTimesException(): PrayerTimesException = when (kind) {
+    ApiErrorKind.HTTP -> PrayerTimesException(PrayerErrorKind.HTTP, httpCode = httpCode, cause = this)
+    ApiErrorKind.RATE_LIMITED -> PrayerTimesException(
+        PrayerErrorKind.HTTP,
+        httpCode = httpCode.ifBlank(429),
+        cause = this
+    )
+    ApiErrorKind.NOT_FOUND -> PrayerTimesException(
+        PrayerErrorKind.HTTP,
+        httpCode = httpCode.ifBlank(404),
+        cause = this
+    )
+    ApiErrorKind.UNAUTHORIZED -> PrayerTimesException(
+        PrayerErrorKind.HTTP,
+        httpCode = httpCode.ifBlank(401),
+        cause = this
+    )
+    ApiErrorKind.INVALID_RESPONSE,
+    ApiErrorKind.PAYLOAD_TOO_LARGE,
+    ApiErrorKind.NOT_CONFIGURED -> PrayerTimesException(PrayerErrorKind.INVALID_RESPONSE, cause = this)
+    ApiErrorKind.NO_NETWORK,
+    ApiErrorKind.TIMEOUT,
+    ApiErrorKind.PROVIDER_DOWN -> PrayerTimesException(PrayerErrorKind.NETWORK, cause = this)
+}
+
+private fun Int.ifBlank(default: Int): Int = if (this == 0) default else this
+
+/**
  * Data source jadwal sholat (Quran API ID — `api.myquran.com`, tanpa autentikasi).
  * Dokumentasi: https://github.com/renomureza/quran-api-id
+ *
+ * Transport memakai [HarimuHttp] (F-3): profil `TEXT`, retry terpadu,
+ * pre-check konektivitas, dan `Json` bersama. Interface tidak berubah.
  */
 interface PrayerTimesApi {
     suspend fun findCities(keyword: String): List<PrayerCity>
     suspend fun schedule(cityId: String, date: LocalDate): PrayerSchedule
 }
 
-class HttpPrayerTimesApi(
-    baseUrl: String = DEFAULT_BASE_URL,
-    private val client: OkHttpClient = OkHttpClient.Builder()
-        .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(15, TimeUnit.SECONDS)
-        .callTimeout(20, TimeUnit.SECONDS)
-        .build()
-) : PrayerTimesApi {
+class HttpPrayerTimesApi(baseUrl: String = DEFAULT_BASE_URL) : PrayerTimesApi {
 
     private val rootUrl = baseUrl.trimEnd('/')
 
@@ -95,35 +119,28 @@ class HttpPrayerTimesApi(
         get("v2", "sholat", "jadwal", cityId, date.format(DateTimeFormatter.ISO_LOCAL_DATE))
     )
 
-    private suspend fun get(vararg segments: String): String = withContext(Dispatchers.IO) {
+    private suspend fun get(vararg segments: String): String = try {
+        HarimuHttp.getText(scheduleUrl(*segments), SERVICE, HttpProfile.TEXT)
+    } catch (error: HarimuHttpException) {
+        throw error.toPrayerTimesException()
+    }
+
+    /** URL mentah satu endpoint — dipakai repository untuk cache teks respons (F-6). */
+    fun scheduleUrl(vararg segments: String): String {
         val url: HttpUrl = "$rootUrl/".toHttpUrl().newBuilder().apply {
             segments.forEach { addPathSegment(it) }
         }.build()
-        val request = Request.Builder()
-            .url(url)
-            .header("Accept", "application/json")
-            .build()
-        client.newCall(request).execute().use { response ->
-            val body = response.body?.string().orEmpty()
-            if (!response.isSuccessful) {
-                throw PrayerTimesException(PrayerErrorKind.HTTP, httpCode = response.code)
-            }
-            body
-        }
+        return url.toString()
     }
 
     companion object {
         const val DEFAULT_BASE_URL = "https://api.myquran.com"
+        internal const val SERVICE = "api.myquran.com"
     }
 }
 
 /** Pemetaan JSON mentah ke model domain; dipisah agar bisa diuji tanpa jaringan. */
 object PrayerTimesJson {
-
-    private val json = Json {
-        ignoreUnknownKeys = true
-        isLenient = true
-    }
 
     fun parseCities(body: String): List<PrayerCity> {
         val response = decode<CitiesResponse>(body)
@@ -161,11 +178,11 @@ object PrayerTimesJson {
         return schedule
     }
 
+    /** Decode bersama (C-01 §6); kegagalan decode menjadi `INVALID_RESPONSE` (R-22). */
     private inline fun <reified T> decode(body: String): T = try {
-        json.decodeFromString<T>(body)
-    } catch (t: Throwable) {
-        if (t is IOException) throw t
-        throw PrayerTimesException(PrayerErrorKind.INVALID_RESPONSE, cause = t)
+        HarimuHttp.decode<T>(body, HttpPrayerTimesApi.SERVICE)
+    } catch (error: HarimuHttpException) {
+        throw error.toPrayerTimesException()
     }
 }
 

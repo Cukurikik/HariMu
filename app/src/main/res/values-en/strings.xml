@@ -2,6 +2,29 @@
 <resources>
     <string name="app_name">HariMu</string>
 
+    <!-- API diagnostics (F-11) -->
+    <string name="api_diag_title">API Diagnostics</string>
+    <string name="api_diag_desc">API provider status, cache contents, gateway quota, and per-function provider override. This data is for diagnosis only; it is not sent anywhere.</string>
+    <string name="api_diag_cache_toggle">API cache</string>
+    <string name="api_diag_cache_subtitle">Store API responses on device for offline use. Turn off to always fetch fresh.</string>
+    <string name="api_diag_enabled_toggle">API diagnostics</string>
+    <string name="api_diag_enabled_subtitle">Show provider status, cache, quota, and the provider picker.</string>
+    <string name="api_diag_health_title">Provider status</string>
+    <string name="api_diag_health_empty">No provider data yet. Use one of the API tools first, then refresh.</string>
+    <string name="api_diag_loading">Loading diagnostics…</string>
+    <string name="api_diag_refresh">Refresh</string>
+    <string name="api_diag_cache_title">API cache</string>
+    <string name="api_diag_cache_stats_fmt">%1$d entries • %2$s</string>
+    <string name="api_diag_clear_btn">Clear API Cache</string>
+    <string name="api_diag_clear_confirm_title">Clear all API cache?</string>
+    <string name="api_diag_clear_confirm_body">All stored API responses on this device will be deleted. The next load downloads fresh data from the provider.</string>
+    <string name="api_diag_clear_confirm_btn">Clear</string>
+    <string name="api_diag_cancel">Cancel</string>
+    <string name="api_diag_quota_title">Gateway quota</string>
+    <string name="api_diag_override_title">Force provider</string>
+    <string name="api_diag_override_desc">Pick a specific provider for one function (diagnostics/emergency). \"Automatic\" uses the normal fallback chain.</string>
+    <string name="api_diag_override_auto">Automatic</string>
+
     <!-- Navigation & Theme -->
     <string name="nav_home">Home</string>
     <string name="nav_catalog">Catalog</string>
@@ -111,6 +134,11 @@
     <string name="tool_tap_to_open">Tap to open</string>
     <string name="label_input_files">Input Files</string>
     <string name="label_output">Output</string>
+    <string name="chart_min_max_fmt">Min %1$s • Max %2$s</string>
+    <string name="failure_try_other_provider">Try another provider</string>
+    <string name="failure_provider_choice_note">Provider choice is saved in Settings, API Diagnostics section.</string>
+    <string name="gateway_onboarding_body_configured_fmt">Gateway is active at %1$s. Cloud tools such as Translate and Weather use this gateway. Currency and Dictionary keep working without a gateway through direct fallback.</string>
+    <string name="gateway_onboarding_body_missing">Gateway is not configured yet. Cloud tools such as Translate and Weather cannot be used yet. Currency and Dictionary keep working without a gateway through direct fallback.</string>
     <string name="label_parameters">Parameters</string>
     <string name="search_results_count">%1$d results</string>
 
@@ -794,6 +822,8 @@
     <string name="home_favorites_empty_inline">No favorites yet.</string>
     <string name="home_job_banner_active">%1$d active</string>
     <string name="home_job_banner_attention">%1$d need attention</string>
+    <string name="home_new_badge">NEW</string>
+    <string name="home_new_title">New</string>
     <string name="home_job_banner_cta">View Jobs</string>
     <string name="home_job_banner_title">Jobs</string>
     <string name="home_loading_workspace">Loading workspace…</string>
@@ -820,6 +850,7 @@
     <string name="tool_ai_gateway_ready_fmt">Ready: %1$s</string>
     <string name="tool_ai_open_settings">Open Settings</string>
     <string name="upload_consent_body">Your prompt or selected files will be sent to your configured Cloudflare AI Gateway.</string>
+    <string name="upload_consent_body_direct">The data you enter will be sent to the provider above.</string>
     <string name="upload_consent_cancel">Cancel</string>
     <string name="upload_consent_confirm">Allow &amp; Continue</string>
     <string name="upload_consent_host_fmt">Host: %1$s</string>
@@ -902,8 +933,8 @@
     <string name="cloud_oauth_state_mismatch">OAuth state mismatch.</string>
     <string name="cloud_queue_empty">Queue Empty</string>
     <string name="cloud_queue_none_uploaded">Nothing uploaded yet.</string>
-    <string name="cloud_queue_overflow_fmt">Queue overflow: %1$d</string>
     <string name="cloud_queue_processed_fmt">%1$d processed</string>
+    <string name="cloud_queue_scheduled_fmt">%1$d task(s) scheduled</string>
     <string name="cloud_queue_summary_fmt">%1$d queued · %2$d running · %3$d failed · %4$d done</string>
     <string name="cloud_queue_title">Cloud Queue</string>
     <string name="cloud_rest_http_warning">HTTPS is recommended for custom REST endpoints.</string>
@@ -1010,6 +1041,7 @@
     <string name="area_province_label">Province: %1$s</string>
     <string name="area_results_count">%1$d results</string>
     <string name="area_results_for">%1$d matching area(s) for \"%2$s\"</string>
+    <string name="area_load_more">Load More</string>
     <string name="area_search_cta">Search</string>
     <string name="area_source">Source</string>
     <string name="area_title">Area Lookup</string>
@@ -1035,6 +1067,9 @@
     <string name="earthquake_no_recent">No recent earthquakes.</string>
     <string name="earthquake_potential">Potential: %1$s</string>
     <string name="earthquake_recent_title">Recent Earthquakes (%1$d)</string>
+    <string name="earthquake_recent_failed">The recent-earthquake list failed to load. Only the latest quake is shown, not the full list.</string>
+    <string name="earthquake_felt_failed">The felt-earthquake list failed to load.</string>
+    <string name="earthquake_felt_title">Felt Earthquakes (%1$d)</string>
     <string name="earthquake_shakemap">ShakeMap</string>
     <string name="earthquake_source">Source</string>
     <string name="earthquake_title">Earthquakes</string>
@@ -1084,6 +1119,8 @@
     <string name="prayer_next_label">Next prayer</string>
     <string name="prayer_presets_label">Presets</string>
     <string name="prayer_source">Source</string>
+    <string name="prayer_source_c04">Source: jadwalsholatorg (backup)</string>
+    <string name="prayer_previous_month_notice">Last month\'s schedule (%1$s), not today\'s schedule.</string>
     <string name="prayer_title">Prayer Times</string>
 
     <string name="quran_audio_error">Quran audio playback failed.</string>
@@ -1093,12 +1130,54 @@
     <string name="quran_count">%1$d</string>
     <string name="quran_empty_desc">No matching verses found.</string>
     <string name="quran_empty_title">No Verses</string>
+    <string name="quran_editions_title">Translation</string>
+    <string name="quran_editions_note">Editions from the Quran-api catalog (fallback path). Picking an edition reloads the surah from that catalog; transliteration and audio are not available on this path.</string>
+    <string name="quran_editions_pick">Choose edition</string>
+    <string name="quran_editions_close">Close</string>
+    <string name="quran_editions_default">Default</string>
+    <string name="quran_editions_active_fmt">Active edition: %1$s • %2$s</string>
     <string name="quran_play_audio">Play Audio</string>
     <string name="quran_search_hint">Search Quran…</string>
     <string name="quran_source">Source</string>
     <string name="quran_stop_audio">Stop Audio</string>
     <string name="quran_title">Al-Quran</string>
     <string name="quran_verify_mushaf">Verify against printed Mushaf</string>
+    <string name="trivia_amount_label">Question Count</string>
+    <string name="trivia_badge">Quiz</string>
+    <string name="trivia_category_label">Category</string>
+    <string name="trivia_english_note">Questions are in English (EN). Translate them with the AI Translate tool (CORE-11).</string>
+    <string name="trivia_correct">Correct!</string>
+    <string name="trivia_correct_answer">Correct answer: %1$s</string>
+    <string name="trivia_difficulty_label">Difficulty</string>
+    <string name="trivia_finished_desc">You answered %1$d of %2$d questions correctly.</string>
+    <string name="trivia_finished_title">Quiz Finished!</string>
+    <string name="trivia_intro">A multiple-choice quiz from Open Trivia DB: pick a category and difficulty, then answer the questions.</string>
+    <string name="trivia_loading">Fetching questions…</string>
+    <string name="trivia_next">Next Question</string>
+    <string name="trivia_play_again">Play Again</string>
+    <string name="trivia_question_of">Question %1$d of %2$d</string>
+    <string name="trivia_score">Score: %1$d</string>
+    <string name="trivia_see_results">See Results</string>
+    <string name="trivia_source">Source</string>
+    <string name="trivia_start">Start Quiz</string>
+    <string name="trivia_title">Trivia Quiz</string>
+    <string name="trivia_wrong">Wrong</string>
+
+    <string name="radio_title">Internet Radio</string>
+    <string name="radio_intro">Listen to thousands of radio stations worldwide, streamed live from Radio Browser — no downloads.</string>
+    <string name="radio_badge">Radio</string>
+    <string name="radio_search_label">Search stations</string>
+    <string name="radio_search_placeholder">Station name, e.g. Prambors</string>
+    <string name="radio_top_voted">Most voted</string>
+    <string name="radio_search_results">Search results</string>
+    <string name="radio_loading">Loading stations…</string>
+    <string name="radio_empty">No stations found.</string>
+    <string name="radio_empty_hint">Try another name, or reload the most-voted list.</string>
+    <string name="radio_now_playing">Now playing</string>
+    <string name="radio_stop">Stop</string>
+    <string name="radio_pause">Pause</string>
+    <string name="radio_play">Play</string>
+    <string name="radio_source">Radio Browser (radio-browser.info)</string>
 
     <string name="regions_append_error">Failed to load regions</string>
     <string name="regions_badge">Regions</string>

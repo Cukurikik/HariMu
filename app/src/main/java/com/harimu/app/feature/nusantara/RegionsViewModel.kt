@@ -32,6 +32,8 @@ data class RegionsUiState(
     val regionFilter: String = "",
     val isLoading: Boolean = false,
     val error: String? = null,
+    /** True ketika data yang tampil berasal dari pemuatan sebelumnya dan pembaruan gagal. */
+    val isStale: Boolean = false,
     val fetchedAtMillis: Long? = null
 ) {
     val visibleProvinces: List<Region> get() = provinces.filterRegionName(regionFilter)
@@ -174,7 +176,15 @@ class RegionsViewModel(private val repository: RegionRepository) : ViewModel() {
                     t
                 }
             }
-            _state.update { it.copy(isLoading = false, error = failure?.toNusantaraMessage(isEnglish)) }
+            _state.update {
+                it.copy(
+                    isLoading = false,
+                    error = failure?.toNusantaraMessage(isEnglish),
+                    isStale =
+                    failure != null &&
+                        (it.provinces.isNotEmpty() || it.regencies.isNotEmpty() || it.districts.isNotEmpty())
+                )
+            }
         }
     }
 

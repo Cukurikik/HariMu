@@ -6,8 +6,10 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.harimu.app.core.design.ThemeMode
+import com.harimu.app.core.security.SecretBox
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -27,12 +29,23 @@ data class AppSettings(
     val cloudEndpointUrl: String = "",
     val cloudBucketName: String = "",
     val aiGatewayUrl: String = "",
-    val aiUploadConsent: Boolean = false
+    val aiUploadConsent: Boolean = false,
+    /** Kota favorit cuaca (B-08, kunci C-12 `api_favorite_cities`): entri "adm4|nama". */
+    val favoriteCities: List<String> = emptyList(),
+    /** Kota terakhir yang prakiraannya dimuat (B-08, kunci C-12 `api_last_city`): "adm4|nama". */
+    val lastCity: String = "",
+    /** Kota sholat terakhir (A5-B13, kunci `prayer_last_city`): nama kota apa adanya. */
+    val prayerLastCity: String = "",
+    /** Cache klien API aktif (F-11, kunci C-12 `api_cache_enabled`). */
+    val apiCacheEnabled: Boolean = true,
+    /** Layar Diagnostik API ditampilkan di Pengaturan (F-11, kunci C-12 `api_diagnostics_enabled`). */
+    val apiDiagnosticsEnabled: Boolean = false
 ) {
     fun resolvedThemeMode(): ThemeMode = ThemeMode.entries.firstOrNull { it.name == themeMode } ?: ThemeMode.DARK
 }
 
-class SettingsRepository(private val context: Context) {
+/** `open` agar test bisa memakai fake in-memory (A9-B02, lihat prayerLastCity). */
+open class SettingsRepository(private val context: Context) {
 
     private object Keys {
         val THEME_MODE = stringPreferencesKey("theme_mode")
@@ -47,8 +60,16 @@ class SettingsRepository(private val context: Context) {
         val AI_GATEWAY = stringPreferencesKey("ai_gateway_url")
         val AI_INSTALL_ID = stringPreferencesKey("ai_install_id")
         val AI_TOKEN = stringPreferencesKey("ai_install_token")
+
+        /** Token instal tersegel SecretBox (Fase 11, S-1): nilai "sb1:…", bukan plaintext. */
+        val AI_TOKEN_SEALED = stringPreferencesKey("ai_install_token_sealed")
         val AI_TOKEN_EXPIRES = stringPreferencesKey("ai_install_token_expires")
         val AI_UPLOAD_CONSENT = booleanPreferencesKey("ai_upload_consent")
+        val API_FAVORITE_CITIES = stringSetPreferencesKey("api_favorite_cities")
+        val API_LAST_CITY = stringPreferencesKey("api_last_city")
+        val PRAYER_LAST_CITY = stringPreferencesKey("prayer_last_city")
+        val API_CACHE_ENABLED = booleanPreferencesKey("api_cache_enabled")
+        val API_DIAGNOSTICS_ENABLED = booleanPreferencesKey("api_diagnostics_enabled")
     }
 
     val settingsFlow: Flow<AppSettings> = context.dataStore.data.map { prefs ->
@@ -63,7 +84,12 @@ class SettingsRepository(private val context: Context) {
             cloudEndpointUrl = prefs[Keys.CLOUD_ENDPOINT] ?: "",
             cloudBucketName = prefs[Keys.CLOUD_BUCKET] ?: "",
             aiGatewayUrl = prefs[Keys.AI_GATEWAY] ?: "",
-            aiUploadConsent = prefs[Keys.AI_UPLOAD_CONSENT] ?: false
+            aiUploadConsent = prefs[Keys.AI_UPLOAD_CONSENT] ?: false,
+            favoriteCities = prefs[Keys.API_FAVORITE_CITIES]?.sorted().orEmpty(),
+            lastCity = prefs[Keys.API_LAST_CITY] ?: "",
+            prayerLastCity = prefs[Keys.PRAYER_LAST_CITY] ?: "",
+            apiCacheEnabled = prefs[Keys.API_CACHE_ENABLED] ?: true,
+            apiDiagnosticsEnabled = prefs[Keys.API_DIAGNOSTICS_ENABLED] ?: false
         )
     }
 
@@ -108,8 +134,10 @@ class SettingsRepository(private val context: Context) {
     }
 
     /**
-     * Token instal AI. Disimpan di DataStore biasa karena token ini bukan kunci provider — ia hanya
-     * identitas perangkat yang bisa dicabut dari sisi Worker dengan mengganti INSTALL_TOKEN_SECRET.
+     * ID instalasi AI: pengenal perangkat acak (bukan secret). Ia hanya identitas perangkat
+     * yang bisa dicabut dari sisi Worker dengan mengganti INSTALL_TOKEN_SECRET. Token instal
+     * itu sendiri TIDAK disimpan di sini — lihat [aiToken]: token disimpan tersegel
+     * dengan SecretBox (Fase 11, S-1).
      */
     suspend fun aiInstallId(): String {
         val existing = context.dataStore.data.first()[Keys.AI_INSTALL_ID]
@@ -119,16 +147,48 @@ class SettingsRepository(private val context: Context) {
         return generated
     }
 
+    /**
+     * Token instal AI (Fase 11, S-1 — menutup A5-B04).
+     *
+     * Disimpan **tersegel** dengan [SecretBox] (AES-256-GCM, kunci master AndroidKeyStore) di kunci
+     * `ai_install_token_sealed`. Kunci lama `ai_install_token` (plaintext) hanya dibaca untuk
+     * migrasi sekali jalan: bila masih ada nilainya, nilai itu disegel, kunci lama dihapus, dan
+     * token lama tetap dikembalikan sekali ini — instalasi yang sudah ada tidak perlu install
+     * ulang. Bila unseal gagal (kunci Keystore hilang / data rusak), kembalikan "" agar
+     * [com.harimu.app.core.ai.AiClient] install ulang otomatis; token kedaluwarsa (`expires`)
+     * tetap dikembalikan apa adanya.
+     */
     suspend fun aiToken(): Pair<String, Long> {
         val prefs = context.dataStore.data.first()
-        val token = prefs[Keys.AI_TOKEN] ?: ""
         val expires = prefs[Keys.AI_TOKEN_EXPIRES]?.toLongOrNull() ?: 0L
-        return token to expires
+        val sealed = prefs[Keys.AI_TOKEN_SEALED]
+        if (!sealed.isNullOrBlank()) {
+            if (!SecretBox.isSealed(sealed)) return "" to expires
+            return runCatching { SecretBox.unseal(sealed) }.getOrElse { "" } to expires
+        }
+        val legacy = prefs[Keys.AI_TOKEN]
+        if (legacy.isNullOrBlank()) return "" to expires
+        runCatching { SecretBox.seal(legacy) }.onSuccess { migrated ->
+            context.dataStore.edit {
+                it[Keys.AI_TOKEN_SEALED] = migrated
+                it.remove(Keys.AI_TOKEN)
+            }
+        }
+        return legacy to expires
     }
 
     suspend fun saveAiToken(token: String, expiresAtEpochSec: Long) {
+        val sealed = runCatching { SecretBox.seal(token) }.getOrNull()
         context.dataStore.edit {
-            it[Keys.AI_TOKEN] = token
+            if (sealed != null) {
+                it[Keys.AI_TOKEN_SEALED] = sealed
+                it.remove(Keys.AI_TOKEN)
+            } else {
+                // Keystore tidak tersedia (mis. perangkat tanpa Keystore): jangan brick
+                // instalasi — simpan plaintext sebagai fallback; pembacaan berikutnya
+                // memigrasikannya begitu SecretBox bisa dipakai lagi.
+                it[Keys.AI_TOKEN] = token
+            }
             it[Keys.AI_TOKEN_EXPIRES] = expiresAtEpochSec.toString()
         }
     }
@@ -136,6 +196,7 @@ class SettingsRepository(private val context: Context) {
     suspend fun clearAiToken() {
         context.dataStore.edit {
             it.remove(Keys.AI_TOKEN)
+            it.remove(Keys.AI_TOKEN_SEALED)
             it.remove(Keys.AI_TOKEN_EXPIRES)
         }
     }
@@ -144,6 +205,70 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setAiUploadConsent(granted: Boolean) {
         context.dataStore.edit { it[Keys.AI_UPLOAD_CONSENT] = granted }
+    }
+
+    /** Kota favorit cuaca (B-08): maks 10, nama kosong dibuang, duplikat dihapus. */
+    suspend fun favoriteCities(): List<String> =
+        context.dataStore.data.first()[Keys.API_FAVORITE_CITIES]?.sorted().orEmpty()
+
+    suspend fun setFavoriteCities(cities: List<String>) {
+        val clean = cities.map { it.trim() }.filter { it.isNotBlank() }.distinct().take(10)
+        context.dataStore.edit { it[Keys.API_FAVORITE_CITIES] = clean.toSet() }
+    }
+
+    /** Kota terakhir (B-08): "adm4|nama", "" bila belum ada. */
+    suspend fun lastCity(): String = context.dataStore.data.first()[Keys.API_LAST_CITY] ?: ""
+
+    suspend fun setLastCity(city: String) {
+        context.dataStore.edit { it[Keys.API_LAST_CITY] = city.trim() }
+    }
+
+    /**
+     * Kota sholat terakhir (A5-B13): nama kota, "" bila belum ada.
+     * `open` agar PrayerTimesLastCityTest bisa memakai fake in-memory
+     * (A9-B02): DataStore asli hang di Robolectric bila edit pertama dari
+     * runBlocking di main thread balapan dengan init DataStore oleh appScope
+     * di HariMuApp.onCreate; mekanisme persistensi-nya sendiri sama dengan
+     * setLastCity yang sudah terbukti di Phase7QuickWinsTest.
+     */
+    open suspend fun prayerLastCity(): String = context.dataStore.data.first()[Keys.PRAYER_LAST_CITY] ?: ""
+
+    open suspend fun setPrayerLastCity(city: String) {
+        context.dataStore.edit { it[Keys.PRAYER_LAST_CITY] = city.trim() }
+    }
+
+    /** Cache klien API aktif (F-11, C-12): default true. */
+    suspend fun apiCacheEnabled(): Boolean = context.dataStore.data.first()[Keys.API_CACHE_ENABLED] ?: true
+
+    suspend fun setApiCacheEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.API_CACHE_ENABLED] = enabled }
+    }
+
+    /** Layar Diagnostik API ditampilkan (F-11, C-12): default false. */
+    suspend fun apiDiagnosticsEnabled(): Boolean = context.dataStore.data.first()[Keys.API_DIAGNOSTICS_ENABLED] ?: false
+
+    suspend fun setApiDiagnosticsEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.API_DIAGNOSTICS_ENABLED] = enabled }
+    }
+
+    /**
+     * Override provider per fungsi (F-11/G-04, C-12 `api_provider_override_{function}`):
+     * "" berarti kanonik. Kunci dibuat dinamis per functionId; override bersifat
+     * opt-in dan per fungsi, tanpa mode global.
+     */
+    suspend fun providerOverride(functionId: String): String {
+        val key = stringPreferencesKey("api_provider_override_${functionId.trim()}")
+        return context.dataStore.data.first()[key].orEmpty()
+    }
+
+    suspend fun setProviderOverride(functionId: String, providerId: String) {
+        val key = stringPreferencesKey("api_provider_override_${functionId.trim()}")
+        context.dataStore.edit { it[key] = providerId.trim() }
+    }
+
+    suspend fun clearProviderOverride(functionId: String) {
+        val key = stringPreferencesKey("api_provider_override_${functionId.trim()}")
+        context.dataStore.edit { it.remove(key) }
     }
 
     suspend fun applyImported(imported: AppSettings) {
@@ -158,6 +283,12 @@ class SettingsRepository(private val context: Context) {
             it[Keys.CLOUD_ENDPOINT] = imported.cloudEndpointUrl.trim()
             it[Keys.CLOUD_BUCKET] = imported.cloudBucketName.trim()
             it[Keys.AI_GATEWAY] = imported.aiGatewayUrl.trim().trimEnd('/')
+            it[Keys.API_FAVORITE_CITIES] = imported.favoriteCities.map { c -> c.trim() }
+                .filter { c -> c.isNotBlank() }.distinct().take(10).toSet()
+            it[Keys.API_LAST_CITY] = imported.lastCity.trim()
+            it[Keys.PRAYER_LAST_CITY] = imported.prayerLastCity.trim()
+            it[Keys.API_CACHE_ENABLED] = imported.apiCacheEnabled
+            it[Keys.API_DIAGNOSTICS_ENABLED] = imported.apiDiagnosticsEnabled
         }
     }
 }

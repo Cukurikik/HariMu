@@ -23,6 +23,8 @@ data class HeroesUiState(
     val isLoading: Boolean = false,
     val loaded: Boolean = false,
     val error: String? = null,
+    /** True ketika data yang tampil berasal dari pemuatan sebelumnya dan pembaruan gagal. */
+    val isStale: Boolean = false,
     val fetchedAtMillis: Long? = null
 ) {
     val visible: List<Hero> get() = heroes.filterByQuery(query)
@@ -43,19 +45,26 @@ class HeroesViewModel(private val repository: ReferenceRepository) : ViewModel()
         job?.cancel()
         job = viewModelScope.launch {
             _state.update { it.copy(isLoading = true, error = null) }
-            val result = withContext(Dispatchers.IO) { repository.heroes() }
+            val result = withContext(Dispatchers.IO) { repository.heroesDetailed() }
             _state.update { current ->
                 result.fold(
-                    onSuccess = {
+                    onSuccess = { cached ->
                         current.copy(
                             isLoading = false,
-                            heroes = it,
+                            heroes = cached.value,
                             loaded = true,
                             error = null,
-                            fetchedAtMillis = System.currentTimeMillis()
+                            isStale = cached.isStale,
+                            fetchedAtMillis = cached.fetchedAtMillis
                         )
                     },
-                    onFailure = { current.copy(isLoading = false, error = it.toNusantaraMessage(isEnglish)) }
+                    onFailure = {
+                        current.copy(
+                            isLoading = false,
+                            error = it.toNusantaraMessage(isEnglish),
+                            isStale = current.heroes.isNotEmpty()
+                        )
+                    }
                 )
             }
         }
@@ -73,6 +82,8 @@ data class VolcanoesUiState(
     val isLoading: Boolean = false,
     val loaded: Boolean = false,
     val error: String? = null,
+    /** True ketika data yang tampil berasal dari pemuatan sebelumnya dan pembaruan gagal. */
+    val isStale: Boolean = false,
     val fetchedAtMillis: Long? = null
 ) {
     val visible: List<Volcano> get() = volcanoes.filterByQuery(query)
@@ -93,19 +104,26 @@ class VolcanoesViewModel(private val repository: ReferenceRepository) : ViewMode
         job?.cancel()
         job = viewModelScope.launch {
             _state.update { it.copy(isLoading = true, error = null) }
-            val result = withContext(Dispatchers.IO) { repository.volcanoes() }
+            val result = withContext(Dispatchers.IO) { repository.volcanoesDetailed() }
             _state.update { current ->
                 result.fold(
-                    onSuccess = {
+                    onSuccess = { cached ->
                         current.copy(
                             isLoading = false,
-                            volcanoes = it,
+                            volcanoes = cached.value,
                             loaded = true,
                             error = null,
-                            fetchedAtMillis = System.currentTimeMillis()
+                            isStale = cached.isStale,
+                            fetchedAtMillis = cached.fetchedAtMillis
                         )
                     },
-                    onFailure = { current.copy(isLoading = false, error = it.toNusantaraMessage(isEnglish)) }
+                    onFailure = {
+                        current.copy(
+                            isLoading = false,
+                            error = it.toNusantaraMessage(isEnglish),
+                            isStale = current.volcanoes.isNotEmpty()
+                        )
+                    }
                 )
             }
         }

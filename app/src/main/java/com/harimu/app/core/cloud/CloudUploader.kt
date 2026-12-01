@@ -1,9 +1,13 @@
 package com.harimu.app.core.cloud
 
+import com.harimu.app.core.network.HarimuHttpClientFactory
+import com.harimu.app.core.network.HttpProfile
 import java.io.File
+import java.io.IOException
 import java.net.URLEncoder
-import java.util.concurrent.TimeUnit
+import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -24,13 +28,13 @@ import okhttp3.RequestBody.Companion.toRequestBody
  * - Google Drive memakai `uploadType=multipart` (satu permintaan) — berkas sangat besar sebaiknya
  *   memakai resumable yang belum ada.
  * - REST kustom mengirim **satu** berkas per permintaan; header diambil dari JSON `customHeadersJson`.
+ *
+ * Transport memakai factory bersama [HarimuHttpClientFactory] (F-8b, profil
+ * `UPLOAD`: connect 30 / read 120 / write 180 — nilai existing dipertahankan).
+ * Logika SigV4/OAuth/resumable tidak disentuh.
  */
-class CloudUploader(
-    private val client: OkHttpClient = OkHttpClient.Builder()
-        .connectTimeout(30, TimeUnit.SECONDS)
-        .writeTimeout(180, TimeUnit.SECONDS)
-        .readTimeout(120, TimeUnit.SECONDS)
-        .build(),
+open class CloudUploader(
+    private val client: OkHttpClient = HarimuHttpClientFactory.create(HttpProfile.UPLOAD),
     private val driveApiBase: String = "https://www.googleapis.com",
     private val dropboxApiBase: String = "https://api.dropboxapi.com",
     private val tokenEndpointProvider: (CloudProvider) -> String = { OAuthPkce.tokenEndpoint(it) }
@@ -147,7 +151,7 @@ class CloudUploader(
         }
     }
 
-    suspend fun upload(file: File, displayName: String, mimeType: String, config: CloudConfig): UploadOutcome =
+    open suspend fun upload(file: File, displayName: String, mimeType: String, config: CloudConfig): UploadOutcome =
         withContext(Dispatchers.IO) {
             require(file.exists()) { "Berkas tidak ditemukan: ${file.name}" }
             require(config.isConfigured()) { "Koneksi cloud belum dikonfigurasi" }
@@ -159,21 +163,28 @@ class CloudUploader(
             }
         }
 
-    private fun uploadS3(file: File, displayName: String, mimeType: String, config: CloudConfig): UploadOutcome {
+    private suspend fun uploadS3(
+        file: File,
+        displayName: String,
+        mimeType: String,
+        config: CloudConfig
+    ): UploadOutcome {
         val key = objectKey(config.pathPrefix, displayName)
         val url = buildS3Url(config, key)
-        val payload = file.readBytes()
-        val signed = SigV4.signPut(
+        // F5: hash dihitung streaming (buffer 8 KB) + body streaming —
+        // berkas besar tidak pernah dimuat utuh ke memori.
+        val payloadHash = file.inputStream().use { SigV4.sha256Hex(it) }
+        val signed = SigV4.signPutHashed(
             url = url,
             region = config.region.ifBlank { "auto" },
             accessKeyId = config.accessKeyId,
             secretAccessKey = config.secretAccessKey,
-            payload = payload,
+            payloadHash = payloadHash,
             extraHeaders = mapOf("content-type" to mimeType)
         )
         val request = Request.Builder()
             .url(url)
-            .put(payload.toRequestBody(mimeType.toMediaType()))
+            .put(file.asRequestBody(mimeType.toMediaType()))
             .header("Authorization", signed.authorization)
             .header("x-amz-content-sha256", signed.contentSha256)
             .header("x-amz-date", signed.amzDate)
@@ -182,13 +193,22 @@ class CloudUploader(
         execute(request) { response ->
             if (!response.isSuccessful) {
                 val retryable = response.code >= 500 || response.code == 429
-                throw CloudException("Unggah S3 gagal (HTTP ${response.code})", retryable)
+                throw CloudException(
+                    "Unggah S3 gagal (HTTP ${response.code})",
+                    retryable,
+                    retryAfterSec = retryAfterSeconds(response)
+                )
             }
         }
         return UploadOutcome(url, file.length(), CloudProvider.S3_R2)
     }
 
-    private fun uploadDrive(file: File, displayName: String, mimeType: String, config: CloudConfig): UploadOutcome {
+    private suspend fun uploadDrive(
+        file: File,
+        displayName: String,
+        mimeType: String,
+        config: CloudConfig
+    ): UploadOutcome {
         require(config.driveAccessToken.isNotBlank()) {
             "Access token Google Drive kosong; sambungkan ulang di Pengaturan"
         }
@@ -215,7 +235,8 @@ class CloudUploader(
             if (!response.isSuccessful) {
                 throw CloudException(
                     "Unggah Drive gagal (HTTP ${response.code}): ${text.take(200)}",
-                    response.code >= 500
+                    response.code >= 500 || response.code == 429,
+                    retryAfterSec = retryAfterSeconds(response)
                 )
             }
             remoteId = Regex("\"id\"\\s*:\\s*\"([^\"]+)\"").find(text)?.groupValues?.get(1).orEmpty()
@@ -228,7 +249,12 @@ class CloudUploader(
         )
     }
 
-    private fun uploadDropbox(file: File, displayName: String, mimeType: String, config: CloudConfig): UploadOutcome {
+    private suspend fun uploadDropbox(
+        file: File,
+        displayName: String,
+        mimeType: String,
+        config: CloudConfig
+    ): UploadOutcome {
         require(config.dropboxAccessToken.isNotBlank()) {
             "Access token Dropbox kosong; sambungkan ulang di Pengaturan"
         }
@@ -247,7 +273,8 @@ class CloudUploader(
             if (!response.isSuccessful) {
                 throw CloudException(
                     "Unggah Dropbox gagal (HTTP ${response.code}): ${text.take(200)}",
-                    response.code >= 500
+                    response.code >= 500 || response.code == 429,
+                    retryAfterSec = retryAfterSeconds(response)
                 )
             }
             link = Regex("\"path_display\"\\s*:\\s*\"([^\"]+)\"").find(text)?.groupValues?.get(1).orEmpty()
@@ -255,7 +282,7 @@ class CloudUploader(
         return UploadOutcome("dropbox:$link", file.length(), CloudProvider.DROPBOX)
     }
 
-    private fun uploadCustomRest(
+    private suspend fun uploadCustomRest(
         file: File,
         displayName: String,
         mimeType: String,
@@ -284,7 +311,8 @@ class CloudUploader(
             if (!response.isSuccessful) {
                 throw CloudException(
                     "REST kustom gagal (HTTP ${response.code}): ${bodyText.take(200)}",
-                    response.code >= 500
+                    response.code >= 500 || response.code == 429,
+                    retryAfterSec = retryAfterSeconds(response)
                 )
             }
         }
@@ -295,7 +323,7 @@ class CloudUploader(
     // --------------------------------------------------------------- OAuth token
 
     /** Perbarui access token memakai refresh token. Mengembalikan config baru (tanpa menyimpan). */
-    suspend fun refreshTokenIfNeeded(config: CloudConfig, force: Boolean = false): CloudConfig =
+    open suspend fun refreshTokenIfNeeded(config: CloudConfig, force: Boolean = false): CloudConfig =
         withContext(Dispatchers.IO) {
             val now = System.currentTimeMillis()
             when (config.provider) {
@@ -382,7 +410,11 @@ class CloudUploader(
         client.newCall(request).execute().use { response ->
             val text = response.body?.string().orEmpty()
             if (!response.isSuccessful) {
-                throw CloudException("Otorisasi $label gagal (HTTP ${response.code}): ${text.take(200)}")
+                throw CloudException(
+                    "Otorisasi $label gagal (HTTP ${response.code}): ${text.take(200)}",
+                    retryable = response.code >= 500 || response.code == 429,
+                    retryAfterSec = retryAfterSeconds(response)
+                )
             }
             fun field(name: String): String =
                 Regex("\"$name\"\\s*:\\s*\"([^\"]*)\"").find(text)?.groupValues?.get(1).orEmpty()
@@ -394,9 +426,48 @@ class CloudUploader(
         }
     }
 
-    private inline fun execute(request: Request, block: (okhttp3.Response) -> Unit) {
-        client.newCall(request).execute().use(block)
+    /**
+     * Panggilan HTTP dengan pembatalan (F4): coroutine cancel →
+     * `call.cancel()`, mengikuti pola `AiClient.blockingCall`. Bila
+     * panggilan dibatalkan dari luar, OkHttp melempar `IOException`
+     * ("Canceled") — disampaikan sebagai `CancellationException` agar
+     * antrean tidak menandai tugas FAILED (F2).
+     */
+    /**
+     * Eksekusi HTTP sinkron yang cancellation-aware (F4).
+     *
+     * Pola invokeOnCompletion biasa TIDAK cukup di sini: handler itu hanya
+     * dipanggil saat job SELESAI, sementara coroutine terblokir di
+     * call.execute() sehingga job tidak pernah selesai — call.cancel()
+     * tidak pernah terpanggil (dibuktikan test F4: CancellationException
+     * merambat, tapi cancelSeen tetap false). Overload
+     * invokeOnCompletion(onCancelling = true) yang menyelesaikan ini adalah
+     * InternalCoroutinesApi (compile error di proyek ini), jadi dipakai pola
+     * publik resmi: suspendCancellableCoroutine + invokeOnCancellation,
+     * yang memanggil call.cancel() segera saat coroutine dibatalkan.
+     */
+    private suspend fun execute(request: Request, block: (okhttp3.Response) -> Unit) {
+        val call = client.newCall(request)
+        suspendCancellableCoroutine<Unit> { cont ->
+            cont.invokeOnCancellation { runCatching { call.cancel() } }
+            try {
+                call.execute().use(block)
+                // resume(Unit) tidak dipakai: CancellableContinuation punya
+                // member resume(value, onCancellation) sehingga resolver
+                // memilihnya dan menuntut argumen kedua; resumeWith jelas.
+                cont.resumeWith(Result.success(Unit))
+            } catch (e: IOException) {
+                // Bila dibatalkan saat execute() terblokir, call.cancel()
+                // membuat execute() melempar IOException — jangan resume,
+                // coroutine melempar CancellationException di titik suspensi.
+                if (cont.isActive) cont.resumeWithException(e)
+            }
+        }
     }
+
+    /** Baca header `Retry-After` (detik, clamp 1–30, mengikuti C-04) dari respons error (F7). */
+    private fun retryAfterSeconds(response: okhttp3.Response): Long =
+        response.header("Retry-After")?.trim()?.toLongOrNull()?.coerceIn(1, 30) ?: 0
 
     private fun buildS3Url(config: CloudConfig, key: String): String {
         val base = config.endpoint.trimEnd('/')
