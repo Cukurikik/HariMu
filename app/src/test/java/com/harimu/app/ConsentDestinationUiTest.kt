@@ -67,8 +67,16 @@ class ConsentDestinationUiTest {
             val cancelNode = findByText(dialogNodes, "Batal")
             assertNotNull("Expected Batal button in the dialog", cancelNode)
             clickNode(cancelNode!!)
-            flushMainUi(activity, frames = 8)
-            val afterDismiss = collectAllWindowSemanticsNodes(activity)
+            // Ketahanan: dismiss berjalan lewat recomposition
+            // (pendingDedicatedTool -> null) sehingga dialog bisa belum
+            // hilang pada frame pertama sesudah klik; polling terbatas
+            // sampai teks host hilang (maks 60 iterasi, pola yang sama
+            // dengan waitUntilNodes). Bila dialog memang tidak tertutup,
+            // polling habis dan assert di bawah tetap gagal — assertion
+            // TIDAK dilemahkan.
+            val afterDismiss = waitUntilNodes(activity) { nodes ->
+                findByText(nodes, "Host: doa-doa-api-ahmadramadhan.fly.dev") == null
+            }
             assertNotNull(findByTag(afterDismiss, "nusantara_hub_list"))
             assertNull(
                 "Dialog must be gone after Batal",
@@ -233,6 +241,19 @@ class ConsentDestinationUiTest {
      * activity — AlertDialog Compose hidup di window dialog terpisah, jadi
      * `activity.window.decorView` saja tidak pernah melihatnya. Pola disalin
      * dari P13UxAndAccessibilityTest (ShadowDialog + WindowInspector).
+     *
+     * Fase 12, perbaikan-3: hanya dialog yang masih showing yang
+     * dikumpulkan. Di Robolectric 4.16.1, `ShadowDialog.dismiss()` HANYA
+     * menandai `hasBeenDismissed = true` — dialog TIDAK dikeluarkan dari
+     * `getShownDialogs()` dan `getLatestDialog()` tidak dikosongkan
+     * (keduanya baru bersih di `reset()`; terverifikasi dari bytecode
+     * shadows-framework-4.16.1.jar). DecorView dialog yang sudah
+     * di-dismiss itu masih mengembalikan tree semantics lamanya, sehingga
+     * assertion "dialog sudah hilang" sesudah klik Batal selalu gagal
+     * walau dialog sudah benar-benar tertutup. `Dialog.isShowing`
+     * (mShowing, di-set false oleh dismiss() asli) adalah filter yang
+     * benar. Aman untuk assertion SEBELUM klik: saat itu dialog sedang
+     * showing, jadi tetap masuk koleksi.
      */
     private fun collectAllWindowSemanticsNodes(
         activity: MainActivity,
@@ -242,8 +263,9 @@ class ConsentDestinationUiTest {
         val globalViews = runCatching {
             android.view.inspector.WindowInspector.getGlobalWindowViews()
         }.getOrNull().orEmpty()
-        val shownDialogs = org.robolectric.shadows.ShadowDialog.getShownDialogs() +
-            listOfNotNull(org.robolectric.shadows.ShadowDialog.getLatestDialog())
+        val shownDialogs = org.robolectric.shadows.ShadowDialog.getShownDialogs()
+            .plus(listOfNotNull(org.robolectric.shadows.ShadowDialog.getLatestDialog()))
+            .filter { it.isShowing }
         val dialogViews = shownDialogs.mapNotNull { it.window?.decorView }
         val windowRoots = (dialogViews + globalViews + listOfNotNull(activity.window?.decorView)).distinct()
         windowRoots.forEach { decor ->
