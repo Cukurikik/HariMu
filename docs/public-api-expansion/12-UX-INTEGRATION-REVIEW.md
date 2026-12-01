@@ -1,17 +1,16 @@
 # FASE 12 — UI/UX INTEGRATION REVIEW
 
 **Tanggal:** 2026-12-01 · **Agen:** Agent 12 (UI/UX Engineer) ·
-**Status: AUDIT SELESAI — VERIFIKASI TERTUNDA (menunggu persetujuan Gradle; lihat §9)**
+**Status: SELESAI & TERVERIFIKASI — GREEN 558/558 di CI (unit-tests run 46753646949, android-ci run 46753646982, head 36d4dfe, 2026-12-02)**
 
 **Ringkasan satu baris:** integrasi UI fitur Fase 7–11 sudah natural dan konsisten
 dengan design system; ditemukan 1 celah nyata (dialog consent tidak pernah
 muncul untuk tool dedicated lama — label `consentDestination` saja tidak
 cukup), 1 kesenjangan discoverability (tool gelombang 2 tidak masuk bagian
-"Baru"), dan 3 penyimpangan i18n kecil (string hardcode). Perbaikan kode
-**belum** diterapkan — RED test sudah ditulis, run Gradle untuk membuktikan
-RED gagal dua kali di tingkat infrastruktur (daemon Kotlin + executor timeout)
-dan persetujuan eksekusi terakhir kedaluwarsa; implementasi + verifikasi
-menunggu persetujuan ulang.
+"Baru"), dan 3 penyimpangan i18n kecil (string hardcode). U-01..U-05
+**sudah diimplementasikan dan terverifikasi hijau penuh di GitHub Actions CI**
+(perjalanan RED→GREEN lengkap di `12-IMPLEMENTATION.md` §4); U-06/U-07
+tetap terbuka untuk Fase 13/15.
 
 ## 1. Ruang lingkup audit
 
@@ -38,13 +37,13 @@ Diperiksa (baca file aslinya, bukan dari ingatan):
 
 | # | Temuan | Bukti | Tingkat | Status |
 |---|---|---|---|---|
-| U-01 | Dialog consent **tidak pernah muncul** untuk tool dedicated lama (NUS-01..12, CORE-15/16) — `openTool` langsung `navigateToStudio` tanpa memeriksa consent. Mengisi `consentDestination` saja tidak mengubah apa pun yang terlihat pengguna. | `MainActivity.kt:297-302` (`openTool` → `navigateToStudio` tanpa gate); `grep hasUploadConsent` di `feature/nusantara/*`, `feature/prayer/*`, `feature/area/*` = 0 | **Tinggi (privasi)** | RED test ditulis; perbaikan menunggu persetujuan Gradle |
-| U-02 | Tool gelombang 2 (CORE-22/23/24) tidak masuk bagian "Baru" dan tidak mendapat lencana BARU di pencarian. | `HomeScreen.kt:643` `NEW_TOOL_IDS` hanya CORE-17..21 + NUS-13; `isNew = tool.id in NEW_TOOL_IDS` (baris 196) | Sedang (discoverability) | RED test ditulis; perbaikan menunggu persetujuan Gradle |
-| U-03 | Label kategori/kesulitan Trivia hardcode ID/EN di Kotlin, bukan `strings.xml`. | `TriviaScreen.kt:312-331` (`categoryLabel`, `difficultyLabel`) | Rendah (i18n) | Perbaikan menunggu persetujuan Gradle |
-| U-04 | Sufiks "votes"/"suara" Radio hardcode di Kotlin. | `RadioScreen.kt:293-298` (`radioStationDetail`) | Rendah (i18n) | Perbaikan menunggu persetujuan Gradle |
-| U-05 | Sumber USGS berbahasa Indonesia di mode EN ("data domain publik"). | `DiscoveryTools.kt:548` | Rendah (i18n) | Perbaikan menunggu persetujuan Gradle |
-| U-06 | CORE-13/14: dialog consent menampilkan host gateway padahal data bisa pergi langsung (fallback Frankfurter/Free Dictionary) bila gateway belum diatur. | `ToolScreen.kt:637-650` (`directDestination = tool.consentDestination` = null untuk CORE-13/14); Privacy Review §2.1 | Rendah–Sedang (kejujuran label) | **Tidak diperbaiki fase ini** — butuh destinasi dinamis per provider efektif; dicatat untuk Fase 13/15 |
-| U-07 | Deep-link cuaca (`RegionsScreen.onOpenWeather`) mem-bypass `openTool`. | `MainActivity.kt:563` (`navController.navigate(BmkgWeatherRoute(...))` langsung) | Rendah | **Tidak berbahaya saat ini** (NUS-02 opt-out, §4); dicatat agar tidak terlewat bila NUS-02 kelak wajib consent |
+| U-01 | Dialog consent **tidak pernah muncul** untuk tool dedicated lama (NUS-01..12, CORE-15/16) — `openTool` langsung `navigateToStudio` tanpa memeriksa consent. Mengisi `consentDestination` saja tidak mengubah apa pun yang terlihat pengguna. | `MainActivity.kt:297-302` (`openTool` → `navigateToStudio` tanpa gate); `grep hasUploadConsent` di `feature/nusantara/*`, `feature/prayer/*`, `feature/area/*` = 0 | **Tinggi (privasi)** | **SELESAI — terverifikasi hijau di CI (GREEN run 4, 46753646949, 558/558)** |
+| U-02 | Tool gelombang 2 (CORE-22/23/24) tidak masuk bagian "Baru" dan tidak mendapat lencana BARU di pencarian. | `HomeScreen.kt:643` `NEW_TOOL_IDS` hanya CORE-17..21 + NUS-13; `isNew = tool.id in NEW_TOOL_IDS` (baris 196) | Sedang (discoverability) | **SELESAI — terverifikasi hijau di CI (GREEN run 4, 46753646949)** |
+| U-03 | Label kategori/kesulitan Trivia hardcode ID/EN di Kotlin, bukan `strings.xml`. | `TriviaScreen.kt:312-331` (`categoryLabel`, `difficultyLabel`) | Rendah (i18n) | **SELESAI — terverifikasi hijau di CI (GREEN run 4, 46753646949)** |
+| U-04 | Sufiks "votes"/"suara" Radio hardcode di Kotlin. | `RadioScreen.kt:293-298` (`radioStationDetail`) | Rendah (i18n) | **SELESAI — terverifikasi hijau di CI (GREEN run 4, 46753646949)** |
+| U-05 | Sumber USGS berbahasa Indonesia di mode EN ("data domain publik"). | `DiscoveryTools.kt:548` | Rendah (i18n) | **SELESAI — terverifikasi hijau di CI (GREEN run 4, 46753646949)** |
+| U-06 | CORE-13/14: dialog consent menampilkan host gateway padahal data bisa pergi langsung (fallback Frankfurter/Free Dictionary) bila gateway belum diatur. | `ToolScreen.kt:637-650` (`directDestination = tool.consentDestination` = null untuk CORE-13/14); Privacy Review §2.1 | Rendah–Sedang (kejujuran label) | **TERBUKA — tidak diperbaiki fase ini** — butuh destinasi dinamis per provider efektif; dicatat untuk Fase 13/15 |
+| U-07 | Deep-link cuaca (`RegionsScreen.onOpenWeather`) mem-bypass `openTool`. | `MainActivity.kt:563` (`navController.navigate(BmkgWeatherRoute(...))` langsung) | Rendah | **TERBUKA (tidak berbahaya saat ini)** (NUS-02 opt-out, §4); dicatat agar tidak terlewat bila NUS-02 kelak wajib consent |
 
 ## 3. U-01 — Dialog consent tool dedicated lama (detail)
 
@@ -74,6 +73,12 @@ Diperiksa (baca file aslinya, bukan dari ingatan):
    KEY_VAULT dan WORKSPACE_BACKUP (non-network) — bukan bypass.
 
 ### Perbaikan yang direncanakan (belum diterapkan)
+
+> **Catatan penutup (2026-12-02): rencana di bawah ini SUDAH diterapkan
+> persis seperti tertulis (commit `d8fabef`) dan terverifikasi hijau penuh
+> di CI — GREEN run 4, unit-tests run 46753646949, TOTAL=558 FAILURES=0.
+> Detail implementasi + perjalanan RED→GREEN ada di
+> `12-IMPLEMENTATION.md` §3–§4.
 
 - Tambah parameter `consentDestination: String? = null` ke `DedicatedTool`
   (`CoreAndVideoTools.kt:249-275`).
@@ -159,7 +164,7 @@ Semua diverifikasi dengan membaca file aslinya.
 | ID | Status setelah Fase 7–11 | Catatan Fase 12 |
 |---|---|---|
 | G-01 Penempatan tanpa grup baru | Selesai | Semua tool baru di CORE/NUSANTARA; tanpa grup baru. |
-| G-02 Sorotan "Baru" + pencarian | **Sebagian** | Gelombang 1 (7B) selesai; gelombang 2 (7C: CORE-22/23/24) tertinggal → U-02. |
+| G-02 Sorotan "Baru" + pencarian | **Selesai** | Gelombang 1 (7B) + gelombang 2 (7C: CORE-22/23/24) kini masuk "Baru" — U-02 selesai, hijau di GREEN run 4. |
 | G-03 Kesegaran/sumber di hasil | Selesai | "Sumber: …" di semua hasil tool baru; `fetchedAtMillis`/`isStale` dari cache; banner bulan lalu untuk C04. |
 | G-04 Error + "coba provider lain" | Selesai (Fase 8) | Tombol di ToolScreen; override tersimpan seperti diagnostik. |
 | G-05 Onboarding gateway | Selesai (Fase 8) | Kartu di Beranda + Pengaturan; isi faktual C-07. |
@@ -190,6 +195,13 @@ Semua diverifikasi dengan membaca file aslinya.
 
 ## 8. RED test yang ditulis (belum terbukti hijau — menunggu Gradle)
 
+> **Catatan penutup (2026-12-02): semua test di bawah ini TERBUKTI HIJAU
+> di CI — GREEN run 4, unit-tests run 46753646949, TOTAL=558 FAILURES=0
+> (android-ci run 46753646982 Success). RED terbukti dulu di run
+> 46705089585 (TOTAL=558 FAILURES=6). Perjalanan lengkap di
+> `12-IMPLEMENTATION.md` §4. Tabel di bawah ini dipertahankan sebagai
+> catatan rencana awal.
+
 | File | Test | Yang dibuktikan |
 |---|---|---|
 | `SecurityConsentPolicyTest.kt` (+2 test) | `oldDirectToolsYangMengirimDataPengguna_wajibConsent_denganDestinasiJujur` | NUS-06/07/08/09 + CORE-15/16 wajib consent + destinasi benar |
@@ -202,8 +214,16 @@ Harness UI test disalin dari `HariMuUiAndNavigationTest` (`withMainActivity`,
 `scrollUntilTag`, `waitUntilNodes`, `collectSemanticsNodes`,
 `findByTag`/`findByText`, `clickNode`, `flushMainUi`).
 
-## 9. Status verifikasi — TERTUNDA (blokir persetujuan Gradle)
+## 9. Status verifikasi — SELESAI (GREEN 558/558 di CI, 2026-12-02)
 
+**Verifikasi akhir:** unit-tests run **46753646949** (job 143023194744, head
+`36d4dfe`) — **TOTAL=558, FAILURES=0, ERRORS=0, SKIPPED=0** (dibaca
+koordinator dari log CI asli); android-ci run **46753646982** —
+**conclusion Success** (ktlint, build APK, instrumented, gateway semua
+lolos). Perjalanan RED→GREEN lengkap (RED 558/6 → GREEN run 1–3 → GREEN
+run 4) ada di `12-IMPLEMENTATION.md` §4.
+
+**Catatan historis — kenapa verifikasi lokal tidak pernah berhasil:**
 - **Run RED 1** (`12-red-tests.txt`, 3m 44s, EXIT=1): gagal kompilasi —
   `e: Daemon compilation failed: Could not connect to Kotlin compile daemon`
   (kegagalan infrastruktur yang sama seperti run 2 Agent 10).
@@ -217,16 +237,16 @@ Harness UI test disalin dari `HariMuUiAndNavigationTest` (`withMainActivity`,
   timed_out`) — sesuai instruksi, run Gradle **tidak diulang** tanpa
   permintaan pemilik. Lingkungan saat itu: proxy MITM hidup, RAM available
   ~2.3 GB, /tmp bersih (88K/512M) — kegagalan bukan karena /tmp atau proxy.
-- **Yang belum dikerjakan karena blokir ini:** perubahan kode produksi
-  (U-01..U-05), run GREEN targeted, full suite, ktlint, lint, assemble,
-  dan `12-IMPLEMENTATION.md`.
+- Atas keputusan pemilik 2026-12-02 00:20 WIB, verifikasi dipindah ke
+  GitHub Actions CI (push ke main) — dan seluruh pembuktian RED→GREEN
+  Fase 12 dilakukan di sana. Run lokal perbaikan-3 (1 class) juga gagal
+  di infrastruktur (executor crash, 0 test berjalan).
 
 ## 10. Serahan ke Fase 13 (dan ke koordinator saat lanjut)
 
-1. **Lanjutkan Fase 12 dari titik ini** setelah persetujuan Gradle didapat:
-   terapkan U-01..U-05 sesuai §3/§5, jalankan RED (harus gagal sesuai
-   prediksi), lalu GREEN + full suite (baseline Fase 11: 552 test, 69 XML;
-   lint 0/322/10; APK 178.973.744 B) + ktlint 0 + lint 0 error + assemble.
+1. **Fase 12 SELESAI** — U-01..U-05 diimplementasikan (commit `d8fabef`)
+   dan terverifikasi hijau penuh di CI (GREEN run 4, 46753646949, 558/558;
+   android-ci 46753646982 Success). Detail di `12-IMPLEMENTATION.md`.
 2. `requiresUploadConsent` default-true + doktrin S-6 masih menunggu
    Agent 14 catat di `docs/DECISIONS.md`.
 3. Kamus v2 tetap DITAHAN (G-4).
@@ -237,6 +257,15 @@ Harness UI test disalin dari `HariMuUiAndNavigationTest` (`withMainActivity`,
 6. U-06 (destinasi dinamis CORE-13/14) dan U-07 (deep-link cuaca bypass
    `openTool`) untuk Fase 13/15.
 7. `scripts/check-secrets.sh` dipasang ke CI oleh Agent 17 (Fase 17).
+8. KSP NPE muncul 6x dalam rangkaian CI terakhir — investigasi tersendiri
+   sebelum android-ci bisa hijau andal (pertama kali muncul di run yang
+   tetap Success pada GREEN run 4).
+9. JobQueueAndManagerTest flaky — kandidat guard per-child di
+   `FileStorageManager.clearTempCache()` masih menunggu keputusan
+   (mekanisme terdiagnosis, lihat `12-IMPLEMENTATION.md` §5.3).
+10. Pola stale-dialog laten di 6 file test lain — terapkan filter
+    `isShowing` bila ada yang kelak meng-assert ketiadaan dialog
+    (lihat `12-IMPLEMENTATION.md` §5.5).
 
 ## 11. Skills & konflik
 
