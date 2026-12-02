@@ -15,6 +15,14 @@ keputusan yang sudah final ke `docs/DECISIONS.md`.
   - Cuaca (CORE-12) tetap lewat AI Gateway / kunci berbayar.
   - D-01 (penggantian provider cuaca komersial) tetap tertahan K1 —
     kini terbuka untuk diputuskan di fase berikutnya, bukan oleh agen.
+  - **Tindak lanjut geocoding — DIPUTUSKAN: DITUNDA (2026-12-02 11:15 WIB,
+    jawaban di main chat):** harga Open-Meteo Standard $29/bulan (1 juta
+    panggilan/bulan, lisensi komersial) sudah dicek live dari halaman
+    pricing resmi; owner memilih tunda — gateway default
+    `geocoding-api.open-meteo.com` TETAP dipakai seperti sekarang
+    (gratis, non-komersial, belum berlisensi untuk pemakaian komersial
+    HariMu). Jangan langganan, ganti provider, atau self-host tanpa
+    keputusan owner baru.
 
 ## K2 — Kunci API berbayar (P2)
 
