@@ -10,7 +10,7 @@
 
 ## 1. Filosofi Desain: *Studio Precision — Precision Pocket Workshop*
 
-HariMu mengelola **182 alat** di **7 `ToolGroup`** (`CORE`, `VIDEO`, `AUDIO`, `IMAGE`, `PDF`, `CONVERTER`, `NUSANTARA`) serta belasan Studio interaktif (*Pro Video Editor*, *Audio Studio Pro*, *Image Matrix*, *PDF Studio*, *Universal Converter*, *Recorder*, *Key Vault*, *Nusantara Hub*). Skala sebesar ini akan terasa seperti gudang berantakan jika memakai UI generik.
+HariMu mengelola **191 alat** di **7 `ToolGroup`** (`CORE`, `VIDEO`, `AUDIO`, `IMAGE`, `PDF`, `CONVERTER`, `NUSANTARA`) serta belasan Studio interaktif (*Pro Video Editor*, *Audio Studio Pro*, *Image Matrix*, *PDF Studio*, *Universal Converter*, *Recorder*, *Key Vault*, *Nusantara Hub*). Skala sebesar ini akan terasa seperti gudang berantakan jika memakai UI generik.
 
 Identitas visual HariMu adalah **Precision Pocket Workshop**: gabungan ketenangan instrumen studio profesional (presisi garis, angka monospasi sejajar, permukaan matte bertingkat) dengan kecepatan utilitas Android modern.
 
@@ -18,7 +18,7 @@ Identitas visual HariMu adalah **Precision Pocket Workshop**: gabungan ketenanga
 1. **Calibrated Craft Over Decorative Noise:** Setiap garis border, sudut, warna aksen, dan angka harus membawa informasi atau *affordance* nyata—bukan hiasan.
 2. **Surface Tonal Hierarchy Over Shadows:** Kedalaman UI dibentuk oleh tangga warna `surfaceContainerLowest` → `surfaceContainerHighest` + border `1.dp` (`HariMuElevationTokens.card = 0.dp`), bukan drop shadow tebal atau *glassmorphism*.
 3. **Typography Splits Intent From Telemetry:** `PlusJakartaSans` untuk niat & keterbacaan manusia; `JetBrainsMono` (`fontFeatureSettings = "tnum"`) untuk telemetri teknis (ID tool, durasi, bitrate, resolusi, ukuran byte, progres `%`) agar angka tidak bergetar saat diperbarui.
-4. **Frictionless Tool Invocation:** Menemukan dan menjalankan salah satu dari 182 alat harus terasa maksimal **2–3 tap** (Cari/Pintas → Pilih Input/Parameter → Eksekusi + Rantai Aksi Lanjutan).
+4. **Frictionless Tool Invocation:** Menemukan dan menjalankan salah satu dari 191 alat harus terasa maksimal **2–3 tap** (Cari/Pintas → Pilih Input/Parameter → Eksekusi + Rantai Aksi Lanjutan).
 5. **60/120fps Budget First:** Desain yang memaksa main-thread I/O, overdraw blur, atau rekomposisi seluruh layar saat playhead/slider bergerak dianggap **cacat desain**.
 
 ---
@@ -64,7 +64,7 @@ Warna aksen cerah seperti `GroupImage (#06B6D4)`, `GroupConverter (#10B981)`, da
   ```kotlin
   val safeAccent = HariMuThemeTokens.semantic.contrastSafeAccent(accent)
   ```
-- Saat ini `GroupGridCard` di `HomeScreen.kt` dan `ResultItemRow` di `ToolResultComponents.kt` masih memakai warna grup mentah; agent berikutnya wajib memigrasikannya ke `contrastSafeAccent(accent)`.
+- Saat ini `GroupGridCard` di `HomeScreen.kt` dan `ResultItemRow` di `ToolResultComponents.kt` **sudah memakai `contrastSafeAccent`** (Fase 14, terverifikasi di kode): `GroupGridCard` memakai `contrastSafeAccent` di `HomeScreen.kt:460,543,697`; `ResultItemRow` di `ToolResultComponents.kt:798-799`. Warna grup mentah yang tersisa di `ToolResultComponents.kt:792-795` hanya warna sumber untuk badge (bukan teks/ikon kecil) dan tint latar kontainer di `:377` — keduanya bukan pelanggaran aturan ini. Aturan keras di atas tetap berlaku untuk kode baru.
 
 ### 3.4 Dynamic Color Guardrail
 - `dynamicColor` bersifat opt-in (`settings.dynamicColor = false` secara default) pada Android 12+ (`Build.VERSION_CODES.S`).
@@ -131,13 +131,13 @@ Seluruh screen fitur wajib mengambil token melalui `HariMuThemeTokens.*`:
 
 ---
 
-## 7. Arsitektur Navigasi & Tata Kelola Pemanggilan Alat (182 Tools)
+## 7. Arsitektur Navigasi & Tata Kelola Pemanggilan Alat (191 Tools)
 
 Kelemahan aplikasi multi-tool besar adalah pengguna tersesat di antara "Katalog Daftar Panjang" vs "Studio Khusus". HariMu menyelesaikannya dengan **3 Lapisan Navigasi & Pemanggilan Alat yang Jelas**:
 
 ### 7.1 Lapisan 1 — Shell Persisten & Top Bar Kontekstual
 `TopLevelDestination` memiliki 5 tab utama (`HOME`, `CATALOG`, `FAVORITES`, `HISTORY`, `SETTINGS`) + hub sekunder `NUSANTARA` (`showInNavigationBar = false`, dibuka dari kartu Home).
-- **Aturan Top Bar Kontekstual (Target Upgrade P14+):** `HariMuTopBar` di shell top-level harus menampilkan **judul destinasi aktif** (`Beranda` / `Katalog` / `Favorit` / `Riwayat & Job` / `Pengaturan`), bukan statis `"HariMu"` di semua tab, serta menyediakan aksi kontekstual di slot `actions` (mis. tombol pintas *Job Center* atau *Bersihkan Riwayat*).
+- **Aturan Top Bar Kontekstual (sudah diterapkan — terverifikasi Fase 14):** `HariMuTopBar` di shell top-level menampilkan **judul destinasi aktif** (`Beranda` / `Katalog` / `Favorit` / `Riwayat & Job` / `Pengaturan`), bukan statis `"HariMu"` di semua tab, serta menyediakan aksi kontekstual di slot `actions` (mis. tombol pintas *Job Center* atau *Bersihkan Riwayat*). Implementasi: `MainActivity.kt:335-342` (`topBarTitleRes` per `TopLevelDestination`). Aturan ini tetap berlaku untuk tab/destinasi baru.
 - **Deep Navigation Hygiene:** Rute top-level (`SettingsRoute`, dll.) dari dalam tool selalu memakai `navController.navigateToTopLevel(...)` agar backstack tidak menumpuk duplikat tab di atas detail screen.
 
 ### 7.2 Lapisan 2 — Hierarki `HomeScreen` (Zero-Confusion Launcher)
@@ -145,7 +145,7 @@ Urutan vertikal `HomeScreen` harus ketat menjaga *scannability* dan *above-the-f
 1. **Studio Masthead (`HeroStudioBanner`):** Tinggi ringkas (`148.dp..168.dp`), `img_hero_studio` + scrim horizontal terarah + badge kapabilitas monospasi + judul 1–2 baris yang padat. Jangan memperbesar tinggi hero sehingga mendorong search bar keluar viewport layar kecil.
 2. **Unified Instant Search (`HariMuSearchBar`):**
    - Menyatukan pengalaman pencarian dengan `CatalogScreen`.
-   - Saat `searchQuery` kosong: tampilkan tombol/chip pintas ke **Semua 182 Alat (`CatalogRoute`)** dan shortcut studio populer agar pengguna tidak bingung mana pintu ke seluruh katalog.
+   - Saat `searchQuery` kosong: tampilkan tombol/chip pintas ke **Semua 191 Alat (`CatalogRoute`)** dan shortcut studio populer agar pengguna tidak bingung mana pintu ke seluruh katalog.
    - Saat `searchQuery` terisi: tampilkan hasil instan per `ToolRowCard` dengan pencocokan **ID (`VID-01`), judul ID/EN, nama engine (`FFmpeg`, `Media3`, `PdfBox`), dan sinonim intent**; sertakan tombol *"Filter lanjut di Katalog"* saat hasil `> 8`.
 3. **Conditional Job Alert Strip (`HomeJobCenterBanner`):** Hanya dirender ketika `activeJobCount > 0 || attentionJobCount > 0`.
 4. **Resume Carousel (`Terakhir Dipakai`):** `LazyRow` horizontal dengan kartu `196.dp`, menampilkan `ToolIdBadge` + judul 1 baris + ringkasan 2 baris. Tap langsung melompat ke tool atau studio terkait.
@@ -193,11 +193,11 @@ Setiap layar atau komponen baru maupun hasil refaktor **WAJIB** lulus audit perf
 1. **Zero Main-Thread I/O During Composition or Callbacks:**
    - **Dilarang** memanggil `File.exists()`, `File.length()`, `File.readText()`, `File.readBytes()`, `storage.copyFileToUri()`, `storage.tempCacheSizeBytes()`, atau `modelManager.listStatuses()` di dalam `remember { ... }`, body `@Composable`, atau lambda `ActivityResultLauncher`.
    - **Wajib** memindahkan semua I/O ke `Dispatchers.IO` melalui `ViewModel` (`viewModelScope`) atau `produceState` dengan batas baca aman untuk preview teks (mis. maks `64 KB` pertama + indikator terpotong untuk file log/teks besar).
-   - *Target Fix Teridentifikasi di Repo:* `ToolResultComponents.kt` (`TextResultPreview` line 309 synchronous `readText()`), `SettingsScreen.kt` (synchronous disk/model scan in `remember`), serta audit `KeyVaultScreen`/`BackupScreen`/`EqualizerScreen` SAF callbacks.
+   - *Target Fix Teridentifikasi di Repo (SELESAI — terverifikasi Fase 14):* `TextResultPreview` di `ToolResultComponents.kt` sudah membaca file secara asinkron di `Dispatchers.IO` via `produceState` (batas `<= 64 KB`, perbaikan R-10 Fase 7A); `SettingsScreen.kt` sudah memindahkan scan disk/model ke `refreshStorageAndModels()` dengan `withContext(Dispatchers.IO)` (`SettingsScreen.kt:135-142`). Tidak ada lagi panggilan `File.exists()`/`length()`/`readText()` sinkron di ketiga berkas yang diaudit (`ToolResultComponents.kt` hanya menyisakan penyebutan di KDoc `:112`). Aturan larangan di atas tetap berlaku untuk kode baru; audit `KeyVaultScreen`/`BackupScreen`/`EqualizerScreen` SAF callbacks tetap dianjurkan pada perubahan berikutnya.
 2. **Isolasi Rekomposisi untuk Tick Frekuensi Tinggi:**
    - Pada pemutar media (`AudioResultPreview`, `VideoEditorScreen`, `AudioStudioScreen`, `VoiceRecorderScreen`) dan drag handle (`PerspectivePointsCard`): **jangan** mengoper nilai float posisi yang berubah tiap 16–120ms ke root layar.
    - Bungkus komponen pembaca ke composable kecil tersendiri, atau baca state posisi hanya di fase Layout/Draw via `Modifier.offset { IntOffset(...) }`, `Modifier.graphicsLayer { ... }`, atau `Canvas { ... }` dengan `State<Float>` / lambda getter `() -> Float`.
-   - *Target Fix Teridentifikasi di Repo:* `AudioStudioScreen.kt` mencampur `px` (`horizontalScrollState.value`) dengan `.dp` untuk playhead; ubah ke koordinat konsisten berbasis `LocalDensity` atau gambar langsung di `Canvas` yang mengikuti scroll.
+   - *Target Fix Teridentifikasi di Repo (SELESAI — terverifikasi Fase 14):* `AudioStudioScreen.kt` sudah memisahkan satuan scroll: nilai scroll dibaca sebagai piksel eksplisit (`horizontalScrollPx = horizontalScrollState.value`, `:683`) dan dikonsumsi di ruang piksel oleh overlay playhead berbasis Canvas (`AudioPlayheadOverlay`, `:679-685`), bukan dicampur ke `.dp` layout. Seluruh `app/src/main` juga sudah **0 kemunculan `.collectAsState()`** (hanya `.collectAsStateWithLifecycle()`). Aturan isolasi rekomposisi di atas tetap berlaku untuk kode baru.
 3. **Compose Stability & Immutable Models:**
    - Beri anotasi `@Immutable` pada seluruh model state UI, parameter presentasi, dan objek token; hindari mengirim `List` / `Map` mutable mentah tanpa pembungkus stabil ke composable list item.
    - Selalu gunakan `.collectAsStateWithLifecycle()` (bukan `.collectAsState()`) pada `AudioStudioScreen`, `ImageMatrixScreen`, dan seluruh layar berbasis Flow.
@@ -232,20 +232,20 @@ Setiap layar atau komponen baru maupun hasil refaktor **WAJIB** lulus audit perf
 
 ## 11. Peta Eksekusi & Prioritas Upgrade untuk Agent Berikutnya
 
-Untuk membawa seluruh frontend HariMu ke standar spesifikasi di atas secara bertahap dan aman (tanpa regresi pada 182 tool), ikuti urutan prioritas berikut:
+Untuk membawa seluruh frontend HariMu ke standar spesifikasi di atas secara bertahap dan aman (tanpa regresi pada 191 tool), ikuti urutan prioritas berikut:
 
 1. **Fase A — Polish Kontras, Token & Performa `core/design` + `HomeScreen` + `HistoryScreen`:**
-   - Migrasi `GroupGridCard` (`HomeScreen.kt`) dan `ResultItemRow` (`ToolResultComponents.kt`) ke `HariMuThemeTokens.semantic.contrastSafeAccent(accent)` + token `borders.hairline` / `shapes.*`.
-   - Ubah `TextResultPreview` (`ToolResultComponents.kt`) agar membaca file secara asinkron di `Dispatchers.IO` via `produceState` dengan batas aman `<= 64 KB`.
+   - ✅ SELESAI (Fase 14): Migrasi `GroupGridCard` (`HomeScreen.kt:460,543,697`) dan `ResultItemRow` (`ToolResultComponents.kt:798-799`) ke `HariMuThemeTokens.semantic.contrastSafeAccent(accent)` — terverifikasi di kode.
+   - ✅ SELESAI (Fase 7A, R-10; terverifikasi Fase 14): `TextResultPreview` (`ToolResultComponents.kt`) membaca file secara asinkron di `Dispatchers.IO` via `produceState` dengan batas aman `<= 64 KB`.
    - Tambahkan `key` dan `contentType` pada seluruh item `LazyColumn`/`LazyRow` di `HomeScreen.kt`, `FavoritesScreen.kt`, `HistoryScreen.kt`, `CatalogScreen.kt`.
    - Terapkan `.heightIn(min = 48.dp)` pada `FilterChip` di `HistoryScreen.kt` dan `.sizeIn(minWidth = 48.dp, minHeight = 48.dp)` pada `ResultItemRow` action buttons.
 2. **Fase B — Penyatuan Shell, Search & Discovery:**
-   - Berikan judul & aksi kontekstual pada `HariMuTopBar` untuk 5 tab `TopLevelDestination`.
-   - Tambahkan shortcut jelas dari `HomeScreen` ke *"Semua 182 Alat"* (`CatalogRoute()`) dan filter engine di hasil pencarian Home.
+   - ✅ SELESAI (terverifikasi Fase 14): Judul & aksi kontekstual pada `HariMuTopBar` untuk 5 tab `TopLevelDestination` (`MainActivity.kt:335-342`).
+   - Tambahkan shortcut jelas dari `HomeScreen` ke *"Semua 191 Alat"* (`CatalogRoute()`) dan filter engine di hasil pencarian Home.
    - Refactor `HomeScreen` agar memakai `HariMuSearchBar` (tetap mempertahankan `testTag("home_search_input")`).
 3. **Fase C — Hardening Performa & Lokalitas Studio + Settings:**
-   - Pindahkan scan disk `SettingsScreen.kt` dari `remember` sinkron ke `LaunchedEffect` / `SettingsViewModel` pada `Dispatchers.IO`.
-   - Perbaiki kalkulasi koordinat `px` vs `dp` playhead di `AudioStudioScreen.kt`, ganti `.collectAsState()` → `.collectAsStateWithLifecycle()` di `AudioStudioScreen.kt` & `ImageMatrixScreen.kt`.
+   - ✅ SELESAI (terverifikasi Fase 14): Scan disk `SettingsScreen.kt` sudah di `refreshStorageAndModels()` pada `Dispatchers.IO` (`:135-142`), bukan `remember` sinkron.
+   - ✅ SELESAI (terverifikasi Fase 14): Kalkulasi koordinat playhead `AudioStudioScreen.kt` sudah memakai `horizontalScrollPx` eksplisit ke overlay Canvas (`:679-685`); `.collectAsState()` sudah 0 kemunculan di `app/src/main` (hanya `.collectAsStateWithLifecycle()`).
    - Gantikan sisa string hardcoded di `ImageMatrixScreen`, `AudioStudioScreen`, `BackupScreen`, `CloudConnectionsCard`, `FilterPreviewCard`, dan `PdfPagePickerCard` ke `res/values/strings.xml` + `res/values-en/strings.xml`.
    - Terapkan *Canonical Two-Pane Layout* pada `Width >= 840.dp` di `ToolScreen` dan Studio utama.
 

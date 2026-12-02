@@ -21,8 +21,8 @@
 | CORE-08 | Workspace Backup (.omni) | NAT | P14 | 🟢 | ✅ | ZIP + `manifest.json` skema 2; setelan/favorit/riwayat (+ metadata kunci); enkripsi `OMNIENC2` AES-GCM, PBKDF2-HMAC-SHA256 310k; impor menerima `OMNIENC1` & ZIP v1 lalu migrasi. Batas: private key tidak diekspor; maks 500 riwayat |
 | CORE-09 | Settings & Cloud Connections | LIB | P2 (UI) / P14 (cloud) | 🟡 | ✅ | S3/R2 SigV4 PUT (path-style), Drive OAuth PKCE scope `drive.file`, Dropbox OAuth PKCE, REST kustom; kredensial disegel SecretBox (AES-256-GCM Keystore); tes koneksi; antrean unggah persisten + retry 2s/8s/30s (3×); tombol “Unggah ke cloud” di ResultCard. Batas: tanpa multipart >5 GB, tanpa resumable Drive, token refresh manual-trigger |
 | CORE-10 | AI Chat | CL | P15 | 🟢 | ✅ (butuh gateway) | Sebelumnya ID `CORE-05` bertabrakan dengan Screen Recorder sehingga tool tidak pernah terdaftar; ID dipindah di Fase 15 |
-| CORE-11 | AI Translate | CL | P15 | 🟢 | ✅ (butuh gateway) | Sebelumnya `CORE-06` (bentrok Voice Recorder). Provider: LibreTranslate-compatible/LLM di gateway; hasil MOCK ditandai |
-| CORE-12 | AI Weather | CL | P15 | 🟢 | ✅ (butuh gateway) | Sebelumnya `CORE-07` (bentrok Key Vault). Menerima nama kota (geocoding Open-Meteo) atau `lat,lon`; atribusi CC BY 4.0 |
+| CORE-11 | AI Translate | CL | P15 | 🟢 | ✅ (butuh gateway) | Sebelumnya `CORE-06` (bentrok Voice Recorder). Provider: LibreTranslate-compatible/LLM di gateway; hasil MOCK ditandai. **DIBLOKIR sejak Fase 13 (2026-12-02): LibreTranslate publik kini wajib API key (POST tanpa key → 400) dan gateway `/v1/translate` produksi menjawab 501 `provider_not_configured`; translate tetap mati sampai owner memutuskan langkah (A) — ditunda owner 2026-12-02, lihat `docs/public-api-expansion/00-OWNER-DECISIONS.md` (K3). Jangan klaim translate berfungsi.** |
+| CORE-12 | AI Weather | CL | P15 | 🟢 | ✅ (butuh gateway) | Sebelumnya `CORE-07` (bentrok Key Vault). Menerima nama kota (geocoding Open-Meteo) atau `lat,lon`; atribusi CC BY 4.0. **Catatan lisensi (2026-12-01): API gratis Open-Meteo hanya non-komersial; owner memutuskan HariMu komersial (K1), jadi geocoding default gateway (`geocoding-api.open-meteo.com`) TIDAK berlisensi untuk pemakaian ini sampai owner memilih: langganan berbayar / ganti provider / self-host — keputusan masih menunggu, lihat `docs/public-api-expansion/00-OWNER-DECISIONS.md`.** |
 | CORE-13 | Konversi Mata Uang | CL | P15 | 🟢 | ✅ (butuh gateway) | Kurs referensi Frankfurter (bank sentral) + tanggal; cache 12 jam di Worker. Bukan kurs live |
 | CORE-14 | Kamus | CL | P15 | 🟢 | ✅ (butuh gateway) | dictionaryapi.dev/Wiktionary (CC BY-SA), 12 bahasa, cache 7 hari; kegagalan provider ditampilkan sebagai kegagalan |
 | CORE-15 | Jadwal Sholat | REST | P16 | 🟢 | ✅ | Quran API ID (`api.myquran.com`, tanpa kunci) — cari kota/kabupaten lalu tampilkan jadwal hari ini; entri katalog `docs/DATA_PUBLIC_API_INDONESIA_NONE.json` ("Quran API ID"). Batas: jadwal mengikuti tanggal perangkat, butuh internet |
@@ -245,14 +245,14 @@ Status sweep seluruh 102 entri katalog ada di `docs/PUBLIC_API_STATUS.md`.
 
 | Grup | Jumlah tool | Fase |
 |---|---|---|
-| Core | 21 | P2, P5, P11, P14, P15, P16, P17, 7B |
+| Core | 24 | P2, P5, P11, P14, P15, P16, P17, 7B, 7C |
 | Video Forge | 30 | P4, P5, P11 |
 | Audio Forge/Studio | 28 | P6, P7, P8, P11 |
 | Image Forge/Matrix | 47 | P9, P10, P11 |
 | PDF Vault | 21 | P12 |
 | Universal Converter | 28 | P13 |
 | Nusantara | 13 | P18, P19, 7B |
-| **Total entri** | **188** (±162 implementasi unik setelah alias digabung) | |
+| **Total entri** | **191** (180 implementasi unik; 11 alias: 10 `AliasTool` CNV-01/02/04/05/07/08/09/11/12/15 + IMG-46 alias VID-22) | |
 
 ## Item yang butuh keputusan Andikaa sebelum dikerjakan
 

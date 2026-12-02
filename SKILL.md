@@ -8,7 +8,7 @@ description: Skill untuk agent yang membangun aplikasi Android multiguna "HariMu
 ## 1. Tujuan produk
 HariMu adalah "pisau lipat digital" untuk kebutuhan sehari-hari: edit video, audio, gambar, PDF, konversi file, perekam, dan utilitas keamanan, dalam satu aplikasi Android. Semua tool dikelompokkan menjadi 7 grup (191 entri di katalog):
 
-1. **Core** (21 tool) — Pro Video Editor, Prompt Video Gen, TTS, Analyze Images, Screen Recorder, Voice Recorder, Key Vault, Workspace Backup (.omni), Settings & Cloud Connections, AI Chat, AI Translate, AI Weather, Konversi Mata Uang, Kamus, Jadwal Sholat, Cari Kode Pos & Wilayah, Wikipedia, Kuis Trivia, Matahari Terbit/Terbenam, Info Produk Pangan, Inspirasi Harian
+1. **Core** (24 tool) — Pro Video Editor, Prompt Video Gen, TTS, Analyze Images, Screen Recorder, Voice Recorder, Key Vault, Workspace Backup (.omni), Settings & Cloud Connections, AI Chat, AI Translate, AI Weather, Konversi Mata Uang, Kamus, Jadwal Sholat, Cari Kode Pos & Wilayah, Wikipedia, Kuis Trivia, Matahari Terbit/Terbenam, Info Produk Pangan, Inspirasi Harian, Sepak Bola Jerman (OpenLigaDB), Formula 1 (Jolpica), Radio Internet (Radio Browser)
 2. **Video Forge** (30 tool)
 3. **Audio Forge & Studio** (28 tool)
 4. **Image Forge & Matrix** (47 tool)

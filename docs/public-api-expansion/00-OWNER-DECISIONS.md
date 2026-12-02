@@ -31,6 +31,14 @@ keputusan yang sudah final ke `docs/DECISIONS.md`.
   route gateway ber-auth).
 - **Konsekuensi:** fallback Terjemah langsung (E-15) bisa diuji di
   Fase 13 lalu diaktifkan; Terjemah (CORE-11) tidak lagi tertahan K3.
+- **Tindak lanjut E-15 — DIPUTUSKAN: DITUNDA (2026-12-02 08:13 WIB,
+  jawaban di main chat):** uji POST Fase 13 membuktikan LibreTranslate
+  publik kini wajib API key dan gateway `/v1/translate` produksi 501
+  (`provider_not_configured`) — translate TETAP MATI. Langkah (A)
+  (setel `TRANSLATE_API_KEY` + pindah `TRANSLATE_BASE_URL` ke
+  `de.libretranslate.com`) TIDAK dilakukan sekarang. Fase berikutnya
+  boleh memverifikasi pengganti tanpa-key; jangan aktifkan fallback
+  langsung apa pun tanpa keputusan owner baru.
 
 ## K4 — Hak cipta lirik
 

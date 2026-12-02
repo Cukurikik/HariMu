@@ -47,13 +47,13 @@ di sini kecuali yang berubah selama implementasi.
 
 ### 3.1 U-01 — Gate consent di `openTool`
 
-- `MainActivity.kt:249` — state baru `pendingDedicatedTool: Tool?`
+- `MainActivity.kt:250` — state baru `pendingDedicatedTool: Tool?`
   (`remember { mutableStateOf<Tool?>(null) }`).
-- `MainActivity.kt:313` — di `openTool`, bila tool dedicated dan
+- `MainActivity.kt:308-314` — di `openTool`, bila tool dedicated dan
   `requiresNetwork && requiresUploadConsent` dan belum ada consent, simpan
   ke `pendingDedicatedTool` (jangan navigasi dulu); bila sudah consent,
   navigasi seperti biasa.
-- `MainActivity.kt:635-648` — blok dialog: `pendingDedicatedTool?.let` →
+- `MainActivity.kt:636-645` — blok dialog: `pendingDedicatedTool?.let` →
   `UploadConsentDialog(onConfirm = { pendingDedicatedTool = null;
   scope.launch { setAiUploadConsent(true); navigate } }, onDismiss =
   { pendingDedicatedTool = null }, isEnglish = settings.isEnglish,
@@ -93,7 +93,7 @@ di sini kecuali yang berubah selama implementasi.
 ### 3.3 U-03 — Label Trivia ke `strings.xml`
 
 - `TriviaScreen.kt:56` — `val resources = LocalContext.current.resources`;
-  `categoryLabel`/`difficultyLabel` (`:317` dst.) memakai
+  `categoryLabel`/`difficultyLabel` (`:316` dst.) memakai
   `resources.getString(R.string.trivia_mixed / trivia_category_* /
   trivia_difficulty_*)`; string baru ID + EN di `values/strings.xml` dan
   `values-en/strings.xml` (9 kategori + 3 kesulitan + `trivia_mixed`).
