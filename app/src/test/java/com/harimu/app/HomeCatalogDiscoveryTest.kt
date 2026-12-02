@@ -140,8 +140,10 @@ class HomeCatalogDiscoveryTest {
                 assertEquals(listOf("IMG-06", "VID-01"), ids.toList())
             }
 
-            // Launch root activity and verify Home displays Favorites section in order
-            val homeNodes = waitUntilNodes(activity) { nodes ->
+            // Launch root activity and verify Home displays Favorites section in order.
+            // Fase 2: seksi favorit kini di bawah grid KPI — gulir sampai kartu
+            // favorit ter-composed (lihat scrollUntilNodes).
+            val homeNodes = scrollUntilNodes(activity, 900f) { nodes ->
                 findByTag(nodes, "home_fav_card_IMG-06") != null &&
                     findByTag(nodes, "home_fav_card_VID-01") != null
             }
@@ -278,13 +280,23 @@ class HomeCatalogDiscoveryTest {
                 findByTag(nodes, "home_clear_search_button") != null
             }
             clickNode(findByTag(emptySearchNodes, "home_clear_search_button")!!)
-            val restoredHomeNodes = waitUntilNodes(activity) { nodes ->
+            // Fase 2: seksi Aktivitas Terbaru kini di bawah grid KPI + Akses
+            // Cepat — gulir sampai ter-composed (lihat scrollUntilNodes).
+            val restoredHomeNodes = scrollUntilNodes(activity, 900f) { nodes ->
                 findByTag(nodes, "home_activity_section") != null
             }
             assertNotNull(findByTag(restoredHomeNodes, "home_activity_section"))
 
+            // Kembali ke atas: tombol buka katalog ada di header, yang sudah
+            // keluar dari viewport (dan ter-dispose LazyColumn) setelah
+            // menggulir ke bawah ke seksi aktivitas.
+            val topNodes = scrollUntilNodes(activity, -900f) { nodes ->
+                findByTag(nodes, "home_open_catalog_button") != null
+            }
+            assertNotNull(findByTag(topNodes, "home_open_catalog_button"))
+
             // Open Catalog via Home discovery header CTA
-            clickNode(findByTag(restoredHomeNodes, "home_open_catalog_button")!!)
+            clickNode(findByTag(topNodes, "home_open_catalog_button")!!)
             val catalogNodes = waitUntilNodes(activity) { nodes ->
                 findByTag(nodes, "catalog_search_input") != null
             }
@@ -458,6 +470,33 @@ class HomeCatalogDiscoveryTest {
             val nodes = collectSemanticsNodes(activity.window.decorView)
             if (predicate(nodes)) return nodes
             Thread.sleep(20)
+        }
+        return collectSemanticsNodes(activity.window.decorView)
+    }
+
+    /**
+     * Seperti [waitUntilNodes], tapi menggulir daftar ke bawah selangkah demi
+     * selangkah sampai predikat terpenuhi. Fase 2 membuat dashboard Home jauh
+     * lebih tinggi (strip status + grid KPI di atas seksi favorit/aktivitas),
+     * sehingga node di bawah lipatan belum ter-composed dan tidak akan pernah
+     * muncul tanpa digulir — LazyColumn hanya me-compose item yang terlihat.
+     */
+    private fun scrollUntilNodes(
+        activity: MainActivity,
+        deltaY: Float,
+        predicate: (List<SemanticsNode>) -> Boolean
+    ): List<SemanticsNode> {
+        repeat(25) {
+            flushMainUi(activity, frames = 2)
+            val nodes = collectSemanticsNodes(activity.window.decorView)
+            if (predicate(nodes)) return nodes
+            val scrollable = nodes.lastOrNull { node ->
+                node.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange) != null &&
+                    node.config.getOrNull(SemanticsActions.ScrollBy) != null
+            } ?: nodes.lastOrNull { it.config.getOrNull(SemanticsActions.ScrollBy) != null }
+                ?: return nodes
+            scrollable.config.getOrNull(SemanticsActions.ScrollBy)?.action?.invoke(0f, deltaY)
+            flushMainUi(activity, frames = 2)
         }
         return collectSemanticsNodes(activity.window.decorView)
     }

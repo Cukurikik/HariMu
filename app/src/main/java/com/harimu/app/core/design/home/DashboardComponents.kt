@@ -181,7 +181,12 @@ fun RunningJobsChip(activeCount: Int, attentionCount: Int, onClick: () -> Unit, 
     } else {
         MaterialTheme.colorScheme.onPrimaryContainer
     }
+    // Klik dipasang pada Surface yang sama dengan testTag, supaya node
+    // "home_running_jobs_chip" sendiri memiliki aksi OnClick (dulu klik ada
+    // pada Row di dalam Surface sehingga node bertag tidak bisa diklik —
+    // JobCenterAndMigrationTest membuktikannya).
     Surface(
+        onClick = onClick,
         modifier = modifier
             .fillMaxWidth()
             .testTag("home_running_jobs_chip"),
@@ -191,7 +196,6 @@ fun RunningJobsChip(activeCount: Int, attentionCount: Int, onClick: () -> Unit, 
     ) {
         Row(
             modifier = Modifier
-                .clickable(role = Role.Button, onClick = onClick)
                 .padding(horizontal = spacing.md, vertical = spacing.sm),
             verticalAlignment = Alignment.CenterVertically
         ) {

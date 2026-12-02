@@ -433,13 +433,21 @@ class HariMuUiAndNavigationTest {
                     (findByTag(nodes, "home_search_input") != null || findByTag(nodes, "group_card_IMAGE") != null)
             }
             assertNull("Expected CatalogScreen to pop back to Home", findByTag(restoredNodes, "catalog_search_input"))
-            if (findByTag(restoredNodes, "home_search_input") == null) {
-                val scrollable = restoredNodes.lastOrNull { node ->
+            // Fase 2: dashboard Home jauh lebih tinggi (strip status + grid KPI +
+            // Akses Cepat + Aktivitas Terbaru di atas kartu grup) — satu langkah
+            // scroll ke atas tidak lagi cukup untuk mencapai bilah pencarian,
+            // jadi gulir ke atas berulang sampai bilah pencarian ter-composed.
+            var scrolledNodes = restoredNodes
+            for (step in 0 until 10) {
+                if (findByTag(scrolledNodes, "home_search_input") != null) break
+                val scrollable = scrolledNodes.lastOrNull { node ->
                     node.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange) != null &&
                         node.config.getOrNull(SemanticsActions.ScrollBy) != null
-                } ?: restoredNodes.lastOrNull { it.config.getOrNull(SemanticsActions.ScrollBy) != null }
-                scrollable?.config?.getOrNull(SemanticsActions.ScrollBy)?.action?.invoke(0f, -900f)
+                } ?: scrolledNodes.lastOrNull { it.config.getOrNull(SemanticsActions.ScrollBy) != null }
+                    ?: break
+                scrollable.config.getOrNull(SemanticsActions.ScrollBy)?.action?.invoke(0f, -900f)
                 flushMainUi(activity, frames = 4)
+                scrolledNodes = collectSemanticsNodes(activity.window.decorView)
             }
             val homeNodes = waitUntilNodes(activity) { nodes ->
                 findByTag(nodes, "home_search_input") != null
