@@ -32,8 +32,25 @@ data class RadioUiState(
     val loaded: Boolean = false,
     val showingTopVoted: Boolean = false,
     val playingStation: RadioStation? = null,
-    val isPlaying: Boolean = false
+    val isPlaying: Boolean = false,
+    /** M-01: pesan kegagalan putar (stream tidak bisa diputar) — sebelumnya gagal diam. */
+    val playbackError: String? = null
 )
+
+/**
+ * M-01 (Fase 17): 73 dari 100 stasiun terpopuler memakai `http://`
+ * (diukur 2026-12-02 dari Radio Browser `topvote/100`) — cleartext
+ * diblokir Network Security Config, jadi stream itu selalu gagal dan
+ * (tanpa `onPlayerError`) gagal diam. Naikkan ke `https://` saat diputar;
+ * sebagian besar host Radio Browser melayani HTTPS di port yang sama.
+ * Bila host tidak melayani HTTPS, pemutar gagal dan [RadioViewModel.setPlaybackError]
+ * menampilkan pesan — bukan diam.
+ */
+fun upgradeStreamUrlToHttps(url: String): String {
+    val trimmed = url.trim()
+    if (!trimmed.startsWith("http://")) return trimmed
+    return "https://" + trimmed.removePrefix("http://")
+}
 
 class RadioViewModel(private val api: RadioBrowserApi = HttpRadioBrowserApi()) : ViewModel() {
 
@@ -125,7 +142,13 @@ class RadioViewModel(private val api: RadioBrowserApi = HttpRadioBrowserApi()) :
 
     /** Pilih stasiun untuk diputar (pemutar di layar mulai memutar). */
     fun selectStation(station: RadioStation) {
-        _state.update { it.copy(playingStation = station, isPlaying = false) }
+        _state.update {
+            it.copy(
+                playingStation = station.copy(streamUrl = upgradeStreamUrlToHttps(station.streamUrl)),
+                isPlaying = false,
+                playbackError = null
+            )
+        }
     }
 
     /** Status putar dari pemutar (listener ExoPlayer di layar). */
@@ -133,9 +156,14 @@ class RadioViewModel(private val api: RadioBrowserApi = HttpRadioBrowserApi()) :
         _state.update { it.copy(isPlaying = playing) }
     }
 
+    /** Kegagalan putar dari pemutar (`onPlayerError` di layar) — tampilkan, jangan diam. */
+    fun setPlaybackError(message: String) {
+        _state.update { it.copy(playbackError = message, isPlaying = false) }
+    }
+
     /** Hentikan pemutaran dan kosongkan pilihan. */
     fun stop() {
-        _state.update { it.copy(playingStation = null, isPlaying = false) }
+        _state.update { it.copy(playingStation = null, isPlaying = false, playbackError = null) }
     }
 
     class Factory : ViewModelProvider.Factory {

@@ -4,6 +4,7 @@ import com.harimu.app.core.data.SettingsRepository
 import com.harimu.app.core.network.HarimuHttp
 import com.harimu.app.core.network.HarimuHttpClientFactory
 import com.harimu.app.core.network.HttpProfile
+import com.harimu.app.core.network.NetworkPolicy
 import java.io.File
 import java.io.IOException
 import java.net.URLEncoder
@@ -779,6 +780,61 @@ class AiClient(
         }
         val stream =
             response.body?.byteStream() ?: throw AiException("bad_response", "Gateway mengembalikan berkas kosong")
+        val bytes = readBinaryCapped(stream, declared)
+        if (bytes.isEmpty()) {
+            throw AiException("bad_response", "Gateway mengembalikan berkas kosong", retryable = true)
+        }
+        onProgress(bytes.size.toLong(), bytes.size.toLong())
+        return AiBinary(
+            bytes = bytes,
+            mime = mime,
+            mock = response.header("x-mock") == "1",
+            quotaRemaining = response.header("x-quota-remaining")?.toIntOrNull()
+        )
+    }
+
+    /**
+     * Baca seluruh stream biner dengan batas [MAX_BINARY_BYTES] (L-09, Fase 17).
+     * Bila panjang dideklarasikan (`contentLength`), baca tepat ke satu
+     * ByteArray — tanpa `ByteArrayOutputStream` + `toByteArray()` yang
+     * memuncak ~2x memori (buffer yang membesar ganda + salinan akhir).
+     * Bila panjang tidak diketahui (chunked), pakai buffer dinamis seperti
+     * sebelumnya. Bila server mengirim lebih dari yang dideklarasikan,
+     * lanjutkan ke buffer dinamis (tetap dibatasi MAX_BINARY_BYTES).
+     */
+    private suspend fun readBinaryCapped(stream: java.io.InputStream, declared: Long): ByteArray {
+        if (declared > 0) {
+            val exact = ByteArray(declared.toInt())
+            var offset = 0
+            stream.use { input ->
+                while (offset < exact.size) {
+                    currentCoroutineContext().ensureActive()
+                    val read = input.read(exact, offset, exact.size - offset)
+                    if (read <= 0) break
+                    offset += read
+                }
+                if (offset < exact.size) return exact.copyOf(offset)
+                val probe = ByteArray(1)
+                if (input.read(probe) <= 0) return exact
+                val buffer = java.io.ByteArrayOutputStream()
+                buffer.write(exact)
+                buffer.write(probe, 0, 1)
+                val chunk = ByteArray(64 * 1024)
+                while (true) {
+                    currentCoroutineContext().ensureActive()
+                    val read = input.read(chunk)
+                    if (read <= 0) break
+                    if (buffer.size().toLong() + read > MAX_BINARY_BYTES) {
+                        throw AiException(
+                            "payload_too_large",
+                            "Respons biner melebihi batas ${MAX_BINARY_BYTES / (1024 * 1024)} MB"
+                        )
+                    }
+                    buffer.write(chunk, 0, read)
+                }
+                return buffer.toByteArray()
+            }
+        }
         val buffer = java.io.ByteArrayOutputStream()
         val chunk = ByteArray(64 * 1024)
         stream.use { input ->
@@ -795,21 +851,28 @@ class AiClient(
                 buffer.write(chunk, 0, read)
             }
         }
-        val bytes = buffer.toByteArray()
-        if (bytes.isEmpty()) {
-            throw AiException("bad_response", "Gateway mengembalikan berkas kosong", retryable = true)
-        }
-        onProgress(bytes.size.toLong(), bytes.size.toLong())
-        return AiBinary(
-            bytes = bytes,
-            mime = mime,
-            mock = response.header("x-mock") == "1",
-            quotaRemaining = response.header("x-quota-remaining")?.toIntOrNull()
-        )
+        return buffer.toByteArray()
     }
 
     private suspend fun readJsonObject(response: Response, label: String): JsonObject {
+        // L-10: JSON tanpa cap — gateway jahat/buggy bisa mengirim payload
+        // raksasa yang di-parse ke JsonObject (jauh lebih besar dari string
+        // aslinya) dan memicu OOM. Tolak sebelum parse: dari contentLength
+        // bila diketahui, dan dari ukuran byte aktual setelah dibaca.
+        val declared = response.body?.contentLength() ?: -1L
+        if (declared > NetworkPolicy.MAX_JSON_BYTES) {
+            throw AiException(
+                "payload_too_large",
+                "Respons $label melebihi batas ${NetworkPolicy.MAX_JSON_BYTES / (1024 * 1024)} MB"
+            )
+        }
         val text = response.body?.string().orEmpty()
+        if (text.toByteArray(Charsets.UTF_8).size > NetworkPolicy.MAX_JSON_BYTES) {
+            throw AiException(
+                "payload_too_large",
+                "Respons $label melebihi batas ${NetworkPolicy.MAX_JSON_BYTES / (1024 * 1024)} MB"
+            )
+        }
         return runCatching { json.parseToJsonElement(text).jsonObject }.getOrElse {
             throw AiException("bad_response", "Respons $label bukan JSON yang valid")
         }

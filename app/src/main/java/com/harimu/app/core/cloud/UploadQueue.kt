@@ -9,6 +9,7 @@ import androidx.work.WorkManager
 import androidx.work.workDataOf
 import java.io.File
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -108,6 +109,9 @@ class UploadQueue(
     private val _tasksFlow = MutableStateFlow(readLocked())
     val tasksFlow: StateFlow<List<UploadTask>> = _tasksFlow.asStateFlow()
 
+    /** Penomoran unik nama berkas staged (L-05): milidetik saja bisa bertabrakan. */
+    private val stageCounter = AtomicLong(0)
+
     /**
      * Unggahan yang sedang berjalan di instance ini (Fase 13, tindak lanjut
      * G-2/F-12). Himpunan ini yang membedakan "RUNNING yang masih hidup"
@@ -117,8 +121,6 @@ class UploadQueue(
      * dengan antrean agar klaim dan registrasi atomik terhadap satu sama lain.
      */
     private val activeUploads = mutableSetOf<String>()
-
-    private suspend fun markActive(taskId: String) = mutex.withLock { activeUploads.add(taskId) }
 
     private suspend fun unmarkActive(taskId: String) = mutex.withLock { activeUploads.remove(taskId) }
 
@@ -200,7 +202,10 @@ class UploadQueue(
         withContext(Dispatchers.IO) {
             require(file.exists()) { "Berkas tidak ditemukan" }
             val safeName = file.name.replace(Regex("[^A-Za-z0-9._-]"), "_")
-            val copied = File(queueDir, "${System.currentTimeMillis()}_$safeName")
+            // L-05: milidetik + counter atomik — dua enqueue dalam milidetik
+            // yang sama dengan nama yang sama tidak lagi saling menimpa.
+            val stagedName = "${System.currentTimeMillis()}_${stageCounter.incrementAndGet()}_$safeName"
+            val copied = File(queueDir, stagedName)
             file.copyTo(copied, overwrite = true)
             val task = UploadTask(
                 filePath = copied.absolutePath,
@@ -252,19 +257,28 @@ class UploadQueue(
         persistConfig: suspend (CloudConfig) -> Unit,
         onProgress: suspend (UploadTask) -> Unit = {}
     ): UploadTask? = withContext(Dispatchers.IO) {
-        val original = mutex.withLock { readLocked().firstOrNull { it.id == taskId } }
-            ?: return@withContext null
-        if (original.status == UploadStatus.DONE || original.status == UploadStatus.RUNNING) {
-            return@withContext original
-        }
-        var task = original.copy(status = UploadStatus.RUNNING)
-        // Registrasi SEBELUM update(RUNNING): sejak titik ini klaim lain
-        // melihat tugas ini aktif (claimStale → false). Urutan terbalik
-        // akan membuka jendela di mana tugas sudah RUNNING di file tapi
-        // belum terdaftar aktif — dan bisa diklaim saat sedang berjalan.
-        markActive(task.id)
+        // L-03: klaim atomik — baca status + tandai RUNNING + daftarkan aktif
+        // dalam SATU kunci mutex. Sebelumnya baca dan tandai terpisah, jadi
+        // dua processOne konkuren bisa sama-sama membaca QUEUED lalu
+        // mengunggah tugas yang sama dua kali. Registrasi aktif dilakukan
+        // SEBELUM status RUNNING tertulis: sejak titik ini klaim lain
+        // melihat tugas ini aktif (claimStale → false).
+        val start: UploadTask? = mutex.withLock {
+            val found = readLocked().firstOrNull { it.id == taskId } ?: return@withLock null
+            if (found.status == UploadStatus.DONE || found.status == UploadStatus.RUNNING) {
+                return@withLock found
+            }
+            val running = found.copy(status = UploadStatus.RUNNING)
+            activeUploads.add(running.id)
+            val tasks = readLocked().toMutableList()
+            val index = tasks.indexOfFirst { it.id == taskId }
+            if (index >= 0) tasks[index] = running else tasks.add(0, running)
+            writeLocked(tasks)
+            running
+        } ?: return@withContext null
+        if (start.status != UploadStatus.RUNNING) return@withContext start
+        var task = start
         try {
-            update(task)
             onProgress(task)
             var lastError: CloudException? = null
             while (true) {
@@ -401,16 +415,45 @@ class UploadQueue(
         writeLocked(tasks)
     }
 
-    private fun readLocked(): List<UploadTask> = runCatching {
-        if (!stateFile.exists()) {
-            emptyList()
-        } else {
+    private fun readLocked(): List<UploadTask> {
+        if (!stateFile.exists()) return emptyList()
+        val primary = runCatching {
             json.decodeFromString<List<UploadTask>>(stateFile.readText(Charsets.UTF_8))
+        }.getOrNull()
+        if (primary != null) return primary
+        // L-04: queue.json korup (crash saat tulis / storage penuh) — coba
+        // salinan terakhir sebelum tulis hilang diam-diam. Tanpa ini,
+        // seluruh antrean hilang dan berkas staged menjadi yatim.
+        val backup = File(stateFile.parentFile, "${stateFile.name}.bak")
+        val recovered = runCatching {
+            if (!backup.exists()) {
+                emptyList()
+            } else {
+                json.decodeFromString<List<UploadTask>>(backup.readText(Charsets.UTF_8))
+            }
+        }.getOrNull()
+        if (recovered != null && recovered.isNotEmpty()) {
+            android.util.Log.w(
+                "UploadQueue",
+                "queue.json korup; dipulihkan ${recovered.size} tugas dari queue.json.bak"
+            )
+            return recovered
         }
-    }.getOrDefault(emptyList())
+        return emptyList()
+    }
 
     private fun writeLocked(tasks: List<UploadTask>) {
         stateFile.parentFile?.mkdirs()
+        // L-04: simpan salinan terakhir sebelum menimpa, agar queue.json
+        // yang korup bisa dipulihkan dari .bak (lihat readLocked).
+        runCatching {
+            if (stateFile.exists()) {
+                stateFile.copyTo(
+                    File(stateFile.parentFile, "${stateFile.name}.bak"),
+                    overwrite = true
+                )
+            }
+        }
         val temp = File(stateFile.parentFile, "${stateFile.name}.part")
         temp.writeText(json.encodeToString(tasks), Charsets.UTF_8)
         if (!temp.renameTo(stateFile)) {

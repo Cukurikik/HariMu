@@ -1156,6 +1156,7 @@
     <string name="radio_stop">Berhenti</string>
     <string name="radio_pause">Jeda</string>
     <string name="radio_play">Putar</string>
+    <string name="radio_play_error">Stasiun ini tidak bisa diputar — stream-nya tidak dapat dijangkau. Coba stasiun lain.</string>
     <string name="radio_source">Radio Browser (radio-browser.info)</string>
     <plurals name="radio_votes">
         <item quantity="one">%1$d suara</item>

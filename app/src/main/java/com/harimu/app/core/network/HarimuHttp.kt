@@ -5,12 +5,14 @@ import androidx.annotation.VisibleForTesting
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.Response
 import okhttp3.ResponseBody
 
 /**
@@ -88,7 +90,7 @@ object HarimuHttp {
                 .header("Accept", "application/json")
                 .build()
             try {
-                clientFor(profile).newCall(request).execute().use { response ->
+                executeCancellable(request, profile).use { response ->
                     if (!response.isSuccessful) {
                         throw mapHttpStatus(
                             code = response.code,
@@ -125,7 +127,7 @@ object HarimuHttp {
         }
         val request = Request.Builder().url(url).build()
         try {
-            clientFor(profile).newCall(request).execute().use { response ->
+            executeCancellable(request, profile).use { response ->
                 if (!response.isSuccessful) {
                     throw mapHttpStatus(code = response.code, service = service)
                 }
@@ -152,6 +154,34 @@ object HarimuHttp {
             throw mapIoException(error, service)
         }
     }
+
+    /**
+     * Eksekusi OkHttp yang cancellation-aware (F4, pola yang sama dengan
+     * `AiClient.blockingCall` dan `CloudUploader.execute`):
+     * coroutine cancel → `call.cancel()`.
+     *
+     * Tanpa ini, pembatalan saat `execute()` terblokir menunggu server tidak
+     * menghentikan panggilan — thread IO + koneksi tertahan sampai
+     * `callTimeout` (TEXT 30 dtk, TEXT_SLOW 60 dtk) dan panggilan yatim
+     * menumpuk di jaringan buruk (M-02, Fase 16). `suspendCancellableCoroutine`
+     * + `invokeOnCancellation` adalah pola publik resmi; `invokeOnCompletion`
+     * biasa tidak cukup karena hanya jalan saat job SELESAI.
+     */
+    private suspend fun executeCancellable(request: Request, profile: HttpProfile): Response =
+        suspendCancellableCoroutine { cont ->
+            val call = clientFor(profile).newCall(request)
+            cont.invokeOnCancellation { runCatching { call.cancel() } }
+            try {
+                val response = call.execute()
+                // Bila coroutine sudah dibatalkan tepat saat respons tiba,
+                // resume diabaikan — tutup respons agar socket tidak bocor.
+                cont.resume(response) { response.close() }
+            } catch (io: IOException) {
+                // Bila dibatalkan, cont sudah tidak aktif: resumeWithException
+                // diabaikan dan CancellationException yang merambat (benar).
+                if (cont.isActive) cont.resumeWithException(io)
+            }
+        }
 
     /** Bungkus panggilan jaringan menjadi `Result` dengan pemetaan error terpadu (C-03). */
     suspend fun <T> run(service: String, block: suspend () -> T): Result<T> = try {

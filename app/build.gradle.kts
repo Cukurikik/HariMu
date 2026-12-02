@@ -7,6 +7,13 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
+// Fase 17: kunci versi transitif agar build reproduksibel (disepakati
+// sejak setelah Fase 10; sebelumnya 0 .lockfile di repo). Hasilkan dengan
+// `./gradlew --write-locks` lalu commit `app/gradle.lockfile`.
+dependencyLocking {
+    lockAllConfigurations()
+}
+
 android {
     namespace = "com.harimu.app"
     compileSdk = 36

@@ -1191,6 +1191,7 @@
     <string name="radio_stop">Stop</string>
     <string name="radio_pause">Pause</string>
     <string name="radio_play">Play</string>
+    <string name="radio_play_error">This station cannot be played — its stream is unreachable. Try another station.</string>
     <string name="radio_source">Radio Browser (radio-browser.info)</string>
     <plurals name="radio_votes">
         <item quantity="one">%1$d vote</item>

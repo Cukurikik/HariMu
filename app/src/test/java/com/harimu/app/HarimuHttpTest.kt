@@ -22,11 +22,16 @@ import com.harimu.app.core.network.mapIoException
 import com.harimu.app.core.network.mapThrowable
 import com.harimu.app.core.network.userMessage
 import java.io.IOException
+import java.net.ServerSocket
+import java.net.Socket
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 import java.util.ArrayDeque
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.SerializationException
 import okhttp3.Call
@@ -320,6 +325,70 @@ class HarimuHttpTest {
         }
         val elapsed = System.currentTimeMillis() - startedAt
         assertTrue("Gagal offline harus < 2 detik, nyatanya ${elapsed}ms", elapsed < 2_000L)
+    }
+
+    // ---- Pembatalan in-flight (F4, M-02 Fase 16) ----
+    //
+    // Server lokal yang menerima koneksi lalu diam (tidak menjawab):
+    // panggilan menggantung di execute() sampai readTimeout (20 dtk, profil
+    // TEXT). Tanpa F4, cancel() tidak menghentikan execute() — test ini
+    // akan menunggu ~20 dtk lalu gagal pada batas 5 dtk. Dengan F4,
+    // call.cancel() menghentikan execute() seketika.
+
+    @Test
+    fun getTextCancelsInFlightCall() = runBlocking {
+        HarimuHttp.resetForTest()
+        val server = ServerSocket(0)
+        val accepted = CompletableFuture<Socket>()
+        val acceptThread = Thread({ runCatching { accepted.complete(server.accept()) } }, "harimu-slow-server")
+        acceptThread.isDaemon = true
+        acceptThread.start()
+        try {
+            val job = async { HarimuHttp.getText("http://127.0.0.1:${server.localPort}/slow", "test") }
+            accepted.get(5, TimeUnit.SECONDS) // pastikan panggilan sudah masuk
+            delay(300)
+            val started = System.currentTimeMillis()
+            job.cancel()
+            try {
+                job.await()
+                fail("Pembatalan harus melempar CancellationException")
+            } catch (expected: CancellationException) {
+                val elapsed = System.currentTimeMillis() - started
+                assertTrue("Pembatalan harus cepat (<5 dtk), nyatanya ${elapsed}ms", elapsed < 5_000L)
+            }
+        } finally {
+            runCatching { accepted.getNow(null)?.close() }
+            runCatching { server.close() }
+            acceptThread.join(1_000)
+        }
+    }
+
+    @Test
+    fun getBytesCancelsInFlightCall() = runBlocking {
+        HarimuHttp.resetForTest()
+        val server = ServerSocket(0)
+        val accepted = CompletableFuture<Socket>()
+        val acceptThread = Thread({ runCatching { accepted.complete(server.accept()) } }, "harimu-slow-server")
+        acceptThread.isDaemon = true
+        acceptThread.start()
+        try {
+            val job = async { HarimuHttp.getBytes("http://127.0.0.1:${server.localPort}/slow", "test") }
+            accepted.get(5, TimeUnit.SECONDS)
+            delay(300)
+            val started = System.currentTimeMillis()
+            job.cancel()
+            try {
+                job.await()
+                fail("Pembatalan harus melempar CancellationException")
+            } catch (expected: CancellationException) {
+                val elapsed = System.currentTimeMillis() - started
+                assertTrue("Pembatalan harus cepat (<5 dtk), nyatanya ${elapsed}ms", elapsed < 5_000L)
+            }
+        } finally {
+            runCatching { accepted.getNow(null)?.close() }
+            runCatching { server.close() }
+            acceptThread.join(1_000)
+        }
     }
 
     /** `Interceptor.Chain` palsu: `script` berisi `Pair(kode, retryAfter)` atau `Throwable`. */

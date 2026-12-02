@@ -98,6 +98,51 @@ object SigV4 {
         return SignedHeaders(authorization, amzDate, payloadHash, host)
     }
 
+    /**
+     * Seperti [signPutHashed], tetapi untuk DELETE objek (L-08, Fase 17):
+     * menghapus objek probe `_harimu_test_*.txt` setelah uji koneksi S3
+     * berhasil, agar bucket pengguna tidak menumpuk sampah. Payload kosong
+     * (hash SHA-256 dari 0 byte). Memakai helper publik yang sama
+     * ([canonicalRequest], [stringToSign]) sehingga tanda tangan konsisten
+     * dengan PUT.
+     */
+    fun signDelete(
+        url: String,
+        region: String,
+        accessKeyId: String,
+        secretAccessKey: String,
+        service: String = "s3",
+        clock: () -> Long = { System.currentTimeMillis() }
+    ): SignedHeaders {
+        val uri = URI(url)
+        require(uri.scheme == "https" || uri.scheme == "http") { "URL S3 harus http(s)" }
+        val host = if (uri.port > 0 && uri.port != defaultPort(uri.scheme)) "${uri.host}:${uri.port}" else uri.host
+        val now = clock()
+        val amzDate = amzDate(now)
+        val dateStamp = amzDate.substring(0, 8)
+        val payloadHash = sha256Hex(ByteArray(0))
+        val headers = sortedMapOf(
+            "host" to host,
+            "x-amz-content-sha256" to payloadHash,
+            "x-amz-date" to amzDate
+        )
+        val signedHeaders = headers.keys.joinToString(";")
+        val canonical = canonicalRequest(
+            "DELETE",
+            uri.rawPath.orEmpty().ifBlank { "/" },
+            canonicalQuery(uri.rawQuery.orEmpty()),
+            headers,
+            payloadHash
+        )
+        val scope = "$dateStamp/$region/$service/aws4_request"
+        val toSign = stringToSign(amzDate, scope, canonical)
+        val signature =
+            hex(hmacSha256(signingKey(secretAccessKey, dateStamp, region, service), toSign.toByteArray(Charsets.UTF_8)))
+        val authorization = "AWS4-HMAC-SHA256 Credential=$accessKeyId/$scope, " +
+            "SignedHeaders=$signedHeaders, Signature=$signature"
+        return SignedHeaders(authorization, amzDate, payloadHash, host)
+    }
+
     fun canonicalRequest(
         method: String,
         path: String,

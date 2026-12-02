@@ -34,6 +34,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import com.harimu.app.R
@@ -74,10 +75,18 @@ fun RadioScreen(isEnglish: Boolean, onBack: () -> Unit) {
             }
         }
     }
+    // M-01: tanpa onPlayerError, stream yang gagal (mis. http:// yang
+    // lolos upgrade karena host tidak melayani HTTPS) gagal diam —
+    // layar tetap menampilkan "Sedang diputar" tanpa suara.
+    val playErrorMessage = stringResource(R.string.radio_play_error)
     DisposableEffect(player) {
         val listener = object : Player.Listener {
             override fun onIsPlayingChanged(playing: Boolean) {
                 vm.setPlaying(playing)
+            }
+
+            override fun onPlayerError(error: PlaybackException) {
+                vm.setPlaybackError(playErrorMessage)
             }
         }
         player?.addListener(listener)
@@ -180,6 +189,20 @@ fun RadioScreen(isEnglish: Boolean, onBack: () -> Unit) {
                             }
                         }
                     }
+                }
+            }
+
+            // M-01: kegagalan putar ditampilkan (dulu gagal diam). Tombolnya
+            // menghentikan pemutaran — mengulang URL yang sama akan gagal
+            // lagi (host tidak melayani HTTPS / stream mati).
+            state.playbackError?.let { playbackError ->
+                item(key = "playback-error") {
+                    UtilityErrorCard(
+                        message = playbackError,
+                        onRetry = { vm.stop() },
+                        retryLabel = stringResource(R.string.radio_stop),
+                        testTag = "radio_playback_error_dismiss"
+                    )
                 }
             }
 

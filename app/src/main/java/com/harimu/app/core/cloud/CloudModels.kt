@@ -110,6 +110,16 @@ data class CloudConfig(
                     } else {
                         "Endpoint S3/R2 harus diawali https:// atau http://"
                     }
+                cleanEndpoint.startsWith("http://") && !isLocalhostHttp(cleanEndpoint) ->
+                    if (isEnglish) {
+                        "S3/R2 endpoint uses http://, but Android blocks " +
+                            "cleartext traffic except for localhost. Use https:// or a local " +
+                            "endpoint (localhost, 127.0.0.1, 10.0.2.2)."
+                    } else {
+                        "Endpoint S3/R2 memakai http://, tetapi Android " +
+                            "memblokir cleartext kecuali localhost. Gunakan https:// atau " +
+                            "endpoint lokal (localhost, 127.0.0.1, 10.0.2.2)."
+                    }
                 bucket.isBlank() ->
                     if (isEnglish) "Bucket name cannot be empty." else "Nama bucket tidak boleh kosong."
                 accessKeyId.isBlank() || secretAccessKey.isBlank() ->
@@ -152,6 +162,16 @@ data class CloudConfig(
                     } else {
                         "URL REST harus diawali https:// atau http://"
                     }
+                cleanUrl.startsWith("http://") && !isLocalhostHttp(cleanUrl) ->
+                    if (isEnglish) {
+                        "REST URL uses http://, but Android blocks " +
+                            "cleartext traffic except for localhost. Use https:// or a local " +
+                            "URL (localhost, 127.0.0.1, 10.0.2.2)."
+                    } else {
+                        "URL REST memakai http://, tetapi Android " +
+                            "memblokir cleartext kecuali localhost. Gunakan https:// atau " +
+                            "URL lokal (localhost, 127.0.0.1, 10.0.2.2)."
+                    }
                 method !in listOf("POST", "PUT", "PATCH") ->
                     if (isEnglish) {
                         "REST method must be POST, PUT, or " +
@@ -176,6 +196,17 @@ data class CloudConfig(
                 else -> null
             }
         }
+    }
+
+    /**
+     * L-14 (Fase 17): `http://` hanya diizinkan ke host lokal — Network
+     * Security Config memblokir cleartext ke host lain, jadi endpoint
+     * `http://` non-lokal harus ditolak di validasi, bukan dibiarkan gagal
+     * diam-diam saat upload.
+     */
+    private fun isLocalhostHttp(url: String): Boolean {
+        val host = runCatching { java.net.URI(url).host }.getOrNull()?.lowercase() ?: return false
+        return host == "localhost" || host == "127.0.0.1" || host == "10.0.2.2" || host == "::1" || host == "[::1]"
     }
 
     fun isInsecureHttp(): Boolean = when (provider) {

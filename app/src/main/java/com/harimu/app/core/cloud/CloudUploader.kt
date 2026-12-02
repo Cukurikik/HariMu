@@ -9,6 +9,8 @@ import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import okhttp3.MediaType.Companion.toMediaType
@@ -78,13 +80,33 @@ open class CloudUploader(
                     .header("x-amz-content-sha256", headers.contentSha256)
                     .header("x-amz-date", headers.amzDate)
                     .build()
-                client.newCall(request).execute().use { response ->
+                execute(request) { response ->
                     if (!response.isSuccessful) {
                         throw CloudException(
                             "S3/R2 menolak kredensial (HTTP ${response.code}). Periksa bucket, region, dan kunci.",
                             retryable = response.code >= 500 || response.code == 429
                         )
                     }
+                }
+                // L-08: hapus objek probe setelah PUT berhasil — sebelumnya
+                // berkas `_harimu_test_*.txt` tertinggal di bucket pengguna
+                // setiap kali uji koneksi. Best-effort: kegagalan hapus
+                // tidak menggagalkan uji koneksi yang sudah lolos.
+                runCatching {
+                    val deleteHeaders = SigV4.signDelete(
+                        url = url,
+                        region = active.region.ifBlank { "auto" },
+                        accessKeyId = active.accessKeyId,
+                        secretAccessKey = active.secretAccessKey
+                    )
+                    val deleteRequest = Request.Builder()
+                        .url(url)
+                        .delete()
+                        .header("Authorization", deleteHeaders.authorization)
+                        .header("x-amz-content-sha256", deleteHeaders.contentSha256)
+                        .header("x-amz-date", deleteHeaders.amzDate)
+                        .build()
+                    execute(deleteRequest) { }
                 }
                 ConnectionTestOutcome(
                     summary = "S3/R2 OK (HTTP 200, uji tulis ${active.bucket.ifBlank { "bucket" }})",
@@ -97,11 +119,12 @@ open class CloudUploader(
                     .header("Authorization", "Bearer $token")
                     .get()
                     .build()
-                var code = client.newCall(buildDriveProbe(active.driveAccessToken)).execute().use { it.code }
+                var code = 0
+                execute(buildDriveProbe(active.driveAccessToken)) { code = it.code }
                 if (code == 401 && active.driveRefreshToken.isNotBlank()) {
                     active = refreshTokenIfNeeded(active, force = true)
                     persistConfig?.invoke(active)
-                    code = client.newCall(buildDriveProbe(active.driveAccessToken)).execute().use { it.code }
+                    execute(buildDriveProbe(active.driveAccessToken)) { code = it.code }
                 }
                 if (code !in 200..299) {
                     throw CloudException(
@@ -117,11 +140,12 @@ open class CloudUploader(
                     .header("Authorization", "Bearer $token")
                     .post(ByteArray(0).toRequestBody("application/json".toMediaType()))
                     .build()
-                var code = client.newCall(buildDropboxProbe(active.dropboxAccessToken)).execute().use { it.code }
+                var code = 0
+                execute(buildDropboxProbe(active.dropboxAccessToken)) { code = it.code }
                 if (code == 401 && active.dropboxRefreshToken.isNotBlank()) {
                     active = refreshTokenIfNeeded(active, force = true)
                     persistConfig?.invoke(active)
-                    code = client.newCall(buildDropboxProbe(active.dropboxAccessToken)).execute().use { it.code }
+                    execute(buildDropboxProbe(active.dropboxAccessToken)) { code = it.code }
                 }
                 if (code !in 200..299) {
                     throw CloudException(
@@ -137,14 +161,15 @@ open class CloudUploader(
                     .header("Accept", "application/json")
                     .get()
                 applyCustomHeaders(requestBuilder, active.customHeadersJson)
-                val statusCode = client.newCall(requestBuilder.build()).execute().use { response ->
+                var statusCode = 0
+                execute(requestBuilder.build()) { response ->
                     if (!response.isSuccessful) {
                         throw CloudException(
                             "REST kustom menolak koneksi (HTTP ${response.code})",
                             retryable = response.code >= 500 || response.code == 429
                         )
                     }
-                    response.code
+                    statusCode = response.code
                 }
                 ConnectionTestOutcome("REST kustom OK (HTTP $statusCode)", active)
             }
@@ -213,9 +238,9 @@ open class CloudUploader(
             "Access token Google Drive kosong; sambungkan ulang di Pengaturan"
         }
         val metadata = buildString {
-            append("{\"name\":\"").append(escapeJson(displayName)).append('"')
+            append("{\"name\":").append(json.encodeToString(displayName))
             if (config.driveFolderId.isNotBlank()) {
-                append(",\"parents\":[\"").append(escapeJson(config.driveFolderId)).append("\"]")
+                append(",\"parents\":[").append(json.encodeToString(config.driveFolderId)).append("]")
             }
             append('}')
         }
@@ -239,8 +264,12 @@ open class CloudUploader(
                     retryAfterSec = retryAfterSeconds(response)
                 )
             }
-            remoteId = Regex("\"id\"\\s*:\\s*\"([^\"]+)\"").find(text)?.groupValues?.get(1).orEmpty()
-            webLink = Regex("\"webViewLink\"\\s*:\\s*\"([^\"]+)\"").find(text)?.groupValues?.get(1).orEmpty()
+            // L-06: parse JSON dengan decoder, bukan regex — regex gagal
+            // pada nilai yang mengandung escape (mis. nama berkas dengan
+            // tanda kutip) dan rapuh terhadap urutan field / spasi.
+            val parsed = runCatching { json.decodeFromString<DriveUploadResponse>(text) }.getOrNull()
+            remoteId = parsed?.id.orEmpty()
+            webLink = parsed?.webViewLink.orEmpty()
         }
         return UploadOutcome(
             remoteUrl = webLink.ifBlank { "https://drive.google.com/file/d/$remoteId/view" },
@@ -259,7 +288,7 @@ open class CloudUploader(
             "Access token Dropbox kosong; sambungkan ulang di Pengaturan"
         }
         val path = "/${config.pathPrefix.trim('/').ifBlank { "Harimu" }}/$displayName"
-        val arg = """{"path":"${escapeJson(path)}","mode":"add","autorename":true,"mute":false}"""
+        val arg = """{"path":${json.encodeToString(path)},"mode":"add","autorename":true,"mute":false}"""
         val request = Request.Builder()
             .url("https://content.dropboxapi.com/2/files/upload")
             .header("Authorization", "Bearer ${config.dropboxAccessToken}")
@@ -277,7 +306,9 @@ open class CloudUploader(
                     retryAfterSec = retryAfterSeconds(response)
                 )
             }
-            link = Regex("\"path_display\"\\s*:\\s*\"([^\"]+)\"").find(text)?.groupValues?.get(1).orEmpty()
+            // L-06: lihat uploadDrive — decoder, bukan regex.
+            link = runCatching { json.decodeFromString<DropboxUploadResponse>(text) }
+                .getOrNull()?.pathDisplay.orEmpty()
         }
         return UploadOutcome("dropbox:$link", file.length(), CloudProvider.DROPBOX)
     }
@@ -316,7 +347,10 @@ open class CloudUploader(
                 )
             }
         }
-        val link = Regex("\"(?:url|link|location|path)\"\\s*:\\s*\"([^\"]+)\"").find(bodyText)?.groupValues?.get(1)
+        // L-06: lihat uploadDrive — decoder, bukan regex.
+        val parsed = runCatching { json.decodeFromString<RestUploadResponse>(bodyText) }.getOrNull()
+        val link = listOfNotNull(parsed?.url, parsed?.link, parsed?.location, parsed?.path)
+            .firstOrNull { it.isNotBlank() }
         return UploadOutcome(link ?: config.customUrl, file.length(), CloudProvider.CUSTOM_REST)
     }
 
@@ -406,9 +440,11 @@ open class CloudUploader(
 
     data class OAuthTokens(val accessToken: String, val refreshToken: String, val expiresInSec: Long)
 
-    private fun exchange(request: Request, label: String): OAuthTokens {
-        client.newCall(request).execute().use { response ->
-            val text = response.body?.string().orEmpty()
+    private suspend fun exchange(request: Request, label: String): OAuthTokens {
+        var text = ""
+        // L-08: jalur ini juga cancellation-aware (dulu blocking execute()).
+        execute(request) { response ->
+            text = response.body?.string().orEmpty()
             if (!response.isSuccessful) {
                 throw CloudException(
                     "Otorisasi $label gagal (HTTP ${response.code}): ${text.take(200)}",
@@ -416,14 +452,12 @@ open class CloudUploader(
                     retryAfterSec = retryAfterSeconds(response)
                 )
             }
-            fun field(name: String): String =
-                Regex("\"$name\"\\s*:\\s*\"([^\"]*)\"").find(text)?.groupValues?.get(1).orEmpty()
-            val access = field("access_token")
-            if (access.isBlank()) throw CloudException("Provider tidak mengembalikan access_token")
-            val expires =
-                Regex("\"expires_in\"\\s*:\\s*(\\d+)").find(text)?.groupValues?.get(1)?.toLongOrNull() ?: 3600L
-            return OAuthTokens(access, field("refresh_token"), expires)
         }
+        // L-06: lihat uploadDrive — decoder, bukan regex.
+        val tokens = runCatching { json.decodeFromString<OAuthTokenResponse>(text) }.getOrNull()
+        val access = tokens?.accessToken.orEmpty()
+        if (access.isBlank()) throw CloudException("Provider tidak mengembalikan access_token")
+        return OAuthTokens(access, tokens?.refreshToken.orEmpty(), tokens?.expiresIn ?: 3600L)
     }
 
     /**
@@ -500,9 +534,30 @@ open class CloudUploader(
             }
         }
     }
-
-    private fun escapeJson(value: String): String = value
-        .replace("\\", "\\\\")
-        .replace("\"", "\\\"")
-        .replace("\n", " ")
 }
+
+/**
+ * Respons JSON kecil dari provider cloud (L-06, Fase 17): di-decode dengan
+ * kotlinx.serialization, bukan regex — tahan terhadap urutan field, spasi,
+ * dan escape di dalam nilai.
+ */
+@Serializable
+private data class DriveUploadResponse(val id: String = "", val webViewLink: String = "")
+
+@Serializable
+private data class DropboxUploadResponse(@kotlinx.serialization.SerialName("path_display") val pathDisplay: String = "")
+
+@Serializable
+private data class RestUploadResponse(
+    val url: String? = null,
+    val link: String? = null,
+    val location: String? = null,
+    val path: String? = null
+)
+
+@Serializable
+private data class OAuthTokenResponse(
+    val access_token: String = "",
+    val refresh_token: String = "",
+    val expires_in: Long = 3600L
+)
