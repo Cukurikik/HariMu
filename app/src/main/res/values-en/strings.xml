@@ -854,6 +854,7 @@
     <string name="upload_consent_cancel">Cancel</string>
     <string name="upload_consent_confirm">Allow &amp; Continue</string>
     <string name="upload_consent_host_fmt">Host: %1$s</string>
+    <string name="upload_consent_fallback_fmt">Or directly to: %1$s</string>
     <string name="upload_consent_title">Cloud AI Upload Consent</string>
     <string name="workspace_consent_needed_body">Cloud upload confirmation is required before running.</string>
     <string name="workspace_export_failed">Failed to export %1$s</string>

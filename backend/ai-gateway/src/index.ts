@@ -4,6 +4,7 @@ import { signDownload, verifyDownload } from "./downloads";
 import { ApiError, asApiError, binaryResponse, errorResponse, jsonResponse } from "./errors";
 import { issueInstallToken, requireInstallToken } from "./auth";
 import { enforceInstallRateLimit, enforceQuota, enforceRateLimit, quotaStatus, QUOTA_COST } from "./limits";
+import { lookupIdempotentReplay, storeIdempotentResponse } from "./idempotency";
 import { createVideoJob, refreshJob } from "./jobs";
 import { resolveProvider, resolveTranslateProvider, resolveWeatherProvider } from "./providers";
 import { geocodePlace } from "./providers/geocoding";
@@ -32,7 +33,7 @@ function corsHeaders(env: Env): Record<string, string> {
   const origin = (env.ALLOWED_ORIGIN ?? "*").trim() || "*";
   return {
     "access-control-allow-origin": origin,
-    "access-control-allow-headers": "authorization, content-type, x-install-key",
+    "access-control-allow-headers": "authorization, content-type, x-install-key, idempotency-key",
     "access-control-allow-methods": "GET, POST, OPTIONS",
     vary: "origin",
   };
@@ -79,7 +80,13 @@ export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const requestId = crypto.randomUUID().slice(0, 8);
     try {
-      return withCors(await route(request, env, requestId), env);
+      // route() bekerja pada clone agar body request asli tetap bisa dibaca
+      // storeIdempotentResponse() di bawah (Fase 13, C-16).
+      const response = await route(request.clone(), env, requestId);
+      // Simpan respons 2xx POST dengan Idempotency-Key untuk replay.
+      // Gagal simpan tidak boleh menggagalkan respons yang sudah jadi.
+      await storeIdempotentResponse(env, request, response).catch(() => undefined);
+      return withCors(response, env);
     } catch (cause) {
       return withCors(errorResponse(asApiError(cause), requestId), env);
     }
@@ -154,6 +161,12 @@ async function route(request: Request, env: Env, requestId: string): Promise<Res
   const auth = await requireInstallToken(request, env);
   await enforceRateLimit(env, auth.installId);
 
+  // Idempotensi POST (Fase 13, C-16): replay SEBELUM handler mana pun,
+  // jadi sebelum enforceQuota — retry klien tidak pernah memotong kuota
+  // dua kali. Rate limit di atas tetap berlaku untuk replay.
+  const replay = await lookupIdempotentReplay(env, auth.installId, request, requestId);
+  if (replay) return replay;
+
   if (path === "/v1/quota" && method === "GET") {
     return jsonResponse(await quotaStatus(env, auth.installId), 200, requestId);
   }
@@ -162,9 +175,10 @@ async function route(request: Request, env: Env, requestId: string): Promise<Res
     const body = await readJson<{ text?: string; voice?: number; language?: string }>(request, 65536);
     const text = requireString(body.text, "text", 4000);
     const voice = Math.min(5, Math.max(1, Math.round(Number(body.voice ?? 1)) || 1));
-    const quota = await enforceQuota(env, auth.installId, QUOTA_COST.tts);
+    // Fase 13: provider dicek SEBELUM kuota — 501 tidak memotong kuota.
     const provider = resolveProvider(env, "tts");
     if (!provider.tts) throw new ApiError(501, "provider_not_configured", "Provider TTS tidak tersedia");
+    const quota = await enforceQuota(env, auth.installId, QUOTA_COST.tts);
     const result = await provider.tts({ text, voice, language: body.language });
     const response = binaryResponse(result.bytes, result.mime, requestId);
     Object.entries(mockHeaders(provider.mock)).forEach(([k, v]) => response.headers.set(k, v));
@@ -179,9 +193,10 @@ async function route(request: Request, env: Env, requestId: string): Promise<Res
     if (!/^\d{2,4}x\d{2,4}$/.test(size)) {
       throw new ApiError(400, "bad_request", "size harus dalam bentuk LEBARxTINGGI, mis. 1024x1024");
     }
-    const quota = await enforceQuota(env, auth.installId, QUOTA_COST.imageGenerate);
+    // Fase 13: provider dicek SEBELUM kuota — 501 tidak memotong kuota.
     const provider = resolveProvider(env, "imageGenerate");
     if (!provider.imageGenerate) throw new ApiError(501, "provider_not_configured", "Provider gambar tidak tersedia");
+    const quota = await enforceQuota(env, auth.installId, QUOTA_COST.imageGenerate);
     const result = await provider.imageGenerate({ prompt, size });
     const response = binaryResponse(result.bytes, result.mime, requestId);
     Object.entries(mockHeaders(provider.mock)).forEach(([k, v]) => response.headers.set(k, v));
@@ -197,9 +212,10 @@ async function route(request: Request, env: Env, requestId: string): Promise<Res
     const form = await readUploadForm(request, maxUploadBytes);
     const image = optionalFile(form, "image");
     const params: Record<string, string> = { prompt: optionalString(form, "prompt") };
-    const quota = await enforceQuota(env, auth.installId, QUOTA_COST.imageEdit);
+    // Fase 13: provider dicek SEBELUM kuota — 501 tidak memotong kuota.
     const provider = resolveProvider(env, "imageEdit");
     if (!provider.imageEdit) throw new ApiError(501, "provider_not_configured", "Provider edit gambar tidak tersedia");
+    const quota = await enforceQuota(env, auth.installId, QUOTA_COST.imageEdit);
     const result = await provider.imageEdit({
       op,
       bytes: await fileBytes(image),
@@ -216,9 +232,10 @@ async function route(request: Request, env: Env, requestId: string): Promise<Res
     const form = await readUploadForm(request, maxUploadBytes);
     const image = optionalFile(form, "image");
     const question = requireString(optionalString(form, "question"), "question", 1000);
-    const quota = await enforceQuota(env, auth.installId, QUOTA_COST.imageAnalyze);
+    // Fase 13: provider dicek SEBELUM kuota — 501 tidak memotong kuota.
     const provider = resolveProvider(env, "imageAnalyze");
     if (!provider.imageAnalyze) throw new ApiError(501, "provider_not_configured", "Provider vision tidak tersedia");
+    const quota = await enforceQuota(env, auth.installId, QUOTA_COST.imageAnalyze);
     const result = await provider.imageAnalyze({
       bytes: await fileBytes(image),
       mime: image.type || "image/png",
@@ -239,9 +256,10 @@ async function route(request: Request, env: Env, requestId: string): Promise<Res
     const form = await readUploadForm(request, maxUploadBytes);
     const audio = optionalFile(form, "audio");
     const language = optionalString(form, "language");
-    const quota = await enforceQuota(env, auth.installId, QUOTA_COST.speechToText);
+    // Fase 13: provider dicek SEBELUM kuota — 501 tidak memotong kuota.
     const provider = resolveProvider(env, "speechToText");
     if (!provider.speechToText) throw new ApiError(501, "provider_not_configured", "Provider STT tidak tersedia");
+    const quota = await enforceQuota(env, auth.installId, QUOTA_COST.speechToText);
     const result = await provider.speechToText({
       bytes: await fileBytes(audio),
       mime: audio.type || "audio/wav",
@@ -270,9 +288,10 @@ async function route(request: Request, env: Env, requestId: string): Promise<Res
     if (normalized.length === 0) {
       throw new ApiError(400, "bad_request", "Setidaknya satu pesan dengan role dan content wajib ada");
     }
-    const quota = await enforceQuota(env, auth.installId, QUOTA_COST.chat);
+    // Fase 13: provider dicek SEBELUM kuota — 501 tidak memotong kuota.
     const provider = resolveProvider(env, "chat");
     if (!provider.chat) throw new ApiError(501, "provider_not_configured", "Provider chat tidak tersedia");
+    const quota = await enforceQuota(env, auth.installId, QUOTA_COST.chat);
     const result = await provider.chat({
       messages: normalized,
       maxTokens: body.maxTokens,
@@ -292,9 +311,11 @@ async function route(request: Request, env: Env, requestId: string): Promise<Res
   if (path === "/v1/translate" && method === "POST") {
     const body = await readJson<{ text?: string; targetLang?: string; sourceLang?: string }>(request, 65536);
     const text = requireString(body.text, "text", 4000);
-    const quota = await enforceQuota(env, auth.installId, QUOTA_COST.translate);
+    // Fase 13: provider dicek SEBELUM kuota — 501 tidak memotong kuota.
+    // resolveTranslateProvider sendiri melempar 501 bila tidak ada provider.
     const provider = resolveTranslateProvider(env);
     if (!provider.translate) throw new ApiError(501, "provider_not_configured", "Provider translate tidak tersedia");
+    const quota = await enforceQuota(env, auth.installId, QUOTA_COST.translate);
     const result = await provider.translate({
       text,
       targetLang: body.targetLang ?? "id",
@@ -414,9 +435,10 @@ async function route(request: Request, env: Env, requestId: string): Promise<Res
       }
     }
 
-    const quota = await enforceQuota(env, auth.installId, QUOTA_COST.weather);
+    // Fase 13: provider dicek SEBELUM kuota — 501 tidak memotong kuota.
     const provider = resolveWeatherProvider(env);
     if (!provider.weather) throw new ApiError(501, "provider_not_configured", "Provider weather tidak tersedia");
+    const quota = await enforceQuota(env, auth.installId, QUOTA_COST.weather);
     const result = await provider.weather({ latitude, longitude });
     return jsonResponse(
       {
@@ -437,6 +459,9 @@ async function route(request: Request, env: Env, requestId: string): Promise<Res
     const prompt = requireString(body.prompt, "prompt", 1000);
     const durationSec = Math.min(10, Math.max(1, Math.round(Number(body.durationSec ?? 4)) || 4));
     const aspect = ["16:9", "9:16", "1:1"].includes(String(body.aspect)) ? String(body.aspect) : "16:9";
+    // Fase 13: resolveProvider("video") melempar 501 bila tidak ada provider
+    // — dicek SEBELUM kuota supaya 501 tidak memotong 5 kuota.
+    resolveProvider(env, "video");
     await enforceQuota(env, auth.installId, QUOTA_COST.video);
     const job = await createVideoJob(env, auth.installId, { prompt, durationSec, aspect });
     return jsonResponse(

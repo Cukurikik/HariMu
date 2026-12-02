@@ -93,7 +93,8 @@ open class SettingsRepository(private val context: Context) {
         )
     }
 
-    suspend fun current(): AppSettings = settingsFlow.first()
+    /** `open` agar test AiClient bisa memakai fake in-memory (Fase 13; pola sama dengan A9-B02). */
+    open suspend fun current(): AppSettings = settingsFlow.first()
 
     suspend fun setThemeMode(mode: ThemeMode) {
         context.dataStore.edit { it[Keys.THEME_MODE] = mode.name }
@@ -139,7 +140,8 @@ open class SettingsRepository(private val context: Context) {
      * itu sendiri TIDAK disimpan di sini — lihat [aiToken]: token disimpan tersegel
      * dengan SecretBox (Fase 11, S-1).
      */
-    suspend fun aiInstallId(): String {
+    /** `open` agar test AiClient bisa memakai fake in-memory (Fase 13; pola sama dengan A9-B02). */
+    open suspend fun aiInstallId(): String {
         val existing = context.dataStore.data.first()[Keys.AI_INSTALL_ID]
         if (!existing.isNullOrBlank()) return existing
         val generated = java.util.UUID.randomUUID().toString().replace("-", "")
@@ -158,7 +160,8 @@ open class SettingsRepository(private val context: Context) {
      * [com.harimu.app.core.ai.AiClient] install ulang otomatis; token kedaluwarsa (`expires`)
      * tetap dikembalikan apa adanya.
      */
-    suspend fun aiToken(): Pair<String, Long> {
+    /** `open` agar test AiClient bisa memakai fake in-memory (Fase 13; pola sama dengan A9-B02). */
+    open suspend fun aiToken(): Pair<String, Long> {
         val prefs = context.dataStore.data.first()
         val expires = prefs[Keys.AI_TOKEN_EXPIRES]?.toLongOrNull() ?: 0L
         val sealed = prefs[Keys.AI_TOKEN_SEALED]
@@ -177,7 +180,8 @@ open class SettingsRepository(private val context: Context) {
         return legacy to expires
     }
 
-    suspend fun saveAiToken(token: String, expiresAtEpochSec: Long) {
+    /** `open` agar test AiClient bisa memakai fake in-memory (Fase 13; pola sama dengan A9-B02). */
+    open suspend fun saveAiToken(token: String, expiresAtEpochSec: Long) {
         val sealed = runCatching { SecretBox.seal(token) }.getOrNull()
         context.dataStore.edit {
             if (sealed != null) {

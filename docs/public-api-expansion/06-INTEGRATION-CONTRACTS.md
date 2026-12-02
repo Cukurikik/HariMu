@@ -10,7 +10,7 @@
 > **Dokumen pendamping:** `06-API-ARCHITECTURE.md` (desain),
 > `06-ARCHITECTURE-DECISIONS.md` (ADR-06-01…14),
 > `06-API-SECURITY.md` (masukan keamanan ke Fase 11).
-> **Versi kontrak:** 1.2 (2026-12-01). Perubahan dicatat di §16.
+> **Versi kontrak:** 1.3 (2026-12-02). Perubahan dicatat di §16.
 
 ---
 
@@ -190,7 +190,7 @@
    | Kode pos (CORE-16) | `alamat.thecloudalert.com/api/cari/index/?keyword=…` | vanmason `nbc.vanmason.web.id/service/kodepos/{kode}` | — | — |
    | Lirik (A-02, baru) | azharimm `song-lyrics-api-azharimm.vercel.app` | Lyrics.ovh `api.lyrics.ovh/v1/{artist}/{title}` | — | — |
    | Sholat (CORE-15) | MyQuran `api.myquran.com/v2/sholat/…` | lakuapik/jadwalsholatorg via **raw.githubusercontent.com** (bukan statically — 301 ke `http://` cleartext, diblokir config keamanan; dikoreksi 7C) — **cadangan luring saja** | — | — |
-   | Terjemah (CORE-11) | LibreTranslate via gateway | LibreTranslate langsung `libretranslate.de` — **tertunda uji POST** | — | — |
+   | Terjemah (CORE-11) | LibreTranslate via gateway | LibreTranslate langsung — **DIBLOKIR (Fase 13)**: instance publik kini wajib API key (`libretranslate.de` 301 → `de.libretranslate.com`; POST tanpa key → 400 "Visit portal.libretranslate.com to get an API key"); gateway `/v1/translate` sendiri 501 di produksi (TRANSLATE_API_KEY belum di-set — lihat status E-15 di bawah) | — | — |
    | Cuaca (CORE-12) | Open-Meteo via gateway | Open-Meteo langsung `api.open-meteo.com/v1/forecast` — **HANYA non-komersial** | — | — |
 
 2. **Eksekusi:** berurutan, berhenti di sukses pertama. Kind yang dapat
@@ -209,7 +209,7 @@
    | Kurs, Kamus, Qur'an, Sekolah, Kode pos, Geocode (Nominatim) | **Aktif** — semua provider VERIFIED / VERIFIED_WITH_LIMITATIONS; E-02/E-04/E-06/E-07 diimplementasi 7C |
    | Lirik | **DIIZINKAN (K4 = D, 2026-12-01)** — A-02/E-12 boleh diimplementasikan; penjadwalan diserahkan ke keputusan gelombang Agent 0 / fase berikutnya; syarat minimum H-08 berlaku (atribusi, tanpa simpan ke berkas, tanpa redistribusi) |
    | Geocode BigDataCloud (E-09) | **Ditolak 7C** — endpoint 402 + IP diblokir + docs 404; rantai CORE-12 berhenti di Nominatim |
-   | Terjemah langsung (E-15) | **Tertunda** — POST `/translate` belum diuji live (Fase 13) |
+   | Terjemah langsung (E-15) | **DIBLOKIR (Fase 13, uji POST K3 2026-12-02)** — LibreTranslate publik kini wajib API key (301 `libretranslate.de` → `de.libretranslate.com`; POST tanpa key → 400). JANGAN aktifkan fallback langsung apa pun sebelum ada provider tanpa-key yang terverifikasi (MyMemory tidak terjangkau dari VM ini — belum terverifikasi, jangan jadikan pengganti buta). Jalur yang bisa diaktifkan: (A) owner menyetel `TRANSLATE_API_KEY` (wrangler secret put) + memindah `TRANSLATE_BASE_URL` ke `de.libretranslate.com` — tindakan server-side, bukan kode APK; (B) fase berikutnya memverifikasi pengganti tanpa-key. Gateway `/v1/translate` di produksi juga 501 (provider tidak dikonfigurasi) + kuota terpotong pada 501 — diperbaiki Fase 13 (C-16) di sisi kode, tetapi translate tetap mati sampai (A) dilakukan. |
    | Cuaca langsung (E-16) | **DITAHAN permanen** — K1 diputuskan YA komersial 2026-12-01; lisensi gratis Open-Meteo non-komersial (CC BY 4.0). Guard: `scripts/check-secrets.sh` (Fase 11, S-7) gagal bila host `api.open-meteo.com` muncul di `app/src/main`. Cuaca tetap via gateway |
    | Sholat C04 (E-13) | **Cadangan luring saja** — file bulanan tidak terjamin (Des 2026 404); tampilkan jadwal bulan lalu hanya dengan penanda; URL raw GitHub (bukan statically) |
    | EuroRates (E-14) | **Opsional** — boleh skip bila 2 fallback kurs dinilai cukup (Fase 4) |
@@ -523,6 +523,86 @@ tidak dijadwalkan; (4) penjadwalan dua kali → satu permintaan kerja
 (idempotent); (5) Worker menyelesaikan unggahan dan menulis `DONE`
 ke `queue.json` (TestDriver WorkManager).
 
+### Adendum C-15-B (Fase 13, Agent 13, 2026-12-02) — klaim eksak + keputusan pensiun stopgap:
+
+Tes "proses mati saat RUNNING" (C-15 §2) **lolos** (`UploadQueueProcessDeathTest`:
+kematian disimulasikan eksak lewat pembatalan coroutine `processOne` di
+tengah unggah — jalur F2 meninggalkan RUNNING di `queue.json`; instance
+baru memulihkan lalu menyelesaikan sampai DONE; `UploadWorker` memproses
+tugas RUNNING yatim, bukan `Result.retry()`).
+
+**Keputusan pensiun: `recoverStaleRunning()` DIPERTAHANKAN, tidak dipensiunkan.**
+Alasan (brief mengizinkan "bila lolos, pensiunkan" — bersyarat, dan bukti
+mendukung mempertahankannya):
+1. Ia satu-satunya mekanisme yang mengoreksi status TAMPILAN segera saat
+   aplikasi dibuka — tanpa itu, tugas RUNNING yatim tampil "sedang berjalan"
+   sampai WorkManager kebetulan menjadwalkannya ulang (bisa berjam-jam bila
+   constraint jaringan belum terpenuhi).
+2. Biayanya satu baca JSON murah saat startup.
+3. Mekanismenya kini eksak (lihat di bawah), bukan lagi reset membabi buta.
+
+**Mekanisme klaim eksak (menggantikan reset membabi buta):**
+- `UploadQueue` menyimpan himpunan unggahan aktif per instance
+  (`activeUploads`): `processOne` mendaftarkan tugas SEBELUM menulis
+  status RUNNING, dan menghapusnya di `finally` (termasuk saat dibatalkan
+  — jalur F2). Proses baru mulai dengan himpunan kosong, jadi RUNNING
+  yang tidak ada di himpunan pasti ditinggalkan proses yang sudah mati.
+- `claimStale(taskId)`: true bila status RUNNING DAN tidak aktif di
+  instance ini — tugas direset ke QUEUED. False bila tidak ditemukan,
+  bukan RUNNING, atau masih aktif (unggahan hidup tidak boleh diklaim).
+- `recoverStaleRunning()` kini hanya mereset tugas yang berhasil diklaim
+  (bukan semua RUNNING) — menutup balapan dengan worker yang baru mulai
+  (dulu: `HariMuApp.onCreate` memanggilnya async dan bisa mereset unggahan
+  yang baru saja dimulai worker sebelum recover berjalan).
+- `UploadWorker.doWork()`: RUNNING → coba klaim; berhasil → `processOne`;
+  gagal (masih hidup) → `Result.retry()`.
+- `processPending()` (jalur manual): mengklaim dulu tugas RUNNING yatim,
+  lalu memproses QUEUED.
+
+---
+
+## C-16 — Kontrak idempotensi POST + urutan kuota (Fase 13)
+
+**Tujuan:** retry POST yang aman + kuota yang tidak terpotong untuk pekerjaan yang tidak pernah dilakukan.
+
+1. **Kunci idempotensi (klien):** setiap panggilan POST `AiClient.authed()`
+   menghasilkan SATU UUID per intent dan mengirimnya sebagai header
+   `Idempotency-Key` di semua percobaan — termasuk retry IOException DAN
+   rebuild sesudah refresh 401 (kunci dibuat DI LUAR `build()`, jadi kedua
+   percobaan memakai kunci yang sama; 401 berarti percobaan pertama tidak
+   pernah sampai ke handler, jadi tidak ada risiko replay). GET tidak
+   membawa kunci. Kunci mengikat SATU intent: memakai kunci yang sama
+   untuk body berbeda adalah bug klien (gateway menolak 422).
+2. **Replay (gateway):** untuk POST dengan `Idempotency-Key`, gateway
+   memeriksa KV `idem:<installId>:<key>` SEBELUM `route()` — jadi sebelum
+   `enforceQuota` handler mana pun. Hit + sidik jari sama → replay respons
+   tersimpan dengan header `x-idempotency-replayed: 1`, tanpa memotong
+   kuota. Hit + sidik jari berbeda → 422 `idempotency_key_reused`
+   (retryable=false). Miss → jalankan normal, lalu simpan respons 2xx.
+   Sidik jari = SHA-256 body mentah; multipart dikecualikan (boundary
+   acak per kirim — kecocokan hanya berdasarkan kunci, didokumentasikan).
+3. **Yang disimpan:** hanya respons 2xx. Error (400/422/500) TIDAK pernah
+   disimpan — retry setelah error mengulang pekerjaan, bukan mengulang
+   error. Respons biner disimpan sebagai base64 dengan batas 8 MB; di atas
+   itu replay tidak dijamin. TTL entri 24 jam. Klien lama tanpa header
+   berjalan normal (kompatibel mundur).
+4. **Urutan kuota vs provider:** di SEMUA handler yang memotong kuota,
+   resolusi provider + pemeriksaan 501 WAJIB mendahului `enforceQuota`
+   (9 handler: tts, imageGenerate, imageEdit, imageAnalyze, speechToText,
+   chat, translate, video-generate, weather). Kuota TIDAK BOLEH terpotong
+   untuk 501 `provider_not_configured` — terbukti live: translate 501
+   memotong kuota 0→1, video-generate 501 memotong 5 (seluruh kuota harian
+   test). Rate limit tetap berlaku sebelum lookup idempotensi (membatasi
+   laju request, bukan kuota). Pengecualian yang diterima: GET
+   geocode/rates/dictionary — tidak ada pemeriksaan 501 di sana; panggilan
+   providernya ADALAH pekerjaan yang dicoba, jadi error sesudahnya tetap
+   memotong kuota.
+5. **Batas jujur:** KV tidak atomik — dua retry yang benar-benar bersamaan
+   (race dalam milidetik yang sama) masih bisa lolos berdua sebelum salah
+   satu menyimpan; jendela ini jauh lebih kecil daripada retry berurutan
+   (kasus nyata: timeout lalu retry) yang sudah ditutup. Deduplikasi
+   atomik butuh Durable Object — di luar lingkup fase ini.
+
 ---
 
 ## 16. Perubahan kontrak
@@ -532,6 +612,7 @@ ke `queue.json` (TestDriver WorkManager).
 | 1.0 | 2026-12-01 | Versi awal (Fase 6, Agent 6). |
 | 1.1 | 2026-12-01 | Adendum C-15-A (Agent 7C, syarat G-2): tugas `QUEUED` lama dimigrasi ke WorkManager, bukan drain-first; `recoverStaleRunning()` tetap sebagai langkah pertama migrasi. |
 | 1.2 | 2026-12-01 | Koreksi 7C (verifikasi langsung): Wiktionary memakai REST `api/rest_v1/page/definition` (bukan `w/api.php`); Sholat C04 memakai raw GitHub (bukan statically — 301 ke `http://`); BigDataCloud E-09 ditolak (402 + IP diblokir + docs 404); firebaseio daftar saja; bukti status §6 dilengkapi hasil verifikasi 7C (Currency-api, Wiktionary, Quran Cloud multi-edisi + jebakan substitusi edisi, devapi/vanmason/Nominatim, C04, indeks edisi root repo, OpenLigaDB, Jolpica, Radio Browser mirror). |
+| 1.3 | 2026-12-02 | Fase 13: E-15 DIBLOKIR (LibreTranslate publik kini wajib API key; gateway translate produksi 501 — butuh TRANSLATE_API_KEY + TRANSLATE_BASE_URL baru); Adendum C-15-B (klaim eksak `claimStale` + `recoverStaleRunning()` DIPERTAHANKAN); kontrak baru C-16 (idempotensi POST + kuota tidak terpotong untuk 501). |
 
 Perubahan kontrak setelah 1.0 dicatat di sini dengan tanggal + alasan +
 ADR yang menyetujuinya. Implementasi yang menyimpang dari kontrak tanpa

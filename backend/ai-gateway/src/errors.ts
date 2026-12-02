@@ -11,6 +11,7 @@ export type ErrorCode =
   | "provider_not_configured"
   | "provider_error"
   | "job_expired"
+  | "idempotency_key_reused"
   | "internal";
 
 /** Semua error klien memakai bentuk {code, message, retryable} sesuai 01-ARSITEKTUR.md §7. */

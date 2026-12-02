@@ -67,6 +67,7 @@ import com.harimu.app.core.design.ModelDownloadDialog
 import com.harimu.app.core.design.ProgressCallbacks
 import com.harimu.app.core.design.ToolParameterPanel
 import com.harimu.app.core.design.ToolProgressView
+import com.harimu.app.core.network.fallbackDestinationLabels
 import com.harimu.app.core.toolapi.ToolProgress
 import com.harimu.app.core.toolapi.ToolRegistry
 import kotlinx.coroutines.launch
@@ -646,7 +647,10 @@ fun ToolScreen(
             isEnglish = isEnglish,
             gatewayUrl = settings.aiGatewayUrl,
             // Fase 11, S-6: tool API langsung menampilkan provider sebenarnya.
-            directDestination = tool.consentDestination
+            directDestination = tool.consentDestination,
+            // Fase 13, U-06: sebut juga destinasi fallback yang mungkin
+            // menerima data saat ProviderChain memilih provider lain.
+            fallbackDestinations = fallbackDestinationLabels(tool.id, tool.consentDestination)
         )
     }
 }

@@ -108,6 +108,42 @@ class UploadQueue(
     private val _tasksFlow = MutableStateFlow(readLocked())
     val tasksFlow: StateFlow<List<UploadTask>> = _tasksFlow.asStateFlow()
 
+    /**
+     * Unggahan yang sedang berjalan di instance ini (Fase 13, tindak lanjut
+     * G-2/F-12). Himpunan ini yang membedakan "RUNNING yang masih hidup"
+     * dari "RUNNING yatim": proses baru selalu mulai dengan himpunan kosong,
+     * jadi tugas RUNNING di `queue.json` yang tidak ada di himpunan ini
+     * pasti ditinggalkan proses yang sudah mati. Dijaga [mutex] yang sama
+     * dengan antrean agar klaim dan registrasi atomik terhadap satu sama lain.
+     */
+    private val activeUploads = mutableSetOf<String>()
+
+    private suspend fun markActive(taskId: String) = mutex.withLock { activeUploads.add(taskId) }
+
+    private suspend fun unmarkActive(taskId: String) = mutex.withLock { activeUploads.remove(taskId) }
+
+    /**
+     * Klaim satu tugas RUNNING sebagai yatim (Fase 13).
+     *
+     * Mengembalikan true bila tugas diklaim: statusnya RUNNING di
+     * `queue.json` DAN tidak sedang berjalan di instance ini — tugas lalu
+     * direset ke QUEUED agar bisa diproses ulang. Mengembalikan false bila
+     * tugas tidak ditemukan, bukan RUNNING, atau masih aktif di instance
+     * ini (unggahan yang hidup tidak boleh diklaim).
+     *
+     * Eksak, bukan heuristik waktu: tidak ada ambang "sudah berapa lama
+     * RUNNING" — satu-satunya sinyal adalah keanggotaan himpunan aktif.
+     */
+    suspend fun claimStale(taskId: String): Boolean = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            val tasks = readLocked()
+            val task = tasks.firstOrNull { it.id == taskId } ?: return@withContext false
+            if (task.status != UploadStatus.RUNNING || taskId in activeUploads) return@withContext false
+            writeLocked(tasks.map { if (it.id == taskId) it.copy(status = UploadStatus.QUEUED) else it })
+            true
+        }
+    }
+
     suspend fun snapshot(): List<UploadTask> = withContext(Dispatchers.IO) {
         mutex.withLock {
             val loaded = readLocked()
@@ -125,18 +161,19 @@ class UploadQueue(
      *
      * Sengaja TIDAK dipanggil dari [snapshot]: saat unggah sedang berjalan,
      * tugas memang berstatus RUNNING dan tidak boleh direset.
+     *
+     * Fase 13: hanya mereset tugas yang [claimStale] klaim — unggahan yang
+     * masih hidup di instance ini tidak tersentuh. Versi lama mereset SEMUA
+     * RUNNING tanpa membedakan, sehingga balapan dengan worker yang baru
+     * mulai (`HariMuApp.onCreate` memanggilnya secara async).
      */
     suspend fun recoverStaleRunning(): Int = withContext(Dispatchers.IO) {
-        mutex.withLock {
-            val tasks = readLocked()
-            val stale = tasks.filter { it.status == UploadStatus.RUNNING }
-            if (stale.isEmpty()) return@withContext 0
-            val recovered = tasks.map {
-                if (it.status == UploadStatus.RUNNING) it.copy(status = UploadStatus.QUEUED) else it
-            }
-            writeLocked(recovered)
-            stale.size
+        val runningIds = mutex.withLock {
+            readLocked().filter { it.status == UploadStatus.RUNNING }.map { it.id }
         }
+        var recovered = 0
+        for (id in runningIds) if (claimStale(id)) recovered++
+        recovered
     }
 
     /**
@@ -221,54 +258,66 @@ class UploadQueue(
             return@withContext original
         }
         var task = original.copy(status = UploadStatus.RUNNING)
-        update(task)
-        onProgress(task)
-        var lastError: CloudException? = null
-        while (true) {
-            val config = runCatching { configProvider() }
-                .getOrElse { error ->
-                    lastError = CloudException(error.message ?: "Konfigurasi tidak terbaca", retryable = false)
-                    null
+        // Registrasi SEBELUM update(RUNNING): sejak titik ini klaim lain
+        // melihat tugas ini aktif (claimStale → false). Urutan terbalik
+        // akan membuka jendela di mana tugas sudah RUNNING di file tapi
+        // belum terdaftar aktif — dan bisa diklaim saat sedang berjalan.
+        markActive(task.id)
+        try {
+            update(task)
+            onProgress(task)
+            var lastError: CloudException? = null
+            while (true) {
+                val config = runCatching { configProvider() }
+                    .getOrElse { error ->
+                        lastError = CloudException(error.message ?: "Konfigurasi tidak terbaca", retryable = false)
+                        null
+                    }
+                if (config == null) break
+                try {
+                    val refreshed = uploader.refreshTokenIfNeeded(config)
+                    if (refreshed != config) persistConfig(refreshed)
+                    val outcome = uploader.upload(File(task.filePath), task.displayName, task.mimeType, refreshed)
+                    task = task.copy(
+                        status = UploadStatus.DONE,
+                        remoteUrl = outcome.remoteUrl,
+                        bytes = outcome.bytes,
+                        lastError = ""
+                    )
+                    val finished = File(task.filePath)
+                    finished.delete()
+                    lastError = null
+                    break
+                } catch (cancelled: CancellationException) {
+                    // F2: pembatalan BUKAN kegagalan — merambat apa adanya agar
+                    // tugas tetap RUNNING (attempts tidak hangus) dan dipulihkan
+                    // saat startup (F-9); jangan dibungkus jadi FAILED.
+                    throw cancelled
+                } catch (error: CloudException) {
+                    lastError = error
+                    task = task.copy(attempts = task.attempts + 1, lastError = error.message.orEmpty())
+                    if (!UploadRetryPolicy.shouldRetry(task, error)) break
+                    update(task)
+                    onProgress(task)
+                    sleeper(UploadRetryPolicy.delayMillis(task.attempts, error.retryAfterSec))
+                } catch (error: Exception) {
+                    lastError = CloudException(error.message ?: "Unggah gagal", retryable = false, cause = error)
+                    task = task.copy(attempts = task.attempts + 1, lastError = lastError.message.orEmpty())
+                    break
                 }
-            if (config == null) break
-            try {
-                val refreshed = uploader.refreshTokenIfNeeded(config)
-                if (refreshed != config) persistConfig(refreshed)
-                val outcome = uploader.upload(File(task.filePath), task.displayName, task.mimeType, refreshed)
-                task = task.copy(
-                    status = UploadStatus.DONE,
-                    remoteUrl = outcome.remoteUrl,
-                    bytes = outcome.bytes,
-                    lastError = ""
-                )
-                val finished = File(task.filePath)
-                finished.delete()
-                lastError = null
-                break
-            } catch (cancelled: CancellationException) {
-                // F2: pembatalan BUKAN kegagalan — merambat apa adanya agar
-                // tugas tetap RUNNING (attempts tidak hangus) dan dipulihkan
-                // saat startup (F-9); jangan dibungkus jadi FAILED.
-                throw cancelled
-            } catch (error: CloudException) {
-                lastError = error
-                task = task.copy(attempts = task.attempts + 1, lastError = error.message.orEmpty())
-                if (!UploadRetryPolicy.shouldRetry(task, error)) break
-                update(task)
-                onProgress(task)
-                sleeper(UploadRetryPolicy.delayMillis(task.attempts, error.retryAfterSec))
-            } catch (error: Exception) {
-                lastError = CloudException(error.message ?: "Unggah gagal", retryable = false, cause = error)
-                task = task.copy(attempts = task.attempts + 1, lastError = lastError.message.orEmpty())
-                break
             }
+            if (task.status != UploadStatus.DONE) {
+                task = task.copy(status = UploadStatus.FAILED, lastError = lastError?.message ?: task.lastError)
+            }
+            update(task)
+            onProgress(task)
+            task
+        } finally {
+            // Selalu dibersihkan — termasuk saat dibatalkan (F2): setelah
+            // finally ini jalan, tugas RUNNING yang tertinggal bisa diklaim
+            // sebagai yatim oleh instance/proses berikutnya.
+            unmarkActive(task.id)
         }
-        if (task.status != UploadStatus.DONE) {
-            task = task.copy(status = UploadStatus.FAILED, lastError = lastError?.message ?: task.lastError)
-        }
-        update(task)
-        onProgress(task)
-        task
     }
 
     /**
@@ -283,8 +332,15 @@ class UploadQueue(
         onProgress: suspend (UploadTask) -> Unit = {}
     ): Int = withContext(Dispatchers.IO) {
         var uploaded = 0
+        // Fase 13: klaim dulu tugas RUNNING yang yatim (proses mati), lalu
+        // proses yang QUEUED — tanpa ini tugas yatim menunggu startup
+        // berikutnya memanggil recoverStaleRunning().
         val initial = mutex.withLock { readLocked() }
-        for (original in initial.filter { it.status == UploadStatus.QUEUED }) {
+        for (stale in initial.filter { it.status == UploadStatus.RUNNING }) {
+            claimStale(stale.id)
+        }
+        val queued = mutex.withLock { readLocked().filter { it.status == UploadStatus.QUEUED } }
+        for (original in queued) {
             val finished = processOne(original.id, configProvider, persistConfig, onProgress)
             if (finished?.status == UploadStatus.DONE) uploaded++
         }

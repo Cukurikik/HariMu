@@ -6,17 +6,18 @@ import com.harimu.app.core.network.HarimuHttpClientFactory
 import com.harimu.app.core.network.HttpProfile
 import java.io.File
 import java.io.IOException
-import java.io.InterruptedIOException
 import java.net.URLEncoder
 import java.util.Locale
+import java.util.UUID
+import kotlin.coroutines.resumeWithException
 import kotlin.math.min
 import kotlin.math.pow
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -179,15 +180,25 @@ data class AiDictionaryResult(
  *   operasi — teks 30/60 dtk (bukan lagi 300 dtk untuk kamus/kurs, D11),
  *   biner 180/300 dtk, job 30/60 dtk. Retry interceptor factory DIMATIKAN di
  *   sini karena `execute()` sudah punya retry sendiri; auth/token/retry tidak berubah.
+ *
+ * Seam test (Fase 13): tiga klien OkHttp bisa diinjeksi lewat konstruktor;
+ * `null` (default) memakai factory seperti biasa — pemakaian produksi
+ * `AiClient(settings)` tidak berubah perilakunya.
  */
-class AiClient(private val settings: SettingsRepository) {
+class AiClient(
+    private val settings: SettingsRepository,
+    textClient: OkHttpClient? = null,
+    binaryClient: OkHttpClient? = null,
+    jobClient: OkHttpClient? = null
+) {
 
     /** `Json` bersama (C-01 §6) — konfigurasinya identik dengan instance lama. */
     private val json: Json get() = HarimuHttp.json
 
-    private val textHttp = HarimuHttpClientFactory.create(HttpProfile.GATEWAY_TEXT, enableRetry = false)
-    private val binaryHttp = HarimuHttpClientFactory.create(HttpProfile.GATEWAY_BINARY, enableRetry = false)
-    private val jobHttp = HarimuHttpClientFactory.create(HttpProfile.GATEWAY_JOB, enableRetry = false)
+    private val textHttp = textClient ?: HarimuHttpClientFactory.create(HttpProfile.GATEWAY_TEXT, enableRetry = false)
+    private val binaryHttp =
+        binaryClient ?: HarimuHttpClientFactory.create(HttpProfile.GATEWAY_BINARY, enableRetry = false)
+    private val jobHttp = jobClient ?: HarimuHttpClientFactory.create(HttpProfile.GATEWAY_JOB, enableRetry = false)
 
     private val cachedTokenLock = Any()
     private var cachedToken: String? = null
@@ -319,20 +330,28 @@ class AiClient(private val settings: SettingsRepository) {
         }
     }
 
-    /** Panggilan di IO dengan pembatalan: coroutine cancel → call.cancel(). */
+    /**
+     * Panggilan di IO dengan pembatalan: coroutine cancel → call.cancel().
+     *
+     * Pola resmi (F4, sama seperti CloudUploader): `suspendCancellableCoroutine`
+     * + `invokeOnCancellation`. Pola lama (`invokeOnCompletion` pada Job)
+     * hanya jalan saat job SELESAI, sehingga `call.cancel()` tidak pernah
+     * dipanggil selama `call.execute()` masih terblokir menunggu server.
+     */
     private suspend fun blockingCall(request: Request, client: OkHttpClient): Response = withContext(Dispatchers.IO) {
-        val call = client.newCall(request)
-        val job = currentCoroutineContext()[Job]
-        val handle = job?.invokeOnCompletion { cause ->
-            if (cause is CancellationException) runCatching { call.cancel() }
-        }
-        try {
-            call.execute()
-        } catch (interrupted: InterruptedIOException) {
-            currentCoroutineContext().ensureActive()
-            throw interrupted
-        } finally {
-            handle?.dispose()
+        suspendCancellableCoroutine { cont ->
+            val call = client.newCall(request)
+            cont.invokeOnCancellation { runCatching { call.cancel() } }
+            try {
+                val response = call.execute()
+                // Bila coroutine sudah dibatalkan tepat saat respons tiba,
+                // resume diabaikan — tutup respons agar socket tidak bocor.
+                cont.resume(response) { response.close() }
+            } catch (io: IOException) {
+                // Bila dibatalkan, cont sudah tidak aktif: resumeWithException
+                // diabaikan dan CancellationException yang merambat (benar).
+                cont.resumeWithException(io)
+            }
         }
     }
 
@@ -344,11 +363,16 @@ class AiClient(private val settings: SettingsRepository) {
     ): Response {
         val base = requireBaseUrl()
         var token = ensureToken()
+        // C-16: satu UUID per intent POST — dipakai ulang pada retry
+        // IOException (request yang sama) maupun rebuild pasca-refresh 401
+        // (build ulang). GET tidak membawa kunci.
+        val idempotencyKey = if (method == "POST") UUID.randomUUID().toString() else null
         fun build(currentToken: String): Request {
             val builder = Request.Builder()
                 .url("$base$path")
                 .header("authorization", "Bearer $currentToken")
                 .header("accept", "application/json, audio/*, image/*")
+            if (idempotencyKey != null) builder.header("Idempotency-Key", idempotencyKey)
             val body = bodyFactory?.invoke()
             when (method) {
                 "GET" -> builder.get()
@@ -357,13 +381,19 @@ class AiClient(private val settings: SettingsRepository) {
             }
             return builder.build()
         }
-        var response = execute(build(token), profile)
-        if (response.code == 401) {
-            response.close()
+        return try {
+            execute(build(token), profile)
+        } catch (unauthorized: AiException) {
+            // execute() melempar AiException untuk semua non-2xx, jadi 401
+            // tidak pernah sampai sebagai Response — cabang lama
+            // `if (response.code == 401)` adalah dead code. Tangkap di sini,
+            // refresh token sekali, ulangi dengan kunci yang sama.
+            if (unauthorized.httpStatus != 401 && unauthorized.code != "unauthorized") {
+                throw unauthorized
+            }
             token = ensureToken(forceRefresh = true)
-            response = execute(build(token), profile)
+            execute(build(token), profile)
         }
-        return response
     }
 
     // ---------------------------------------------------------------- health

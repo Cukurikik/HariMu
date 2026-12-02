@@ -108,3 +108,32 @@ fun failureActionFor(toolId: String, currentOverrideProviderId: String?): ToolFa
         currentOverrideProviderId = current
     )
 }
+
+/**
+ * Label provider fallback untuk dialog consent (Fase 13, U-06).
+ *
+ * Masalah U-06: dialog consent CORE-13/14 menampilkan host gateway padahal
+ * data bisa pergi langsung (fallback Frankfurter / Free Dictionary) — dan
+ * sebaliknya, tool langsung (NUS-07, CORE-15, CORE-16) menampilkan host
+ * utama padahal ada fallback langsung kedua. Destinasi yang "efektif" tidak
+ * bisa diketahui saat consent (provider dipilih ProviderChain saat
+ * eksekusi, setelah consent diberikan), jadi dialog yang jujur harus
+ * menyebut SEMUA destinasi yang mungkin menerima data.
+ *
+ * Mengembalikan displayName provider dari katalog yang sama dengan kartu
+ * diagnostik + "coba provider lain" (C-12), dikurangi entri yang sudah
+ * ditampilkan sebagai destinasi utama: entri `gateway-*` (gateway adalah
+ * destinasi utama CORE-12/13/14) dan entri yang id-nya muncul di
+ * [consentDestination] (host utama tool langsung). Fungsi tanpa rantai
+ * mengembalikan list kosong.
+ */
+fun fallbackDestinationLabels(functionId: String, consentDestination: String?): List<String> {
+    val fn = OVERRIDE_FUNCTIONS.firstOrNull { it.functionId == functionId } ?: return emptyList()
+    val primaryHost = consentDestination?.trim().orEmpty()
+    return fn.providers
+        .filter { alt ->
+            !alt.providerId.startsWith("gateway-") &&
+                (primaryHost.isBlank() || !primaryHost.contains(alt.providerId))
+        }
+        .map { it.displayName }
+}

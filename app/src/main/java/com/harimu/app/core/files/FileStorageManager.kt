@@ -20,6 +20,14 @@ import java.util.Locale
 
 class FileStorageManager(private val context: Context) {
 
+    /**
+     * Satu lock bersama untuk [clearTempCache]/[cleanupJobTemp] (Fase 13,
+     * item 8): semua pemanggil produksi memakai instance singleton
+     * `container.storage`, jadi lock ini meniadakan race antara keduanya di
+     * semua jalur yang terjangkau.
+     */
+    private val tempLock = Any()
+
     val outputsDir: File
         get() = File(context.filesDir, "outputs").apply { mkdirs() }
 
@@ -48,7 +56,9 @@ class FileStorageManager(private val context: Context) {
     fun cleanupJobTemp(jobId: String): Boolean {
         val safeJob = jobId.replace(Regex("[^A-Za-z0-9_-]"), "_").ifBlank { "job" }
         val dir = File(tempDir, "job_$safeJob")
-        return if (dir.exists()) dir.deleteRecursively() else true
+        return synchronized(tempLock) {
+            if (dir.exists()) dir.deleteRecursively() else true
+        }
     }
 
     fun copyUriToTemp(uri: Uri, prefix: String = "input", fallbackExt: String = "bin"): File {
@@ -180,7 +190,18 @@ class FileStorageManager(private val context: Context) {
 
     fun clearTempCache(): Long {
         val freed = tempCacheSizeBytes()
-        tempDir.listFiles()?.forEach { it.deleteRecursively() }
+        synchronized(tempLock) {
+            // Guard exists() per-child + lock bersama: stdlib
+            // FileTreeWalkIterator.gotoNext() memeriksa isDirectory() segar
+            // lalu mengonstruksi DirectoryState, yang menegaskan
+            // root.isDirectory (aktif bila -ea) — child yang hilang di
+            // jendela itu melempar AssertionError (1x di GREEN run 2).
+            // Lock meniadakan race antar kedua metode ini di singleton;
+            // guard menutup penghapusan dari jalur di luar lock.
+            tempDir.listFiles()?.forEach { child ->
+                if (child.exists()) child.deleteRecursively()
+            }
+        }
         return freed
     }
 

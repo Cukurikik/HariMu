@@ -605,6 +605,7 @@
     <string name="action_run_tool">Jalankan Tool</string>
     <string name="upload_consent_title">Persetujuan Unggahan</string>
     <string name="upload_consent_host_fmt">Host: %1$s</string>
+    <string name="upload_consent_fallback_fmt">Atau langsung ke: %1$s</string>
     <string name="upload_consent_body">Prompt atau berkas pilihan Anda akan dikirim ke gateway AI Cloudflare yang Anda konfigurasikan.</string>
     <string name="upload_consent_body_direct">Data yang Anda masukkan akan dikirim ke penyedia di atas.</string>
     <string name="upload_consent_confirm">Setuju</string>

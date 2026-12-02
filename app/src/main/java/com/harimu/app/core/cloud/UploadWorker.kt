@@ -25,10 +25,11 @@ import com.harimu.app.core.jobs.ToolJobWorker
  * sama seperti [ToolJobWorker]).
  *
  * Batas jujur: bila proses mati di tengah unggah, tugas tetap RUNNING di
- * `queue.json`; startup berikutnya [UploadQueue.recoverStaleRunning]
- * meresetnya ke QUEUED dan menjadwalkannya ulang. Penjadwalan ulang dapat
- * menduplikasi unggahan pada provider yang tidak idempotent (Drive,
- * Dropbox, REST kustom); S3 PUT dengan key yang sama menimpa.
+ * `queue.json`; worker berikutnya mengklaimnya sendiri via
+ * [UploadQueue.claimStale] (Fase 13) dan memproses ulang. [UploadQueue.recoverStaleRunning]
+ * tetap menjadi jalur startup. Penjadwalan ulang dapat menduplikasi unggahan
+ * pada provider yang tidak idempotent (Drive, Dropbox, REST kustom);
+ * S3 PUT dengan key yang sama menimpa.
  */
 class UploadWorker(appContext: Context, params: WorkerParameters) : CoroutineWorker(appContext, params) {
 
@@ -42,7 +43,12 @@ class UploadWorker(appContext: Context, params: WorkerParameters) : CoroutineWor
         val task = queue.snapshot().firstOrNull { it.id == taskId }
             ?: return Result.failure(workDataOf(KEY_ERROR to "Tugas unggah tidak ditemukan"))
         if (task.status == UploadStatus.DONE) return Result.success()
-        if (task.status == UploadStatus.RUNNING) return Result.retry()
+        if (task.status == UploadStatus.RUNNING) {
+            // Fase 13: RUNNING bisa jadi yatim (proses mati) — klaim dulu.
+            // Klaim gagal hanya bila unggahan masih hidup di instance ini;
+            // saat itu retry adalah jawaban yang benar.
+            if (!queue.claimStale(taskId)) return Result.retry()
+        }
         if (task.status == UploadStatus.FAILED && task.attempts >= UploadRetryPolicy.MAX_ATTEMPTS) {
             return Result.failure(workDataOf(KEY_ERROR to task.lastError))
         }

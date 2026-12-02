@@ -44,6 +44,7 @@ import com.harimu.app.core.data.AppSettings
 import com.harimu.app.core.design.HariMuTheme
 import com.harimu.app.core.design.HariMuTopBar
 import com.harimu.app.core.jobs.ToolJobWorker
+import com.harimu.app.core.network.fallbackDestinationLabels
 import com.harimu.app.core.toolapi.DedicatedScreenRoute
 import com.harimu.app.core.toolapi.Tool
 import com.harimu.app.core.toolapi.ToolGroup
@@ -645,7 +646,13 @@ private fun HariMuRoot(
                     isEnglish = settings.isEnglish,
                     // Fase 11, S-6: tool API langsung menampilkan provider
                     // sebenarnya, bukan host gateway.
-                    directDestination = pendingTool.consentDestination
+                    directDestination = pendingTool.consentDestination,
+                    // Fase 13, U-06: sebut juga destinasi fallback yang mungkin
+                    // menerima data saat ProviderChain memilih provider lain.
+                    fallbackDestinations = fallbackDestinationLabels(
+                        pendingTool.id,
+                        pendingTool.consentDestination
+                    )
                 )
             }
         }

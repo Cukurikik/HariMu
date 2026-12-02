@@ -87,6 +87,33 @@ class ConsentDestinationUiTest {
 
     @Test
     @Config(qualifiers = "in-rID-w360dp-h640dp")
+    fun dedicatedToolDenganFallback_menampilkanDestinasiFallbackDiDialog() {
+        // Fase 13, U-06: dialog consent harus menyebut SEMUA destinasi yang
+        // mungkin menerima data, bukan hanya host utama. NUS-07 (Cari
+        // Sekolah) punya fallback devapi.id; dialog harus menampilkan
+        // "Atau langsung ke: devapi.id" di samping host utama.
+        withMainActivity { activity ->
+            openNusantaraHub(activity)
+
+            val schoolNode = scrollUntilTag(activity, "nusantara_tool_NUS-07")
+            assertNotNull("Expected nusantara_tool_NUS-07 in hub", schoolNode)
+            clickNode(schoolNode!!)
+            val dialogNodes = waitUntilNodes(activity) { nodes ->
+                findByText(nodes, "Host: api-sekolah-indonesia.vercel.app") != null
+            }
+            assertNotNull(
+                "Expected consent dialog showing the primary destination for NUS-07",
+                findByText(dialogNodes, "Host: api-sekolah-indonesia.vercel.app")
+            )
+            assertNotNull(
+                "Expected fallback destination line for NUS-07 (U-06)",
+                findByText(dialogNodes, "Atau langsung ke: devapi.id")
+            )
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "in-rID-w360dp-h640dp")
     fun dedicatedToolTanpaDataPengguna_membukaLayarLangsungTanpaDialog() {
         withMainActivity { activity ->
             // Fase 12, perbaikan-2: layar gempa tidak boleh bergantung pada

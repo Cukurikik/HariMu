@@ -610,7 +610,14 @@ fun UploadConsentDialog(
     isEnglish: Boolean = false,
     gatewayUrl: String = "",
     /** Fase 11, S-6: bila diisi, dialog menampilkan destinasi ini (tool API langsung). */
-    directDestination: String? = null
+    directDestination: String? = null,
+    /**
+     * Fase 13, U-06: destinasi fallback yang mungkin menerima data (nama
+     * provider dari fallbackDestinationLabels). Provider efektif baru
+     * dipilih saat eksekusi (ProviderChain), jadi dialog harus menyebut
+     * SEMUA kemungkinan, bukan hanya host utama.
+     */
+    fallbackDestinations: List<String> = emptyList()
 ) {
     val destinationLabel = directDestination ?: remember(gatewayUrl) {
         val trimmed = gatewayUrl.trim()
@@ -631,6 +638,17 @@ fun UploadConsentDialog(
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.primary
                 )
+                if (fallbackDestinations.isNotEmpty()) {
+                    Text(
+                        text = stringResource(
+                            R.string.upload_consent_fallback_fmt,
+                            fallbackDestinations.joinToString(", ")
+                        ),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
                 Text(
                     stringResource(
                         if (directDestination != null) {

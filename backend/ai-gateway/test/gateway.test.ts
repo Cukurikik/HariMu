@@ -130,6 +130,71 @@ describe("text to speech", () => {
   });
 });
 
+describe("translate", () => {
+  it("returns mock translation and consumes 1 quota", async () => {
+    // Fase 13: sebelumnya TIDAK ADA test translate sama sekali di suite ini
+    // (grep translate di file ini kosong) — padahal /v1/translate adalah
+    // rute yang terbukti rusak di produksi (501 provider_not_configured).
+    const token = await issueToken(installId("translate"));
+    const response = await SELF.fetch(`${BASE}/v1/translate`, {
+      method: "POST",
+      headers: { ...auth(token), "content-type": "application/json" },
+      body: JSON.stringify({ text: "halo", targetLang: "en" }),
+    });
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as { text: string; mock: boolean; quotaRemaining: number };
+    expect(body.mock).toBe(true);
+    expect(body.text).toBe("[MOCK] en: halo");
+    expect(body.quotaRemaining).toBe(4);
+
+    const quota = await SELF.fetch(`${BASE}/v1/quota`, { headers: auth(token) });
+    const quotaBody = (await quota.json()) as { used: number };
+    expect(quotaBody.used).toBe(1);
+  });
+
+  it("rejects an empty text", async () => {
+    const token = await issueToken(installId("translate-empty"));
+    const response = await SELF.fetch(`${BASE}/v1/translate`, {
+      method: "POST",
+      headers: { ...auth(token), "content-type": "application/json" },
+      body: JSON.stringify({ text: "   " }),
+    });
+    expect(response.status).toBe(400);
+  });
+
+  it("replays a retry with the same Idempotency-Key without charging quota again", async () => {
+    // Fase 13, C-16 — jalur workerd (SELF): quota-order.test.ts menguji
+    // jalur yang sama via direct fetch (node); test ini memastikan
+    // replay juga bekerja di dalam pool workers (KV miniflare nyata).
+    const token = await issueToken(installId("translate-idem"));
+    const headers = {
+      ...auth(token),
+      "content-type": "application/json",
+      "Idempotency-Key": "idem-translate-self-1",
+    };
+    const body = JSON.stringify({ text: "halo", targetLang: "en" });
+    const first = await SELF.fetch(`${BASE}/v1/translate`, {
+      method: "POST",
+      headers,
+      body,
+    });
+    expect(first.status).toBe(200);
+    expect(first.headers.get("x-idempotency-replayed")).toBeNull();
+
+    const second = await SELF.fetch(`${BASE}/v1/translate`, {
+      method: "POST",
+      headers,
+      body,
+    });
+    expect(second.status).toBe(200);
+    expect(second.headers.get("x-idempotency-replayed")).toBe("1");
+
+    const quota = await SELF.fetch(`${BASE}/v1/quota`, { headers: auth(token) });
+    const quotaBody = (await quota.json()) as { used: number };
+    expect(quotaBody.used).toBe(1);
+  });
+});
+
 describe("image endpoints", () => {
   it("returns a PNG and marks the response as mock", async () => {
     const token = await issueToken(installId("img"));
