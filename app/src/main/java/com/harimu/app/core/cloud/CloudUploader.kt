@@ -454,10 +454,13 @@ open class CloudUploader(
             }
         }
         // L-06: lihat uploadDrive — decoder, bukan regex.
+        // Model wire OAuthTokenResponse memakai snake_case (format JSON
+        // provider); jangan tertukar dengan OAuthTokens (camelCase) yang
+        // dipakai pemanggil refreshTokenIfNeeded.
         val tokens = runCatching { json.decodeFromString<OAuthTokenResponse>(text) }.getOrNull()
-        val access = tokens?.accessToken.orEmpty()
+        val access = tokens?.access_token.orEmpty()
         if (access.isBlank()) throw CloudException("Provider tidak mengembalikan access_token")
-        return OAuthTokens(access, tokens?.refreshToken.orEmpty(), tokens?.expiresIn ?: 3600L)
+        return OAuthTokens(access, tokens?.refresh_token.orEmpty(), tokens?.expires_in ?: 3600L)
     }
 
     /**

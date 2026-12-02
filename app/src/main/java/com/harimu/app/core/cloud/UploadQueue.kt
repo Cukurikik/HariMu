@@ -263,7 +263,12 @@ class UploadQueue(
         // mengunggah tugas yang sama dua kali. Registrasi aktif dilakukan
         // SEBELUM status RUNNING tertulis: sejak titik ini klaim lain
         // melihat tugas ini aktif (claimStale → false).
-        val start: UploadTask? = mutex.withLock {
+        // Tanpa anotasi tipe eksplisit: `val start: UploadTask?` TIDAK
+        // di-smart-cast oleh kotlinc 2.2.10 dari Elvis-return di
+        // initializer (dibuktikan repro: varian tanpa anotasi terkompilasi,
+        // varian beranotasi gagal 16 error yang sama). Elvis di bawah sudah
+        // menangani null sesuai kontrak (tugas dihapus → return null).
+        val start = mutex.withLock {
             val found = readLocked().firstOrNull { it.id == taskId } ?: return@withLock null
             if (found.status == UploadStatus.DONE || found.status == UploadStatus.RUNNING) {
                 return@withLock found

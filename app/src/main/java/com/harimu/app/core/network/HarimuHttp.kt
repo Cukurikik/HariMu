@@ -3,6 +3,7 @@ package com.harimu.app.core.network
 import android.content.Context
 import androidx.annotation.VisibleForTesting
 import java.io.IOException
+import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
