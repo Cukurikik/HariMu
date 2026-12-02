@@ -172,8 +172,14 @@ class Phase17UploadHardeningTest {
     @Test
     fun enqueueSameNameTwiceProducesDistinctStagedFiles() = runBlocking {
         val queue = queueWith(SucceedingUploader())
-        val first = queue.enqueue(sourceFile("hard-c.txt"), "text/plain", CloudProvider.S3_R2)
-        val second = queue.enqueue(sourceFile("hard-c.txt"), "text/plain", CloudProvider.S3_R2)
+        // sourceFile(name) menulis konten default "hello" — isi staged
+        // harus "hello", bukan nama berkasnya. Ekspektasi lama
+        // ("hard-c.txt") keliru membedakan isi dengan nama; yang diuji di
+        // sini adalah: dua enqueue tidak saling menimpa DAN isi tersalin
+        // utuh. Beri konten eksplisit sama dengan nama agar maksud test
+        // terbaca langsung dari asersinya.
+        val first = queue.enqueue(sourceFile("hard-c.txt", "hard-c.txt"), "text/plain", CloudProvider.S3_R2)
+        val second = queue.enqueue(sourceFile("hard-c.txt", "hard-c.txt"), "text/plain", CloudProvider.S3_R2)
 
         assertNotEquals("Nama berkas staged harus unik", first.filePath, second.filePath)
         assertTrue(File(first.filePath).exists())

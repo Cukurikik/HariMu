@@ -50,15 +50,38 @@ class FileStorageManager(private val context: Context) {
 
     fun createJobTempDir(jobId: String): File {
         val safeJob = jobId.replace(Regex("[^A-Za-z0-9_-]"), "_").ifBlank { "job" }
-        return File(tempDir, "job_$safeJob").apply { mkdirs() }
+        // Lock yang sama dengan clearTempCache/cleanupJobTemp: mkdirs() yang
+        // balapan dengan penghapusan tree yang sama bisa membuat direktori
+        // muncul di tengah walk penghapusan.
+        return synchronized(tempLock) {
+            File(tempDir, "job_$safeJob").apply { mkdirs() }
+        }
     }
 
     fun cleanupJobTemp(jobId: String): Boolean {
         val safeJob = jobId.replace(Regex("[^A-Za-z0-9_-]"), "_").ifBlank { "job" }
         val dir = File(tempDir, "job_$safeJob")
         return synchronized(tempLock) {
-            if (dir.exists()) dir.deleteRecursively() else true
+            if (!dir.exists()) true else deleteTreeQuietly(dir)
         }
+    }
+
+    /**
+     * Hapus tree tanpa `File.deleteRecursively()`: walk stdlib
+     * (`FileTreeWalkIterator`) menegaskan `isDirectory()` di konstruktor
+     * `DirectoryState` (aktif bila -ea) — direktori yang hilang di jendela
+     * antara cek `isDirectory()` dan konstruksi melempar AssertionError
+     * (flaky 1x di CI Fase 17: `TempCacheRaceTest`).
+     * Hapus manual per-child: `listFiles()` null-toleran dan `delete()`
+     * pada path yang hilang hanya mengembalikan false — tidak pernah
+     * melempar, jadi kontrak "tidak boleh melempar" terpenuhi struktural,
+     * bukan probabilistik.
+     */
+    private fun deleteTreeQuietly(file: File): Boolean {
+        if (file.isDirectory) {
+            file.listFiles()?.forEach { deleteTreeQuietly(it) }
+        }
+        return runCatching { file.delete() }.getOrDefault(false)
     }
 
     fun copyUriToTemp(uri: Uri, prefix: String = "input", fallbackExt: String = "bin"): File {
@@ -191,15 +214,15 @@ class FileStorageManager(private val context: Context) {
     fun clearTempCache(): Long {
         val freed = tempCacheSizeBytes()
         synchronized(tempLock) {
-            // Guard exists() per-child + lock bersama: stdlib
-            // FileTreeWalkIterator.gotoNext() memeriksa isDirectory() segar
-            // lalu mengonstruksi DirectoryState, yang menegaskan
-            // root.isDirectory (aktif bila -ea) — child yang hilang di
-            // jendela itu melempar AssertionError (1x di GREEN run 2).
-            // Lock meniadakan race antar kedua metode ini di singleton;
-            // guard menutup penghapusan dari jalur di luar lock.
+            // Hapus manual per-child (deleteTreeQuietly), bukan
+            // deleteRecursively(): walk stdlib menegaskan isDirectory() di
+            // konstruktor DirectoryState (aktif bila -ea) — child yang
+            // hilang di jendela itu melempar AssertionError (flaky 1x di
+            // CI Fase 17). Lock meniadakan race antar ketiga metode temp
+            // ini di satu instance; helper menutup penghapusan dari jalur
+            // di luar lock.
             tempDir.listFiles()?.forEach { child ->
-                if (child.exists()) child.deleteRecursively()
+                deleteTreeQuietly(child)
             }
         }
         return freed

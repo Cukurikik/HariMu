@@ -268,11 +268,18 @@ class UploadQueue(
         // initializer (dibuktikan repro: varian tanpa anotasi terkompilasi,
         // varian beranotasi gagal 16 error yang sama). Elvis di bawah sudah
         // menangani null sesuai kontrak (tugas dihapus → return null).
+        // `claimed` membedakan klaim segar dari status yang sudah ada:
+        // tugas DONE/RUNNING yang ditemukan di sini dikembalikan apa adanya
+        // tanpa dikerjakan — tanpa penanda ini, tugas RUNNING (milik
+        // executor lain) lolos penjaga `status != RUNNING` lalu diunggah
+        // sampai DONE (Fase 17: processOneSkipsRunningTask gagal).
+        var claimed = false
         val start = mutex.withLock {
             val found = readLocked().firstOrNull { it.id == taskId } ?: return@withLock null
             if (found.status == UploadStatus.DONE || found.status == UploadStatus.RUNNING) {
                 return@withLock found
             }
+            claimed = true
             val running = found.copy(status = UploadStatus.RUNNING)
             activeUploads.add(running.id)
             val tasks = readLocked().toMutableList()
@@ -281,7 +288,7 @@ class UploadQueue(
             writeLocked(tasks)
             running
         } ?: return@withContext null
-        if (start.status != UploadStatus.RUNNING) return@withContext start
+        if (!claimed) return@withContext start
         var task = start
         try {
             onProgress(task)

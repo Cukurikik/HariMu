@@ -145,15 +145,24 @@ class B12SettingsCloudAiSecurityTest {
         assertFalse(expiredDrive.redacted().contains("refresh-1"))
         assertTrue(expiredDrive.redacted().contains("TOKEN_EXPIRED"))
 
+        // L-14 (Fase 17): http:// hanya lolos validasi ke host lokal.
+        // Dulu fixture memakai http://upload.local/hook dan lolos; kini
+        // upload.local BUKAN localhost (localhost/127.0.0.1/10.0.2.2/::1)
+        // sehingga validasi menolaknya dengan benar — fixture diganti ke
+        // localhost agar maksud test ("REST valid lewat http lokal")
+        // tetap teruji, dan URL lama dikunci sebagai kasus tolak di bawah.
         val validRest = CloudConfig(
             provider = CloudProvider.CUSTOM_REST,
-            customUrl = "http://upload.local/hook",
+            customUrl = "http://localhost:8080/hook",
             customHeadersJson = """{"Authorization":"Bearer secret-token"}"""
         )
         assertEquals(CloudConnectionState.SAVED_UNVERIFIED, validRest.connectionState())
         assertNull(validRest.validationError(isEnglish = true))
         assertTrue(validRest.isInsecureHttp())
         assertFalse(validRest.redacted().contains("secret-token"))
+
+        val nonLocalHttpRest = validRest.copy(customUrl = "http://upload.local/hook")
+        assertNotNull(nonLocalHttpRest.validationError(isEnglish = true))
 
         val badRest = validRest.copy(customUrl = "ftp://bad.host", customHeadersJson = "not-json")
         assertNotNull(badRest.validationError(isEnglish = true))

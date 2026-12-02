@@ -122,8 +122,13 @@ class Phase17CloudUploaderTest {
         val header = scripted.recorded.single().header("Dropbox-API-Arg")
         assertTrue("Header Dropbox-API-Arg harus ada", header != null)
         val parsed = json.parseToJsonElement(header!!).jsonObject
+        // Prefiks default CloudConfig.pathPrefix adalah "harimu/" (huruf
+        // kecil) — uploader memakai prefiks itu apa adanya, BUKAN fallback
+        // "Harimu" (fallback hanya bila prefiks kosong). Ekspektasi lama
+        // "/Harimu/..." salah secara faktual; yang diuji di sini adalah
+        // escaping-nya, bukan prefiksnya.
         assertEquals(
-            "/Harimu/$weirdName",
+            "/harimu/$weirdName",
             parsed["path"]?.jsonPrimitive?.content
         )
     }

@@ -22,22 +22,23 @@ import com.harimu.app.core.network.mapIoException
 import com.harimu.app.core.network.mapThrowable
 import com.harimu.app.core.network.userMessage
 import java.io.IOException
-import java.net.ServerSocket
-import java.net.Socket
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 import java.util.ArrayDeque
-import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.SerializationException
 import okhttp3.Call
 import okhttp3.Connection
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -329,66 +330,110 @@ class HarimuHttpTest {
 
     // ---- Pembatalan in-flight (F4, M-02 Fase 16) ----
     //
-    // Server lokal yang menerima koneksi lalu diam (tidak menjawab):
-    // panggilan menggantung di execute() sampai readTimeout (20 dtk, profil
-    // TEXT). Tanpa F4, cancel() tidak menghentikan execute() — test ini
-    // akan menunggu ~20 dtk lalu gagal pada batas 5 dtk. Dengan F4,
-    // call.cancel() menghentikan execute() seketika.
+    // Dulu memakai ServerSocket lokal yang diam (tidak menjawab) plus
+    // `accepted.get(5 dtk)` untuk memastikan panggilan sudah masuk.
+    // Test itu gagal di CI head 47078fd dengan TimeoutException — dan
+    // penyebabnya ada DUA, keduanya di harness test (bukan di kode
+    // produksi), dibuktikan dengan repro kotlinc 2.2.10:
+    //
+    // (a) `Future.get()` yang MEMBLOKIR di thread `runBlocking`
+    // membekukan event loop-nya, sehingga coroutine `async` TIDAK PERNAH
+    // mulai selama `get()` menunggu — panggilan HTTP tidak pernah
+    // dimulai, jadi `accepted` tidak mungkin terpenuhi. Repro: `async`
+    // + `started.get(2 dtk)` → TimeoutException, child baru jalan
+    // setelah `get()` selesai dan `await()` dipanggil.
+    // (b) `ServerSocket.accept()` di JVM juga rapuh antar-lingkungan
+    // (repro lokal: koneksi TCP mentah berhasil 7 ms tapi `accept()`
+    // Java tidak pernah mengembalikan koneksi itu).
+    //
+    // Perbaikan: tanpa soket nyata (interceptor pemblokir di bawah
+    // mensimulasikan server yang tidak kunjung menjawab) DAN tanpa
+    // blocking `.get()` — penantian memakai `CompletableDeferred.await()`
+    // (titik suspensi, event loop tetap jalan). Yang diuji adalah kontrak
+    // HariMu: pembatalan coroutine harus memanggil `call.cancel()`
+    // (lewat `invokeOnCancellation` di `executeCancellable`) dan
+    // panggilan berakhir CancellationException.
+
+    /**
+     * Interceptor pemblokir: mensimulasikan server yang tidak kunjung
+     * menjawab. Menunggu sampai `call` dibatalkan (polling
+     * `isCanceled()`), lalu melempar IOException — persis seperti
+     * `execute()` yang terputus oleh `call.cancel()`. Batas 10 detik
+     * adalah pengaman agar test tidak menggantung selamanya bila
+     * `call.cancel()` tidak pernah dipanggil (regresi): dalam kasus itu
+     * `cancelObserved` tetap false dan test gagal dengan pesan yang jelas.
+     */
+    private class BlockingCallInterceptor(
+        private val started: CompletableDeferred<Unit>,
+        private val cancelObserved: AtomicBoolean
+    ) : Interceptor {
+        override fun intercept(chain: Interceptor.Chain): Response {
+            started.complete(Unit)
+            val deadline = System.currentTimeMillis() + 10_000L
+            while (!chain.call().isCanceled()) {
+                if (System.currentTimeMillis() > deadline) {
+                    throw IOException("Pemblokir kehabisan waktu — call.cancel() tidak pernah dipanggil")
+                }
+                Thread.sleep(20)
+            }
+            cancelObserved.set(true)
+            throw IOException("Canceled")
+        }
+    }
+
+    private fun blockingClient(started: CompletableDeferred<Unit>, cancelObserved: AtomicBoolean): OkHttpClient =
+        OkHttpClient.Builder()
+            .addInterceptor(BlockingCallInterceptor(started, cancelObserved))
+            .build()
 
     @Test
     fun getTextCancelsInFlightCall() = runBlocking {
         HarimuHttp.resetForTest()
-        val server = ServerSocket(0)
-        val accepted = CompletableFuture<Socket>()
-        val acceptThread = Thread({ runCatching { accepted.complete(server.accept()) } }, "harimu-slow-server")
-        acceptThread.isDaemon = true
-        acceptThread.start()
+        val started = CompletableDeferred<Unit>()
+        val cancelObserved = AtomicBoolean(false)
+        HarimuHttp.setClientForTest(HttpProfile.TEXT, blockingClient(started, cancelObserved))
+        val job = async { HarimuHttp.getText("http://127.0.0.1/slow", "test") }
+        // await() — BUKAN Future.get(): get() yang memblokir akan
+        // membekukan event loop runBlocking sehingga job tidak pernah mulai.
+        withTimeout(5_000) { started.await() } // pastikan panggilan sudah masuk
+        delay(300)
+        val startedAt = System.currentTimeMillis()
+        job.cancel()
         try {
-            val job = async { HarimuHttp.getText("http://127.0.0.1:${server.localPort}/slow", "test") }
-            accepted.get(5, TimeUnit.SECONDS) // pastikan panggilan sudah masuk
-            delay(300)
-            val started = System.currentTimeMillis()
-            job.cancel()
-            try {
-                job.await()
-                fail("Pembatalan harus melempar CancellationException")
-            } catch (expected: CancellationException) {
-                val elapsed = System.currentTimeMillis() - started
-                assertTrue("Pembatalan harus cepat (<5 dtk), nyatanya ${elapsed}ms", elapsed < 5_000L)
-            }
-        } finally {
-            runCatching { accepted.getNow(null)?.close() }
-            runCatching { server.close() }
-            acceptThread.join(1_000)
+            withTimeout(10_000) { job.await() }
+            fail("Pembatalan harus melempar CancellationException")
+        } catch (expected: CancellationException) {
+            val elapsed = System.currentTimeMillis() - startedAt
+            assertTrue("Pembatalan harus cepat (<5 dtk), nyatanya ${elapsed}ms", elapsed < 5_000L)
         }
+        assertTrue(
+            "call.cancel() harus dipanggil saat coroutine dibatalkan",
+            cancelObserved.get()
+        )
     }
 
     @Test
     fun getBytesCancelsInFlightCall() = runBlocking {
         HarimuHttp.resetForTest()
-        val server = ServerSocket(0)
-        val accepted = CompletableFuture<Socket>()
-        val acceptThread = Thread({ runCatching { accepted.complete(server.accept()) } }, "harimu-slow-server")
-        acceptThread.isDaemon = true
-        acceptThread.start()
+        val started = CompletableDeferred<Unit>()
+        val cancelObserved = AtomicBoolean(false)
+        HarimuHttp.setClientForTest(HttpProfile.TEXT, blockingClient(started, cancelObserved))
+        val job = async { HarimuHttp.getBytes("http://127.0.0.1/slow", "test") }
+        withTimeout(5_000) { started.await() }
+        delay(300)
+        val startedAt = System.currentTimeMillis()
+        job.cancel()
         try {
-            val job = async { HarimuHttp.getBytes("http://127.0.0.1:${server.localPort}/slow", "test") }
-            accepted.get(5, TimeUnit.SECONDS)
-            delay(300)
-            val started = System.currentTimeMillis()
-            job.cancel()
-            try {
-                job.await()
-                fail("Pembatalan harus melempar CancellationException")
-            } catch (expected: CancellationException) {
-                val elapsed = System.currentTimeMillis() - started
-                assertTrue("Pembatalan harus cepat (<5 dtk), nyatanya ${elapsed}ms", elapsed < 5_000L)
-            }
-        } finally {
-            runCatching { accepted.getNow(null)?.close() }
-            runCatching { server.close() }
-            acceptThread.join(1_000)
+            withTimeout(10_000) { job.await() }
+            fail("Pembatalan harus melempar CancellationException")
+        } catch (expected: CancellationException) {
+            val elapsed = System.currentTimeMillis() - startedAt
+            assertTrue("Pembatalan harus cepat (<5 dtk), nyatanya ${elapsed}ms", elapsed < 5_000L)
         }
+        assertTrue(
+            "call.cancel() harus dipanggil saat coroutine dibatalkan",
+            cancelObserved.get()
+        )
     }
 
     /** `Interceptor.Chain` palsu: `script` berisi `Pair(kode, retryAfter)` atau `Throwable`. */

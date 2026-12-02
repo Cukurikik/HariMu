@@ -65,6 +65,19 @@ object HarimuHttp {
         connectivity = value
     }
 
+    /**
+     * Ganti klien untuk [profile] di test (M-02): memungkinkan test
+     * pembatalan in-flight memakai klien dengan interceptor pemblokir,
+     * tanpa server TCP nyata — `ServerSocket.accept()` terbukti tidak
+     * pernah kembali di sebagian lingkungan (CI head 47078fd + repro JVM
+     * lokal). Pola yang sama dengan [setConnectivityForTest]; dibersihkan
+     * oleh [resetForTest].
+     */
+    @VisibleForTesting
+    fun setClientForTest(profile: HttpProfile, client: OkHttpClient) {
+        synchronized(clientsLock) { clients[profile] = client }
+    }
+
     @VisibleForTesting
     fun resetForTest() {
         connectivity = null
