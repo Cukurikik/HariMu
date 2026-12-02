@@ -182,6 +182,20 @@ butuh persetujuan.**
   `npx wrangler deploy`. Endpoint: `PATCH
   /accounts/{account_id}/builds/workers/{script_tag}` (akun
   `f42c984dced6af826814bc3cf0dd42da`).
+- **RESOLUSI (2026-12-02 ~23:20 WIB): DIPERBAIKI.** Owner menyetujui
+  via WhatsApp 22:30 WIB ("Lakukan saja"). Koordinator membaca
+  konfigurasi (tag script yang benar `ce2748c7afcb4014a0c9f7fd0df50ade`
+  — bukan `ed29f3b3-…` yang dicatat Fase 16, itu bukan script tag),
+  lalu PATCH berhasil: `root_directory: backend/ai-gateway`,
+  `build_command: npm ci` (produksi + previews). Build manual
+  `775c08d3-2b6c-4ea4-ad62-34c8e6e16466` untuk head `576d6c3`:
+  queued → running → `stopped`/`success` dalam ~93 detik.
+  Check-run "Workers Builds: harimu-ai-gateway" untuk head `576d6c3`
+  = **success** (pertama kali hijau setelah 9 head failure).
+  `/v1/health` produksi menjawab 200 `mode: live`. Kode gateway Fase
+  7B–13 kini hidup di produksi. Catatan: string versi `1.0.0` tidak
+  membedakan deploy lama vs baru — bukti deploy adalah build sukses +
+  check-run hijau di atas, bukan versi.
 - **BLOKIR persetujuan:** pengambilan log build (`GET
   /accounts/{id}/builds/builds/b4827205-.../logs`) gagal karena kartu
   persetujuan kedaluwarsa (`approval_expired`, approval_id
