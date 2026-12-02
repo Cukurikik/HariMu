@@ -140,6 +140,10 @@ private fun semanticColorsFor(
         infoContainer = if (isAmoled) Color(0xFF0D213B) else Color(0xFF142C4F),
         onInfoContainer = Color(0xFFBFDBFE),
         infoBorder = Color(0xFF3B82F6),
+        jobRunning = Color(0xFF38BDF8),
+        jobWaiting = Color(0xFF8B95A7),
+        jobSucceeded = Color(0xFF00BFA5),
+        jobFailed = Color(0xFFF04438),
         favoriteAccent = if (dynamicColor) colorScheme.primary else HariMuColors.ElectricOrange
     )
 } else {
@@ -161,6 +165,10 @@ private fun semanticColorsFor(
         infoContainer = Color(0xFFDBEAFE),
         onInfoContainer = Color(0xFF1E3A8A),
         infoBorder = Color(0xFF3B82F6),
+        jobRunning = Color(0xFF0284C7),
+        jobWaiting = Color(0xFF64748B),
+        jobSucceeded = HariMuColors.TealEmeraldDark,
+        jobFailed = Color(0xFFDC2626),
         favoriteAccent = if (dynamicColor) colorScheme.primary else HariMuColors.ElectricOrangeDark
     )
 }

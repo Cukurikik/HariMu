@@ -49,6 +49,9 @@ import com.harimu.app.core.design.HariMuStatusBanner
 import com.harimu.app.core.design.HariMuTheme
 import com.harimu.app.core.design.HariMuThemeTokens
 import com.harimu.app.core.design.HariMuTopBar
+import com.harimu.app.core.design.JobDisplayStatus
+import com.harimu.app.core.design.JobStatusChip
+import com.harimu.app.core.design.KpiCard
 import com.harimu.app.core.design.ModelDownloadDialog
 import com.harimu.app.core.design.ParamDropdown
 import com.harimu.app.core.design.ParamSlider
@@ -57,6 +60,8 @@ import com.harimu.app.core.design.PlusJakartaSans
 import com.harimu.app.core.design.ProgressSheet
 import com.harimu.app.core.design.ResultCard
 import com.harimu.app.core.design.StatusTone
+import com.harimu.app.core.design.SystemStatusItem
+import com.harimu.app.core.design.SystemStatusStrip
 import com.harimu.app.core.design.ThemeMode
 import com.harimu.app.core.design.ToolCard
 import java.util.Locale
@@ -309,6 +314,148 @@ class DesignSystemComponentTest {
             assertTrue(retried)
             assertTrue(downloadConfirmed)
         }
+    }
+
+    @Test
+    fun areaAccentTokensAndJobStatusColorsResolvePerTheme() {
+        // Primitif aksen per area (rencana §2.10) — nilai disalin dari riset v3/v4/v5/v8.
+        assertEquals(Color(0xFF7C5CFF), HariMuColors.CapCutPurple)
+        assertEquals(Color(0xFFFF2E63), HariMuColors.CapCutPink)
+        assertEquals(Color(0xFF00D26A), HariMuColors.CapCutExportGreen)
+        assertEquals(Color(0xFFE86A33), HariMuColors.TapeVuOrange)
+        assertEquals(Color(0xFFC1272D), HariMuColors.TapeRecordRed)
+        assertEquals(Color(0xFFFFF3D6), HariMuColors.TapeNeedleCream)
+        assertEquals(Color(0xFF8B5E3C), HariMuColors.TapeWood)
+        assertEquals(Color(0xFFF5EFE6), HariMuColors.TapeCreamBg)
+        assertEquals(Color(0xFF1C1712), HariMuColors.TapeDarkBg)
+        assertEquals(Color(0xFFFACC15), HariMuColors.PipelineSafetyYellow)
+        assertEquals(Color(0xFF2563EB), HariMuColors.PipelineSteelBlue)
+        assertEquals(Color(0xFFF1F5F9), HariMuColors.PipelineLightBg)
+        assertEquals(Color(0xFF0F172A), HariMuColors.PipelineDarkBg)
+        assertEquals(Color(0xFFB7791F), HariMuColors.VaultBrass)
+        assertEquals(Color(0xFFDC2626), HariMuColors.VaultStampRed)
+        assertEquals(Color(0xFF16A34A), HariMuColors.VaultSealGreen)
+        assertEquals(Color(0xFFEDF1F5), HariMuColors.VaultLightBg)
+        assertEquals(Color(0xFF0F172A), HariMuColors.VaultDarkBg)
+        assertEquals(Color(0xFF0E1A24), HariMuColors.MapSeaDark)
+        assertEquals(Color(0xFF1E3A2F), HariMuColors.MapLandDark)
+        assertEquals(Color(0xFF2E5A46), HariMuColors.MapCoastDark)
+        assertEquals(Color(0xFFF04438), HariMuColors.MapQuakeRed)
+        assertEquals(Color(0xFFE8B84B), HariMuColors.MapPrayerGold)
+        assertEquals(Color(0xFFDCE9F2), HariMuColors.MapSeaLight)
+        assertEquals(Color(0xFFBFE3C6), HariMuColors.MapLandLight)
+        assertEquals(Color(0xFF8FC7A0), HariMuColors.MapCoastLight)
+
+        // Warna status job semantik: terang digelapkan (WCAG AA), gelap memakai
+        // nilai riset v8 persis.
+        withMainActivity { activity ->
+            var lightRunning = Color.Unspecified
+            var lightWaiting = Color.Unspecified
+            var lightSucceeded = Color.Unspecified
+            var lightFailed = Color.Unspecified
+            var darkRunning = Color.Unspecified
+            var darkWaiting = Color.Unspecified
+            var darkSucceeded = Color.Unspecified
+            var darkFailed = Color.Unspecified
+
+            setDesignContent(activity, themeMode = ThemeMode.LIGHT) {
+                val semantic = HariMuThemeTokens.semantic
+                lightRunning = semantic.jobRunning
+                lightWaiting = semantic.jobWaiting
+                lightSucceeded = semantic.jobSucceeded
+                lightFailed = semantic.jobFailed
+                Box(Modifier.fillMaxSize())
+            }
+            assertEquals(Color(0xFF0284C7), lightRunning)
+            assertEquals(Color(0xFF64748B), lightWaiting)
+            assertEquals(HariMuColors.TealEmeraldDark, lightSucceeded)
+            assertEquals(Color(0xFFDC2626), lightFailed)
+
+            setDesignContent(activity, themeMode = ThemeMode.DARK) {
+                val semantic = HariMuThemeTokens.semantic
+                darkRunning = semantic.jobRunning
+                darkWaiting = semantic.jobWaiting
+                darkSucceeded = semantic.jobSucceeded
+                darkFailed = semantic.jobFailed
+                Box(Modifier.fillMaxSize())
+            }
+            assertEquals(Color(0xFF38BDF8), darkRunning)
+            assertEquals(Color(0xFF8B95A7), darkWaiting)
+            assertEquals(HariMuColors.TealEmerald, darkSucceeded)
+            assertEquals(Color(0xFFF04438), darkFailed)
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h800dp")
+    fun kpiCardSparklineStatusStripAndJobChipRenderAtLargeFont() {
+        withMainActivity { activity ->
+            var kpiClicked = false
+
+            setDesignContent(activity, themeMode = ThemeMode.LIGHT, fontScale = 1.5f) {
+                Column(
+                    modifier = Modifier.padding(HariMuThemeTokens.spacing.md),
+                    verticalArrangement = Arrangement.spacedBy(HariMuThemeTokens.spacing.sm)
+                ) {
+                    KpiCard(
+                        label = "Tools Used",
+                        value = "128",
+                        delta = "+12 from last week",
+                        deltaTone = StatusTone.SUCCESS,
+                        sparklineValues = listOf(2f, 5f, 3f, 8f, 6f, 9f),
+                        onClick = { kpiClicked = true },
+                        testTag = "f1_kpi"
+                    )
+                    KpiCard(
+                        label = "Storage",
+                        value = "2.1 GB",
+                        testTag = "f1_kpi_plain"
+                    )
+                    SystemStatusStrip(
+                        items = listOf(
+                            SystemStatusItem("Gateway", "LIVE", StatusTone.SUCCESS),
+                            SystemStatusItem("Storage", "2.1 GB / 8 GB", StatusTone.INFO),
+                            SystemStatusItem("Theme", "Dark", StatusTone.WARNING)
+                        ),
+                        testTag = "f1_status_strip"
+                    )
+                    JobStatusChip(JobDisplayStatus.RUNNING, percent = 62, testTag = "f1_chip_running")
+                    JobStatusChip(JobDisplayStatus.RUNNING, testTag = "f1_chip_running_plain")
+                    JobStatusChip(JobDisplayStatus.QUEUED, testTag = "f1_chip_queued")
+                    JobStatusChip(JobDisplayStatus.SUCCEEDED, testTag = "f1_chip_succeeded")
+                    JobStatusChip(JobDisplayStatus.FAILED, testTag = "f1_chip_failed")
+                }
+            }
+
+            val nodes = collectSemanticsNodes(activity.window.decorView)
+            assertNotNull(findByTag(nodes, "f1_kpi"))
+            assertNotNull(findByTag(nodes, "f1_kpi_plain"))
+            assertNotNull(findByTag(nodes, "f1_status_strip"))
+            assertNotNull(findByTag(nodes, "f1_status_strip-item-0"))
+            assertNotNull(findByTag(nodes, "f1_chip_running"))
+            assertNotNull(findByTag(nodes, "f1_chip_running_plain"))
+            assertNotNull(findByTag(nodes, "f1_chip_queued"))
+            assertNotNull(findByTag(nodes, "f1_chip_succeeded"))
+            assertNotNull(findByTag(nodes, "f1_chip_failed"))
+
+            // Harness memaksa locale ENGLISH — label chip memakai strings.xml EN.
+            assertTrue(hasText(nodes, "Running (62%)"))
+            assertTrue(hasText(nodes, "Running"))
+            assertTrue(hasText(nodes, "Queued"))
+            assertTrue(hasText(nodes, "Completed"))
+            assertTrue(hasText(nodes, "Failed"))
+            assertTrue(hasText(nodes, "128"))
+            assertTrue(hasText(nodes, "LIVE"))
+
+            val kpiNode = findByTag(nodes, "f1_kpi")!!
+            clickNode(kpiNode)
+            flushMainUi(activity)
+            assertTrue(kpiClicked)
+        }
+    }
+
+    private fun hasText(nodes: List<SemanticsNode>, text: String): Boolean = nodes.any { node ->
+        node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == text } == true
     }
 
     private fun withMainActivity(block: (MainActivity) -> Unit) {

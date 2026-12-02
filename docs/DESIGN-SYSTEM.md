@@ -70,6 +70,28 @@ Warna aksen cerah seperti `GroupImage (#06B6D4)`, `GroupConverter (#10B981)`, da
 - `dynamicColor` bersifat opt-in (`settings.dynamicColor = false` secara default) pada Android 12+ (`Build.VERSION_CODES.S`).
 - Ketika `dynamicColor = true` dan `ThemeMode.AMOLED` aktif, `Theme.kt` mempertahankan `PureBlack` & `AmoledCard` serta menjaga `HariMuSemanticColors` (`success`, `warning`, `info`) tetap kontras dan terpisah dari seed wallpaper pengguna.
 
+### 3.5 Token Aksen Area & Status Job (Fase 1 — UI/UX Redesign)
+Token aksen per area (riset v3/v4/v5/v8) disimpan sebagai primitif di `HariMuColors` (`Tokens.kt`); warna status job disimpan sebagai semantik di `HariMuSemanticColors` (dipetakan per tema di `Theme.kt#semanticColorsFor`). Fase area **dilarang** menambah token sendiri — bila butuh token baru, kembali ke Fase 1 dan catat di `docs/DECISIONS.md`.
+
+| Area | Token | Nilai |
+|---|---|---|
+| VIDEO (CapCut) | `CapCutPurple`, `CapCutPink`, `CapCutExportGreen` | `#7C5CFF`, `#FF2E63`, `#00D26A` (sama Light/Dark) |
+| AUDIO (Tape Deck) | `TapeVuOrange`, `TapeRecordRed`, `TapeNeedleCream`, `TapeWood` | `#E86A33`, `#C1272D`, `#FFF3D6`, `#8B5E3C` |
+| AUDIO latar area | `TapeCreamBg` (terang), `TapeDarkBg` (gelap) | `#F5EFE6`, `#1C1712` |
+| CONVERTER (Pipeline) | `PipelineSafetyYellow`, `PipelineSteelBlue` | `#FACC15`, `#2563EB` |
+| CONVERTER latar area | `PipelineLightBg`, `PipelineDarkBg` | `#F1F5F9`, `#0F172A` |
+| PDF (Vault) | `VaultBrass`, `VaultStampRed`, `VaultSealGreen` | `#B7791F`, `#DC2626`, `#16A34A` |
+| PDF latar area | `VaultLightBg`, `VaultDarkBg` | `#EDF1F5`, `#0F172A` |
+| NUSANTARA (Peta) | `MapSeaDark/Light`, `MapLandDark/Light`, `MapCoastDark/Light`, `MapQuakeRed`, `MapPrayerGold` | Laut `#0E1A24`/`#DCE9F2`, darat `#1E3A2F`/`#BFE3C6`, pantai `#2E5A46`/`#8FC7A0`, gempa `#F04438`, sholat `#E8B84B` |
+| HOME / IMAGE | (tidak ada token baru) | Memakai `ElectricOrange` + `TealEmerald` + `semantic.*` |
+| JOBS latar gelap | `AmoledCard` (sudah ada) | `#0B0E14` |
+
+**Warna status job** (`semantic.jobRunning/jobWaiting/jobSucceeded/jobFailed`): riset v8 memakai berjalan `#38BDF8`, menunggu `#8B95A7`, selesai TealEmerald, gagal `#F04438`. Di tema **gelap/AMOLED** dipakai nilai riset persis; di tema **terang** digelapkan agar lolos WCAG AA di atas permukaan terang (riset: "status sama dengan versi gelap yang digelapkan"): berjalan `#0284C7`, menunggu `#64748B`, selesai `TealEmeraldDark #007A6A`, gagal `#DC2626`.
+
+**Verifikasi Fase 1:** `semantic.info` yang sudah ada adalah `#1D4ED8` (terang) / `#60A5FA` (gelap) — **bukan** `#38BDF8` seperti yang diduga rencana §2.10. Nilai `#38BDF8` kini hidup sebagai `jobRunning` (gelap) / `#0284C7` (terang); strip status Home memakai `semantic.info` yang sudah ada untuk butir info.
+
+**Keputusan font (Fase 1, opsi (b) rencana §8.1):** PlusJakartaSans Bold dipakai sebagai display di semua area; TIDAK ada font baru yang ditambahkan (lihat `docs/DECISIONS.md` butir 38). Dua typeface (`PlusJakartaSans` + `JetBrainsMono`) tetap seperti §4.
+
 ---
 
 ## 4. Tipografi Presisi & Skala Aksesibilitas (`Tokens.kt`)
@@ -183,6 +205,12 @@ Setiap pemanggilan alat mengikuti salah satu dari 3 grammar berikut (satu sumber
   - *Empty:* `EmptyState` (ikon `56.dp` container + judul singkat + subjudul + 1 tombol aksi opsional bila relevan).
   - *Error:* `ErrorState` (`errorContainer` + border `error` + pesan manusiawi yang dapat dipahami + tombol `Coba Lagi` bila dapat diulang).
   - *Missing File Guard:* Jika output riwayat terhapus dari disk, tampilkan banner peringatan `R.string.job_file_missing` tanpa tombol aksi file yang rusak (*no dead-end UI*).
+
+### 8.3 Komponen Bersama Fase 1 — UI/UX Redesign (`KpiComponents.kt`, `StatusComponents.kt`)
+- **`KpiCard` (label + angka + delta + sparkline):** Kartu KPI dashboard (Fase 2 `HomeScreen`). Angka memakai `displaySmall` (26 sp Bold) — bukan 34 sp riset — agar nilai tetap muat tanpa elipsis pada `fontScale = 1.5f` di grid 2 kolom. Delta memakai warna `StatusTone` (sukses/peringatan/error/info); `null` = `onSurfaceVariant`. Sparkline digambar `drawWithCache` (tanpa alokasi `Path` per frame); butuh ≥ 2 titik berhingga, bila kurang tidak digambar (bukan error). Bila `onClick` diisi, kartu menjadi tombol (`Role.Button`, tinggi min 48 dp); bila `null`, kartu informatif. Nilai/delta dihitung ViewModel (Fase 2) — komponen tidak menghitung apa pun.
+- **`Sparkline` (garis + isi, 24 dp):** Nilai dinormalisasi ke tinggi canvas; nilai non-finite dibuang; min == max → garis datar di tengah. `contentDescription` opsional: bila `null`, sparkline dekoratif tanpa node semantics.
+- **`JobStatusChip` (dot + label):** Empat status tampilan (`JobDisplayStatus`: `RUNNING`, `QUEUED`, `SUCCEEDED`, `FAILED`) dengan warna dari `semantic.job*` dan teks lewat `contrastSafeAccent` (§3.3). `percent` hanya berlaku untuk `RUNNING` ("Berjalan (62%)" via `R.string.job_status_running` yang sudah ada); tanpa persen, label "Berjalan" via `R.string.job_status_running_plain` (baru, Fase 1). Chip adalah indikator, bukan kontrol — tidak bisa diklik, tanpa target 48 dp.
+- **`SystemStatusStrip` (label + nilai mono + dot nada):** Strip horizontal (mis. "Gateway LIVE · Penyimpanan 2,1 GB / 8 GB · Tema Gelap"); bisa di-scroll horizontal bila tidak muat. Nada memakai `StatusTone` (`INFO` → `semantic.info`, `SUCCESS` → `semantic.success`, `WARNING` → `semantic.warning`, `ERROR` → `colorScheme.error`). Butir tampil sebagai teks; tanpa klik di Fase 1.
 
 ---
 

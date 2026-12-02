@@ -233,6 +233,8 @@
     <string name="job_status_preparing">Preparing</string>
     <string name="job_status_queued">Queued</string>
     <string name="job_status_running">Running (%1$d%%)</string>
+    <!-- UI/UX Redesign Phase 1 — status chip label without percent -->
+    <string name="job_status_running_plain">Running</string>
     <string name="job_upload_clear">Clear Uploads</string>
     <string name="job_upload_process">Process Uploads</string>
     <string name="job_upload_retry">Retry Upload</string>

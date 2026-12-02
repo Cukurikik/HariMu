@@ -3,6 +3,7 @@ package com.harimu.app.core.design
 import android.content.res.Configuration
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -288,6 +289,67 @@ private fun PreviewResponsiveContainer() {
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+            }
+        }
+    }
+}
+
+// UI/UX Redesign Fase 1 — komponen bersama (KpiComponents, StatusComponents).
+
+@Preview(showBackground = true, name = "KpiCard Light")
+@Preview(
+    showBackground = true,
+    uiMode = Configuration.UI_MODE_NIGHT_YES,
+    fontScale = 1.4f,
+    name = "KpiCard Dark LargeFont"
+)
+@Composable
+private fun PreviewKpiCard() {
+    HariMuTheme(themeMode = ThemeMode.SYSTEM, isSystemDark = false) {
+        Column(
+            modifier = Modifier.padding(HariMuThemeTokens.spacing.sm),
+            verticalArrangement = Arrangement.spacedBy(HariMuThemeTokens.spacing.sm)
+        ) {
+            KpiCard(
+                label = "Tool Dipakai Minggu Ini",
+                value = "128",
+                delta = "+12 dari minggu lalu",
+                deltaTone = StatusTone.SUCCESS,
+                sparklineValues = listOf(2f, 5f, 3f, 8f, 6f, 9f),
+                onClick = {}
+            )
+            KpiCard(
+                label = "Penyimpanan Terpakai",
+                value = "2,1 GB"
+            )
+        }
+    }
+}
+
+@Preview(showBackground = true, name = "Status Strip & Job Chips Light")
+@Preview(showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES, name = "Status Strip & Job Chips AMOLED")
+@Composable
+private fun PreviewStatusComponents() {
+    HariMuTheme(themeMode = ThemeMode.AMOLED, isSystemDark = true) {
+        Column(
+            modifier = Modifier.padding(HariMuThemeTokens.spacing.sm),
+            verticalArrangement = Arrangement.spacedBy(HariMuThemeTokens.spacing.sm)
+        ) {
+            SystemStatusStrip(
+                items = listOf(
+                    SystemStatusItem("Gateway", "LIVE", StatusTone.SUCCESS),
+                    SystemStatusItem("Penyimpanan", "2,1 GB / 8 GB", StatusTone.INFO),
+                    SystemStatusItem("Tema", "Gelap", StatusTone.WARNING),
+                    SystemStatusItem("Sinkron", "Gagal", StatusTone.ERROR)
+                )
+            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(HariMuThemeTokens.spacing.xs)
+            ) {
+                JobStatusChip(JobDisplayStatus.RUNNING, percent = 62)
+                JobStatusChip(JobDisplayStatus.QUEUED)
+                JobStatusChip(JobDisplayStatus.SUCCEEDED)
+                JobStatusChip(JobDisplayStatus.FAILED)
             }
         }
     }

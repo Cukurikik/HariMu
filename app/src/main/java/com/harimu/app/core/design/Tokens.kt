@@ -115,6 +115,19 @@ data class HariMuSemanticColors(
     val infoContainer: Color = Color(0xFFDBEAFE),
     val onInfoContainer: Color = Color(0xFF1E3A8A),
     val infoBorder: Color = Color(0xFF3B82F6),
+    /**
+     * Status pekerjaan (UI/UX Redesign Fase 1 — dipakai `JobStatusChip` Fase 1,
+     * `HistoryScreen` Fase 3). Nilai riset v8: berjalan `#38BDF8`, menunggu abu,
+     * selesai TealEmerald, gagal `#F04438`. Di tema terang, berjalan/gagal/waiting
+     * digelapkan agar lolos WCAG AA di atas permukaan terang (riset v8: "status
+     * sama dengan versi gelap yang digelapkan"); di tema gelap/AMOLED dipakai
+     * nilai riset persis. `jobSucceeded` memakai pasangan TealEmerald yang sama
+     * dengan `success`. Dipetakan per tema di `Theme.kt#semanticColorsFor`.
+     */
+    val jobRunning: Color = Color(0xFF0284C7),
+    val jobWaiting: Color = Color(0xFF64748B),
+    val jobSucceeded: Color = Color(0xFF007A6A),
+    val jobFailed: Color = Color(0xFFDC2626),
     val favoriteAccent: Color = HariMuColors.ElectricOrange
 ) {
     /**
@@ -196,6 +209,46 @@ object HariMuColors {
     val GroupPdf = Color(0xFFEF4444)
     val GroupConverter = Color(0xFF10B981)
     val GroupNusantara = Color(0xFFF97316)
+
+    // Aksen per area — UI/UX Redesign Fase 1 (docs/uiux-redesign/01-FOUNDATION.md).
+    // Nilai disalin dari riset v3/v4/v5/v8. Aksen yang sama di kedua tema disimpan
+    // sekali; yang berbeda disimpan sebagai pasangan Light/Dark. Selalu render
+    // teks/ikon kecil di atas aksen ini lewat `contrastSafeAccent` (§3.3).
+    // VIDEO — CapCut Mobile Studio (v3 #03), sama di Light/Dark.
+    val CapCutPurple = Color(0xFF7C5CFF)
+    val CapCutPink = Color(0xFFFF2E63)
+    val CapCutExportGreen = Color(0xFF00D26A)
+
+    // AUDIO — Analog Tape Deck (v4 #01). Latar area: krem (terang) / cokelat (gelap).
+    val TapeVuOrange = Color(0xFFE86A33)
+    val TapeRecordRed = Color(0xFFC1272D)
+    val TapeNeedleCream = Color(0xFFFFF3D6)
+    val TapeWood = Color(0xFF8B5E3C)
+    val TapeCreamBg = Color(0xFFF5EFE6)
+    val TapeDarkBg = Color(0xFF1C1712)
+
+    // CONVERTER + CORE — Pipeline Factory (v4 #04).
+    val PipelineSafetyYellow = Color(0xFFFACC15)
+    val PipelineSteelBlue = Color(0xFF2563EB)
+    val PipelineLightBg = Color(0xFFF1F5F9)
+    val PipelineDarkBg = Color(0xFF0F172A)
+
+    // PDF — Vault Cabinet (v5 #02).
+    val VaultBrass = Color(0xFFB7791F)
+    val VaultStampRed = Color(0xFFDC2626)
+    val VaultSealGreen = Color(0xFF16A34A)
+    val VaultLightBg = Color(0xFFEDF1F5)
+    val VaultDarkBg = Color(0xFF0F172A)
+
+    // NUSANTARA — Peta Nusantara (v8). Warna peta adalah data (laut/darat), bukan hiasan.
+    val MapSeaDark = Color(0xFF0E1A24)
+    val MapLandDark = Color(0xFF1E3A2F)
+    val MapCoastDark = Color(0xFF2E5A46)
+    val MapQuakeRed = Color(0xFFF04438)
+    val MapPrayerGold = Color(0xFFE8B84B)
+    val MapSeaLight = Color(0xFFDCE9F2)
+    val MapLandLight = Color(0xFFBFE3C6)
+    val MapCoastLight = Color(0xFF8FC7A0)
 }
 
 val PlusJakartaSans = FontFamily(
@@ -205,8 +258,17 @@ val PlusJakartaSans = FontFamily(
     Font(R.font.plus_jakarta_sans, FontWeight.Bold)
 )
 
+/**
+ * Keputusan font display — UI/UX Redesign Fase 1, opsi (b) rencana §8.1
+ * (dicatat di `docs/DECISIONS.md` butir 38): PlusJakartaSans Bold dipakai sebagai
+ * display di semua area; TIDAK ada font baru yang ditambahkan. Alasan: DESIGN-SYSTEM.md
+ * §4 menetapkan tepat dua typeface; opsi (a) (Poppins/Fraunces/Archivo/Barlow)
+ * menambah ±0,5–1,5 MB APK + 4 aset + catatan lisensi, dan Fraunces adalah variable
+ * font yang butuh `FontVariation` — risiko di fase gerbang. Karakter tiap area
+ * dibawa oleh layout/komponen/aksen, bukan typeface. Bila owner meminta karakter
+ * display yang lebih kuat per area, font dapat ditambahkan kemudian (aditif).
+ */
 val JetBrainsMono = FontFamily(
-    Font(R.font.jetbrains_mono, FontWeight.Normal),
     Font(R.font.jetbrains_mono, FontWeight.Medium),
     Font(R.font.jetbrains_mono, FontWeight.Bold)
 )
