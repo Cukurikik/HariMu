@@ -279,9 +279,9 @@ class HomeCatalogDiscoveryTest {
             }
             clickNode(findByTag(emptySearchNodes, "home_clear_search_button")!!)
             val restoredHomeNodes = waitUntilNodes(activity) { nodes ->
-                findByTag(nodes, "home_recent_section") != null
+                findByTag(nodes, "home_activity_section") != null
             }
-            assertNotNull(findByTag(restoredHomeNodes, "home_recent_section"))
+            assertNotNull(findByTag(restoredHomeNodes, "home_activity_section"))
 
             // Open Catalog via Home discovery header CTA
             clickNode(findByTag(restoredHomeNodes, "home_open_catalog_button")!!)

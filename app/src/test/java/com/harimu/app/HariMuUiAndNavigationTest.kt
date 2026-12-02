@@ -24,6 +24,7 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getAllSemanticsNodes
 import androidx.compose.ui.semantics.getOrNull
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.harimu.app.core.data.AppSettings
 import com.harimu.app.core.design.HariMuColors
 import com.harimu.app.core.design.HariMuTheme
@@ -33,6 +34,7 @@ import com.harimu.app.core.toolapi.ToolGroup
 import com.harimu.app.feature.catalog.CatalogScreen
 import com.harimu.app.feature.history.HistoryScreen
 import com.harimu.app.feature.home.HomeScreen
+import com.harimu.app.feature.home.HomeViewModel
 import com.harimu.app.feature.settings.OpenSourceLicensesScreen
 import com.harimu.app.feature.settings.SettingsScreen
 import com.harimu.app.feature.studios.AudioStudioScreen
@@ -134,10 +136,15 @@ class HariMuUiAndNavigationTest {
         withMainActivity { activity ->
             var openedGroup: ToolGroup? = null
             setTestContent(activity, isEnglish = true) {
+                val container = (activity.application as HariMuApp).container
+                val homeViewModel: HomeViewModel = viewModel(
+                    factory = HomeViewModel.Factory(container, "")
+                )
                 HomeScreen(
                     isEnglish = true,
                     favoriteIds = setOf("IMG-06"),
-                    recentToolIds = emptyList(),
+                    viewModel = homeViewModel,
+                    themeMode = ThemeMode.DARK,
                     onOpenTool = {},
                     onOpenGroup = { openedGroup = it },
                     onToggleFavorite = {}

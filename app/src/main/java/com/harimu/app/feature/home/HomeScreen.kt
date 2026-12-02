@@ -25,22 +25,16 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.SearchOff
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.WorkHistory
-import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,37 +43,64 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.harimu.app.R
+import com.harimu.app.core.data.HistoryEntity
 import com.harimu.app.core.design.EmptyState
 import com.harimu.app.core.design.GatewayOnboardingCard
+import com.harimu.app.core.design.HariMuColors
 import com.harimu.app.core.design.HariMuSearchBar
 import com.harimu.app.core.design.HariMuTextAction
 import com.harimu.app.core.design.HariMuThemeTokens
 import com.harimu.app.core.design.MonoTextStyle
+import com.harimu.app.core.design.StatusTone
+import com.harimu.app.core.design.SystemStatusItem
+import com.harimu.app.core.design.SystemStatusStrip
+import com.harimu.app.core.design.ThemeMode
 import com.harimu.app.core.design.ToolIdBadge
 import com.harimu.app.core.design.ToolRowCard
 import com.harimu.app.core.design.accentColor
+import com.harimu.app.core.design.home.DashboardKpiDisplay
+import com.harimu.app.core.design.home.DashboardKpiGrid
+import com.harimu.app.core.design.home.QuickAccessGrid
+import com.harimu.app.core.design.home.RecentActivityList
+import com.harimu.app.core.design.home.RunningJobsChip
+import com.harimu.app.core.design.home.dashboardEntranceModifier
 import com.harimu.app.core.design.icon
 import com.harimu.app.core.design.utilities.UtilityBadgePill
+import com.harimu.app.core.files.FileStorageManager
 import com.harimu.app.core.toolapi.Tool
 import com.harimu.app.core.toolapi.ToolGroup
 import com.harimu.app.core.toolapi.ToolRegistry
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
+/**
+ * Home — Pusat Kendali (Fase 2 UI/UX, v8 "Dashboard").
+ *
+ * Urutan seksi (DESIGN-SYSTEM §7.2): sapaan + tanggal → pencarian → strip
+ * status sistem → chip job berjalan → grid KPI → Akses Cepat → Aktivitas
+ * Terbaru → Baru → onboarding gateway → kartu grup.
+ *
+ * Patokan pemilik: HOME itu DASHBOARD. Job yang berjalan hanya muncul sebagai
+ * satu chip status yang menaut ke Jobs — progress per job TIDAK ditampilkan
+ * di sini (wilayah Fase 3 / Ruang Job). Semua angka KPI berasal dari
+ * [HomeViewModel] (sumber data nyata); tidak ada angka simulasi.
+ */
 @Composable
 fun HomeScreen(
     isEnglish: Boolean,
     favoriteIds: Set<String>,
-    recentToolIds: List<String>,
+    viewModel: HomeViewModel,
+    themeMode: ThemeMode,
     onOpenTool: (Tool) -> Unit,
     onOpenGroup: (ToolGroup) -> Unit,
     onToggleFavorite: (String) -> Unit,
@@ -92,12 +113,20 @@ fun HomeScreen(
     onSearchInCatalog: (String) -> Unit = {},
     /** URL gateway (kosong = belum diatur) — kartu onboarding G-05 hanya tampil bila kosong. */
     gatewayUrl: String = "",
-    onOpenSettings: (() -> Unit)? = null
+    onOpenSettings: (() -> Unit)? = null,
+    onOpenHistoryItem: (HistoryEntity) -> Unit = {},
+    onShareHistoryItem: (HistoryEntity) -> Unit = {}
 ) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { viewModel.refresh() }
+    LaunchedEffect(gatewayUrl) { viewModel.updateGatewayUrl(gatewayUrl) }
+
     val spacing = HariMuThemeTokens.spacing
     val fontScale = LocalDensity.current.fontScale
     val listState = rememberLazyListState()
     var searchQuery by rememberSaveable { mutableStateOf("") }
+    var sectionsVisible by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { sectionsVisible = true }
 
     val searchResults = remember(searchQuery, isEnglish) {
         if (searchQuery.isBlank()) emptyList() else ToolRegistry.search(searchQuery, isEnglish)
@@ -106,15 +135,144 @@ fun HomeScreen(
         favoriteIds
             .mapNotNull { id -> ToolRegistry.findById(id)?.takeUnless { it.id.startsWith("DEV-") } }
     }
-    val recentTools = remember(recentToolIds) {
-        recentToolIds.distinct()
-            .mapNotNull { id -> ToolRegistry.findById(id)?.takeUnless { it.id.startsWith("DEV-") } }
-            .take(8)
-    }
     // Tool baru Gelombang 1 (Fase 7B, G-02): tampil di bagian "Baru" sampai
     // 2 rilis setelahnya (versi saat ini 1.0.0 → hapus daftar ini di 1.2.0).
     val newTools = remember {
         NEW_TOOL_IDS.mapNotNull { id -> ToolRegistry.findById(id) }
+    }
+
+    // Sapaan + tanggal — dibekukan saat layar pertama dibuat, diperbarui saat kembali.
+    val now = remember { LocalDateTime.now() }
+    val greetingRes = when (now.hour) {
+        in 5..10 -> R.string.dashboard_greeting_morning
+        in 11..14 -> R.string.dashboard_greeting_afternoon
+        in 15..18 -> R.string.dashboard_greeting_evening
+        else -> R.string.dashboard_greeting_night
+    }
+    val dateText = remember(isEnglish) {
+        now.format(
+            DateTimeFormatter.ofPattern(
+                "EEEE, d MMM yyyy",
+                if (isEnglish) Locale.ENGLISH else Locale.forLanguageTag("id")
+            )
+        )
+    }
+
+    val stripItems = listOfNotNull(
+        SystemStatusItem(
+            label = stringResource(R.string.dashboard_status_gateway),
+            value = when {
+                !state.gatewayConfigured -> stringResource(R.string.dashboard_status_gateway_not_configured)
+                state.gatewayLive == true -> stringResource(R.string.dashboard_status_gateway_live)
+                state.gatewayLive == false -> stringResource(R.string.dashboard_status_gateway_unreachable)
+                else -> stringResource(R.string.dashboard_status_gateway_loading)
+            },
+            tone = when {
+                !state.gatewayConfigured -> StatusTone.WARNING
+                state.gatewayLive == true -> StatusTone.SUCCESS
+                state.gatewayLive == false -> StatusTone.ERROR
+                else -> StatusTone.INFO
+            }
+        ),
+        state.storageUsedBytes?.let { used ->
+            SystemStatusItem(
+                label = stringResource(R.string.dashboard_status_storage),
+                value = FileStorageManager.companionFormatBytes(used),
+                tone = StatusTone.INFO
+            )
+        },
+        SystemStatusItem(
+            label = stringResource(R.string.dashboard_status_theme),
+            value = stringResource(themeMode.labelRes),
+            tone = StatusTone.INFO
+        )
+    )
+
+    val toolsDisplay = DashboardKpiDisplay(
+        label = stringResource(R.string.dashboard_kpi_tools_week),
+        value = state.toolsUsed?.value?.toString() ?: "—",
+        countUpTarget = state.toolsUsed?.value,
+        delta = state.toolsUsed?.delta?.let { delta ->
+            when {
+                delta > 0 -> stringResource(R.string.dashboard_kpi_tools_week_delta, delta)
+                delta < 0 -> stringResource(R.string.dashboard_kpi_tools_week_delta_down, delta)
+                else -> stringResource(R.string.dashboard_kpi_tools_week_delta_same)
+            }
+        },
+        deltaTone = state.toolsUsed?.delta?.let { delta ->
+            when {
+                delta > 0 -> StatusTone.SUCCESS
+                delta < 0 -> StatusTone.WARNING
+                else -> null
+            }
+        },
+        sparkline = state.toolsUsed?.sparkline?.takeIf { it.size >= 2 },
+        sparklineColor = HariMuColors.TealEmerald,
+        testTag = "home_kpi_tools_week"
+    )
+    val jobsDisplay = DashboardKpiDisplay(
+        label = stringResource(R.string.dashboard_kpi_jobs_done),
+        value = state.jobsCompleted?.value?.toString() ?: "—",
+        countUpTarget = state.jobsCompleted?.value,
+        delta = state.jobsCompletedThisWeek?.takeIf { it > 0 }?.let {
+            stringResource(R.string.dashboard_kpi_jobs_done_delta, it)
+        },
+        deltaTone = if ((state.jobsCompletedThisWeek ?: 0) > 0) StatusTone.SUCCESS else null,
+        sparkline = state.jobsCompleted?.sparkline?.takeIf { it.size >= 2 },
+        sparklineColor = HariMuColors.GroupVideo,
+        testTag = "home_kpi_jobs_done"
+    )
+    val storageDisplay = DashboardKpiDisplay(
+        label = stringResource(R.string.dashboard_kpi_storage),
+        value = state.storageUsedBytes?.let { FileStorageManager.companionFormatBytes(it) } ?: "—",
+        delta = state.storageFreeBytes?.let {
+            stringResource(
+                R.string.dashboard_kpi_storage_free,
+                FileStorageManager.companionFormatBytes(it)
+            )
+        },
+        deltaTone = null,
+        sparkline = null,
+        sparklineColor = HariMuColors.ElectricOrange,
+        testTag = "home_kpi_storage"
+    )
+    val quotaDisplay = when (val quota = state.aiQuota) {
+        is AiQuotaUi.Available -> DashboardKpiDisplay(
+            label = stringResource(R.string.dashboard_kpi_ai_quota),
+            value = if (quota.limit > 0) "${quota.used * 100 / quota.limit}%" else "—",
+            delta = "${quota.used} / ${quota.limit}",
+            deltaTone = null,
+            sparkline = null,
+            sparklineColor = HariMuColors.GroupNusantara,
+            testTag = "home_kpi_ai_quota"
+        )
+        AiQuotaUi.NotConfigured -> DashboardKpiDisplay(
+            label = stringResource(R.string.dashboard_kpi_ai_quota),
+            value = "—",
+            delta = stringResource(R.string.dashboard_kpi_ai_quota_not_configured),
+            deltaTone = StatusTone.WARNING,
+            sparkline = null,
+            sparklineColor = HariMuColors.GroupNusantara,
+            testTag = "home_kpi_ai_quota"
+        )
+        AiQuotaUi.Unreachable -> DashboardKpiDisplay(
+            label = stringResource(R.string.dashboard_kpi_ai_quota),
+            value = "—",
+            delta = stringResource(R.string.dashboard_kpi_ai_quota_unreachable),
+            deltaTone = StatusTone.ERROR,
+            sparkline = null,
+            sparklineColor = HariMuColors.GroupNusantara,
+            testTag = "home_kpi_ai_quota"
+        )
+        AiQuotaUi.Loading -> DashboardKpiDisplay(
+            label = stringResource(R.string.dashboard_kpi_ai_quota),
+            value = "—",
+            delta = null,
+            deltaTone = null,
+            sparkline = null,
+            sparklineColor = HariMuColors.GroupNusantara,
+            testTag = "home_kpi_ai_quota"
+        )
     }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
@@ -123,6 +281,7 @@ fun HomeScreen(
             maxWidth >= 320.dp && fontScale < 1.5f -> 2
             else -> 1
         }
+        val kpiColumns = if (maxWidth >= 840.dp) 4 else 2
 
         LazyColumn(
             state = listState,
@@ -134,8 +293,8 @@ fun HomeScreen(
         ) {
             item(key = "home_discovery_header") {
                 HomeDiscoveryHeader(
-                    totalTools = ToolRegistry.allTools.size,
-                    totalGroups = ToolGroup.entries.size,
+                    greeting = stringResource(greetingRes),
+                    dateText = dateText,
                     onOpenCatalog = onOpenCatalog
                 )
             }
@@ -198,33 +357,56 @@ fun HomeScreen(
                     }
                 }
             } else {
+                item(key = "home_status_strip") {
+                    SystemStatusStrip(
+                        items = stripItems,
+                        modifier = dashboardEntranceModifier(0, sectionsVisible),
+                        testTag = "home_status_strip"
+                    )
+                }
+
                 if (activeJobCount > 0 || attentionJobCount > 0) {
-                    item(key = "job_center_banner") {
-                        HomeJobCenterBanner(
+                    item(key = "home_running_jobs_chip") {
+                        RunningJobsChip(
                             activeCount = activeJobCount,
                             attentionCount = attentionJobCount,
-                            onClick = onOpenJobCenter
+                            onClick = onOpenJobCenter,
+                            modifier = dashboardEntranceModifier(1, sectionsVisible)
                         )
                     }
                 }
 
-                item(key = "home_favorites_section") {
-                    HomeFavoritesSection(
-                        isEnglish = isEnglish,
-                        isLoading = isLoadingWorkspace,
-                        favoriteTools = favoriteTools,
-                        onOpenTool = onOpenTool,
-                        onToggleFavorite = onToggleFavorite,
-                        onOpenFavorites = onOpenFavorites
+                item(key = "home_kpi_grid") {
+                    DashboardKpiGrid(
+                        toolsUsed = toolsDisplay,
+                        jobsCompleted = jobsDisplay,
+                        storage = storageDisplay,
+                        aiQuota = quotaDisplay,
+                        columns = kpiColumns,
+                        modifier = dashboardEntranceModifier(2, sectionsVisible)
                     )
                 }
 
-                item(key = "home_recent_section") {
-                    HomeRecentToolsSection(
+                item(key = "home_favorites_section") {
+                    QuickAccessGrid(
+                        favoriteTools = favoriteTools,
                         isEnglish = isEnglish,
                         isLoading = isLoadingWorkspace,
-                        recentTools = recentTools,
-                        onOpenTool = onOpenTool
+                        onOpenTool = onOpenTool,
+                        onToggleFavorite = onToggleFavorite,
+                        onOpenFavorites = onOpenFavorites,
+                        columns = kpiColumns,
+                        modifier = dashboardEntranceModifier(3, sectionsVisible)
+                    )
+                }
+
+                item(key = "home_activity_section") {
+                    RecentActivityList(
+                        items = state.recentActivity,
+                        isLoading = state.isLoading,
+                        onOpenItem = { item -> onOpenHistoryItem(item.history) },
+                        onShareItem = { item -> onShareHistoryItem(item.history) },
+                        modifier = dashboardEntranceModifier(4, sectionsVisible)
                     )
                 }
 
@@ -291,7 +473,7 @@ fun HomeScreen(
 }
 
 @Composable
-private fun HomeDiscoveryHeader(totalTools: Int, totalGroups: Int, onOpenCatalog: () -> Unit) {
+private fun HomeDiscoveryHeader(greeting: String, dateText: String, onOpenCatalog: () -> Unit) {
     val spacing = HariMuThemeTokens.spacing
     Row(
         modifier = Modifier
@@ -305,14 +487,14 @@ private fun HomeDiscoveryHeader(totalTools: Int, totalGroups: Int, onOpenCatalog
             verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
             Text(
-                text = stringResource(R.string.home_discover_title),
+                text = greeting,
                 style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
             Text(
-                text = stringResource(R.string.home_discover_subtitle, totalTools, totalGroups),
+                text = dateText,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 2,
@@ -344,235 +526,9 @@ private fun HomeDiscoveryHeader(totalTools: Int, totalGroups: Int, onOpenCatalog
 }
 
 @Composable
-private fun HomeFavoritesSection(
-    isEnglish: Boolean,
-    isLoading: Boolean,
-    favoriteTools: List<Tool>,
-    onOpenTool: (Tool) -> Unit,
-    onToggleFavorite: (String) -> Unit,
-    onOpenFavorites: () -> Unit
-) {
-    val spacing = HariMuThemeTokens.spacing
-    val semantic = HariMuThemeTokens.semantic
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("home_favorites_section"),
-        verticalArrangement = Arrangement.spacedBy(spacing.xs)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = stringResource(R.string.favorites_title),
-                style = MaterialTheme.typography.titleLarge
-            )
-            if (favoriteTools.isNotEmpty()) {
-                HariMuTextAction(
-                    text = stringResource(R.string.home_see_all_count, favoriteTools.size),
-                    onClick = onOpenFavorites,
-                    modifier = Modifier.testTag("home_favorites_see_all")
-                )
-            }
-        }
-
-        when {
-            isLoading && favoriteTools.isEmpty() -> {
-                HomeInlineStatusRow(
-                    text = stringResource(R.string.home_loading_workspace),
-                    isLoading = true,
-                    modifier = Modifier.testTag("home_favorites_loading")
-                )
-            }
-            favoriteTools.isEmpty() -> {
-                HomeInlineStatusRow(
-                    text = stringResource(R.string.home_favorites_empty_inline),
-                    icon = Icons.Outlined.StarOutline,
-                    modifier = Modifier.testTag("home_favorites_empty")
-                )
-            }
-            else -> {
-                val visibleFavorites = remember(favoriteTools) { favoriteTools.take(10) }
-                LazyRow(
-                    modifier = Modifier.testTag("home_favorites_list"),
-                    horizontalArrangement = Arrangement.spacedBy(spacing.xs)
-                ) {
-                    items(visibleFavorites, key = { it.id }) { tool ->
-                        val accent = tool.group.accentColor()
-                        val title = tool.title(isEnglish)
-                        Card(
-                            modifier = Modifier
-                                .width(204.dp)
-                                .testTag("home_fav_card_${tool.id}")
-                                .clip(HariMuThemeTokens.shapes.card)
-                                .clickable(role = Role.Button) { onOpenTool(tool) },
-                            shape = HariMuThemeTokens.shapes.card,
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                            border = BorderStroke(
-                                HariMuThemeTokens.borders.hairline,
-                                accent.copy(alpha = 0.42f)
-                            )
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(
-                                    start = spacing.sm,
-                                    top = spacing.xs,
-                                    end = spacing.xxs,
-                                    bottom = spacing.sm
-                                ),
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    ToolIdBadge(id = tool.id, accent = accent)
-                                    IconButton(
-                                        onClick = { onToggleFavorite(tool.id) },
-                                        modifier = Modifier
-                                            .minimumInteractiveComponentSize()
-                                            .semantics { selected = true }
-                                            .testTag("home_fav_toggle_${tool.id}")
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Filled.Star,
-                                            contentDescription = stringResource(R.string.cd_remove_favorite, title),
-                                            tint = semantic.favoriteAccent,
-                                            modifier = Modifier.size(HariMuThemeTokens.icons.md)
-                                        )
-                                    }
-                                }
-                                Text(
-                                    text = title,
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.padding(end = spacing.xs)
-                                )
-                                Text(
-                                    text = stringResource(tool.group.titleRes),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = semantic.contrastSafeAccent(accent),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.padding(end = spacing.xs)
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun HomeRecentToolsSection(
-    isEnglish: Boolean,
-    isLoading: Boolean,
-    recentTools: List<Tool>,
-    onOpenTool: (Tool) -> Unit
-) {
-    val spacing = HariMuThemeTokens.spacing
-    val semantic = HariMuThemeTokens.semantic
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("home_recent_section"),
-        verticalArrangement = Arrangement.spacedBy(spacing.xs)
-    ) {
-        Text(
-            text = stringResource(R.string.recently_used_title),
-            style = MaterialTheme.typography.titleLarge
-        )
-
-        when {
-            isLoading && recentTools.isEmpty() -> {
-                HomeInlineStatusRow(
-                    text = stringResource(R.string.home_loading_workspace),
-                    isLoading = true,
-                    modifier = Modifier.testTag("home_recent_loading")
-                )
-            }
-            recentTools.isEmpty() -> {
-                HomeInlineStatusRow(
-                    text = stringResource(R.string.recently_used_empty),
-                    icon = Icons.Filled.History,
-                    modifier = Modifier.testTag("home_recent_empty")
-                )
-            }
-            else -> {
-                LazyRow(
-                    modifier = Modifier.testTag("home_recent_list"),
-                    horizontalArrangement = Arrangement.spacedBy(spacing.xs)
-                ) {
-                    items(recentTools, key = { it.id }) { tool ->
-                        val accent = tool.group.accentColor()
-                        Card(
-                            modifier = Modifier
-                                .width(196.dp)
-                                .testTag("home_recent_card_${tool.id}")
-                                .clip(HariMuThemeTokens.shapes.card)
-                                .clickable(role = Role.Button) { onOpenTool(tool) },
-                            shape = HariMuThemeTokens.shapes.card,
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                            border = BorderStroke(
-                                HariMuThemeTokens.borders.hairline,
-                                MaterialTheme.colorScheme.outline.copy(alpha = HariMuThemeTokens.layout.cardBorderAlpha)
-                            )
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(spacing.sm),
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    ToolIdBadge(id = tool.id, accent = accent)
-                                    Text(
-                                        text = stringResource(tool.group.titleRes),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = semantic.contrastSafeAccent(accent),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                                Spacer(Modifier.height(2.dp))
-                                Text(
-                                    text = tool.title(isEnglish),
-                                    style = MaterialTheme.typography.titleSmall,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    text = tool.description(isEnglish),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
 private fun HomeNewToolsSection(isEnglish: Boolean, newTools: List<Tool>, onOpenTool: (Tool) -> Unit) {
     if (newTools.isEmpty()) return
     val spacing = HariMuThemeTokens.spacing
-    val semantic = HariMuThemeTokens.semantic
 
     Column(
         modifier = Modifier
@@ -646,46 +602,6 @@ private val NEW_TOOL_IDS = listOf(
 )
 
 @Composable
-private fun HomeInlineStatusRow(
-    text: String,
-    modifier: Modifier = Modifier,
-    icon: ImageVector? = null,
-    isLoading: Boolean = false
-) {
-    val spacing = HariMuThemeTokens.spacing
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = HariMuThemeTokens.shapes.card,
-        color = MaterialTheme.colorScheme.surfaceContainerLow
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = spacing.md, vertical = spacing.sm),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(spacing.sm)
-        ) {
-            if (isLoading) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(HariMuThemeTokens.icons.sm),
-                    strokeWidth = 2.dp
-                )
-            } else if (icon != null) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(HariMuThemeTokens.icons.md)
-                )
-            }
-            Text(
-                text = text,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-    }
-}
-
-@Composable
 private fun GroupGridCard(
     group: ToolGroup,
     count: Int,
@@ -723,7 +639,7 @@ private fun GroupGridCard(
                 ) {
                     Icon(group.icon(), contentDescription = null, tint = safeAccent)
                 }
-                Surface(
+                androidx.compose.material3.Surface(
                     shape = HariMuThemeTokens.shapes.badge,
                     color = accent.copy(alpha = 0.12f)
                 ) {
@@ -761,65 +677,6 @@ private fun GroupGridCard(
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(18.dp)
                 )
-            }
-        }
-    }
-}
-
-@Composable
-private fun HomeJobCenterBanner(activeCount: Int, attentionCount: Int, onClick: () -> Unit) {
-    val semantic = HariMuThemeTokens.semantic
-    val isAlert = attentionCount > 0 && activeCount == 0
-    val container = if (isAlert) semantic.warningContainer else MaterialTheme.colorScheme.primaryContainer
-    val content = if (isAlert) semantic.onWarningContainer else MaterialTheme.colorScheme.onPrimaryContainer
-
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(HariMuThemeTokens.shapes.card)
-            .clickable(onClick = onClick)
-            .testTag("home_job_center_banner"),
-        shape = HariMuThemeTokens.shapes.card,
-        color = container
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Icon(
-                imageVector = Icons.Filled.WorkHistory,
-                contentDescription = null,
-                tint = content,
-                modifier = Modifier.size(22.dp)
-            )
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = stringResource(R.string.home_job_banner_title),
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                    color = content,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                val statusParts = buildList {
-                    if (activeCount > 0) add(stringResource(R.string.home_job_banner_active, activeCount))
-                    if (attentionCount > 0) add(stringResource(R.string.home_job_banner_attention, attentionCount))
-                }
-                Text(
-                    text = statusParts.joinToString(" • "),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = content,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            OutlinedButton(
-                onClick = onClick,
-                modifier = Modifier.minimumInteractiveComponentSize()
-            ) {
-                Text(stringResource(R.string.home_job_banner_cta))
             }
         }
     }

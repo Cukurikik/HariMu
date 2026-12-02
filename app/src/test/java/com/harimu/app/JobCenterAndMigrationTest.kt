@@ -24,6 +24,7 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getAllSemanticsNodes
 import androidx.compose.ui.semantics.getOrNull
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.WorkManager
@@ -47,6 +48,7 @@ import com.harimu.app.core.toolapi.ToolRegistry
 import com.harimu.app.core.toolapi.ToolResult
 import com.harimu.app.feature.history.HistoryScreen
 import com.harimu.app.feature.home.HomeScreen
+import com.harimu.app.feature.home.HomeViewModel
 import java.io.File
 import java.util.Locale
 import java.util.concurrent.TimeUnit
@@ -430,14 +432,19 @@ class JobCenterAndMigrationTest {
 
     @Test
     @Config(qualifiers = "w360dp-h640dp")
-    fun homeScreenDisplaysJobCenterBannerOnlyWhenJobsNeedVisibility() {
+    fun homeScreenDisplaysRunningJobsChipOnlyWhenJobsNeedVisibility() {
         withMainActivity { activity ->
             var opened = false
             setTestContent(activity, isEnglish = true) {
+                val container = (activity.application as HariMuApp).container
+                val homeViewModel: HomeViewModel = viewModel(
+                    factory = HomeViewModel.Factory(container, "")
+                )
                 HomeScreen(
                     isEnglish = true,
                     favoriteIds = emptySet(),
-                    recentToolIds = emptyList(),
+                    viewModel = homeViewModel,
+                    themeMode = ThemeMode.DARK,
                     onOpenTool = {},
                     onOpenGroup = {},
                     onToggleFavorite = {},
@@ -446,13 +453,18 @@ class JobCenterAndMigrationTest {
                     onOpenJobCenter = { opened = true }
                 )
             }
-            assertNull(findByTag(collectSemanticsNodes(activity.window.decorView), "home_job_center_banner"))
+            assertNull(findByTag(collectSemanticsNodes(activity.window.decorView), "home_running_jobs_chip"))
 
             setTestContent(activity, isEnglish = true) {
+                val container = (activity.application as HariMuApp).container
+                val homeViewModel: HomeViewModel = viewModel(
+                    factory = HomeViewModel.Factory(container, "")
+                )
                 HomeScreen(
                     isEnglish = true,
                     favoriteIds = emptySet(),
-                    recentToolIds = emptyList(),
+                    viewModel = homeViewModel,
+                    themeMode = ThemeMode.DARK,
                     onOpenTool = {},
                     onOpenGroup = {},
                     onToggleFavorite = {},
@@ -461,8 +473,8 @@ class JobCenterAndMigrationTest {
                     onOpenJobCenter = { opened = true }
                 )
             }
-            val banner = findByTag(collectSemanticsNodes(activity.window.decorView), "home_job_center_banner")
-            assertNotNull("Expected home_job_center_banner when active/attention jobs exist", banner)
+            val banner = findByTag(collectSemanticsNodes(activity.window.decorView), "home_running_jobs_chip")
+            assertNotNull("Expected home_running_jobs_chip when active/attention jobs exist", banner)
             clickNode(banner!!)
             flushMainUi(activity)
             assertTrue(opened)

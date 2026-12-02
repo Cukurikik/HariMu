@@ -33,6 +33,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.media3.common.util.UnstableApi
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -48,12 +49,14 @@ import com.harimu.app.core.network.fallbackDestinationLabels
 import com.harimu.app.core.toolapi.DedicatedScreenRoute
 import com.harimu.app.core.toolapi.Tool
 import com.harimu.app.core.toolapi.ToolGroup
+import com.harimu.app.core.toolapi.ToolOutputFile
 import com.harimu.app.core.toolapi.ToolRegistry
 import com.harimu.app.feature.area.AreaLookupScreen
 import com.harimu.app.feature.catalog.CatalogScreen
 import com.harimu.app.feature.favorites.FavoritesScreen
 import com.harimu.app.feature.history.HistoryScreen
 import com.harimu.app.feature.home.HomeScreen
+import com.harimu.app.feature.home.HomeViewModel
 import com.harimu.app.feature.nusantara.DoasScreen
 import com.harimu.app.feature.nusantara.EarthquakeScreen
 import com.harimu.app.feature.nusantara.FootballScreen
@@ -88,10 +91,13 @@ import com.harimu.app.feature.tools.RadioScreen
 import com.harimu.app.feature.tools.TriviaScreen
 import com.harimu.app.feature.toolscreen.ToolScreen
 import com.harimu.app.feature.toolscreen.UploadConsentDialog
+import com.harimu.app.feature.toolscreen.openFile
+import com.harimu.app.feature.toolscreen.shareFile
 import com.harimu.app.navigation.HariMuAppShell
 import com.harimu.app.navigation.SHELL_UP_BUTTON_TAG
 import com.harimu.app.navigation.TopLevelDestination
 import com.harimu.app.navigation.navigateToTopLevel
+import java.io.File
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -251,9 +257,6 @@ private fun HariMuRoot(
     val favoriteIdsOrNull by container.workspace.favoriteIdsFlow.collectAsStateWithLifecycle(initialValue = null)
     val favoriteIds = favoriteIdsOrNull ?: emptySet()
     val favoritesLoaded = favoriteIdsOrNull != null
-    val historyItemsOrNull by container.workspace.historyFlow.collectAsStateWithLifecycle(initialValue = null)
-    val historyItems = historyItemsOrNull ?: emptyList()
-    val historyLoaded = historyItemsOrNull != null
     val allJobs by container.jobManager.observeAllJobs().collectAsStateWithLifecycle(initialValue = emptyList())
     val activeJobCount = remember(allJobs) { allJobs.count { ToolJobWorker.isActiveStatus(it.status) } }
     val attentionJobCount = remember(allJobs) { allJobs.count { ToolJobWorker.isAttentionStatus(it.status) } }
@@ -360,10 +363,16 @@ private fun HariMuRoot(
                 startDestination = HomeRoute
             ) {
                 composable<HomeRoute> {
+                    // Fase 2 UI/UX: dashboard Home — ViewModel milik back stack entry Home.
+                    val homeViewModel: HomeViewModel = viewModel(
+                        factory = HomeViewModel.Factory(container, settings.aiGatewayUrl)
+                    )
+                    val context = LocalContext.current
                     HomeScreen(
                         isEnglish = settings.isEnglish,
                         favoriteIds = favoriteIds,
-                        recentToolIds = historyItems.map { it.toolId },
+                        viewModel = homeViewModel,
+                        themeMode = settings.resolvedThemeMode(),
                         onOpenTool = { tool -> openTool(tool) },
                         onOpenGroup = { group ->
                             when (group) {
@@ -378,14 +387,36 @@ private fun HariMuRoot(
                         activeJobCount = activeJobCount,
                         attentionJobCount = attentionJobCount,
                         onOpenJobCenter = { navController.navigateToTopLevel(TopLevelDestination.HISTORY) },
-                        isLoadingWorkspace = !favoritesLoaded || !historyLoaded,
+                        isLoadingWorkspace = !favoritesLoaded,
                         onOpenCatalog = { navController.navigateToTopLevel(TopLevelDestination.CATALOG) },
                         onOpenFavorites = { navController.navigateToTopLevel(TopLevelDestination.FAVORITES) },
                         onSearchInCatalog = { query ->
                             navController.navigate(CatalogRoute(groupName = null, initialQuery = query))
                         },
                         gatewayUrl = settings.aiGatewayUrl,
-                        onOpenSettings = { navController.navigateToTopLevel(TopLevelDestination.SETTINGS) }
+                        onOpenSettings = { navController.navigateToTopLevel(TopLevelDestination.SETTINGS) },
+                        onOpenHistoryItem = { item ->
+                            val file = File(item.outputPath)
+                            if (item.outputPath.isNotBlank() && file.exists()) {
+                                openFile(
+                                    ToolOutputFile(file, item.mimeType, item.outputName, item.summary),
+                                    container.storage,
+                                    context
+                                )
+                            } else {
+                                ToolRegistry.findById(item.toolId)?.let { openTool(it) }
+                            }
+                        },
+                        onShareHistoryItem = { item ->
+                            val file = File(item.outputPath)
+                            if (item.outputPath.isNotBlank() && file.exists()) {
+                                shareFile(
+                                    ToolOutputFile(file, item.mimeType, item.outputName, item.summary),
+                                    container.storage,
+                                    context
+                                )
+                            }
+                        }
                     )
                 }
                 composable<HistoryRoute> {

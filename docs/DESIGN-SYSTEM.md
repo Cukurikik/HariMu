@@ -162,16 +162,21 @@ Kelemahan aplikasi multi-tool besar adalah pengguna tersesat di antara "Katalog 
 - **Aturan Top Bar Kontekstual (sudah diterapkan — terverifikasi Fase 14):** `HariMuTopBar` di shell top-level menampilkan **judul destinasi aktif** (`Beranda` / `Katalog` / `Favorit` / `Riwayat & Job` / `Pengaturan`), bukan statis `"HariMu"` di semua tab, serta menyediakan aksi kontekstual di slot `actions` (mis. tombol pintas *Job Center* atau *Bersihkan Riwayat*). Implementasi: `MainActivity.kt:335-342` (`topBarTitleRes` per `TopLevelDestination`). Aturan ini tetap berlaku untuk tab/destinasi baru.
 - **Deep Navigation Hygiene:** Rute top-level (`SettingsRoute`, dll.) dari dalam tool selalu memakai `navController.navigateToTopLevel(...)` agar backstack tidak menumpuk duplikat tab di atas detail screen.
 
-### 7.2 Lapisan 2 — Hierarki `HomeScreen` (Zero-Confusion Launcher)
-Urutan vertikal `HomeScreen` harus ketat menjaga *scannability* dan *above-the-fold clarity*:
-1. **Studio Masthead (`HeroStudioBanner`):** Tinggi ringkas (`148.dp..168.dp`), `img_hero_studio` + scrim horizontal terarah + badge kapabilitas monospasi + judul 1–2 baris yang padat. Jangan memperbesar tinggi hero sehingga mendorong search bar keluar viewport layar kecil.
+### 7.2 Lapisan 2 — Hierarki `HomeScreen` (Pusat Kendali / Dashboard — Fase 2 UI/UX)
+Urutan vertikal `HomeScreen` harus ketat menjaga *scannability* dan *above-the-fold clarity*. Patokan pemilik: **HOME itu DASHBOARD** (v8 "Pusat Kendali"; laporan `docs/uiux-redesign/02-HOME-DASHBOARD.md`).
+1. **Sapaan + Tanggal (`HomeDiscoveryHeader`):** Sapaan menurut jam (`Selamat pagi/siang/sore/malam`) + tanggal `EEEE, d MMM yyyy` (ID/EN) + tombol Buka Katalog. Jumlah tool/grup tidak lagi di header — total tampil di "Lihat semua" kartu grup.
 2. **Unified Instant Search (`HariMuSearchBar`):**
    - Menyatukan pengalaman pencarian dengan `CatalogScreen`.
    - Saat `searchQuery` kosong: tampilkan tombol/chip pintas ke **Semua 191 Alat (`CatalogRoute`)** dan shortcut studio populer agar pengguna tidak bingung mana pintu ke seluruh katalog.
    - Saat `searchQuery` terisi: tampilkan hasil instan per `ToolRowCard` dengan pencocokan **ID (`VID-01`), judul ID/EN, nama engine (`FFmpeg`, `Media3`, `PdfBox`), dan sinonim intent**; sertakan tombol *"Filter lanjut di Katalog"* saat hasil `> 8`.
-3. **Conditional Job Alert Strip (`HomeJobCenterBanner`):** Hanya dirender ketika `activeJobCount > 0 || attentionJobCount > 0`.
-4. **Resume Carousel (`Terakhir Dipakai`):** `LazyRow` horizontal dengan kartu `196.dp`, menampilkan `ToolIdBadge` + judul 1 baris + ringkasan 2 baris. Tap langsung melompat ke tool atau studio terkait.
-5. **7 Domain Cards (`GroupGridCard`):**
+3. **Strip Status Sistem (`SystemStatusStrip`, Fase 1):** Gateway (LIVE / Belum diatur / Tidak terjangkau) + Penyimpanan (cache sementara) + Tema. Satu panggilan `AiClient.quota()` yang berhasil membuktikan gateway LIVE; gagal = tidak terjangkau, bukan angka palsu.
+4. **Chip Job Berjalan (`RunningJobsChip`):** Hanya dirender ketika `activeJobCount > 0 || attentionJobCount > 0`. SATU baris status ("N job berjalan" / "N job perlu perhatian") yang menaut ke Jobs (`HistoryRoute`) — progress per job **TIDAK** ditampilkan di Home (wilayah Fase 3 / Ruang Job).
+5. **Grid KPI (`DashboardKpiGrid` + `KpiCard` Fase 1):** 2 kolom di HP, 4 kolom di tablet (`≥ 840.dp`). Tool Dipakai Minggu Ini (count-up + sparkline 7 hari + delta vs minggu lalu), Job Selesai (count-up + sparkline + "+N minggu ini"), Penyimpanan (cache + ruang tersisa), Kuota AI (persen + `used/limit`; "—" + alasan jujur bila gateway belum diatur/tidak terjangkau). Semua angka dari `HomeViewModel` (sumber data nyata); tidak ada angka simulasi.
+6. **Akses Cepat (`QuickAccessGrid`):** Grid tool favorit — 2 kolom di HP (tile cukup lebar untuk judul + toggle favorit `≥ 48.dp`), 4 kolom di tablet; kartu favorit lama (`ToolIdBadge` + toggle bintang) dipindah ke `DashboardComponents.kt` tanpa perubahan perilaku.
+7. **Aktivitas Terbaru (`RecentActivityList`):** 5 riwayat terakhir dari `HistoryDao` — ikon grup + judul tool + ringkasan mono (jam · nama berkas · ukuran) + aksi Buka + Bagikan (Bagikan hanya bila berkas keluaran masih ada di disk, dicek di ViewModel, bukan di komposisi).
+8. **Baru (`HomeNewToolsSection`):** `LazyRow` horizontal dengan kartu `196.dp`, menampilkan `ToolIdBadge` + judul 1 baris + deskripsi 2 baris. Tap langsung melompat ke tool terkait.
+9. **Onboarding Gateway (`GatewayOnboardingCard`, G-05):** Hanya bila gateway belum diatur.
+10. **7 Domain Cards (`GroupGridCard`):**
    - Konsisten menampilkan: `iconTile` (`40–44.dp`, sudut `12.dp`) + badge jumlah tool (`ToolRegistry.countByGroup`) + judul grup + subjudul + chevron.
    - Bedakan secara visual/aksesibilitas apakah kartu membuka **Dedicated Workbench Hub** (`AUDIO` → `AudioForge`, `PDF` → `PdfVault`, `CONVERTER` → `UniversalConverter`, `NUSANTARA` → `NusantaraHub`) atau **Domain Catalog + Studio Shortcuts** (`CORE`, `VIDEO` → dengan pintas langsung ke `VideoForge` & `VideoEditor`, `IMAGE` → dengan pintas langsung ke `ImageForge` & `ImageMatrix`).
 
