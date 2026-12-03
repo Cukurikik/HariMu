@@ -402,11 +402,11 @@ class JobCenterAndMigrationTest {
                 }
                 assertNotNull("Expected missing-file warning on deleted output", missingWarning)
 
-                // Scroll back up to filter chips and switch to Attention filter
+                // Scroll back up to filter chips and switch to Failed filter
                 val topNodes = scrollUntilNodes(activity, deltaY = -420f) { current ->
-                    findByTag(current, "job_filter_attention") != null
+                    findByTag(current, "job_filter_failed") != null
                 }
-                clickNode(findByTag(topNodes, "job_filter_attention")!!)
+                clickNode(findByTag(topNodes, "job_filter_failed")!!)
                 val attentionNodes = waitUntilNodes(activity) { current ->
                     findByTag(current, "job_card_ui-active-1") == null &&
                         findByTag(current, "job_card_ui-failed-1") != null

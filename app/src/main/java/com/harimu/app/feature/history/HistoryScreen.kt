@@ -2,11 +2,12 @@
 
 package com.harimu.app.feature.history
 
+import android.content.Context
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -43,7 +44,6 @@ import androidx.compose.material.icons.filled.WorkHistory
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -65,7 +65,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -85,14 +84,23 @@ import com.harimu.app.core.data.HistoryEntity
 import com.harimu.app.core.data.JobEntity
 import com.harimu.app.core.design.EmptyState
 import com.harimu.app.core.design.HariMuThemeTokens
+import com.harimu.app.core.design.JobDisplayStatus
 import com.harimu.app.core.design.MonoTextStyle
 import com.harimu.app.core.design.ToolIdBadge
 import com.harimu.app.core.design.accentColor
-import com.harimu.app.core.design.jobs.JobExecutionCard
+import com.harimu.app.core.design.jobs.JobCenterFilter
+import com.harimu.app.core.design.jobs.JobFilterChips
+import com.harimu.app.core.design.jobs.JobRow
+import com.harimu.app.core.design.jobs.JobStatusSummary
 import com.harimu.app.core.design.jobs.UploadTaskStatusRow
+import com.harimu.app.core.design.jobs.computeJobStatusSummary
 import com.harimu.app.core.design.jobs.decodeHistoryOutputs
 import com.harimu.app.core.design.jobs.decodeJobOutputs
-import com.harimu.app.core.jobs.ToolJobWorker
+import com.harimu.app.core.design.jobs.filterJobsByDisplayStatus
+import com.harimu.app.core.design.jobs.groupHistoryByDate
+import com.harimu.app.core.design.jobs.jobsScreenBackground
+import com.harimu.app.core.design.jobs.toDisplayStatus
+import com.harimu.app.core.design.jobs.toFilter
 import com.harimu.app.core.toolapi.ToolGroup
 import com.harimu.app.core.toolapi.ToolOutputFile
 import com.harimu.app.feature.toolscreen.openFile
@@ -101,19 +109,14 @@ import com.harimu.app.feature.toolscreen.saveFile
 import com.harimu.app.feature.toolscreen.shareFile
 import com.harimu.app.feature.toolscreen.uploadToCloud
 import java.text.SimpleDateFormat
+import java.time.LocalDate
+import java.time.ZoneId
 import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-
-enum class JobCenterFilter {
-    ALL,
-    ACTIVE,
-    ATTENTION,
-    HISTORY,
-    UPLOADS
-}
 
 private data class DetailTarget(val jobId: String? = null, val history: HistoryEntity? = null)
 
@@ -178,23 +181,25 @@ fun HistoryScreen(
         )
     }
 
-    val activeJobs = remember(jobs) { jobs.filter { ToolJobWorker.isActiveStatus(it.status) } }
-    val attentionJobs = remember(jobs) { jobs.filter { ToolJobWorker.isAttentionStatus(it.status) } }
-    val finishedJobs = remember(jobs) { jobs.filter { !ToolJobWorker.isActiveStatus(it.status) } }
     val jobsById = remember(jobs) { jobs.associateBy { it.jobId } }
+    val summary = remember(jobs) { computeJobStatusSummary(jobs) }
 
     val query = remember(searchQuery) { searchQuery.trim().lowercase() }
-    val filteredActiveJobs = remember(activeJobs, query) {
-        if (query.isBlank()) activeJobs else activeJobs.filter { it.matchesQuery(query) }
+    // matchesQuery("") selalu true, jadi satu filter cukup untuk query kosong/berisi.
+    val filteredRunningJobs = remember(jobs, query) {
+        filterJobsByDisplayStatus(jobs, JobDisplayStatus.RUNNING).filter { it.matchesQuery(query) }
     }
-    val filteredAttentionJobs = remember(attentionJobs, query) {
-        if (query.isBlank()) attentionJobs else attentionJobs.filter { it.matchesQuery(query) }
+    val filteredQueuedJobs = remember(jobs, query) {
+        filterJobsByDisplayStatus(jobs, JobDisplayStatus.QUEUED).filter { it.matchesQuery(query) }
+    }
+    val filteredSucceededJobs = remember(jobs, query) {
+        filterJobsByDisplayStatus(jobs, JobDisplayStatus.SUCCEEDED).filter { it.matchesQuery(query) }
+    }
+    val filteredFailedJobs = remember(jobs, query) {
+        filterJobsByDisplayStatus(jobs, JobDisplayStatus.FAILED).filter { it.matchesQuery(query) }
     }
     val filteredHistory = remember(items, query) {
         if (query.isBlank()) items else items.filter { it.matchesQuery(query) }
-    }
-    val filteredFinishedJobs = remember(finishedJobs, query) {
-        if (query.isBlank()) finishedJobs else finishedJobs.filter { it.matchesQuery(query) }
     }
     val filteredUploads = remember(uploadTasks, query) {
         if (query.isBlank()) {
@@ -212,8 +217,18 @@ fun HistoryScreen(
     val spacing = HariMuThemeTokens.spacing
     val layout = HariMuThemeTokens.layout
     val dateFormatter = remember(currentLocale) { SimpleDateFormat("dd MMM HH:mm", currentLocale) }
+    val zoneId = remember { ZoneId.systemDefault() }
+    val today = remember { LocalDate.now(zoneId) }
+    val dateOnlyFormatter = remember(currentLocale) { SimpleDateFormat("dd MMM yyyy", currentLocale) }
+    val historyEntries = remember(filteredHistory, zoneId) { buildHistoryEntries(filteredHistory, zoneId) }
 
-    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+    val isDark = HariMuThemeTokens.semantic.isDark
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(jobsScreenBackground(isDark)),
+        contentAlignment = Alignment.TopCenter
+    ) {
         LazyColumn(
             modifier = Modifier
                 .fillMaxWidth()
@@ -222,13 +237,13 @@ fun HistoryScreen(
             contentPadding = PaddingValues(spacing.md),
             verticalArrangement = Arrangement.spacedBy(spacing.sm)
         ) {
-            item(key = "overview") {
-                JobCenterOverviewRow(
-                    activeCount = activeJobs.size,
-                    attentionCount = attentionJobs.size,
-                    historyCount = items.size,
-                    uploadCount = uploadTasks.size,
-                    onSelectFilter = { selectedFilterName = it.name }
+            item(key = "summary") {
+                JobStatusSummary(
+                    summary = summary,
+                    selected = selectedFilter.toDisplayStatus(),
+                    onSelect = { status ->
+                        selectedFilterName = (status?.toFilter() ?: JobCenterFilter.ALL).name
+                    }
                 )
             }
 
@@ -267,80 +282,43 @@ fun HistoryScreen(
             }
 
             item(key = "filters") {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(spacing.xs)
-                ) {
-                    FilterChip(
-                        selected = selectedFilter == JobCenterFilter.ALL,
-                        onClick = { selectedFilterName = JobCenterFilter.ALL.name },
-                        label = { Text(stringResource(R.string.job_filter_all)) },
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .testTag("job_filter_all")
-                    )
-                    FilterChip(
-                        selected = selectedFilter == JobCenterFilter.ACTIVE,
-                        onClick = { selectedFilterName = JobCenterFilter.ACTIVE.name },
-                        label = { Text(stringResource(R.string.job_filter_active, activeJobs.size)) },
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .testTag("job_filter_active")
-                    )
-                    FilterChip(
-                        selected = selectedFilter == JobCenterFilter.ATTENTION,
-                        onClick = { selectedFilterName = JobCenterFilter.ATTENTION.name },
-                        label = { Text(stringResource(R.string.job_filter_attention, attentionJobs.size)) },
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .testTag("job_filter_attention")
-                    )
-                    FilterChip(
-                        selected = selectedFilter == JobCenterFilter.HISTORY,
-                        onClick = { selectedFilterName = JobCenterFilter.HISTORY.name },
-                        label = { Text(stringResource(R.string.job_filter_history, items.size)) },
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .testTag("job_filter_history")
-                    )
-                    FilterChip(
-                        selected = selectedFilter == JobCenterFilter.UPLOADS,
-                        onClick = { selectedFilterName = JobCenterFilter.UPLOADS.name },
-                        label = { Text(stringResource(R.string.job_filter_uploads, uploadTasks.size)) },
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .testTag("job_filter_uploads")
-                    )
-                }
+                JobFilterChips(
+                    selected = selectedFilter,
+                    summary = summary,
+                    uploadCount = uploadTasks.size,
+                    onSelect = { selectedFilterName = it.name }
+                )
             }
 
-            if (selectedFilter == JobCenterFilter.ALL || selectedFilter == JobCenterFilter.ACTIVE) {
-                if (filteredActiveJobs.isNotEmpty()) {
-                    item(key = "header_active") {
+            // Berjalan: RUNNING + PREPARING (tampil di Semua + filter Berjalan).
+            if (selectedFilter == JobCenterFilter.ALL || selectedFilter == JobCenterFilter.RUNNING) {
+                if (filteredRunningJobs.isNotEmpty()) {
+                    item(key = "header_running") {
                         Text(
-                            text = stringResource(R.string.job_section_active_now, filteredActiveJobs.size),
+                            text = stringResource(R.string.job_filter_running, filteredRunningJobs.size),
                             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                            modifier = Modifier.testTag("job_section_active")
+                            modifier = Modifier.testTag("job_section_running")
                         )
                     }
-                    items(filteredActiveJobs, key = { "active_${it.jobId}" }) { job ->
-                        JobExecutionCard(
+                    items(
+                        filteredRunningJobs,
+                        key = { "running_${it.jobId}" },
+                        contentType = { "job" }
+                    ) { job ->
+                        JobRowItem(
                             job = job,
-                            canRetry = false,
-                            uploadTask = decodeJobOutputs(job).firstOrNull()?.let { out ->
-                                UploadQueue.findLatestForFile(out.file.absolutePath, uploadTasks)
-                            },
+                            container = container,
+                            uploadTasks = uploadTasks,
                             isEnglish = isEnglish,
                             dateFormatter = dateFormatter,
-                            onCancel = { scope.launch { container.jobManager.cancelJob(job.jobId) } },
-                            onOpenTool = { onOpenTool(job.toolId, job.jobId) },
+                            scope = scope,
+                            context = context,
+                            onOpenTool = onOpenTool,
                             onOpenDetails = { detailTarget = DetailTarget(jobId = job.jobId) }
                         )
                     }
-                } else if (selectedFilter == JobCenterFilter.ACTIVE) {
-                    item(key = "empty_active") {
+                } else if (selectedFilter == JobCenterFilter.RUNNING) {
+                    item(key = "empty_running") {
                         EmptyState(
                             icon = Icons.Filled.WorkHistory,
                             title = stringResource(R.string.job_empty_active_title),
@@ -350,18 +328,57 @@ fun HistoryScreen(
                 }
             }
 
-            if (selectedFilter == JobCenterFilter.ALL || selectedFilter == JobCenterFilter.ATTENTION) {
-                if (filteredAttentionJobs.isNotEmpty()) {
-                    item(key = "header_attention") {
+            // Menunggu: QUEUED (tampil di Semua + filter Menunggu).
+            if (selectedFilter == JobCenterFilter.ALL || selectedFilter == JobCenterFilter.QUEUED) {
+                if (filteredQueuedJobs.isNotEmpty()) {
+                    item(key = "header_queued") {
+                        Text(
+                            text = stringResource(R.string.job_filter_queued, filteredQueuedJobs.size),
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                            modifier = Modifier.testTag("job_section_queued")
+                        )
+                    }
+                    items(
+                        filteredQueuedJobs,
+                        key = { "queued_${it.jobId}" },
+                        contentType = { "job" }
+                    ) { job ->
+                        JobRowItem(
+                            job = job,
+                            container = container,
+                            uploadTasks = uploadTasks,
+                            isEnglish = isEnglish,
+                            dateFormatter = dateFormatter,
+                            scope = scope,
+                            context = context,
+                            onOpenTool = onOpenTool,
+                            onOpenDetails = { detailTarget = DetailTarget(jobId = job.jobId) }
+                        )
+                    }
+                } else if (selectedFilter == JobCenterFilter.QUEUED) {
+                    item(key = "empty_queued") {
+                        EmptyState(
+                            icon = Icons.Filled.WorkHistory,
+                            title = stringResource(R.string.job_empty_queued_title),
+                            subtitle = stringResource(R.string.job_empty_queued_desc)
+                        )
+                    }
+                }
+            }
+
+            // Gagal: FAILED + INTERRUPTED + CANCELLED (ATTENTION lama — rencana §2.3).
+            if (selectedFilter == JobCenterFilter.ALL || selectedFilter == JobCenterFilter.FAILED) {
+                if (filteredFailedJobs.isNotEmpty()) {
+                    item(key = "header_failed") {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .testTag("job_section_attention"),
+                                .testTag("job_section_failed"),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = stringResource(R.string.job_section_needs_attention, filteredAttentionJobs.size),
+                                text = stringResource(R.string.job_filter_failed, filteredFailedJobs.size),
                                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                                 modifier = Modifier.weight(1f)
                             )
@@ -381,43 +398,62 @@ fun HistoryScreen(
                             }
                         }
                     }
-                    items(filteredAttentionJobs, key = { "attention_${it.jobId}" }) { job ->
-                        val retryable = remember(job.jobId, job.status, job.isRetryable, job.updatedAt) {
-                            container.jobManager.canRetry(job)
-                        }
-                        JobExecutionCard(
+                    items(
+                        filteredFailedJobs,
+                        key = { "failed_${it.jobId}" },
+                        contentType = { "job" }
+                    ) { job ->
+                        JobRowItem(
                             job = job,
-                            canRetry = retryable,
+                            container = container,
+                            uploadTasks = uploadTasks,
                             isEnglish = isEnglish,
                             dateFormatter = dateFormatter,
-                            onRetry = {
-                                scope.launch {
-                                    val retried = container.jobManager.retryJob(job.jobId, isEnglish)
-                                    val msg = if (retried != null) {
-                                        context.getString(R.string.job_retry_started, retried.toolTitle)
-                                    } else {
-                                        context.getString(R.string.job_retry_unavailable)
-                                    }
-                                    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
-                                }
-                            },
-                            onOpenTool = { onOpenTool(job.toolId, job.jobId) },
-                            onOpenDetails = { detailTarget = DetailTarget(jobId = job.jobId) },
-                            onDelete = { scope.launch(Dispatchers.IO) { container.jobManager.deleteJob(job.jobId) } }
+                            scope = scope,
+                            context = context,
+                            onOpenTool = onOpenTool,
+                            onOpenDetails = { detailTarget = DetailTarget(jobId = job.jobId) }
                         )
                     }
-                } else if (selectedFilter == JobCenterFilter.ATTENTION) {
-                    item(key = "empty_attention") {
+                } else if (selectedFilter == JobCenterFilter.FAILED) {
+                    item(key = "empty_failed") {
                         EmptyState(
                             icon = Icons.Filled.ErrorOutline,
-                            title = stringResource(R.string.job_empty_attention_title),
-                            subtitle = stringResource(R.string.job_empty_attention_desc)
+                            title = stringResource(R.string.job_empty_failed_title),
+                            subtitle = stringResource(R.string.job_empty_failed_desc)
                         )
                     }
                 }
             }
 
-            if (selectedFilter == JobCenterFilter.ALL || selectedFilter == JobCenterFilter.HISTORY) {
+            // Selesai: SUCCEEDED + riwayat (keluaran yang sudah selesai, per tanggal).
+            if (selectedFilter == JobCenterFilter.ALL || selectedFilter == JobCenterFilter.SUCCEEDED) {
+                if (filteredSucceededJobs.isNotEmpty()) {
+                    item(key = "header_succeeded") {
+                        Text(
+                            text = stringResource(R.string.job_filter_completed, filteredSucceededJobs.size),
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                            modifier = Modifier.testTag("job_section_succeeded")
+                        )
+                    }
+                    items(
+                        filteredSucceededJobs,
+                        key = { "succeeded_${it.jobId}" },
+                        contentType = { "job" }
+                    ) { job ->
+                        JobRowItem(
+                            job = job,
+                            container = container,
+                            uploadTasks = uploadTasks,
+                            isEnglish = isEnglish,
+                            dateFormatter = dateFormatter,
+                            scope = scope,
+                            context = context,
+                            onOpenTool = onOpenTool,
+                            onOpenDetails = { detailTarget = DetailTarget(jobId = job.jobId) }
+                        )
+                    }
+                }
                 if (filteredHistory.isNotEmpty()) {
                     item(key = "header_history") {
                         Row(
@@ -449,113 +485,110 @@ fun HistoryScreen(
                         }
                     }
 
-                    items(filteredHistory, key = { "hist_${it.id}" }) { item ->
-                        val outputs =
-                            remember(item.id, item.outputsJson, item.outputPath, item.outputName, item.mimeType) {
-                                decodeHistoryOutputs(item)
+                    items(
+                        historyEntries,
+                        key = { entry ->
+                            when (entry) {
+                                is HistoryListEntry.DateHeader -> "date_${entry.date}"
+                                is HistoryListEntry.HistoryItem -> "hist_${entry.item.id}"
                             }
-                        val resolvedFiles by produceState(
-                            initialValue = ResolvedHistoryFiles(),
-                            key1 = item.id,
-                            key2 = outputs
-                        ) {
-                            value = withContext(Dispatchers.IO) {
-                                ResolvedHistoryFiles(
-                                    existing = outputs.filter { it.file.exists() },
-                                    resolved = true
+                        },
+                        contentType = { entry ->
+                            when (entry) {
+                                is HistoryListEntry.DateHeader -> "date_header"
+                                is HistoryListEntry.HistoryItem -> "history"
+                            }
+                        }
+                    ) { entry ->
+                        when (entry) {
+                            is HistoryListEntry.DateHeader -> {
+                                Text(
+                                    text = historyDateLabel(entry.date, today, dateOnlyFormatter),
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                    modifier = Modifier.testTag("job_history_group_${entry.date}")
+                                )
+                            }
+                            is HistoryListEntry.HistoryItem -> {
+                                val item = entry.item
+                                val outputs =
+                                    remember(
+                                        item.id,
+                                        item.outputsJson,
+                                        item.outputPath,
+                                        item.outputName,
+                                        item.mimeType
+                                    ) {
+                                        decodeHistoryOutputs(item)
+                                    }
+                                val resolvedFiles by produceState(
+                                    initialValue = ResolvedHistoryFiles(),
+                                    key1 = item.id,
+                                    key2 = outputs
+                                ) {
+                                    value = withContext(Dispatchers.IO) {
+                                        ResolvedHistoryFiles(
+                                            existing = outputs.filter { it.file.exists() },
+                                            resolved = true
+                                        )
+                                    }
+                                }
+                                val primaryOut = resolvedFiles.existing.firstOrNull()
+                                val matchedUpload = (primaryOut?.file?.absolutePath ?: item.outputPath)
+                                    .let { UploadQueue.findLatestForFile(it, uploadTasks) }
+                                HistoryItemCard(
+                                    item = item,
+                                    primaryOut = primaryOut,
+                                    hasMissingFile =
+                                    resolvedFiles.resolved &&
+                                        outputs.isNotEmpty() &&
+                                        resolvedFiles.existing.isEmpty() &&
+                                        item.textOutput.isBlank(),
+                                    uploadTask = matchedUpload,
+                                    dateFormatter = dateFormatter,
+                                    storageFormat = { container.storage.formatBytes(it) },
+                                    onClick = {
+                                        val linkedJob = item.jobId.takeIf { it.isNotBlank() }?.let { jobsById[it] }
+                                        detailTarget = DetailTarget(jobId = linkedJob?.jobId, history = item)
+                                    },
+                                    onDelete = {
+                                        scope.launch(Dispatchers.IO) { container.workspace.deleteHistory(item.id) }
+                                    },
+                                    onOpen = { out -> openFile(out, container.storage, context) },
+                                    onShare = { out -> shareFile(out, container.storage, context) },
+                                    onSave = ::triggerSave,
+                                    onUpload = { out ->
+                                        uploadToCloud(out, container, settings, scope, context, isEnglish)
+                                    },
+                                    onRetryUpload = { task ->
+                                        retryCloudUpload(task, container, scope, context, isEnglish)
+                                    }
                                 )
                             }
                         }
-                        val primaryOut = resolvedFiles.existing.firstOrNull()
-                        val matchedUpload = (primaryOut?.file?.absolutePath ?: item.outputPath)
-                            .let { UploadQueue.findLatestForFile(it, uploadTasks) }
-                        HistoryItemCard(
-                            item = item,
-                            primaryOut = primaryOut,
-                            hasMissingFile =
-                            resolvedFiles.resolved &&
-                                outputs.isNotEmpty() &&
-                                resolvedFiles.existing.isEmpty() &&
-                                item.textOutput.isBlank(),
-                            uploadTask = matchedUpload,
-                            dateFormatter = dateFormatter,
-                            storageFormat = { container.storage.formatBytes(it) },
-                            onClick = {
-                                val linkedJob = item.jobId.takeIf { it.isNotBlank() }?.let { jobsById[it] }
-                                detailTarget = DetailTarget(jobId = linkedJob?.jobId, history = item)
-                            },
-                            onDelete = { scope.launch(Dispatchers.IO) { container.workspace.deleteHistory(item.id) } },
-                            onOpen = { out -> openFile(out, container.storage, context) },
-                            onShare = { out -> shareFile(out, container.storage, context) },
-                            onSave = ::triggerSave,
-                            onUpload = { out -> uploadToCloud(out, container, settings, scope, context, isEnglish) },
-                            onRetryUpload = { task -> retryCloudUpload(task, container, scope, context, isEnglish) }
-                        )
                     }
-                }
-
-                if (selectedFilter == JobCenterFilter.HISTORY && filteredFinishedJobs.isNotEmpty()) {
-                    item(key = "header_recent_jobs") {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = stringResource(R.string.job_section_recent_jobs, filteredFinishedJobs.size),
-                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                modifier = Modifier.weight(1f)
-                            )
-                            TextButton(
-                                onClick = { scope.launch(Dispatchers.IO) { container.jobManager.clearFinishedJobs() } },
-                                modifier = Modifier
-                                    .minimumInteractiveComponentSize()
-                                    .testTag("job_clear_finished")
-                            ) {
-                                Text(stringResource(R.string.job_clear_finished))
-                            }
-                        }
-                    }
-                    items(filteredFinishedJobs.take(20), key = { "log_${it.jobId}" }) { job ->
-                        val retryable = remember(job.jobId, job.status, job.isRetryable, job.updatedAt) {
-                            container.jobManager.canRetry(job)
-                        }
-                        JobExecutionCard(
-                            job = job,
-                            canRetry = retryable,
-                            uploadTask = decodeJobOutputs(job).firstOrNull()?.let { out ->
-                                UploadQueue.findLatestForFile(out.file.absolutePath, uploadTasks)
-                            },
-                            isEnglish = isEnglish,
-                            dateFormatter = dateFormatter,
-                            onRetry = if (ToolJobWorker.isAttentionStatus(job.status) && retryable) {
-                                { scope.launch { container.jobManager.retryJob(job.jobId, isEnglish) } }
-                            } else {
-                                null
-                            },
-                            onRetryUpload = { task -> retryCloudUpload(task, container, scope, context, isEnglish) },
-                            onOpenTool = { onOpenTool(job.toolId, job.jobId) },
-                            onOpenDetails = { detailTarget = DetailTarget(jobId = job.jobId) },
-                            onDelete = { scope.launch(Dispatchers.IO) { container.jobManager.deleteJob(job.jobId) } }
-                        )
-                    }
-                }
-
-                val showEmptyAll = selectedFilter == JobCenterFilter.ALL &&
-                    filteredActiveJobs.isEmpty() &&
-                    filteredAttentionJobs.isEmpty() &&
-                    filteredHistory.isEmpty()
-                val showEmptyHistory = selectedFilter == JobCenterFilter.HISTORY &&
-                    filteredHistory.isEmpty() &&
-                    filteredFinishedJobs.isEmpty()
-                if (showEmptyAll || showEmptyHistory) {
-                    item(key = "empty_history") {
+                } else if (selectedFilter == JobCenterFilter.SUCCEEDED && filteredSucceededJobs.isEmpty()) {
+                    item(key = "empty_succeeded") {
                         EmptyState(
                             icon = Icons.Filled.History,
-                            title = stringResource(R.string.history_empty_title),
-                            subtitle = stringResource(R.string.history_empty_desc)
+                            title = stringResource(R.string.job_empty_completed_title),
+                            subtitle = stringResource(R.string.job_empty_completed_desc)
                         )
                     }
+                }
+            }
+
+            val showEmptyAll = selectedFilter == JobCenterFilter.ALL &&
+                filteredRunningJobs.isEmpty() &&
+                filteredQueuedJobs.isEmpty() &&
+                filteredFailedJobs.isEmpty() &&
+                filteredHistory.isEmpty()
+            if (showEmptyAll) {
+                item(key = "empty_history") {
+                    EmptyState(
+                        icon = Icons.Filled.History,
+                        title = stringResource(R.string.history_empty_title),
+                        subtitle = stringResource(R.string.history_empty_desc)
+                    )
                 }
             }
 
@@ -645,108 +678,81 @@ fun HistoryScreen(
     }
 }
 
-@Composable
-private fun JobCenterOverviewRow(
-    activeCount: Int,
-    attentionCount: Int,
-    historyCount: Int,
-    uploadCount: Int,
-    onSelectFilter: (JobCenterFilter) -> Unit
-) {
-    val semantic = HariMuThemeTokens.semantic
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("job_overview_card"),
-        shape = HariMuThemeTokens.shapes.card,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            OverviewStatTile(
-                count = activeCount,
-                label = stringResource(R.string.job_overview_active),
-                accent = MaterialTheme.colorScheme.primary,
-                tag = "job_stat_active",
-                onClick = { onSelectFilter(JobCenterFilter.ACTIVE) },
-                modifier = Modifier.weight(1f)
-            )
-            OverviewStatTile(
-                count = attentionCount,
-                label = stringResource(R.string.job_overview_attention),
-                accent = if (attentionCount >
-                    0
-                ) {
-                    MaterialTheme.colorScheme.error
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
-                tag = "job_stat_attention",
-                onClick = { onSelectFilter(JobCenterFilter.ATTENTION) },
-                modifier = Modifier.weight(1f)
-            )
-            OverviewStatTile(
-                count = historyCount,
-                label = stringResource(R.string.job_overview_completed),
-                accent = semantic.success,
-                tag = "job_stat_history",
-                onClick = { onSelectFilter(JobCenterFilter.HISTORY) },
-                modifier = Modifier.weight(1f)
-            )
-            OverviewStatTile(
-                count = uploadCount,
-                label = stringResource(R.string.job_overview_uploads),
-                accent = MaterialTheme.colorScheme.secondary,
-                tag = "job_stat_uploads",
-                onClick = { onSelectFilter(JobCenterFilter.UPLOADS) },
-                modifier = Modifier.weight(1f)
-            )
-        }
+/**
+ * Satu baris daftar riwayat: header tanggal atau satu item riwayat.
+ * Dibangun dari groupHistoryByDate (murni) — label "Hari ini"/"Kemarin"
+ * diselesaikan saat render (historyDateLabel) karena butuh resource.
+ */
+private sealed interface HistoryListEntry {
+    data class DateHeader(val date: LocalDate) : HistoryListEntry
+    data class HistoryItem(val item: HistoryEntity) : HistoryListEntry
+}
+
+private fun buildHistoryEntries(items: List<HistoryEntity>, zoneId: ZoneId): List<HistoryListEntry> {
+    val entries = mutableListOf<HistoryListEntry>()
+    for (group in groupHistoryByDate(items, zoneId)) {
+        entries.add(HistoryListEntry.DateHeader(group.date))
+        for (item in group.items) entries.add(HistoryListEntry.HistoryItem(item))
     }
+    return entries
 }
 
 @Composable
-private fun OverviewStatTile(
-    count: Int,
-    label: String,
-    accent: androidx.compose.ui.graphics.Color,
-    tag: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Surface(
-        modifier = modifier
-            .minimumInteractiveComponentSize()
-            .clip(HariMuThemeTokens.shapes.control)
-            .clickable(onClick = onClick)
-            .testTag(tag),
-        shape = HariMuThemeTokens.shapes.control,
-        color = MaterialTheme.colorScheme.surface
-    ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text(
-                text = count.toString(),
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                color = accent,
-                maxLines = 1
-            )
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
+private fun historyDateLabel(date: LocalDate, today: LocalDate, dateOnlyFormatter: SimpleDateFormat): String =
+    when (date) {
+        today -> stringResource(R.string.job_history_today)
+        today.minusDays(1) -> stringResource(R.string.job_history_yesterday)
+        else -> dateOnlyFormatter.format(Date.from(date.atStartOfDay(ZoneId.systemDefault()).toInstant()))
     }
+
+/**
+ * Satu baris job dengan seluruh aksi standar (Batal/Ulangi/Buka/Detail/Hapus
+ * + unggahan). Guard di JobRow yang menentukan tombol mana yang tampil
+ * (Batal hanya untuk job aktif, Ulangi hanya untuk yang perlu perhatian dan
+ * bisa diulang, Hapus hanya untuk yang tidak aktif) — sama seperti perilaku
+ * JobExecutionCard lama. Ulangi selalu memberi Toast hasil (dulu hanya di
+ * bagian Perhatian); batal/ulangi/hapus memakai JobManager yang sama.
+ */
+@Composable
+private fun JobRowItem(
+    job: JobEntity,
+    container: AppContainer,
+    uploadTasks: List<UploadTask>,
+    isEnglish: Boolean,
+    dateFormatter: SimpleDateFormat,
+    scope: CoroutineScope,
+    context: Context,
+    onOpenTool: (toolId: String, jobId: String?) -> Unit,
+    onOpenDetails: () -> Unit
+) {
+    val retryable = remember(job.jobId, job.status, job.isRetryable, job.updatedAt) {
+        container.jobManager.canRetry(job)
+    }
+    JobRow(
+        job = job,
+        canRetry = retryable,
+        uploadTask = decodeJobOutputs(job).firstOrNull()?.let { out ->
+            UploadQueue.findLatestForFile(out.file.absolutePath, uploadTasks)
+        },
+        isEnglish = isEnglish,
+        dateFormatter = dateFormatter,
+        onCancel = { scope.launch { container.jobManager.cancelJob(job.jobId) } },
+        onRetry = {
+            scope.launch {
+                val retried = container.jobManager.retryJob(job.jobId, isEnglish)
+                val msg = if (retried != null) {
+                    context.getString(R.string.job_retry_started, retried.toolTitle)
+                } else {
+                    context.getString(R.string.job_retry_unavailable)
+                }
+                Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+            }
+        },
+        onRetryUpload = { task -> retryCloudUpload(task, container, scope, context, isEnglish) },
+        onOpenTool = { onOpenTool(job.toolId, job.jobId) },
+        onOpenDetails = onOpenDetails,
+        onDelete = { scope.launch(Dispatchers.IO) { container.jobManager.deleteJob(job.jobId) } }
+    )
 }
 
 @OptIn(ExperimentalLayoutApi::class)

@@ -189,6 +189,14 @@ object HariMuColors {
     val AmoledCard = Color(0xFF0B0E14)
     val AmoledElevated = Color(0xFF141924)
 
+    /**
+     * Latar baris job di Ruang Job (Fase 3, riset v8 "Ruang Job"): `#131824` — satu
+     * tingkat di atas latar layar gelap `AmoledCard` (`#0B0E14`) agar daftar padat
+     * tetap terbaca sebagai baris. Di tema terang, baris memakai `AlabasterBg`
+     * (`#F6F7FB`, sudah ada) di atas latar `#FFFFFF`.
+     */
+    val JobsRowDark = Color(0xFF131824)
+
     val AlabasterBg = Color(0xFFF6F7FB)
     val CrispWhite = Color(0xFFFFFFFF)
     val LightSurfaceLow = Color(0xFFF0F2F8)

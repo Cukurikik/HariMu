@@ -204,28 +204,37 @@
     <string name="job_empty_attention_title">Nothing Needs Attention</string>
     <string name="job_empty_uploads_desc">No cloud upload tasks queued.</string>
     <string name="job_empty_uploads_title">No Uploads</string>
+    <!-- UI/UX Redesign Phase 3 — Job Room filter empty states -->
+    <string name="job_empty_queued_desc">No jobs are waiting for their turn.</string>
+    <string name="job_empty_queued_title">Nothing Queued</string>
+    <string name="job_empty_completed_desc">Completed jobs will appear here.</string>
+    <string name="job_empty_completed_title">Nothing Completed Yet</string>
+    <string name="job_empty_failed_desc">No jobs failed or were interrupted.</string>
+    <string name="job_empty_failed_title">Nothing Failed</string>
     <string name="job_error_low_disk">Free disk space is below 50 MB.</string>
     <string name="job_file_missing">Output file was moved or deleted.</string>
-    <string name="job_filter_active">Active (%1$d)</string>
     <string name="job_filter_all">All</string>
-    <string name="job_filter_attention">Attention (%1$d)</string>
-    <string name="job_filter_history">History (%1$d)</string>
     <string name="job_filter_uploads">Uploads (%1$d)</string>
     <string name="job_interrupted_in_process">Interrupted when the app was closed.</string>
     <string name="job_interrupted_input_expired">Input file permission expired. Please pick the file again.</string>
     <string name="job_interrupted_system">Paused or stopped by the Android system.</string>
     <string name="job_notif_title">HariMu · %1$s</string>
-    <string name="job_overview_active">Active</string>
-    <string name="job_overview_attention">Attention</string>
-    <string name="job_overview_completed">Completed</string>
-    <string name="job_overview_uploads">Uploads</string>
+    <!-- UI/UX Redesign Phase 3 — Job Room filters + summary -->
+    <string name="job_filter_running">Running (%1$d)</string>
+    <string name="job_filter_queued">Queued (%1$d)</string>
+    <string name="job_filter_completed">Completed (%1$d)</string>
+    <string name="job_filter_failed">Failed (%1$d)</string>
+    <string name="job_summary_running">Running</string>
+    <string name="job_summary_queued">Queued</string>
+    <string name="job_summary_succeeded">Completed</string>
+    <string name="job_summary_failed">Failed</string>
     <string name="job_queued_message">Waiting in queue…</string>
     <string name="job_retry_started">Retrying: %1$s</string>
     <string name="job_retry_unavailable">Input files are no longer accessible for retry.</string>
     <string name="job_search_hint">Search jobs…</string>
-    <string name="job_section_active_now">Active Now (%1$d)</string>
-    <string name="job_section_needs_attention">Needs Attention (%1$d)</string>
-    <string name="job_section_recent_jobs">Recent Jobs (%1$d)</string>
+    <!-- UI/UX Redesign Phase 3 — history date group labels -->
+    <string name="job_history_today">Today</string>
+    <string name="job_history_yesterday">Yesterday</string>
     <string name="job_status_cancelled">Cancelled</string>
     <string name="job_status_completed">Completed</string>
     <string name="job_status_failed">Failed</string>
@@ -235,6 +244,8 @@
     <string name="job_status_running">Running (%1$d%%)</string>
     <!-- UI/UX Redesign Phase 1 — status chip label without percent -->
     <string name="job_status_running_plain">Running</string>
+    <!-- UI/UX Redesign Phase 3 — running job ETA ("about 41s left") -->
+    <string name="job_eta_remaining">about %1$s left</string>
     <string name="job_upload_clear">Clear Uploads</string>
     <string name="job_upload_process">Process Uploads</string>
     <string name="job_upload_retry">Retry Upload</string>

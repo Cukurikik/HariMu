@@ -19,6 +19,15 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
+import com.harimu.app.core.data.JobEntity
+import com.harimu.app.core.design.jobs.JobCenterFilter
+import com.harimu.app.core.design.jobs.JobFilterChips
+import com.harimu.app.core.design.jobs.JobRow
+import com.harimu.app.core.design.jobs.JobStatusCounts
+import com.harimu.app.core.design.jobs.JobStatusSummary
+import com.harimu.app.core.jobs.ToolJobWorker
+import java.text.SimpleDateFormat
+import java.util.Locale
 
 @Preview(showBackground = true, name = "ToolCard Light")
 @Preview(
@@ -351,6 +360,75 @@ private fun PreviewStatusComponents() {
                 JobStatusChip(JobDisplayStatus.SUCCEEDED)
                 JobStatusChip(JobDisplayStatus.FAILED)
             }
+        }
+    }
+}
+
+@Preview(showBackground = true, name = "Job Room Dark")
+@Preview(showBackground = true, fontScale = 1.4f, name = "Job Room Dark LargeFont")
+@Composable
+private fun PreviewJobRoom() {
+    val now = System.currentTimeMillis()
+    val dateFormatter = SimpleDateFormat("dd MMM HH:mm", Locale.forLanguageTag("id"))
+    HariMuTheme(themeMode = ThemeMode.DARK, isSystemDark = true) {
+        Column(
+            modifier = Modifier.padding(HariMuThemeTokens.spacing.sm),
+            verticalArrangement = Arrangement.spacedBy(HariMuThemeTokens.spacing.sm)
+        ) {
+            JobStatusSummary(
+                summary = JobStatusCounts(running = 2, queued = 5, succeeded = 46, failed = 1),
+                selected = null,
+                onSelect = {}
+            )
+            JobFilterChips(
+                selected = JobCenterFilter.ALL,
+                summary = JobStatusCounts(running = 2, queued = 5, succeeded = 46, failed = 1),
+                uploadCount = 3,
+                onSelect = {}
+            )
+            JobRow(
+                job = JobEntity(
+                    jobId = "preview-running",
+                    workRequestId = "",
+                    toolId = "VID-08",
+                    toolTitle = "Kompres Video",
+                    groupName = "VIDEO",
+                    isDummy = true,
+                    status = ToolJobWorker.STATUS_RUNNING,
+                    progressPercent = 62,
+                    progressMessage = "Encoding 62%",
+                    inputSummary = "liburan.mp4",
+                    startedAt = now - 100_000L,
+                    updatedAt = now
+                ),
+                canRetry = false,
+                isEnglish = false,
+                dateFormatter = dateFormatter,
+                onCancel = {},
+                onOpenTool = {},
+                onOpenDetails = {}
+            )
+            JobRow(
+                job = JobEntity(
+                    jobId = "preview-failed",
+                    workRequestId = "",
+                    toolId = "AUD-11",
+                    toolTitle = "Ekstrak Audio",
+                    groupName = "AUDIO",
+                    isDummy = true,
+                    status = ToolJobWorker.STATUS_FAILED,
+                    errorMessage = "File rusak",
+                    isRetryable = true,
+                    startedAt = now - 45_000L,
+                    updatedAt = now - 5_000L
+                ),
+                canRetry = true,
+                isEnglish = false,
+                dateFormatter = dateFormatter,
+                onRetry = {},
+                onOpenTool = {},
+                onOpenDetails = {}
+            )
         }
     }
 }

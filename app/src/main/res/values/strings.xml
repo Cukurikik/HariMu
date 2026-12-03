@@ -176,6 +176,8 @@
     <string name="job_status_running">Berjalan (%1$d%%)</string>
     <!-- UI/UX Redesign Fase 1 — label chip status tanpa persen -->
     <string name="job_status_running_plain">Berjalan</string>
+    <!-- UI/UX Redesign Fase 3 — ETA job berjalan ("sisa ±41 dtk") -->
+    <string name="job_eta_remaining">sisa ±%1$s</string>
     <string name="job_upload_retry">Ulangi Unggahan</string>
     <string name="job_upload_status_done">Terunggah ke Cloud</string>
     <string name="job_upload_status_failed">Unggahan Gagal</string>
@@ -1004,20 +1006,29 @@
     <string name="job_empty_attention_title">Tidak Ada yang Perlu Perhatian</string>
     <string name="job_empty_uploads_desc">Tidak ada unggahan.</string>
     <string name="job_empty_uploads_title">Tidak Ada Unggahan</string>
-    <string name="job_filter_active">Aktif (%1$d)</string>
+    <!-- UI/UX Redesign Fase 3 — empty state filter Ruang Job -->
+    <string name="job_empty_queued_desc">Tidak ada pekerjaan yang menunggu giliran.</string>
+    <string name="job_empty_queued_title">Tidak Ada yang Mengantre</string>
+    <string name="job_empty_completed_desc">Pekerjaan yang selesai akan muncul di sini.</string>
+    <string name="job_empty_completed_title">Belum Ada yang Selesai</string>
+    <string name="job_empty_failed_desc">Tidak ada pekerjaan yang gagal atau terhenti.</string>
+    <string name="job_empty_failed_title">Tidak Ada yang Gagal</string>
     <string name="job_filter_all">Semua</string>
-    <string name="job_filter_attention">Perlu Perhatian (%1$d)</string>
-    <string name="job_filter_history">Riwayat (%1$d)</string>
     <string name="job_filter_uploads">Unggahan (%1$d)</string>
-    <string name="job_overview_active">Aktif</string>
-    <string name="job_overview_attention">Perlu Perhatian</string>
-    <string name="job_overview_completed">Selesai</string>
-    <string name="job_overview_uploads">Unggahan</string>
+    <!-- UI/UX Redesign Fase 3 — filter + ringkasan Ruang Job -->
+    <string name="job_filter_running">Berjalan (%1$d)</string>
+    <string name="job_filter_queued">Menunggu (%1$d)</string>
+    <string name="job_filter_completed">Selesai (%1$d)</string>
+    <string name="job_filter_failed">Gagal (%1$d)</string>
+    <string name="job_summary_running">Berjalan</string>
+    <string name="job_summary_queued">Menunggu</string>
+    <string name="job_summary_succeeded">Selesai</string>
+    <string name="job_summary_failed">Gagal</string>
     <string name="job_retry_started">Mengulang: %1$s</string>
     <string name="job_search_hint">Cari pekerjaan…</string>
-    <string name="job_section_active_now">Aktif Sekarang (%1$d)</string>
-    <string name="job_section_needs_attention">Perlu Perhatian (%1$d)</string>
-    <string name="job_section_recent_jobs">Pekerjaan Terkini (%1$d)</string>
+    <!-- UI/UX Redesign Fase 3 — label kelompok riwayat per tanggal -->
+    <string name="job_history_today">Hari ini</string>
+    <string name="job_history_yesterday">Kemarin</string>
     <string name="job_upload_clear">Hapus Unggahan</string>
     <string name="job_upload_process">Proses Unggahan</string>
     <string name="job_upload_retry_all">Coba Lagi Semua</string>
