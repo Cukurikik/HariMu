@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -17,12 +18,15 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.SearchOff
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -37,11 +41,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -53,6 +59,15 @@ import com.harimu.app.core.design.HariMuThemeTokens
 import com.harimu.app.core.design.MonoTextStyle
 import com.harimu.app.core.design.StatusTone
 import com.harimu.app.core.design.accentColor
+import com.harimu.app.core.design.nusantara.MapLayer
+import com.harimu.app.core.design.nusantara.MapQuakePin
+import com.harimu.app.core.design.nusantara.NusantaraCityCard
+import com.harimu.app.core.design.nusantara.NusantaraMapAsset
+import com.harimu.app.core.design.nusantara.NusantaraMapView
+import com.harimu.app.core.design.nusantara.PRESET_CITIES
+import com.harimu.app.core.design.nusantara.PresetCity
+import com.harimu.app.core.design.nusantara.nearestQuakePin
+import com.harimu.app.core.design.nusantara.parseMapAsset
 import com.harimu.app.core.design.utilities.UtilityAttributionFooter
 import com.harimu.app.core.design.utilities.UtilityBadgePill
 import com.harimu.app.core.design.utilities.UtilityEmptyState
@@ -67,6 +82,8 @@ import com.harimu.app.core.design.utilities.UtilitySectionCard
 import com.harimu.app.core.toolapi.Tool
 import com.harimu.app.core.toolapi.ToolGroup
 import com.harimu.app.core.toolapi.ToolRegistry
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 private enum class UtilityHubCategory(val labelRes: Int) {
     ALL(R.string.utility_hub_cat_all),
@@ -102,6 +119,10 @@ fun NusantaraHubScreen(
 
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var selectedCategory by rememberSaveable { mutableStateOf(UtilityHubCategory.ALL) }
+
+    // Aset garis pantai peta (I/O sekali di IO dispatcher, bukan di komposisi).
+    val context = LocalContext.current
+    var mapAsset by remember { mutableStateOf<NusantaraMapAsset?>(null) }
 
     val ecosystemTools = remember {
         val nusantara = ToolRegistry.byGroup(ToolGroup.NUSANTARA)
@@ -146,6 +167,15 @@ fun NusantaraHubScreen(
 
     LaunchedEffect(Unit) {
         if (state.latest == null && !state.isLoading) vm.loadLatest(isEnglish)
+        if (mapAsset == null) {
+            mapAsset = withContext(Dispatchers.IO) {
+                runCatching {
+                    parseMapAsset(
+                        context.assets.open("nusantara_map.json").bufferedReader().readText()
+                    )
+                }.getOrNull()
+            }
+        }
     }
 
     UtilityScreenScaffold(
@@ -226,6 +256,29 @@ fun NusantaraHubScreen(
                             isEnglish = isEnglish,
                             onRefresh = { vm.loadLatest(isEnglish) },
                             onOpenDetails = { quakeTool?.let(onOpenTool) }
+                        )
+                    }
+
+                    // Fase 8 — Peta Nusantara: peta + lapisan + kartu kota. Tetap di
+                    // cabang default (di bawah banner gempa) agar snapshot awal test
+                    // hub — quick chips + kartu gempa — tidak berubah; direktori
+                    // tool di bawah peta tetap jadi alternatif aksesibel peta.
+                    item(key = "map") {
+                        val mapHeight = (maxHeight * 0.55f).coerceIn(280.dp, 420.dp)
+                        NusantaraMapSection(
+                            state = state,
+                            mapAsset = mapAsset,
+                            mapHeight = mapHeight,
+                            isEnglish = isEnglish,
+                            onSelectCity = { vm.selectCity(it, isEnglish) },
+                            onToggleLayer = { vm.toggleLayer(it) },
+                            onSelectPin = { vm.selectPin(it) },
+                            onOpenPrayer = {
+                                ToolRegistry.findById("CORE-15")?.let(onOpenTool)
+                            },
+                            onOpenWeather = {
+                                ToolRegistry.findById("NUS-02")?.let(onOpenTool)
+                            }
                         )
                     }
                 }
@@ -311,6 +364,182 @@ fun NusantaraHubScreen(
                         fetchedAtMillis = state.fetchedAtMillis
                     )
                 }
+            }
+        }
+    }
+}
+
+/**
+ * Seksi Peta Nusantara di hub (Fase 8): judul + tombol lapisan + peta + detail pin
+ * terpilih + daftar gempa yang tidak bisa dipetakan + chip kota + kartu kota.
+ * Daftar gempa yang tidak terpetakan ditampilkan dengan jujur (DoD Fase 8) —
+ * bukan hilang diam-diam.
+ */
+@Composable
+private fun NusantaraMapSection(
+    state: NusantaraHubUiState,
+    mapAsset: NusantaraMapAsset?,
+    mapHeight: Dp,
+    isEnglish: Boolean,
+    onSelectCity: (PresetCity) -> Unit,
+    onToggleLayer: (MapLayer) -> Unit,
+    onSelectPin: (MapQuakePin?) -> Unit,
+    onOpenPrayer: () -> Unit,
+    onOpenWeather: () -> Unit
+) {
+    UtilitySectionCard(modifier = Modifier.testTag("nusantara_map_section")) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                text = stringResource(R.string.nusantara_map_title),
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
+            )
+            Text(
+                text = stringResource(R.string.nusantara_map_desc),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (layer in MapLayer.entries) {
+                    val labelRes = when (layer) {
+                        MapLayer.QUAKE -> R.string.nusantara_map_layer_quake
+                        MapLayer.WEATHER -> R.string.nusantara_map_layer_weather
+                        MapLayer.PRAYER -> R.string.nusantara_map_layer_prayer
+                    }
+                    FilterChip(
+                        selected = layer in state.activeLayers,
+                        onClick = { onToggleLayer(layer) },
+                        label = { Text(stringResource(labelRes)) },
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("nusantara_map_layer_${layer.name.lowercase()}")
+                    )
+                }
+            }
+
+            NusantaraMapView(
+                asset = mapAsset,
+                pins = state.mapPins.pins,
+                cities = PRESET_CITIES,
+                selectedCity = state.selectedCity,
+                cityWeather = state.cityWeather,
+                showQuakes = MapLayer.QUAKE in state.activeLayers,
+                showWeather = MapLayer.WEATHER in state.activeLayers,
+                showPrayer = MapLayer.PRAYER in state.activeLayers,
+                selectedPin = state.selectedPin,
+                onCitySelected = onSelectCity,
+                onPinSelected = onSelectPin,
+                modifier = Modifier.height(mapHeight)
+            )
+            if (mapAsset == null) {
+                Text(
+                    text = stringResource(R.string.nusantara_map_loading),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            // Detail pin terpilih (bila ada).
+            state.selectedPin?.let { pin ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "M ${pin.quake.magnitude} • ${pin.quake.region}",
+                        style = MonoTextStyle,
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("nusantara_map_selected_pin")
+                    )
+                    IconButton(
+                        onClick = { onSelectPin(null) },
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("nusantara_map_pin_close")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Close,
+                            contentDescription = stringResource(R.string.utility_close)
+                        )
+                    }
+                }
+                Text(
+                    text = listOf(pin.quake.date, pin.quake.time, pin.quake.depth)
+                        .filter { it.isNotBlank() }
+                        .joinToString(" • "),
+                    style = MonoTextStyle,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            if (state.mapPins.pins.isEmpty() && !state.isLoading) {
+                Text(
+                    text = stringResource(R.string.nusantara_map_no_quakes),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            // Gempa yang tidak bisa dipetakan: ditampilkan, bukan disembunyikan.
+            if (state.mapPins.unmapped.isNotEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = stringResource(
+                            R.string.nusantara_map_unmapped_title,
+                            state.mapPins.unmapped.size
+                        ),
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)
+                    )
+                    Text(
+                        text = stringResource(R.string.nusantara_map_unmapped_desc),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    for (quake in state.mapPins.unmapped) {
+                        Text(
+                            text = "• ${quake.region.ifBlank { quake.date }}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+
+            // Chip kota (pemilih kota terpilih).
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.testTag("nusantara_map_cities")
+            ) {
+                items(PRESET_CITIES, key = { it.name }) { city ->
+                    FilterChip(
+                        selected = city == state.selectedCity,
+                        onClick = { onSelectCity(city) },
+                        label = { Text(city.name) },
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("nusantara_map_city_${city.name}")
+                    )
+                }
+            }
+
+            NusantaraCityCard(
+                city = state.selectedCity,
+                schedule = state.prayerSchedule,
+                isPrayerLoading = state.prayerLoading,
+                prayerError = state.prayerError,
+                forecast = state.cityWeather[state.selectedCity.adm4],
+                nearestQuake = nearestQuakePin(state.selectedCity, state.mapPins.pins),
+                isEnglish = isEnglish,
+                onOpenPrayer = onOpenPrayer,
+                onOpenWeather = onOpenWeather
+            )
+            if (state.prayerIsStale) {
+                HariMuStatusBanner(
+                    message = stringResource(R.string.utility_stale_data_notice),
+                    tone = StatusTone.WARNING
+                )
             }
         }
     }

@@ -239,6 +239,60 @@ class NusantaraAndUtilitiesUiTest {
 
     @Test
     @Config(qualifiers = "w360dp-h640dp")
+    fun nusantaraHubMapSectionShowsCitiesPinsAndCityCard() {
+        withMainActivity { activity ->
+            val container = (activity.application as HariMuApp).container
+            val storeOwner = FakeVmOwner()
+            seedViewModel(storeOwner, NusantaraHubViewModel(EarthquakeRepository(FakeQuakeApi())))
+            val vm = ViewModelProvider(storeOwner)[NusantaraHubViewModel::class.java]
+
+            setTestContent(activity, isEnglish = true, vmOwner = storeOwner) {
+                NusantaraHubScreen(
+                    container = container,
+                    isEnglish = true,
+                    onOpenTool = {},
+                    onBack = {}
+                )
+            }
+
+            // Tunggu muatan gempa selesai dulu (teks "Kendari" = pin sudah dihitung).
+            val loaded = waitUntilNodes(activity) { nodes ->
+                hasTextContaining(nodes, "Kendari")
+            }
+            assertTrue(hasTextContaining(loaded, "Kendari"))
+
+            // Peta berada di bawah banner gempa: gulir dengan langkah kecil
+            // (pola Fase 2 — langkah 900 px melompati seksi).
+            val mapNodes = scrollUntilPredicate(activity, stepPx = 200f) { nodes ->
+                findByTag(nodes, "nusantara_map") != null
+            }
+            assertNotNull("Missing nusantara_map after scroll", findByTag(mapNodes, "nusantara_map"))
+            assertNotNull(findByTag(mapNodes, "nusantara_map_layer_quake"))
+            assertNotNull(findByTag(mapNodes, "nusantara_map_layer_weather"))
+            assertNotNull(findByTag(mapNodes, "nusantara_map_layer_prayer"))
+            assertNotNull(findByTag(mapNodes, "nusantara_map_city_Jakarta"))
+            assertNotNull(findByTag(mapNodes, "nusantara_map_city_Bandung"))
+            assertNotNull(findByTag(mapNodes, "nusantara_city_card"))
+            // Pin gempa contoh (Kendari, M 4.8) terpetakan dari FakeQuakeApi.
+            assertNotNull(findByTag(mapNodes, "nusantara_map_pin_4.8"))
+
+            // Memilih kota lain lewat chip mengganti kota terpilih di VM.
+            clickNode(findByTag(mapNodes, "nusantara_map_city_Bandung")!!)
+            flushMainUi(activity)
+            assertEquals("Bandung", vm.state.value.selectedCity.name)
+
+            // Mengetuk pin memilih gempa itu dan menampilkan detailnya.
+            clickNode(findByTag(mapNodes, "nusantara_map_pin_4.8")!!)
+            val pinned = waitUntilNodes(activity) { nodes ->
+                findByTag(nodes, "nusantara_map_selected_pin") != null
+            }
+            assertEquals(4.8, vm.state.value.selectedPin?.magnitude ?: -1.0, 1e-9)
+            assertNotNull(findByTag(pinned, "nusantara_map_selected_pin"))
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp")
     fun prayerTimesShowsPresetsScheduleHighlightAndErrorRetry() {
         withMainActivity { activity ->
             val container = (activity.application as HariMuApp).container

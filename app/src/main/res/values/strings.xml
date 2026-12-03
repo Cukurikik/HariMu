@@ -457,6 +457,24 @@
     <!-- Navigasi -->
     <string name="nav_nusantara">Nusantara</string>
 
+    <!-- Peta Nusantara (Fase 8) -->
+    <string name="nusantara_map_title">Peta Nusantara</string>
+    <string name="nusantara_map_desc">Peta skematik kepulauan Indonesia dengan pin gempa BMKG.</string>
+    <string name="nusantara_map_layer_quake">Gempa</string>
+    <string name="nusantara_map_layer_weather">Cuaca</string>
+    <string name="nusantara_map_layer_prayer">Sholat</string>
+    <string name="nusantara_map_pin_desc">Gempa magnitudo %1$s di %2$s</string>
+    <string name="nusantara_map_city_desc">Kota %1$s</string>
+    <string name="nusantara_map_loading">Memuat peta…</string>
+    <string name="nusantara_map_no_quakes">Belum ada gempa untuk dipetakan</string>
+    <string name="nusantara_map_unmapped_title">%1$d gempa tidak dapat dipetakan</string>
+    <string name="nusantara_map_unmapped_desc">Koordinat tidak terbaca atau di luar peta.</string>
+    <string name="nusantara_map_prayer_unavailable">Jadwal sholat tidak tersedia</string>
+    <string name="nusantara_map_weather_unavailable">Cuaca tidak tersedia</string>
+    <string name="nusantara_map_nearest_quake">Gempa terdekat</string>
+    <string name="nusantara_map_open_prayer">Lihat jadwal lengkap</string>
+    <string name="nusantara_map_open_weather">Lihat prakiraan lengkap</string>
+
     <!-- Video Forge -->
     <string name="video_forge_title">Video Forge</string>
     <string name="video_forge_search_hint">Cari tool video…</string>
@@ -1339,6 +1357,7 @@
     <string name="tts_source">Sumber</string>
     <string name="tts_title">TTS</string>
     <string name="utility_clear_filters">Hapus Filter</string>
+    <string name="utility_close">Tutup</string>
     <string name="utility_hub_badge">Utilitas</string>
     <string name="utility_hub_cat_all">Semua</string>
     <string name="utility_hub_cat_directory">Direktori</string>

@@ -9,11 +9,10 @@ import com.harimu.app.core.prayer.PrayerErrorKind
 import com.harimu.app.core.prayer.PrayerSchedule
 import com.harimu.app.core.prayer.PrayerTimesException
 import com.harimu.app.core.prayer.PrayerTimesRepository
+import com.harimu.app.core.prayer.nextPrayer
 import com.harimu.app.core.prayer.userMessage
-import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalTime
-import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -138,62 +137,20 @@ class PrayerTimesViewModel(
     }
 }
 
-private val PRAYER_TIME_FORMATTER: DateTimeFormatter = DateTimeFormatter.ofPattern("H:mm")
-
 /**
- * Returns the 0-based row index inside the 8 daily prayer slots (Imsak..Isya) that falls at or
- * after [now] on the device's local clock, or 0 (Imsak) if all times for today have passed.
- * Returns null when none of the slot strings can be parsed as HH:mm.
+ * Logika sholat-berikutnya yang kanonis tinggal di `core.prayer.NextPrayer` (Fase 8);
+ * fungsi-fungsi di bawah ini hanya delegasi agar pemakaian lama (PrayerTimesScreen +
+ * test yang sudah ada) tidak berubah perilakunya.
  */
-/** Waktu sholat yang terurai dari jadwal, per slot (Imsak..Isya). */
-private fun prayerSlotTimes(schedule: PrayerSchedule): List<LocalTime?> {
-    val slots = listOf(
-        schedule.imsak,
-        schedule.subuh,
-        schedule.terbit,
-        schedule.dhuha,
-        schedule.dzuhur,
-        schedule.ashar,
-        schedule.maghrib,
-        schedule.isya
-    )
-    return slots.map { raw ->
-        runCatching { LocalTime.parse(raw.trim(), PRAYER_TIME_FORMATTER) }.getOrNull()
-    }
-}
-
-internal fun findNextPrayerIndex(schedule: PrayerSchedule, now: LocalTime = LocalTime.now()): Int? {
-    val parsed = prayerSlotTimes(schedule)
-    if (parsed.all { it == null }) return null
-    val nextIdx = parsed.indexOfFirst { time -> time != null && !time.isBefore(now) }
-    return if (nextIdx >= 0) nextIdx else parsed.indexOfFirst { it != null }.takeIf { it >= 0 }
-}
+internal fun findNextPrayerIndex(schedule: PrayerSchedule, now: LocalTime = LocalTime.now()): Int? =
+    nextPrayer(schedule, now)?.index
 
 /** Hasil hitung mundur ke waktu sholat berikutnya (B-04, fungsi murni). */
 data class NextPrayerCountdown(val index: Int, val minutesUntil: Long, val isTomorrow: Boolean)
 
-internal fun nextPrayerCountdown(schedule: PrayerSchedule, now: LocalTime = LocalTime.now()): NextPrayerCountdown? {
-    val parsed = prayerSlotTimes(schedule)
-    if (parsed.all { it == null }) return null
-    val nextIdx = parsed.indexOfFirst { time -> time != null && !time.isBefore(now) }
-    if (nextIdx >= 0) {
-        val target = parsed[nextIdx] ?: return null
-        return NextPrayerCountdown(nextIdx, Duration.between(now, target).toMinutes(), false)
-    }
-    // Semua slot hari ini sudah lewat: sholat pertama besok.
-    val firstIdx = parsed.indexOfFirst { it != null }
-    if (firstIdx < 0) return null
-    val target = parsed[firstIdx] ?: return null
-    return NextPrayerCountdown(firstIdx, Duration.between(now, target).toMinutes() + 24 * 60, true)
-}
+internal fun nextPrayerCountdown(schedule: PrayerSchedule, now: LocalTime = LocalTime.now()): NextPrayerCountdown? =
+    nextPrayer(schedule, now)?.let { NextPrayerCountdown(it.index, it.minutesUntil, it.isTomorrow) }
 
 /** Format "2 j 14 mnt" / "2 h 14 min" dari jumlah menit (B-04). */
-internal fun formatCountdownMinutes(minutes: Long, isEnglish: Boolean): String {
-    val hours = minutes / 60
-    val mins = minutes % 60
-    return when {
-        hours > 0 && mins > 0 -> if (isEnglish) "$hours h $mins min" else "$hours j $mins mnt"
-        hours > 0 -> if (isEnglish) "$hours h" else "$hours j"
-        else -> if (isEnglish) "$mins min" else "$mins mnt"
-    }
-}
+internal fun formatCountdownMinutes(minutes: Long, isEnglish: Boolean): String =
+    com.harimu.app.core.prayer.formatCountdownMinutes(minutes, isEnglish)

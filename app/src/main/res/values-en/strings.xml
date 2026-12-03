@@ -39,6 +39,24 @@
     <string name="group_pdf">PDF Vault</string>
     <string name="group_converter">Universal Converter</string>
     <string name="group_nusantara">Nusantara</string>
+
+    <!-- Nusantara Map (Phase 8) -->
+    <string name="nusantara_map_title">Nusantara Map</string>
+    <string name="nusantara_map_desc">Schematic map of the Indonesian archipelago with BMKG quake pins.</string>
+    <string name="nusantara_map_layer_quake">Quakes</string>
+    <string name="nusantara_map_layer_weather">Weather</string>
+    <string name="nusantara_map_layer_prayer">Prayer</string>
+    <string name="nusantara_map_pin_desc">Magnitude %1$s quake in %2$s</string>
+    <string name="nusantara_map_city_desc">City %1$s</string>
+    <string name="nusantara_map_loading">Loading map…</string>
+    <string name="nusantara_map_no_quakes">No quakes to map yet</string>
+    <string name="nusantara_map_unmapped_title">%1$d quakes could not be mapped</string>
+    <string name="nusantara_map_unmapped_desc">Coordinates unreadable or outside the map.</string>
+    <string name="nusantara_map_prayer_unavailable">Prayer times unavailable</string>
+    <string name="nusantara_map_weather_unavailable">Weather unavailable</string>
+    <string name="nusantara_map_nearest_quake">Nearest quake</string>
+    <string name="nusantara_map_open_prayer">See full schedule</string>
+    <string name="nusantara_map_open_weather">See full forecast</string>
     <string name="theme_system">System</string>
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>
@@ -1323,6 +1341,7 @@
 
     <string name="utility_cd_refresh">Refresh</string>
     <string name="utility_clear_filters">Clear Filters</string>
+    <string name="utility_close">Close</string>
     <string name="utility_error_title">Failed to Load Data</string>
     <string name="utility_fetched_this_session">Fetched this session · %1$s</string>
     <string name="utility_hub_badge">Utilities</string>

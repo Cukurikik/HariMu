@@ -36,6 +36,7 @@ Tidak ada library baru di APK. Data berikut diambil lewat `backend/ai-gateway` d
 | Wiktionary via dictionaryapi.dev | Data CC BY-SA, API tanpa kunci, tanpa SLA | `CORE-14` | Kegagalan provider ditampilkan sebagai kegagalan, bukan definisi kosong |
 | BMKG (`data.bmkg.go.id`, `api.bmkg.go.id`) | Data publik pemerintah, API tanpa kunci, tanpa SLA | `NUS-01`, `NUS-02` | Atribusi "Sumber: BMKG" ditampilkan; keputusan keselamatan tetap mengikuti kanal resmi BMKG |
 | emsifa `api-wilayah-indonesia` | Data wilayah publik, API statis tanpa kunci (MIT pada repositori) | `NUS-02`, `NUS-03` | Kode hierarkis dipakai langsung sebagai `adm4` BMKG |
+| Natural Earth 50m `admin_0_countries` (fitur IDN) | Domain publik (Natural Earth menyatakan data vektornya domain publik; atribusi tidak wajib) | Peta Nusantara (Fase 8) | Garis pantai disederhanakan (Douglas-Peucker) ke `app/src/main/assets/nusantara_map.json` (82 poligon, 2.142 titik); dipakai hanya untuk menggambar peta skematik, tanpa klaim batas resmi. Sumber dicantumkan di berkas aset. |
 | yogski `indonesia-public-static-api` | Data referensi statis, tanpa kunci | `NUS-04`, `NUS-05` | Daftar pahlawan nasional & gunung berapi |
 | doa-doa-api (Ahmad Ramadhan) | Dataset doa terbuka, tanpa kunci | `NUS-06` | Teks Arab/latin/arti; pengguna diminta mencocokkan dengan guru |
 | api-sekolah-indonesia (wanrabbae) | Dataset sekolah publik, API tanpa kunci | `NUS-07` | Data referensi Kemendikdasmen; tidak ada SLA |

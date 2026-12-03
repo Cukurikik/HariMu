@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
@@ -37,6 +38,11 @@ import com.harimu.app.core.design.jobs.JobFilterChips
 import com.harimu.app.core.design.jobs.JobRow
 import com.harimu.app.core.design.jobs.JobStatusCounts
 import com.harimu.app.core.design.jobs.JobStatusSummary
+import com.harimu.app.core.design.nusantara.MapQuakePin
+import com.harimu.app.core.design.nusantara.NusantaraCityCard
+import com.harimu.app.core.design.nusantara.NusantaraMapView
+import com.harimu.app.core.design.nusantara.PRESET_CITIES
+import com.harimu.app.core.design.nusantara.parseMapAsset
 import com.harimu.app.core.design.pdf.FolderTabRow
 import com.harimu.app.core.design.pdf.StampBadge
 import com.harimu.app.core.design.pdf.VaultDial
@@ -46,6 +52,11 @@ import com.harimu.app.core.design.video.InspectorSection
 import com.harimu.app.core.design.video.VideoToolToolbar
 import com.harimu.app.core.design.video.buildVideoToolbarItems
 import com.harimu.app.core.jobs.ToolJobWorker
+import com.harimu.app.core.nusantara.Earthquake
+import com.harimu.app.core.nusantara.WeatherForecast
+import com.harimu.app.core.nusantara.WeatherLocation
+import com.harimu.app.core.nusantara.WeatherSlot
+import com.harimu.app.core.prayer.PrayerSchedule
 import com.harimu.app.core.toolapi.ToolGroup
 import com.harimu.app.core.toolapi.ToolRegistry
 import java.text.SimpleDateFormat
@@ -636,3 +647,135 @@ private fun PreviewVaultCabinet() {
         }
     }
 }
+
+@Preview(showBackground = true, name = "Nusantara Map Light")
+@Composable
+private fun PreviewNusantaraMap() {
+    HariMuTheme(themeMode = ThemeMode.SYSTEM, isSystemDark = false) {
+        Column(
+            modifier = Modifier.padding(HariMuThemeTokens.spacing.sm),
+            verticalArrangement = Arrangement.spacedBy(HariMuThemeTokens.spacing.xs)
+        ) {
+            NusantaraMapView(
+                asset = previewMapAsset(),
+                pins = previewQuakePins(),
+                cities = PRESET_CITIES,
+                selectedCity = PRESET_CITIES[0],
+                cityWeather = mapOf(
+                    "3173020004" to previewForecast()
+                ),
+                showQuakes = true,
+                showWeather = true,
+                showPrayer = true,
+                selectedPin = null,
+                onCitySelected = {},
+                onPinSelected = {},
+                modifier = Modifier.height(320.dp)
+            )
+        }
+    }
+}
+
+@Preview(showBackground = true, name = "Nusantara City Card Light")
+@Composable
+private fun PreviewNusantaraCityCard() {
+    HariMuTheme(themeMode = ThemeMode.SYSTEM, isSystemDark = false) {
+        Column(modifier = Modifier.padding(HariMuThemeTokens.spacing.sm)) {
+            NusantaraCityCard(
+                city = PRESET_CITIES[0],
+                schedule = PrayerSchedule(
+                    cityId = "1",
+                    city = "Jakarta",
+                    region = "DKI Jakarta",
+                    dateLabel = "Rabu, 21/01/2026",
+                    isoDate = "2026-01-21",
+                    imsak = "04:30",
+                    subuh = "04:40",
+                    terbit = "05:55",
+                    dhuha = "06:20",
+                    dzuhur = "12:00",
+                    ashar = "15:15",
+                    maghrib = "18:00",
+                    isya = "19:10"
+                ),
+                isPrayerLoading = false,
+                prayerError = null,
+                forecast = previewForecast(),
+                nearestQuake = previewQuakePins().firstOrNull(),
+                isEnglish = false,
+                onOpenPrayer = {},
+                onOpenWeather = {}
+            )
+        }
+    }
+}
+
+/** Aset contoh untuk preview peta: dua poligon kasar (Sumatra + Jawa), BUKAN data produksi. */
+private fun previewMapAsset() = parseMapAsset(
+    "{\"bbox\":[95.0,-11.0,141.0,6.0],\"polygons\":[" +
+        "[[95.0,5.0],[100.0,0.0],[105.0,-5.0],[100.0,-6.0],[95.0,-1.0]]," +
+        "[[105.0,-6.0],[110.0,-7.0],[114.0,-8.0],[112.0,-9.0],[106.0,-8.0]]]}"
+)
+
+/** Pin contoh untuk preview peta (data contoh, bukan gempa nyata). */
+private fun previewQuakePins() = listOf(
+    MapQuakePin(
+        quake = Earthquake(
+            magnitude = "5.2",
+            depth = "10 km",
+            region = "Contoh: Kendari",
+            date = "21 Jan 2026",
+            time = "10:00:00 WIB",
+            dateTime = "2026-01-21T10:00:00+07:00",
+            coordinates = "-3.98,121.75",
+            potential = "",
+            felt = "",
+            shakemap = ""
+        ),
+        lat = -3.98,
+        lon = 121.75,
+        magnitude = 5.2,
+        isRecent = true
+    ),
+    MapQuakePin(
+        quake = Earthquake(
+            magnitude = "4.1",
+            depth = "12 km",
+            region = "Contoh: Jakarta",
+            date = "20 Jan 2026",
+            time = "08:00:00 WIB",
+            dateTime = "2026-01-20T08:00:00+07:00",
+            coordinates = "-6.20,106.84",
+            potential = "",
+            felt = "",
+            shakemap = ""
+        ),
+        lat = -6.20,
+        lon = 106.84,
+        magnitude = 4.1,
+        isRecent = false
+    )
+)
+
+/** Prakiraan contoh untuk preview kartu kota (data contoh, bukan prakiraan nyata). */
+private fun previewForecast() = WeatherForecast(
+    location = WeatherLocation(
+        adm4 = "3173020004",
+        province = "DKI Jakarta",
+        city = "Kota Jakarta Pusat",
+        district = "Menteng",
+        village = "Gondangdia"
+    ),
+    slots = listOf(
+        WeatherSlot(
+            localTime = "2026-01-21T12:00:00+07:00",
+            temperatureC = 28,
+            humidityPercent = 75,
+            conditionId = "1",
+            conditionEn = "Clear",
+            windSpeed = "10",
+            iconUrl = "",
+            conditionDescId = "Cerah"
+        )
+    )
+)
