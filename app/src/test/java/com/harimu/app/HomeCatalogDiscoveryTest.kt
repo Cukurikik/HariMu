@@ -140,6 +140,16 @@ class HomeCatalogDiscoveryTest {
                 assertEquals(listOf("IMG-06", "VID-01"), ids.toList())
             }
 
+            // Jeda menetap: tulis Room dari runBlocking di atas selesai di-commit
+            // (assert favoriteIdsFlow.first() membuktikannya), tapi penyegaran
+            // kolektor UI (InvalidationTracker Room di thread latar →
+            // collectAsStateWithLifecycle → rekomposisi) berjalan async dan butuh
+            // waktu nyata di Robolectric — terutama sejak Fase 2 (ViewModel +
+            // animasi + LazyColumn jauh lebih tinggi). Tanpa jeda ini, wait di
+            // bawah bisa menghabiskan seluruh anggarannya sebelum penyegaran
+            // pertama sempat tiba.
+            Thread.sleep(500)
+
             // Launch root activity and verify Home displays Favorites section in order.
             // KOREKSI diagnosis Fase 2 ("di bawah lipatan, harus digulir"): seksi
             // favorit TIDAK perlu digulir — item LazyColumn-nya ter-composed pada
@@ -152,15 +162,36 @@ class HomeCatalogDiscoveryTest {
             // (50×20 mdtk) untuk itu. Menggulir justru berbahaya: daftar bisa
             // terlewat dari seksi ini sebelum datanya tiba, lalu helper tidak
             // pernah kembali ke atas.
-            val homeNodes = waitUntilNodes(activity) { nodes ->
+            //
+            // KOREKSI Fix #3: anggaran 50 iterasi (~1-1,5 dtk) terbukti TIDAK
+            // cukup — ketiga run CI sejak Fase 2 gagal deterministik di assert
+            // tombol di bawah, padahal data SUDAH ada di Room dan jalur datanya
+            // tidak berubah sejak Fase 1 (yang lulus). Yang kurang hanyalah
+            // WAKTU propagasi async, jadi anggaran dinaikkan ke 200 iterasi
+            // (~6-8 dtk). Ini bukan pelemahan: assertion-nya sama, hanya batas
+            // tunggu untuk aliran async yang diperbesar.
+            val homeNodes = waitUntilNodes(activity, maxIterations = 200) { nodes ->
                 findByTag(nodes, "home_fav_card_IMG-06") != null &&
                     findByTag(nodes, "home_fav_card_VID-01") != null
             }
+            // Assert kartu dulu, baru tombol: bila wait di atas timeout, yang
+            // gagal adalah assert kartu — membuktikan data tidak tiba di UI.
+            // Bila kartu ada tapi tombol tidak ada, barulah assert tombol yang
+            // gagal — membuktikan tombolnya yang hilang. Sebelum perbaikan ini
+            // keduanya tidak bisa dibedakan dari log CI.
+            assertNotNull(
+                "Kartu favorit IMG-06 tidak pernah tampil di Home (data Room tidak tiba di UI)",
+                findByTag(homeNodes, "home_fav_card_IMG-06")
+            )
+            assertNotNull(
+                "Kartu favorit VID-01 tidak pernah tampil di Home (data Room tidak tiba di UI)",
+                findByTag(homeNodes, "home_fav_card_VID-01")
+            )
             assertNotNull(findByTag(homeNodes, "home_favorites_see_all"))
 
             // Unfavorite IMG-06 directly from Home quick card
             clickNode(findByTag(homeNodes, "home_fav_toggle_IMG-06")!!)
-            val afterHomeUnfav = waitUntilNodes(activity) { nodes ->
+            val afterHomeUnfav = waitUntilNodes(activity, maxIterations = 100) { nodes ->
                 findByTag(nodes, "home_fav_card_IMG-06") == null &&
                     findByTag(nodes, "home_fav_card_VID-01") != null
             }
@@ -168,7 +199,7 @@ class HomeCatalogDiscoveryTest {
 
             // Navigate to Favorites tab and verify VID-01 selected state, then unfavorite to reach empty CTA
             clickNode(findByTag(afterHomeUnfav, "nav_favorites")!!)
-            val favNodes = waitUntilNodes(activity) { nodes ->
+            val favNodes = waitUntilNodes(activity, maxIterations = 100) { nodes ->
                 findByTag(nodes, "tool_card_VID-01") != null
             }
             val favBtn = findByTag(favNodes, "fav_button_VID-01")!!
@@ -294,13 +325,34 @@ class HomeCatalogDiscoveryTest {
             // kalau langsung menggulir, pohon masih bisa berada di cabang
             // pencarian yang pendek (tidak bisa digulir) dan helper lama akan
             // menyerah di iterasi pertama tanpa pernah mencoba lagi.
-            waitUntilNodes(activity) { nodes ->
+            //
+            // KOREKSI Fix #3: wait ini sebelumnya DIBUANG hasilnya — bila
+            // dashboard belum kembali saat wait habis, test tetap lanjut
+            // menggulir daftar cabang pencarian yang pendek (ScrollBy di
+            // daftar pendek = no-op) lalu gagal di assert seksi aktivitas
+            // dengan pesan yang menyesatkan. Kini hasilnya di-assert: bila
+            // dashboard tidak kembali, test gagal DI SINI dengan pesan yang
+            // menunjuk akar masalahnya (klik clear tidak terpropagasi),
+            // bukan di assert gulir. Anggaran juga dinaikkan ke 100 iterasi
+            // karena rekomposisi pasca-klik butuh waktu nyata di Robolectric.
+            // Ini bukan pelemahan: tidak ada assertion yang dihapus, justru
+            // ditambah satu assertion fail-fast.
+            val dashboardNodes = waitUntilNodes(activity, maxIterations = 100) { nodes ->
                 findByTag(nodes, "home_clear_search_button") == null &&
                     findByTag(nodes, "home_favorites_empty") != null
             }
+            assertNull(
+                "Tombol clear-search masih ada: dashboard tidak kembali setelah klik clear",
+                findByTag(dashboardNodes, "home_clear_search_button")
+            )
+            assertNotNull(
+                "Seksi favorit kosong tidak kembali setelah klik clear: dashboard tidak kembali",
+                findByTag(dashboardNodes, "home_favorites_empty")
+            )
             // Seksi Aktivitas Terbaru berada di bawah lipatan — gulir sampai
-            // ter-composed (lihat scrollUntilNodes).
-            val restoredHomeNodes = scrollUntilNodes(activity, 900f) { nodes ->
+            // ter-composed (lihat scrollUntilNodes). Anggaran dinaikkan ke 50
+            // iterasi supaya gulir sempat mencoba setelah dashboard kembali.
+            val restoredHomeNodes = scrollUntilNodes(activity, 900f, maxIterations = 50) { nodes ->
                 findByTag(nodes, "home_activity_section") != null
             }
             assertNotNull(findByTag(restoredHomeNodes, "home_activity_section"))
@@ -308,7 +360,7 @@ class HomeCatalogDiscoveryTest {
             // Kembali ke atas: tombol buka katalog ada di header, yang sudah
             // keluar dari viewport (dan ter-dispose LazyColumn) setelah
             // menggulir ke bawah ke seksi aktivitas.
-            val topNodes = scrollUntilNodes(activity, -900f) { nodes ->
+            val topNodes = scrollUntilNodes(activity, -900f, maxIterations = 50) { nodes ->
                 findByTag(nodes, "home_open_catalog_button") != null
             }
             assertNotNull(findByTag(topNodes, "home_open_catalog_button"))
@@ -479,11 +531,23 @@ class HomeCatalogDiscoveryTest {
         }
     }
 
+    /**
+     * Menunggu sampai [predicate] terpenuhi pada snapshot pohon semantik,
+     * atau sampai [maxIterations] habis. Tiap iterasi memompa Main looper
+     * (rekomposisi + frame) lalu tidur 20 mdtk agar thread latar (mis.
+     * InvalidationTracker Room) sempat bekerja.
+     *
+     * PERHATIAN: bila predikat tidak pernah terpenuhi, yang dikembalikan
+     * adalah snapshot fallback TERAKHIR — pemanggil WAJIB meng-assert
+     * kondisi yang ditunggu (bukan hanya kondisi turunannya), supaya
+     * kegagalan menunjuk akar masalahnya dan bukan gejala turunan.
+     */
     private fun waitUntilNodes(
         activity: MainActivity,
+        maxIterations: Int = 50,
         predicate: (List<SemanticsNode>) -> Boolean
     ): List<SemanticsNode> {
-        repeat(50) {
+        repeat(maxIterations) {
             flushMainUi(activity, frames = 2)
             val nodes = collectSemanticsNodes(activity.window.decorView)
             if (predicate(nodes)) return nodes
@@ -510,9 +574,10 @@ class HomeCatalogDiscoveryTest {
     private fun scrollUntilNodes(
         activity: MainActivity,
         deltaY: Float,
+        maxIterations: Int = 25,
         predicate: (List<SemanticsNode>) -> Boolean
     ): List<SemanticsNode> {
-        repeat(25) {
+        repeat(maxIterations) {
             flushMainUi(activity, frames = 2)
             val nodes = collectSemanticsNodes(activity.window.decorView)
             if (predicate(nodes)) return nodes
