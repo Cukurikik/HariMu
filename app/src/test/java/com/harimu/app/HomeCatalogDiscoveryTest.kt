@@ -168,7 +168,20 @@ class HomeCatalogDiscoveryTest {
             // begitu datanya tiba). Yang ditunggu di sini hanyalah tibanya data
             // favorit di UI (aliran Room favoriteIdsFlow → MainActivity →
             // HomeScreen).
-            val homeNodes = waitUntilNodes(activity, maxIterations = 200) { nodes ->
+            // Fix #6: tunggu kartu SAMBIL menggulir, bukan hanya menunggu.
+            // Item seksi favorit berada di ujung lipatan viewport test
+            // (w360dp-h640dp): di atasnya ada header + bilah pencarian +
+            // strip status + grid KPI, total ~470 dp, sementara viewport
+            // LazyColumn tinggal ~472-496 dp setelah top bar (64 dp) dan
+            // bilah navigasi bawah (80 dp) — jadi item bisa mulai di bawah
+            // lipatan dan LazyColumn tidak akan pernah me-compose kartu
+            // tanpa digulir. Di Fase 1 seksi ini berada jauh lebih tinggi
+            // (tanpa strip/KPI), sehingga wait tanpa gulir cukup; sejak
+            // Fase 2 tidak lagi. scrollUntilNodes memeriksa predikat dulu
+            // tiap iterasi dan baru menggulir bila belum terpenuhi, jadi
+            // bila kartu sudah terlihat perilakunya sama seperti
+            // waitUntilNodes. Anggaran TIDAK dinaikkan: tetap 200 iterasi.
+            val homeNodes = scrollUntilNodes(activity, 900f, maxIterations = 200) { nodes ->
                 findByTag(nodes, "home_fav_card_IMG-06") != null &&
                     findByTag(nodes, "home_fav_card_VID-01") != null
             }
@@ -187,8 +200,19 @@ class HomeCatalogDiscoveryTest {
                 "Seksi favorit masih loading: emisi pertama favoriteIdsFlow tidak pernah tiba di UI",
                 findByTag(homeNodes, "home_favorites_loading")
             )
+            // Fix #6, klasifikasi kegagalan: pesan assert ini mencatat
+            // keadaan snapshot saat gagal (seksi/loading/kosong/see-all),
+            // supaya log CI membedakan tiga lapisan: seksi TIDAK ADA =
+            // item tidak ter-composed (di bawah lipatan); seksi ADA +
+            // kosong ADA = set favorit di UI kosong (data/kolektor);
+            // seksi ADA + kosong TIDAK ADA + kartu TIDAK ADA = kartu
+            // tidak ter-render padahal datanya ada.
             assertNotNull(
-                "Kartu favorit IMG-06 tidak pernah tampil di Home (data Room tidak tiba di UI)",
+                "Kartu favorit IMG-06 tidak pernah tampil di Home. " +
+                    "Snapshot: seksi=${findByTag(homeNodes, "home_favorites_section") != null}, " +
+                    "loading=${findByTag(homeNodes, "home_favorites_loading") != null}, " +
+                    "kosong=${findByTag(homeNodes, "home_favorites_empty") != null}, " +
+                    "seeAll=${findByTag(homeNodes, "home_favorites_see_all") != null}",
                 findByTag(homeNodes, "home_fav_card_IMG-06")
             )
             assertNotNull(
@@ -345,24 +369,46 @@ class HomeCatalogDiscoveryTest {
             // karena rekomposisi pasca-klik butuh waktu nyata di Robolectric.
             // Ini bukan pelemahan: tidak ada assertion yang dihapus, justru
             // ditambah satu assertion fail-fast.
+            // Fix #6: pisahkan dua kondisi yang sebelumnya digabung dalam
+            // satu wait tanpa gulir. (a) Kembalinya dashboard = tombol clear
+            // hilang — tombol itu ada di cabang pencarian di ATAS daftar,
+            // jadi ter-composed tanpa gulir dan hilangnya membuktikan
+            // cabang pencarian sudah pergi. (b) Seksi favorit kosong baru
+            // bisa muncul setelah digulir: item seksi favorit berada di
+            // ujung lipatan viewport (~470 dp dari atas, viewport
+            // ~472-496 dp) dan LazyColumn hanya me-compose item yang
+            // terlihat — wait tanpa gulir tidak akan pernah menemukannya
+            // bila item mulai di bawah lipatan. Anggaran TIDAK dinaikkan:
+            // tetap 100 iterasi untuk tiap tahap.
             val dashboardNodes = waitUntilNodes(activity, maxIterations = 100) { nodes ->
-                findByTag(nodes, "home_clear_search_button") == null &&
-                    findByTag(nodes, "home_favorites_empty") != null
+                findByTag(nodes, "home_clear_search_button") == null
             }
             assertNull(
                 "Tombol clear-search masih ada: dashboard tidak kembali setelah klik clear",
                 findByTag(dashboardNodes, "home_clear_search_button")
             )
+            val scrolledDashboardNodes = scrollUntilNodes(activity, 900f, maxIterations = 100) { nodes ->
+                findByTag(nodes, "home_favorites_empty") != null
+            }
             // Fix #5, diskriminator (sama seperti test 1): bila seksi masih
             // loading, emisinya tidak pernah tiba; bila loading sudah hilang
             // tapi seksi kosong tidak muncul, masalahnya di rendering.
             assertNull(
                 "Seksi favorit masih loading setelah klik clear: emisi favoriteIdsFlow tidak pernah tiba di UI",
-                findByTag(dashboardNodes, "home_favorites_loading")
+                findByTag(scrolledDashboardNodes, "home_favorites_loading")
             )
+            // Fix #6, klasifikasi kegagalan: pesan ini mencatat keadaan
+            // snapshot saat gagal (seksi/loading/kartu), supaya log CI
+            // membedakan "seksi tidak ter-composed" dari "set favorit di UI
+            // masih berisi data" (kartu masih tampil = toggle-off di setup
+            // tidak sampai ke kolektor UI).
             assertNotNull(
-                "Seksi favorit kosong tidak kembali setelah klik clear: dashboard tidak kembali",
-                findByTag(dashboardNodes, "home_favorites_empty")
+                "Seksi favorit kosong tidak kembali setelah klik clear: dashboard tidak kembali. " +
+                    "Snapshot: seksi=${findByTag(scrolledDashboardNodes, "home_favorites_section") != null}, " +
+                    "loading=${findByTag(scrolledDashboardNodes, "home_favorites_loading") != null}, " +
+                    "kartuIMG06=${findByTag(scrolledDashboardNodes, "home_fav_card_IMG-06") != null}, " +
+                    "kartuVID01=${findByTag(scrolledDashboardNodes, "home_fav_card_VID-01") != null}",
+                findByTag(scrolledDashboardNodes, "home_favorites_empty")
             )
             // Seksi Aktivitas Terbaru berada di bawah lipatan — gulir sampai
             // ter-composed (lihat scrollUntilNodes). Anggaran dinaikkan ke 50
