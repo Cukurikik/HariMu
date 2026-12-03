@@ -145,8 +145,10 @@ class AnalogTapeComponentsTest {
         val (left, right) = TapeDeckMath.vuStereoLevelsAtPlayhead(tracks, waves, 0L, 1f)
         assertEquals(left, right, 0.001f)
         assertEquals(0.0786f, left, 0.001f)
-        // Playhead di akhir klip (6.000 ms) -> posisi sumber 8.000 ms (fraksi 0.8 -> bar 7/9).
-        val (leftEnd, _) = TapeDeckMath.vuStereoLevelsAtPlayhead(tracks, waves, 6_000L, 1f)
+        // Playhead 1 ms sebelum akhir klip (5.999 ms) -> posisi sumber 7.999 ms
+        // (fraksi ~0.8 -> bar 7/9). Ujung akhir interval setengah-terbuka
+        // [offset, end) tidak termasuk: playhead tepat 6.000 ms sudah di luar klip.
+        val (leftEnd, _) = TapeDeckMath.vuStereoLevelsAtPlayhead(tracks, waves, 5_999L, 1f)
         assertEquals(0.55f, leftEnd, 0.01f)
     }
 
