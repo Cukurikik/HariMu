@@ -131,8 +131,8 @@ class JobCenterLogicTest {
         val half = job("r1", ToolJobWorker.STATUS_RUNNING, percent = 50, startedAt = 1_000L)
         assertEquals(60_000L, estimateRemainingMillis(half, 61_000L))
         // Berjalan 25% setelah 30 detik -> sisa 90 detik.
-        val quarter = job("r2", ToolJobWorker.STATUS_RUNNING, percent = 25, startedAt = 0L)
-        assertEquals(90_000L, estimateRemainingMillis(quarter, 30_000L))
+        val quarter = job("r2", ToolJobWorker.STATUS_RUNNING, percent = 25, startedAt = 1_000L)
+        assertEquals(90_000L, estimateRemainingMillis(quarter, 31_000L))
         // Berjalan 90% setelah 90 detik -> sisa 10 detik.
         val almost = job("r3", ToolJobWorker.STATUS_RUNNING, percent = 90, startedAt = 10_000L)
         assertEquals(10_000L, estimateRemainingMillis(almost, 100_000L))
