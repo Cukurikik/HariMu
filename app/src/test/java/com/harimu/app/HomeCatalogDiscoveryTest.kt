@@ -141,9 +141,18 @@ class HomeCatalogDiscoveryTest {
             }
 
             // Launch root activity and verify Home displays Favorites section in order.
-            // Fase 2: seksi favorit kini di bawah grid KPI — gulir sampai kartu
-            // favorit ter-composed (lihat scrollUntilNodes).
-            val homeNodes = scrollUntilNodes(activity, 900f) { nodes ->
+            // KOREKSI diagnosis Fase 2 ("di bawah lipatan, harus digulir"): seksi
+            // favorit TIDAK perlu digulir — item LazyColumn-nya ter-composed pada
+            // posisi awal (langkah awal test homeEmptySearchClears... menemukan
+            // home_favorites_empty TANPA menggulir, dan kartu favorit hidup di
+            // item yang sama dengan baris kosong itu, jadi ikut ter-composed
+            // begitu datanya tiba). Yang ditunggu di sini hanyalah tibanya data
+            // favorit di UI (aliran Room favoriteIdsFlow → MainActivity →
+            // HomeScreen), dan waitUntilNodes memberi anggaran waktu nyata
+            // (50×20 mdtk) untuk itu. Menggulir justru berbahaya: daftar bisa
+            // terlewat dari seksi ini sebelum datanya tiba, lalu helper tidak
+            // pernah kembali ke atas.
+            val homeNodes = waitUntilNodes(activity) { nodes ->
                 findByTag(nodes, "home_fav_card_IMG-06") != null &&
                     findByTag(nodes, "home_fav_card_VID-01") != null
             }
@@ -280,8 +289,17 @@ class HomeCatalogDiscoveryTest {
                 findByTag(nodes, "home_clear_search_button") != null
             }
             clickNode(findByTag(emptySearchNodes, "home_clear_search_button")!!)
-            // Fase 2: seksi Aktivitas Terbaru kini di bawah grid KPI + Akses
-            // Cepat — gulir sampai ter-composed (lihat scrollUntilNodes).
+            // Tunggu dulu sampai rekomposisi ke dashboard selesai (cabang
+            // pencarian hilang, seksi favorit kembali) SEBELUM menggulir:
+            // kalau langsung menggulir, pohon masih bisa berada di cabang
+            // pencarian yang pendek (tidak bisa digulir) dan helper lama akan
+            // menyerah di iterasi pertama tanpa pernah mencoba lagi.
+            waitUntilNodes(activity) { nodes ->
+                findByTag(nodes, "home_clear_search_button") == null &&
+                    findByTag(nodes, "home_favorites_empty") != null
+            }
+            // Seksi Aktivitas Terbaru berada di bawah lipatan — gulir sampai
+            // ter-composed (lihat scrollUntilNodes).
             val restoredHomeNodes = scrollUntilNodes(activity, 900f) { nodes ->
                 findByTag(nodes, "home_activity_section") != null
             }
@@ -480,6 +498,14 @@ class HomeCatalogDiscoveryTest {
      * lebih tinggi (strip status + grid KPI di atas seksi favorit/aktivitas),
      * sehingga node di bawah lipatan belum ter-composed dan tidak akan pernah
      * muncul tanpa digulir — LazyColumn hanya me-compose item yang terlihat.
+     *
+     * Dua cacat versi pertama (diperbaiki di sini): (1) bila belum ada node
+     * yang bisa digulir, helper langsung kembali — padahal pohon bisa masih
+     * berada di cabang pencarian (pendek, tidak bisa digulir) sementara
+     * rekomposisi ke dashboard belum selesai; kini helper terus polling
+     * sampai pohon menjadi bisa digulir. (2) Tidak ada anggaran waktu nyata
+     * antar iterasi, sehingga aliran data async (mis. Room) belum sempat
+     * tiba; kini tiap iterasi tidur 20 mdtk seperti [waitUntilNodes].
      */
     private fun scrollUntilNodes(
         activity: MainActivity,
@@ -494,9 +520,11 @@ class HomeCatalogDiscoveryTest {
                 node.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange) != null &&
                     node.config.getOrNull(SemanticsActions.ScrollBy) != null
             } ?: nodes.lastOrNull { it.config.getOrNull(SemanticsActions.ScrollBy) != null }
-                ?: return nodes
-            scrollable.config.getOrNull(SemanticsActions.ScrollBy)?.action?.invoke(0f, deltaY)
-            flushMainUi(activity, frames = 2)
+            if (scrollable != null) {
+                scrollable.config.getOrNull(SemanticsActions.ScrollBy)?.action?.invoke(0f, deltaY)
+                flushMainUi(activity, frames = 2)
+            }
+            Thread.sleep(20)
         }
         return collectSemanticsNodes(activity.window.decorView)
     }
