@@ -547,6 +547,14 @@
     <string name="pdf_vault_cat_ocr_ai">OCR &amp; AI</string>
     <string name="pdf_vault_cat_convert">Konversi</string>
     <string name="pdf_vault_cat_forms">Formulir</string>
+    <string name="vault_documents_title">Dokumen</string>
+    <string name="vault_documents_more">+%1$d dokumen lainnya</string>
+    <string name="vault_stamp_original">Asli</string>
+    <string name="vault_stamp_compressed">Terkompres</string>
+    <string name="vault_stamp_encrypted">Terenkripsi</string>
+    <string name="vault_stamp_signed">Ditandatangani</string>
+    <string name="vault_drawer_open">Laci terbuka</string>
+    <string name="vault_drawer_closed">Laci tertutup</string>
 
     <!-- PDF Studio -->
     <string name="pdf_vault_studio_title">PDF Studio</string>

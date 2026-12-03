@@ -11,12 +11,14 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ContentCut
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
@@ -35,11 +37,17 @@ import com.harimu.app.core.design.jobs.JobFilterChips
 import com.harimu.app.core.design.jobs.JobRow
 import com.harimu.app.core.design.jobs.JobStatusCounts
 import com.harimu.app.core.design.jobs.JobStatusSummary
+import com.harimu.app.core.design.pdf.FolderTabRow
+import com.harimu.app.core.design.pdf.StampBadge
+import com.harimu.app.core.design.pdf.VaultDial
+import com.harimu.app.core.design.pdf.VaultDrawer
+import com.harimu.app.core.design.pdf.VaultStamp
 import com.harimu.app.core.design.video.InspectorSection
 import com.harimu.app.core.design.video.VideoToolToolbar
 import com.harimu.app.core.design.video.buildVideoToolbarItems
 import com.harimu.app.core.jobs.ToolJobWorker
 import com.harimu.app.core.toolapi.ToolGroup
+import com.harimu.app.core.toolapi.ToolRegistry
 import java.text.SimpleDateFormat
 import java.util.Locale
 
@@ -582,6 +590,48 @@ private fun PreviewPipelineFactory() {
                 subtitle = stringResource(R.string.pipeline_station_output_sub)
             ) {
                 FormatChip(sourceExt = null, targetExt = "mp3")
+            }
+        }
+    }
+}
+
+@Preview(showBackground = true, name = "Vault Cabinet Light")
+@Preview(
+    showBackground = true,
+    uiMode = Configuration.UI_MODE_NIGHT_YES,
+    name = "Vault Cabinet Dark"
+)
+@Composable
+private fun PreviewVaultCabinet() {
+    HariMuTheme(themeMode = ThemeMode.SYSTEM, isSystemDark = false) {
+        Column(
+            modifier = Modifier.padding(HariMuThemeTokens.spacing.sm),
+            verticalArrangement = Arrangement.spacedBy(HariMuThemeTokens.spacing.xs)
+        ) {
+            VaultDial()
+            VaultDrawer(
+                title = stringResource(R.string.pdf_vault_cat_security),
+                icon = Icons.Filled.Lock,
+                toolCount = 5,
+                key = "SECURITY_PRIVACY"
+            ) {
+                FolderTabRow(
+                    tools = listOfNotNull(
+                        ToolRegistry.findById("PDF-10"),
+                        ToolRegistry.findById("PDF-11"),
+                        ToolRegistry.findById("PDF-14")
+                    ),
+                    isEnglish = false,
+                    onToolClick = {}
+                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(HariMuThemeTokens.spacing.sm),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    StampBadge(stamp = VaultStamp.ENCRYPTED)
+                    StampBadge(stamp = VaultStamp.COMPRESSED)
+                    StampBadge(stamp = VaultStamp.ORIGINAL)
+                }
             }
         }
     }

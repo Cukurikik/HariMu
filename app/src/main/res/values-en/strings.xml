@@ -755,6 +755,14 @@
     <string name="pdf_vault_search_hint">Search PDF tools…</string>
     <string name="pdf_vault_studio_title">PDF Studio</string>
     <string name="pdf_vault_title">PDF Vault</string>
+    <string name="vault_documents_title">Documents</string>
+    <string name="vault_documents_more">+%1$d more documents</string>
+    <string name="vault_stamp_original">Original</string>
+    <string name="vault_stamp_compressed">Compressed</string>
+    <string name="vault_stamp_encrypted">Encrypted</string>
+    <string name="vault_stamp_signed">Signed</string>
+    <string name="vault_drawer_open">Drawer open</string>
+    <string name="vault_drawer_closed">Drawer closed</string>
 
     <!-- Universal Converter -->
     <string name="converter_badge_engines">Media3 · FFmpeg · Zip4j · SVG</string>

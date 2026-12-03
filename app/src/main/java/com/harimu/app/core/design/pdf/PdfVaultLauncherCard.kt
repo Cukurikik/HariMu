@@ -92,12 +92,13 @@ fun PdfVaultHeroCard(
     modifier: Modifier = Modifier
 ) {
     val accent = HariMuColors.GroupPdf
-    val safeAccent = HariMuThemeTokens.semantic.contrastSafeAccent(accent)
+    val brass = HariMuColors.VaultBrass
+    val safeBrass = HariMuThemeTokens.semantic.contrastSafeAccent(brass)
     Card(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, accent.copy(alpha = 0.45f))
+        border = BorderStroke(1.dp, brass.copy(alpha = 0.45f))
     ) {
         Box(
             modifier = Modifier
@@ -105,7 +106,7 @@ fun PdfVaultHeroCard(
                 .background(
                     Brush.horizontalGradient(
                         listOf(
-                            accent.copy(alpha = 0.16f),
+                            brass.copy(alpha = 0.16f),
                             HariMuColors.ElectricOrange.copy(alpha = 0.08f)
                         )
                     )
@@ -113,12 +114,21 @@ fun PdfVaultHeroCard(
                 .padding(16.dp)
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    text = stringResource(R.string.pdf_vault_hero_badge),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = safeAccent,
-                    fontWeight = FontWeight.Bold
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = stringResource(R.string.pdf_vault_hero_badge),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = safeBrass,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f)
+                    )
+                    // Dial kombinasi dekoratif (Fase 7): statis, bukan kontrol.
+                    VaultDial()
+                }
                 Text(
                     text = stringResource(R.string.pdf_vault_hero_subtitle),
                     style = MaterialTheme.typography.bodyMedium,
@@ -273,9 +283,14 @@ fun PdfCategorySection(
     columns: Int,
     onToolClick: (Tool) -> Unit,
     modifier: Modifier = Modifier,
-    initiallyExpanded: Boolean = true
+    initiallyExpanded: Boolean = true,
+    // Fase 7: di dalam VaultDrawer header disembunyikan (laci yang jadi header)
+    // dan isi selalu terbuka mengikuti laci.
+    showHeader: Boolean = true,
+    expandedOverride: Boolean? = null
 ) {
-    var expanded by remember(categoryTitle) { mutableStateOf(initiallyExpanded) }
+    var expandedState by remember(categoryTitle) { mutableStateOf(initiallyExpanded) }
+    val expanded = expandedOverride ?: expandedState
     val accent = HariMuColors.GroupPdf
     val safeAccent = HariMuThemeTokens.semantic.contrastSafeAccent(accent)
 
@@ -283,57 +298,59 @@ fun PdfCategorySection(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
-                .clickable { expanded = !expanded }
-                .minimumInteractiveComponentSize(),
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-        ) {
-            Row(
+        if (showHeader) {
+            Surface(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable { expandedState = !expandedState }
+                    .minimumInteractiveComponentSize(),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
             ) {
                 Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                        imageVector = categoryIcon,
-                        contentDescription = null,
-                        tint = safeAccent,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Text(
-                        text = categoryTitle,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Surface(
-                        shape = RoundedCornerShape(100.dp),
-                        color = accent.copy(alpha = 0.14f)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.weight(1f)
                     ) {
-                        Text(
-                            text = "${tools.size}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = safeAccent,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                        Icon(
+                            imageVector = categoryIcon,
+                            contentDescription = null,
+                            tint = safeAccent,
+                            modifier = Modifier.size(20.dp)
                         )
+                        Text(
+                            text = categoryTitle,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Surface(
+                            shape = RoundedCornerShape(100.dp),
+                            color = accent.copy(alpha = 0.14f)
+                        ) {
+                            Text(
+                                text = "${tools.size}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = safeAccent,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                            )
+                        }
                     }
+                    Icon(
+                        imageVector = if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
-                Icon(
-                    imageVector = if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                )
             }
         }
 
@@ -365,7 +382,9 @@ fun PdfCategorySection(
 
 @Composable
 fun PdfToolLauncherCard(tool: Tool, isEnglish: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val accent = HariMuColors.GroupPdf
+    // Fase 7: aksen kartu launcher hub PDF = kuningan brankas (bukan GroupPdf).
+    // Tombol CTA di hero tetap GroupPdf (aksen grup, preseden Fase 6).
+    val accent = HariMuColors.VaultBrass
     val safeAccent = HariMuThemeTokens.semantic.contrastSafeAccent(accent)
     val capability = remember(tool.id) { pdfToolCapability(tool.id) }
     val (capBg, capFg) = when (capability) {

@@ -37,15 +37,21 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.util.UnstableApi
 import com.harimu.app.AppContainer
 import com.harimu.app.R
+import com.harimu.app.core.data.JobEntity
 import com.harimu.app.core.design.EmptyState
 import com.harimu.app.core.design.HariMuTopBar
+import com.harimu.app.core.design.pdf.FolderTabRow
 import com.harimu.app.core.design.pdf.PdfCategoryFilterRow
 import com.harimu.app.core.design.pdf.PdfCategorySection
 import com.harimu.app.core.design.pdf.PdfSearchBar
 import com.harimu.app.core.design.pdf.PdfVaultHeroCard
+import com.harimu.app.core.design.pdf.VaultDocumentSection
+import com.harimu.app.core.design.pdf.VaultDrawer
+import com.harimu.app.core.jobs.ToolJobWorker
 import com.harimu.app.core.toolapi.Tool
 import com.harimu.app.core.toolapi.ToolGroup
 import com.harimu.app.core.toolapi.ToolRegistry
@@ -69,6 +75,18 @@ fun categorizePdfTool(toolId: String): PdfVaultCategory = when (toolId) {
 }
 
 private val PDF_CONVERTER_BRIDGE_IDS = listOf("CNV-13", "CNV-14", "CNV-15")
+
+/**
+ * Dokumen lemari Vault (Fase 7): job PDF yang SUCCEEDED, dikelompokkan per laci
+ * (kategori tool pembuatnya), diurutkan `updatedAt` terbaru dulu. Fungsi murni —
+ * diuji di `VaultStampMappingTest`. `groupName` ditulis `JobManager` dari
+ * `tool.group.name` (`"PDF"` untuk grup PDF); status dari
+ * `ToolJobWorker.STATUS_SUCCEEDED`.
+ */
+fun vaultDocumentsByCategory(jobs: List<JobEntity>): Map<PdfVaultCategory, List<JobEntity>> = jobs
+    .filter { it.groupName == "PDF" && it.status == ToolJobWorker.STATUS_SUCCEEDED }
+    .groupBy { categorizePdfTool(it.toolId) }
+    .mapValues { (_, list) -> list.sortedByDescending { it.updatedAt } }
 
 private val STUDIO_FIRST_PDF_IDS = setOf(
     "PDF-01", "PDF-02", "PDF-03", "PDF-04", "PDF-05", "PDF-08",
@@ -96,6 +114,10 @@ fun PdfVaultScreen(
     val bridgeTools = remember {
         PDF_CONVERTER_BRIDGE_IDS.mapNotNull { ToolRegistry.findById(it) }
     }
+    // Daftar dokumen Vault (Fase 7): job PDF SUCCEEDED dari Room, dikelompokkan
+    // per laci. Dibaca lewat Flow + collectAsStateWithLifecycle (tanpa I/O di komposisi).
+    val allJobs by container.jobManager.observeAllJobs().collectAsStateWithLifecycle(initialValue = emptyList())
+    val docsByCategory = remember(allJobs) { vaultDocumentsByCategory(allJobs) }
 
     val filteredTools = remember(searchQuery, selectedCategory, allPdfTools, isEnglish) {
         allPdfTools.filter { tool ->
@@ -249,14 +271,32 @@ fun PdfVaultScreen(
                     )
                 } else {
                     groupedTools.forEach { (category, tools) ->
-                        PdfCategorySection(
-                            categoryTitle = stringResource(category.titleRes),
-                            categoryIcon = category.icon,
-                            tools = tools,
-                            isEnglish = isEnglish,
-                            columns = columns,
-                            onToolClick = ::handleToolClick
-                        )
+                        VaultDrawer(
+                            title = stringResource(category.titleRes),
+                            icon = category.icon,
+                            toolCount = tools.size,
+                            key = category.name
+                        ) {
+                            FolderTabRow(
+                                tools = tools,
+                                isEnglish = isEnglish,
+                                onToolClick = ::handleToolClick
+                            )
+                            PdfCategorySection(
+                                categoryTitle = stringResource(category.titleRes),
+                                categoryIcon = category.icon,
+                                tools = tools,
+                                isEnglish = isEnglish,
+                                columns = columns,
+                                onToolClick = ::handleToolClick,
+                                showHeader = false,
+                                expandedOverride = true
+                            )
+                            VaultDocumentSection(
+                                categoryName = category.name,
+                                documents = docsByCategory[category].orEmpty()
+                            )
+                        }
                     }
 
                     if (filteredBridgeTools.isNotEmpty()) {
