@@ -266,7 +266,7 @@ private fun HariMuRoot(
     // collectAsState setara di produksi (hanya mengumpulkan lebih lama
     // saat Activity dijeda — biaya sepele untuk aliran Room ini). Aliran
     // settings dan jobs di bawah tetap memakai collectAsStateWithLifecycle.
-    val favoriteIdsOrNull by container.workspace.favoriteIdsFlow.collectAsState(initialValue = null)
+    val favoriteIdsOrNull by container.workspace.favoriteIdsFlow.collectAsState(initial = null)
     val favoriteIds = favoriteIdsOrNull ?: emptySet()
     val favoritesLoaded = favoriteIdsOrNull != null
     val allJobs by container.jobManager.observeAllJobs().collectAsStateWithLifecycle(initialValue = emptyList())
