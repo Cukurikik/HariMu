@@ -101,6 +101,9 @@ import com.harimu.app.navigation.navigateToTopLevel
 import java.io.File
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 
@@ -255,18 +258,31 @@ private fun HariMuRoot(
     // Fase 12, U-01: tool dedicated yang menunggu persetujuan consent
     // sebelum navigasi (dialog ditampilkan di bawah, setelah NavHost).
     var pendingDedicatedTool by remember { mutableStateOf<Tool?>(null) }
-    // Fix #4 (UI/UX Fase 2): favoriteIdsFlow dikumpulkan dengan collectAsState,
-    // bukan collectAsStateWithLifecycle. Sejak Fase 2 aliran Room ini tidak
-    // pernah tiba di UI di Robolectric (kartu favorit tidak pernah
-    // ter-composed meski data ada di Room dan tunggu 200 iterasi), padahal
-    // baris pengumpulan ini dan komputasi di HomeScreen identik dengan
-    // Fase 1 yang lulus. Tersangka utama: koleksi bergerbang-lifecycle
-    // (repeatOnLifecycle) yang macet di Robolectric; CI yang menjadi
-    // penentu. HariMuRoot selalu ter-composed selama Activity hidup, jadi
-    // collectAsState setara di produksi (hanya mengumpulkan lebih lama
-    // saat Activity dijeda — biaya sepele untuk aliran Room ini). Aliran
+    // Fix #5 (UI/UX Fase 2): favoriteIdsFlow dikumpulkan lewat StateFlow
+    // eager (stateIn, SharingStarted.Eagerly), bukan langsung dengan
+    // collectAsState pada Flow dingin Room. Empat putaran perbaikan sudah
+    // membuktikan emisi pertama Flow dingin itu tidak pernah tiba di UI
+    // di Robolectric — baik dengan collectAsStateWithLifecycle (Fase 2),
+    // collectAsState (fix #4; hipotesis repeatOnLifecycle TERBANTAH oleh
+    // run 47038670798), seed sebelum activity dibuat, maupun tunggu
+    // ~6-8 dtk — padahal datanya ADA di Room (assert favoriteIdsFlow.first()
+    // di test sendiri) dan container/database-nya SAMA (satu AppContainer
+    // dari HariMuApp.onCreate; test 2 bahkan seed lewat container milik
+    // activity sendiri). stateIn mulai mengoleksi upstream SECARA EAGER
+    // begitu remember berjalan (saat komposisi, di Main.immediate) dan
+    // StateFlow me-replay nilai terakhir ke setiap kolektor — UI tidak
+    // lagi bergantung pada penangkapan emisi pertama Flow dingin oleh
+    // LaunchedEffect. Di produksi setara: langganan hidup selama
+    // HariMuRoot ter-composed, seperti collectAsState sebelumnya; aliran
     // settings dan jobs di bawah tetap memakai collectAsStateWithLifecycle.
-    val favoriteIdsOrNull by container.workspace.favoriteIdsFlow.collectAsState(initial = null)
+    val favoriteIdsState: StateFlow<Set<String>?> = remember(container) {
+        container.workspace.favoriteIdsFlow.stateIn(
+            scope = scope,
+            started = SharingStarted.Eagerly,
+            initialValue = null
+        )
+    }
+    val favoriteIdsOrNull by favoriteIdsState.collectAsState()
     val favoriteIds = favoriteIdsOrNull ?: emptySet()
     val favoritesLoaded = favoriteIdsOrNull != null
     val allJobs by container.jobManager.observeAllJobs().collectAsStateWithLifecycle(initialValue = emptyList())

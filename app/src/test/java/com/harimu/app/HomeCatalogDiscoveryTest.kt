@@ -177,6 +177,16 @@ class HomeCatalogDiscoveryTest {
             // Bila kartu ada tapi tombol tidak ada, barulah assert tombol yang
             // gagal — membuktikan tombolnya yang hilang. Sebelum perbaikan ini
             // keduanya tidak bisa dibedakan dari log CI.
+            // Fix #5, diskriminator: bila seksi masih menampilkan
+            // home_favorites_loading, emisi pertama favoriteIdsFlow memang
+            // tidak pernah tiba di UI (favoritesLoaded tetap false). Bila
+            // loading SUDAH hilang tapi kartu tetap tidak ada, emisinya
+            // tiba dan masalahnya ada di rendering kartu — dua lapisan
+            // yang sebelumnya tidak bisa dibedakan dari log CI.
+            assertNull(
+                "Seksi favorit masih loading: emisi pertama favoriteIdsFlow tidak pernah tiba di UI",
+                findByTag(homeNodes, "home_favorites_loading")
+            )
             assertNotNull(
                 "Kartu favorit IMG-06 tidak pernah tampil di Home (data Room tidak tiba di UI)",
                 findByTag(homeNodes, "home_fav_card_IMG-06")
@@ -342,6 +352,13 @@ class HomeCatalogDiscoveryTest {
             assertNull(
                 "Tombol clear-search masih ada: dashboard tidak kembali setelah klik clear",
                 findByTag(dashboardNodes, "home_clear_search_button")
+            )
+            // Fix #5, diskriminator (sama seperti test 1): bila seksi masih
+            // loading, emisinya tidak pernah tiba; bila loading sudah hilang
+            // tapi seksi kosong tidak muncul, masalahnya di rendering.
+            assertNull(
+                "Seksi favorit masih loading setelah klik clear: emisi favoriteIdsFlow tidak pernah tiba di UI",
+                findByTag(dashboardNodes, "home_favorites_loading")
             )
             assertNotNull(
                 "Seksi favorit kosong tidak kembali setelah klik clear: dashboard tidak kembali",
