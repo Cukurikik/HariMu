@@ -181,7 +181,12 @@ class HomeCatalogDiscoveryTest {
             // tiap iterasi dan baru menggulir bila belum terpenuhi, jadi
             // bila kartu sudah terlihat perilakunya sama seperti
             // waitUntilNodes. Anggaran TIDAK dinaikkan: tetap 200 iterasi.
-            val homeNodes = scrollUntilNodes(activity, 900f, maxIterations = 200) { nodes ->
+            // Fix #7: langkah 200 px, bukan 900 px — langkah 900 px
+            // melompati seksi ini (900 px = 900 dp pada densitas 1.0,
+            // viewport ~496 dp; viewport yang diperiksa [0, ~500],
+            // [900, ~1400], ... tidak pernah memuat seksi di ~470-700 dp).
+            // Helper juga membatasi langkah ke ±200 px (lihat KDoc-nya).
+            val homeNodes = scrollUntilNodes(activity, 200f, maxIterations = 200) { nodes ->
                 findByTag(nodes, "home_fav_card_IMG-06") != null &&
                     findByTag(nodes, "home_fav_card_VID-01") != null
             }
@@ -207,12 +212,21 @@ class HomeCatalogDiscoveryTest {
             // kosong ADA = set favorit di UI kosong (data/kolektor);
             // seksi ADA + kosong TIDAK ADA + kartu TIDAK ADA = kartu
             // tidak ter-render padahal datanya ada.
+            // Fix #7, probe posisi viewport: flag strip/kpi/aktivitas/grup
+            // menunjukkan item mana saja yang ter-composed di snapshot
+            // akhir — bila grup=true tapi seksi=false, viewport sudah
+            // mencapai bawah (gulir bekerja) dan seksi terlewati; bila
+            // hanya strip/kpi yang true, gulir tidak menggerakkan daftar.
             assertNotNull(
                 "Kartu favorit IMG-06 tidak pernah tampil di Home. " +
                     "Snapshot: seksi=${findByTag(homeNodes, "home_favorites_section") != null}, " +
                     "loading=${findByTag(homeNodes, "home_favorites_loading") != null}, " +
                     "kosong=${findByTag(homeNodes, "home_favorites_empty") != null}, " +
-                    "seeAll=${findByTag(homeNodes, "home_favorites_see_all") != null}",
+                    "seeAll=${findByTag(homeNodes, "home_favorites_see_all") != null}, " +
+                    "strip=${findByTag(homeNodes, "home_status_strip") != null}, " +
+                    "kpi=${findByTag(homeNodes, "home_kpi_grid") != null}, " +
+                    "aktivitas=${findByTag(homeNodes, "home_activity_section") != null}, " +
+                    "grup=${findByTag(homeNodes, "home_groups_see_all_button") != null}",
                 findByTag(homeNodes, "home_fav_card_IMG-06")
             )
             assertNotNull(
@@ -387,7 +401,9 @@ class HomeCatalogDiscoveryTest {
                 "Tombol clear-search masih ada: dashboard tidak kembali setelah klik clear",
                 findByTag(dashboardNodes, "home_clear_search_button")
             )
-            val scrolledDashboardNodes = scrollUntilNodes(activity, 900f, maxIterations = 100) { nodes ->
+            // Fix #7: langkah 200 px (lihat catatan di test 1) — 900 px
+            // melompati seksi favorit di tengah daftar.
+            val scrolledDashboardNodes = scrollUntilNodes(activity, 200f, maxIterations = 100) { nodes ->
                 findByTag(nodes, "home_favorites_empty") != null
             }
             // Fix #5, diskriminator (sama seperti test 1): bila seksi masih
@@ -402,18 +418,26 @@ class HomeCatalogDiscoveryTest {
             // membedakan "seksi tidak ter-composed" dari "set favorit di UI
             // masih berisi data" (kartu masih tampil = toggle-off di setup
             // tidak sampai ke kolektor UI).
+            // Fix #7, probe posisi viewport (sama seperti test 1): flag
+            // strip/kpi/aktivitas/grup menunjukkan sejauh mana viewport
+            // sudah digulir di snapshot akhir.
             assertNotNull(
                 "Seksi favorit kosong tidak kembali setelah klik clear: dashboard tidak kembali. " +
                     "Snapshot: seksi=${findByTag(scrolledDashboardNodes, "home_favorites_section") != null}, " +
                     "loading=${findByTag(scrolledDashboardNodes, "home_favorites_loading") != null}, " +
                     "kartuIMG06=${findByTag(scrolledDashboardNodes, "home_fav_card_IMG-06") != null}, " +
-                    "kartuVID01=${findByTag(scrolledDashboardNodes, "home_fav_card_VID-01") != null}",
+                    "kartuVID01=${findByTag(scrolledDashboardNodes, "home_fav_card_VID-01") != null}, " +
+                    "strip=${findByTag(scrolledDashboardNodes, "home_status_strip") != null}, " +
+                    "kpi=${findByTag(scrolledDashboardNodes, "home_kpi_grid") != null}, " +
+                    "aktivitas=${findByTag(scrolledDashboardNodes, "home_activity_section") != null}, " +
+                    "grup=${findByTag(scrolledDashboardNodes, "home_groups_see_all_button") != null}",
                 findByTag(scrolledDashboardNodes, "home_favorites_empty")
             )
             // Seksi Aktivitas Terbaru berada di bawah lipatan — gulir sampai
             // ter-composed (lihat scrollUntilNodes). Anggaran dinaikkan ke 50
             // iterasi supaya gulir sempat mencoba setelah dashboard kembali.
-            val restoredHomeNodes = scrollUntilNodes(activity, 900f, maxIterations = 50) { nodes ->
+            // Fix #7: langkah 200 px, bukan 900 px (lihat catatan di test 1).
+            val restoredHomeNodes = scrollUntilNodes(activity, 200f, maxIterations = 50) { nodes ->
                 findByTag(nodes, "home_activity_section") != null
             }
             assertNotNull(findByTag(restoredHomeNodes, "home_activity_section"))
@@ -421,7 +445,8 @@ class HomeCatalogDiscoveryTest {
             // Kembali ke atas: tombol buka katalog ada di header, yang sudah
             // keluar dari viewport (dan ter-dispose LazyColumn) setelah
             // menggulir ke bawah ke seksi aktivitas.
-            val topNodes = scrollUntilNodes(activity, -900f, maxIterations = 50) { nodes ->
+            // Fix #7: langkah -200 px, bukan -900 px.
+            val topNodes = scrollUntilNodes(activity, -200f, maxIterations = 50) { nodes ->
                 findByTag(nodes, "home_open_catalog_button") != null
             }
             assertNotNull(findByTag(topNodes, "home_open_catalog_button"))
@@ -631,6 +656,17 @@ class HomeCatalogDiscoveryTest {
      * sampai pohon menjadi bisa digulir. (2) Tidak ada anggaran waktu nyata
      * antar iterasi, sehingga aliran data async (mis. Room) belum sempat
      * tiba; kini tiap iterasi tidur 20 mdtk seperti [waitUntilNodes].
+     *
+     * Fix #7: langkah gulir per iterasi DIBATASI ke 200 px (lihat `step` di
+     * bawah). Langkah 900 px (dipakai perbaikan #6) MELOMPATI item di tengah daftar:
+     * pada Robolectric (qualifiers w360dp-h640dp, densitas default 1.0)
+     * 900 px = 900 dp, sementara viewport LazyColumn hanya ~496-560 dp —
+     * jadi viewport yang diperiksa adalah [0, ~500], [900, ~1400], ... dan
+     * item di kisaran ~470-700 dp (seksi favorit) tidak pernah masuk ke
+     * snapshot mana pun, meski gulirnya sendiri bekerja (bukti: test
+     * navigasi mencapai group_card_IMAGE — di BAWAH seksi ini — dengan
+     * mekanisme yang sama). Dengan langkah 200 px (< viewport), setiap item
+     * pasti terlihat di minimal satu snapshot yang diperiksa.
      */
     private fun scrollUntilNodes(
         activity: MainActivity,
@@ -638,6 +674,9 @@ class HomeCatalogDiscoveryTest {
         maxIterations: Int = 25,
         predicate: (List<SemanticsNode>) -> Boolean
     ): List<SemanticsNode> {
+        // Fix #7: batasi langkah per iterasi — lihat KDoc di atas. Tanda
+        // deltaY dipertahankan (negatif = gulir ke atas).
+        val step = deltaY.coerceIn(-200f, 200f)
         repeat(maxIterations) {
             flushMainUi(activity, frames = 2)
             val nodes = collectSemanticsNodes(activity.window.decorView)
@@ -647,7 +686,7 @@ class HomeCatalogDiscoveryTest {
                     node.config.getOrNull(SemanticsActions.ScrollBy) != null
             } ?: nodes.lastOrNull { it.config.getOrNull(SemanticsActions.ScrollBy) != null }
             if (scrollable != null) {
-                scrollable.config.getOrNull(SemanticsActions.ScrollBy)?.action?.invoke(0f, deltaY)
+                scrollable.config.getOrNull(SemanticsActions.ScrollBy)?.action?.invoke(0f, step)
                 flushMainUi(activity, frames = 2)
             }
             Thread.sleep(20)
