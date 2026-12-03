@@ -297,7 +297,10 @@ private fun segmentDistance(px: Double, py: Double, x1: Double, y1: Double, x2: 
     val dx = x2 - x1
     val dy = y2 - y1
     if (dx == 0.0 && dy == 0.0) return kotlin.math.hypot(px - x1, py - y1)
-    val t = ((px - x1) * dx + (py - y1) * dy) / (dx * dx + dy * dy)
+    // Kurung di sekitar pembagian: `.coerceIn` mengikat ke penyebut bila tanpa
+    // kurung, sehingga t tidak pernah dijepit ke [0,1] dan jarak diukur ke garis
+    // tak berhingga, bukan ke segmen (laut lepas ikut "di darat").
+    val t = (((px - x1) * dx + (py - y1) * dy) / (dx * dx + dy * dy))
         .coerceIn(0.0, 1.0)
     return kotlin.math.hypot(px - (x1 + t * dx), py - (y1 + t * dy))
 }
