@@ -7,6 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -21,6 +22,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.AutoFixHigh
 import androidx.compose.material.icons.filled.ContentCut
+import androidx.compose.material.icons.filled.MovieCreation
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Search
@@ -48,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import androidx.media3.common.util.UnstableApi
 import com.harimu.app.AppContainer
 import com.harimu.app.R
+import com.harimu.app.core.design.HariMuColors
 import com.harimu.app.core.design.HariMuThemeTokens
 import com.harimu.app.core.design.video.ToolCategorySection
 import com.harimu.app.core.design.video.ToolLauncherVariant
@@ -159,6 +162,32 @@ fun VideoForgeScreen(
                     onQueryChange = { searchQuery = it },
                     placeholder = stringResource(R.string.video_forge_search_hint)
                 )
+
+                // Header bahasa video (Fase 4): jumlah tool nyata dari
+                // ToolRegistry — bukan angka tetap. Disembunyikan saat
+                // mencari agar tidak duplikat dengan hitungan hasil.
+                if (searchQuery.isBlank()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.MovieCreation,
+                            contentDescription = null,
+                            tint = HariMuThemeTokens.semantic.contrastSafeAccent(HariMuColors.CapCutPurple),
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Text(
+                            text = stringResource(R.string.tool_count_badge, allVideoTools.size),
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                color = HariMuThemeTokens.semantic.contrastSafeAccent(HariMuColors.CapCutPurple)
+                            )
+                        )
+                    }
+                }
 
                 // Tool count indicator
                 if (searchQuery.isNotBlank()) {

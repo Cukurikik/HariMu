@@ -9,10 +9,12 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -34,6 +36,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.harimu.app.R
 import com.harimu.app.core.design.ErrorState
 import com.harimu.app.core.design.HariMuColors
+import com.harimu.app.core.design.HariMuThemeTokens
 import com.harimu.app.core.design.MonoTextStyle
 import com.harimu.app.core.design.ProgressSheet
 import com.harimu.app.core.design.ResultCard
@@ -109,7 +112,7 @@ fun ExportDialog(
                                     .testTag("export_res_$res"),
                                 colors = FilterChipDefaults.filterChipColors(
                                     containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                                    selectedContainerColor = HariMuColors.ElectricOrange.copy(alpha = 0.2f)
+                                    selectedContainerColor = HariMuColors.CapCutPurple.copy(alpha = 0.2f)
                                 )
                             )
                         }
@@ -139,7 +142,11 @@ fun ExportDialog(
                             )
                             Text(
                                 text = formatBytes(displayedSizeBytes),
-                                style = MonoTextStyle.copy(color = HariMuColors.ElectricOrange)
+                                style = MonoTextStyle.copy(
+                                    color = HariMuThemeTokens.semantic.contrastSafeAccent(
+                                        HariMuColors.CapCutPurple
+                                    )
+                                )
                             )
                         }
                     }
@@ -192,9 +199,17 @@ fun ExportDialog(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
+                            // Tombol ekspor pill hijau CapCut (Fase 4):
+                            // teks gelap DeepObsidian di atas hijau terang
+                            // (kontras tinggi, lolos AA) — bukan putih.
                             Button(
                                 onClick = { onExport(resolution) },
                                 enabled = clipsCount > 0,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = HariMuColors.CapCutExportGreen,
+                                    contentColor = HariMuColors.DeepObsidian
+                                ),
+                                shape = RoundedCornerShape(100.dp),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(48.dp)

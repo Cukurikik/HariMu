@@ -366,6 +366,14 @@
     <string name="editor_tool_text_overlay">Text Overlay</string>
     <string name="editor_tool_trim_precise">Precise Trim</string>
     <string name="editor_tool_volume">Video Volume</string>
+
+    <!-- Video Tool Toolbar (Fase 4 — CapCut Mobile Studio) -->
+    <string name="video_toolbar_trim">Trim</string>
+    <string name="video_toolbar_text">Text</string>
+    <string name="video_toolbar_sticker">Sticker</string>
+    <string name="video_toolbar_effects">Effects</string>
+    <string name="video_toolbar_audio">Audio</string>
+    <string name="video_toolbar_filter">Filter</string>
     <string name="video_audio_missing">No Audio Track</string>
     <string name="video_audio_present">Audio Present</string>
     <string name="video_cd_forward_10">Forward 10 seconds</string>

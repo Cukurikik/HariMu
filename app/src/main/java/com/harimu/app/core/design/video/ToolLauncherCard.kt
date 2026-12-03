@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import com.harimu.app.R
 import com.harimu.app.core.design.EngineBadge
 import com.harimu.app.core.design.HariMuColors
+import com.harimu.app.core.design.HariMuThemeTokens
 import com.harimu.app.core.toolapi.Tool
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -131,7 +132,7 @@ private fun StandardCard(
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = HariMuColors.ElectricOrange,
+                    tint = HariMuThemeTokens.semantic.contrastSafeAccent(HariMuColors.CapCutPurple),
                     modifier = Modifier.size(28.dp)
                 )
             }
@@ -173,7 +174,7 @@ private fun StandardCard(
                     Text(
                         text = stringResource(R.string.tool_open_cta),
                         style = MaterialTheme.typography.labelSmall.copy(
-                            color = HariMuColors.ElectricOrange,
+                            color = HariMuThemeTokens.semantic.contrastSafeAccent(HariMuColors.CapCutPurple),
                             fontWeight = FontWeight.Medium
                         )
                     )
@@ -218,7 +219,7 @@ private fun CompactCard(
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = HariMuColors.ElectricOrange,
+                    tint = HariMuThemeTokens.semantic.contrastSafeAccent(HariMuColors.CapCutPurple),
                     modifier = Modifier.size(24.dp)
                 )
             }
@@ -277,7 +278,7 @@ private fun ListItemCard(
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = HariMuColors.ElectricOrange,
+                    tint = HariMuThemeTokens.semantic.contrastSafeAccent(HariMuColors.CapCutPurple),
                     modifier = Modifier.size(20.dp)
                 )
             }
@@ -369,7 +370,7 @@ fun ToolCategorySection(
                     Icon(
                         imageVector = categoryIcon,
                         contentDescription = null,
-                        tint = HariMuColors.ElectricOrange,
+                        tint = HariMuThemeTokens.semantic.contrastSafeAccent(HariMuColors.CapCutPurple),
                         modifier = Modifier.size(20.dp)
                     )
                     Text(
@@ -378,7 +379,7 @@ fun ToolCategorySection(
                     )
                     Surface(
                         shape = RoundedCornerShape(100.dp),
-                        color = HariMuColors.ElectricOrange.copy(alpha = 0.15f)
+                        color = HariMuColors.CapCutPurple.copy(alpha = 0.15f)
                     ) {
                         Text(
                             text = stringResource(R.string.tool_count_badge, tools.size),

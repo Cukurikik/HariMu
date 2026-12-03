@@ -43,6 +43,118 @@ object VideoEditorMath {
 
     fun totalTimelineDurationMs(clips: List<EditorClipSpec>): Long = clips.sumOf { effectiveClipDurationMs(it) }
 
+    /**
+     * Lebar tiap item klip di timeline (dp) — cerminan rumus render
+     * `TimelineTrack` (Fase 4): proporsi durasi efektif × 1000 × zoom,
+     * dijepit [minClipWidth, maxClipWidth]; klip terpilih minimal 212 dp
+     * agar kontrolnya muat. Dipakai render DAN playhead agar keduanya
+     * selalu sepakat tentang geometri yang sama.
+     */
+    fun timelineItemWidthsDp(
+        clips: List<EditorClipSpec>,
+        selectedClipId: String?,
+        zoomLevel: Float,
+        minClipWidth: Float = 80f,
+        maxClipWidth: Float = 300f
+    ): List<Float> {
+        val total = totalTimelineDurationMs(clips)
+        return clips.map { clip ->
+            val effectiveMs = effectiveClipDurationMs(clip)
+            val proportion = if (total > 0 && clips.isNotEmpty()) {
+                effectiveMs.toFloat() / total
+            } else {
+                1f / clips.size.coerceAtLeast(1)
+            }
+            val baseWidth = (proportion * 1000f * zoomLevel).coerceIn(minClipWidth, maxClipWidth)
+            if (clip.id == selectedClipId) baseWidth.coerceAtLeast(212f) else baseWidth
+        }
+    }
+
+    /**
+     * Offset-x playhead (dp) dari tepi kiri konten timeline; `null` bila
+     * playhead tidak dapat ditampilkan (tanpa klip, total 0, atau posisi
+     * di luar [0, total]). Batas klip dihitung dari durasi efektif
+     * kumulatif — konsisten dengan `totalTimelineDurationMs`.
+     */
+    fun playheadOffsetDp(
+        playheadMs: Long,
+        clips: List<EditorClipSpec>,
+        itemWidthsDp: List<Float>,
+        itemSpacingDp: Float = 8f
+    ): Float? {
+        if (clips.isEmpty() || itemWidthsDp.size != clips.size) return null
+        val total = totalTimelineDurationMs(clips)
+        if (total <= 0 || playheadMs < 0 || playheadMs > total) return null
+        var startMs = 0L
+        var x = 0f
+        for (i in clips.indices) {
+            val effective = effectiveClipDurationMs(clips[i])
+            val endMs = startMs + effective
+            if (playheadMs <= endMs || i == clips.lastIndex) {
+                val fraction = if (effective > 0) (playheadMs - startMs).toFloat() / effective else 0f
+                return x + fraction.coerceIn(0f, 1f) * itemWidthsDp[i]
+            }
+            x += itemWidthsDp[i] + itemSpacingDp
+            startMs = endMs
+        }
+        return null
+    }
+
+    /**
+     * Posisi global timeline (ms) dari posisi sumber klip terpilih.
+     * Posisi sumber dibagi kecepatan klip: pada 2×, 10 detik media hanya
+     * menempati 5 detik timeline. Klip tak ditemukan → 0.
+     */
+    fun timelinePositionMs(
+        clips: List<EditorClipSpec>,
+        selectedClipId: String?,
+        clipSourcePositionMs: Long,
+        trimStartMs: Long
+    ): Long {
+        var offset = 0L
+        for (clip in clips) {
+            if (clip.id == selectedClipId) {
+                val rawWithin = (clipSourcePositionMs - trimStartMs).coerceAtLeast(0L)
+                val speed = clip.speed.coerceIn(0.25f, 4.0f).toDouble()
+                val within = (rawWithin / speed).roundToLong().coerceIn(0L, effectiveClipDurationMs(clip))
+                return offset + within
+            }
+            offset += effectiveClipDurationMs(clip)
+        }
+        return 0L
+    }
+
+    data class TimelineSeekTarget(val clipId: String, val sourceMs: Long)
+
+    /**
+     * Klip + posisi sumber untuk satu posisi global timeline (ms) —
+     * kebalikan `timelinePositionMs`, dipakai ketuk ruler timeline.
+     * Posisi dijepit ke [0, total]; tanpa klip → `null`.
+     */
+    fun seekTargetForTimelineMs(timelineMs: Long, clips: List<EditorClipSpec>): TimelineSeekTarget? {
+        if (clips.isEmpty()) return null
+        val total = totalTimelineDurationMs(clips)
+        val clamped = timelineMs.coerceIn(0L, total)
+        var startMs = 0L
+        for (i in clips.indices) {
+            val clip = clips[i]
+            val effective = effectiveClipDurationMs(clip)
+            val endMs = startMs + effective
+            if (clamped <= endMs || i == clips.lastIndex) {
+                val within = (clamped - startMs).coerceIn(0L, effective)
+                val speed = clip.speed.coerceIn(0.25f, 4.0f).toDouble()
+                val sourceWithin = (within * speed).roundToLong()
+                return TimelineSeekTarget(clip.id, clip.trimStartMs.coerceAtLeast(0L) + sourceWithin)
+            }
+            startMs = endMs
+        }
+        return null
+    }
+
+    /** Posisi (ms) dari fraksi 0..1 atas total durasi — pemetaan ketuk ruler timeline. */
+    fun seekMsFromFraction(fraction: Float, totalDurationMs: Long): Long =
+        (fraction.coerceIn(0f, 1f) * totalDurationMs).toLong()
+
     fun targetCanvasDimensions(resolutionPreset: String, landscape: Boolean = true): TargetDimensions {
         val shortSide = VideoToolMath.parseResolutionShortSide(resolutionPreset)
         val longSide = VideoToolMath.makeEven((shortSide * 16f / 9f).toInt())

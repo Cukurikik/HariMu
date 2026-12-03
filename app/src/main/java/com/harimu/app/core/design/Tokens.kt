@@ -227,6 +227,23 @@ object HariMuColors {
     val CapCutPink = Color(0xFFFF2E63)
     val CapCutExportGreen = Color(0xFF00D26A)
 
+    /**
+     * Palet blok warna fallback thumbnail timeline (Fase 4): dipakai bila
+     * ekstraksi thumbnail gagal/lambat — blok warna + timecode, bukan
+     * placeholder palsu. Dipindah dari `TimelineTrack.getClipColor`
+     * (sebelumnya hardcode di file komponen; §0.1 no. 3).
+     */
+    val TimelineClipPalette: List<Color> = listOf(
+        Color(0xFF6366F1), // Indigo
+        Color(0xFFEC4899), // Pink
+        Color(0xFF10B981), // Emerald
+        Color(0xFFF59E0B), // Amber
+        Color(0xFFEF4444), // Red
+        Color(0xFF8B5CF6), // Violet
+        Color(0xFF06B6D4), // Cyan
+        Color(0xFFF97316) // Orange
+    )
+
     // AUDIO — Analog Tape Deck (v4 #01). Latar area: krem (terang) / cokelat (gelap).
     val TapeVuOrange = Color(0xFFE86A33)
     val TapeRecordRed = Color(0xFFC1272D)

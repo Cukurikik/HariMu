@@ -1,15 +1,14 @@
 package com.harimu.app.core.design.video
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -58,12 +57,22 @@ import com.harimu.app.R
 import com.harimu.app.core.data.EditorClipSpec
 import com.harimu.app.core.design.EngineBadge
 import com.harimu.app.core.design.HariMuColors
+import com.harimu.app.core.design.HariMuThemeTokens
 import com.harimu.app.core.design.MonoTextStyle
 import com.harimu.app.core.design.ParamToggle
 import com.harimu.app.core.media.VideoEditorMath
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToLong
+
+/** Seksi di [ClipInspector] yang bisa difokuskan dari toolbar video (Fase 4). */
+enum class InspectorSection {
+    Trim,
+    Speed,
+    Rotation,
+    Mute,
+    Tools
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -74,7 +83,8 @@ fun ClipInspector(
     onUpdate: (EditorClipSpec) -> Unit,
     onOpenInTool: ((String, Map<String, Any>) -> Unit)? = null,
     currentPlayheadMs: () -> Long = { 0L },
-    showAdvancedActions: Boolean = true
+    showAdvancedActions: Boolean = true,
+    highlightSection: InspectorSection? = null
 ) {
     val maxSec = (clip.durationMs / 1000f).coerceAtLeast(1f)
     val startSec = (clip.trimStartMs / 1000f).coerceIn(0f, (maxSec - 0.2f).coerceAtLeast(0f))
@@ -119,7 +129,8 @@ fun ClipInspector(
                     formatDurationMs(clip.trimStartMs),
                     formatDurationMs(clip.trimEndMs),
                     formatDurationMs(VideoEditorMath.effectiveClipDurationMs(clip))
-                )
+                ),
+                highlighted = highlightSection == InspectorSection.Trim
             ) {
                 RangeSlider(
                     value = startSec..endSec,
@@ -133,11 +144,11 @@ fun ClipInspector(
                     },
                     valueRange = 0f..maxSec,
                     colors = SliderDefaults.colors(
-                        thumbColor = HariMuColors.ElectricOrange,
-                        activeTrackColor = HariMuColors.ElectricOrange,
+                        thumbColor = HariMuColors.CapCutPurple,
+                        activeTrackColor = HariMuColors.CapCutPurple,
                         inactiveTrackColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
                     ),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                 )
                 Row(
                     modifier = Modifier
@@ -173,7 +184,8 @@ fun ClipInspector(
 
             // Speed section
             InspectorSection(
-                title = stringResource(R.string.editor_clip_speed_label, String.format(Locale.US, "%.2f", clip.speed))
+                title = stringResource(R.string.editor_clip_speed_label, String.format(Locale.US, "%.2f", clip.speed)),
+                highlighted = highlightSection == InspectorSection.Speed
             ) {
                 Slider(
                     value = clip.speed.coerceIn(0.25f, 4.0f),
@@ -183,10 +195,10 @@ fun ClipInspector(
                     },
                     valueRange = 0.25f..4.0f,
                     colors = SliderDefaults.colors(
-                        thumbColor = HariMuColors.ElectricOrange,
-                        activeTrackColor = HariMuColors.ElectricOrange
+                        thumbColor = HariMuColors.CapCutPurple,
+                        activeTrackColor = HariMuColors.CapCutPurple
                     ),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                 )
                 Row(
                     modifier = Modifier
@@ -202,7 +214,7 @@ fun ClipInspector(
                             modifier = Modifier.heightIn(min = 48.dp),
                             colors = FilterChipDefaults.filterChipColors(
                                 containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                                selectedContainerColor = HariMuColors.ElectricOrange.copy(alpha = 0.2f)
+                                selectedContainerColor = HariMuColors.CapCutPurple.copy(alpha = 0.2f)
                             )
                         )
                     }
@@ -210,7 +222,10 @@ fun ClipInspector(
             }
 
             // Rotation section
-            InspectorSection(title = stringResource(R.string.editor_clip_rotation_label)) {
+            InspectorSection(
+                title = stringResource(R.string.editor_clip_rotation_label),
+                highlighted = highlightSection == InspectorSection.Rotation
+            ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -226,7 +241,7 @@ fun ClipInspector(
                             modifier = Modifier.heightIn(min = 48.dp),
                             colors = FilterChipDefaults.filterChipColors(
                                 containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                                selectedContainerColor = HariMuColors.ElectricOrange.copy(alpha = 0.2f)
+                                selectedContainerColor = HariMuColors.CapCutPurple.copy(alpha = 0.2f)
                             )
                         )
                     }
@@ -234,7 +249,10 @@ fun ClipInspector(
             }
 
             // Mute toggle
-            InspectorSection(title = stringResource(R.string.editor_clip_mute_label)) {
+            InspectorSection(
+                title = stringResource(R.string.editor_clip_mute_label),
+                highlighted = highlightSection == InspectorSection.Mute
+            ) {
                 ParamToggle(
                     label = stringResource(R.string.editor_clip_mute_label),
                     checked = clip.muteAudio,
@@ -258,171 +276,170 @@ fun ClipInspector(
 
             // Advanced actions - "Open in Tool" buttons
             if (showAdvancedActions && onOpenInTool != null) {
-                androidx.compose.foundation.layout.Spacer(Modifier.height(8.dp))
-                Text(
-                    text = stringResource(R.string.editor_advanced_tools_label),
-                    style = MaterialTheme.typography.labelLarge
-                )
-
-                // Row 1: Transform & Audio
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        ToolActionButton(
-                            label = stringResource(R.string.editor_tool_trim_precise),
-                            icon = Icons.Filled.ContentCut,
-                            onClick = {
-                                onOpenInTool(
-                                    "VID-01",
-                                    mapOf(
-                                        "startSec" to (clip.trimStartMs / 1000f),
-                                        "endSec" to
-                                            if (clip.trimEndMs >= clip.durationMs) 0f else (clip.trimEndMs / 1000f)
+                InspectorSection(
+                    title = stringResource(R.string.editor_advanced_tools_label),
+                    highlighted = highlightSection == InspectorSection.Tools
+                ) {
+                    // Row 1: Transform & Audio
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            ToolActionButton(
+                                label = stringResource(R.string.editor_tool_trim_precise),
+                                icon = Icons.Filled.ContentCut,
+                                onClick = {
+                                    onOpenInTool(
+                                        "VID-01",
+                                        mapOf(
+                                            "startSec" to (clip.trimStartMs / 1000f),
+                                            "endSec" to
+                                                if (clip.trimEndMs >= clip.durationMs) 0f else (clip.trimEndMs / 1000f)
+                                        )
                                     )
-                                )
-                            }
-                        )
-                        ToolActionButton(
-                            label = stringResource(R.string.editor_tool_speed),
-                            icon = Icons.Filled.Speed,
-                            onClick = {
-                                onOpenInTool(
-                                    "VID-05",
-                                    mapOf(
-                                        "speed" to clip.speed,
-                                        "includeAudio" to !clip.muteAudio
-                                    )
-                                )
-                            }
-                        )
-                        ToolActionButton(
-                            label = stringResource(R.string.editor_tool_rotate_flip),
-                            icon = Icons.AutoMirrored.Filled.RotateRight,
-                            onClick = {
-                                val normalized = VideoEditorMath.normalizeRotation(clip.rotationDeg)
-                                val degParams = if (normalized in setOf(90, 180, 270)) {
-                                    mapOf("deg" to normalized.toString())
-                                } else {
-                                    emptyMap()
                                 }
-                                onOpenInTool("VID-09", degParams)
-                            }
-                        )
-                    }
-
-                    // Row 2: Color & Overlays
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        ToolActionButton(
-                            label = stringResource(R.string.editor_tool_color_grade),
-                            icon = Icons.Filled.Palette,
-                            onClick = {
-                                onOpenInTool(
-                                    "VID-26",
-                                    mapOf(
-                                        "preset" to "Manual"
+                            )
+                            ToolActionButton(
+                                label = stringResource(R.string.editor_tool_speed),
+                                icon = Icons.Filled.Speed,
+                                onClick = {
+                                    onOpenInTool(
+                                        "VID-05",
+                                        mapOf(
+                                            "speed" to clip.speed,
+                                            "includeAudio" to !clip.muteAudio
+                                        )
                                     )
-                                )
-                            }
-                        )
-                        ToolActionButton(
-                            label = stringResource(R.string.editor_tool_text_overlay),
-                            icon = Icons.Filled.TextFields,
-                            onClick = {
-                                onOpenInTool(
-                                    "VID-15",
-                                    mapOf(
-                                        "startSec" to (clip.trimStartMs / 1000f),
-                                        "endSec" to
-                                            if (clip.trimEndMs >= clip.durationMs) 0f else (clip.trimEndMs / 1000f)
+                                }
+                            )
+                            ToolActionButton(
+                                label = stringResource(R.string.editor_tool_rotate_flip),
+                                icon = Icons.AutoMirrored.Filled.RotateRight,
+                                onClick = {
+                                    val normalized = VideoEditorMath.normalizeRotation(clip.rotationDeg)
+                                    val degParams = if (normalized in setOf(90, 180, 270)) {
+                                        mapOf("deg" to normalized.toString())
+                                    } else {
+                                        emptyMap()
+                                    }
+                                    onOpenInTool("VID-09", degParams)
+                                }
+                            )
+                        }
+
+                        // Row 2: Color & Overlays
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            ToolActionButton(
+                                label = stringResource(R.string.editor_tool_color_grade),
+                                icon = Icons.Filled.Palette,
+                                onClick = {
+                                    onOpenInTool(
+                                        "VID-26",
+                                        mapOf(
+                                            "preset" to "Manual"
+                                        )
                                     )
-                                )
-                            }
-                        )
-                        ToolActionButton(
-                            label = stringResource(R.string.editor_tool_image_overlay),
-                            icon = Icons.Filled.Image,
-                            onClick = {
-                                onOpenInTool(
-                                    "VID-17",
-                                    mapOf(
-                                        "startSec" to (clip.trimStartMs / 1000f),
-                                        "endSec" to
-                                            if (clip.trimEndMs >= clip.durationMs) 0f else (clip.trimEndMs / 1000f)
+                                }
+                            )
+                            ToolActionButton(
+                                label = stringResource(R.string.editor_tool_text_overlay),
+                                icon = Icons.Filled.TextFields,
+                                onClick = {
+                                    onOpenInTool(
+                                        "VID-15",
+                                        mapOf(
+                                            "startSec" to (clip.trimStartMs / 1000f),
+                                            "endSec" to
+                                                if (clip.trimEndMs >= clip.durationMs) 0f else (clip.trimEndMs / 1000f)
+                                        )
                                     )
-                                )
-                            }
-                        )
-                    }
+                                }
+                            )
+                            ToolActionButton(
+                                label = stringResource(R.string.editor_tool_image_overlay),
+                                icon = Icons.Filled.Image,
+                                onClick = {
+                                    onOpenInTool(
+                                        "VID-17",
+                                        mapOf(
+                                            "startSec" to (clip.trimStartMs / 1000f),
+                                            "endSec" to
+                                                if (clip.trimEndMs >= clip.durationMs) 0f else (clip.trimEndMs / 1000f)
+                                        )
+                                    )
+                                }
+                            )
+                        }
 
-                    // Row 3: Effects & Corrections
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        ToolActionButton(
-                            label = stringResource(R.string.editor_tool_stabilize),
-                            icon = Icons.Filled.CenterFocusStrong,
-                            onClick = { onOpenInTool("VID-11", mapOf()) }
-                        )
-                        ToolActionButton(
-                            label = stringResource(R.string.editor_tool_face_blur),
-                            icon = Icons.Filled.FaceRetouchingOff,
-                            onClick = { onOpenInTool("VID-25", mapOf()) }
-                        )
-                        ToolActionButton(
-                            label = stringResource(R.string.editor_tool_logo_blur),
-                            icon = Icons.Filled.BlurOn,
-                            onClick = { onOpenInTool("VID-14", mapOf()) }
-                        )
-                    }
+                        // Row 3: Effects & Corrections
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            ToolActionButton(
+                                label = stringResource(R.string.editor_tool_stabilize),
+                                icon = Icons.Filled.CenterFocusStrong,
+                                onClick = { onOpenInTool("VID-11", mapOf()) }
+                            )
+                            ToolActionButton(
+                                label = stringResource(R.string.editor_tool_face_blur),
+                                icon = Icons.Filled.FaceRetouchingOff,
+                                onClick = { onOpenInTool("VID-25", mapOf()) }
+                            )
+                            ToolActionButton(
+                                label = stringResource(R.string.editor_tool_logo_blur),
+                                icon = Icons.Filled.BlurOn,
+                                onClick = { onOpenInTool("VID-14", mapOf()) }
+                            )
+                        }
 
-                    // Row 4: Audio & Subtitles
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        ToolActionButton(
-                            label = stringResource(R.string.editor_tool_subtitles),
-                            icon = Icons.Filled.Subtitles,
-                            onClick = { onOpenInTool("VID-23", mapOf()) }
-                        )
-                        ToolActionButton(
-                            label = stringResource(R.string.editor_tool_volume),
-                            icon = Icons.AutoMirrored.Filled.VolumeUp,
-                            onClick = { onOpenInTool("VID-13", mapOf()) }
-                        )
-                        ToolActionButton(
-                            label = stringResource(R.string.editor_tool_add_audio),
-                            icon = Icons.Filled.MusicNote,
-                            onClick = { onOpenInTool("VID-16", mapOf()) }
-                        )
-                    }
+                        // Row 4: Audio & Subtitles
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            ToolActionButton(
+                                label = stringResource(R.string.editor_tool_subtitles),
+                                icon = Icons.Filled.Subtitles,
+                                onClick = { onOpenInTool("VID-23", mapOf()) }
+                            )
+                            ToolActionButton(
+                                label = stringResource(R.string.editor_tool_volume),
+                                icon = Icons.AutoMirrored.Filled.VolumeUp,
+                                onClick = { onOpenInTool("VID-13", mapOf()) }
+                            )
+                            ToolActionButton(
+                                label = stringResource(R.string.editor_tool_add_audio),
+                                icon = Icons.Filled.MusicNote,
+                                onClick = { onOpenInTool("VID-16", mapOf()) }
+                            )
+                        }
 
-                    // Row 5: Creative & Transform
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        ToolActionButton(
-                            label = stringResource(R.string.editor_tool_reverse),
-                            icon = Icons.Filled.FastRewind,
-                            onClick = { onOpenInTool("VID-19", mapOf()) }
-                        )
-                        ToolActionButton(
-                            label = stringResource(R.string.editor_tool_loop),
-                            icon = Icons.Filled.Loop,
-                            onClick = { onOpenInTool("VID-12", mapOf()) }
-                        )
-                        ToolActionButton(
-                            label = stringResource(R.string.editor_tool_chroma_key),
-                            icon = Icons.Filled.FilterBAndW,
-                            onClick = { onOpenInTool("VID-28", mapOf()) }
-                        )
+                        // Row 5: Creative & Transform
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            ToolActionButton(
+                                label = stringResource(R.string.editor_tool_reverse),
+                                icon = Icons.Filled.FastRewind,
+                                onClick = { onOpenInTool("VID-19", mapOf()) }
+                            )
+                            ToolActionButton(
+                                label = stringResource(R.string.editor_tool_loop),
+                                icon = Icons.Filled.Loop,
+                                onClick = { onOpenInTool("VID-12", mapOf()) }
+                            )
+                            ToolActionButton(
+                                label = stringResource(R.string.editor_tool_chroma_key),
+                                icon = Icons.Filled.FilterBAndW,
+                                onClick = { onOpenInTool("VID-28", mapOf()) }
+                            )
+                        }
                     }
                 }
             }
@@ -432,9 +449,22 @@ fun ClipInspector(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun InspectorSection(title: String, content: @Composable () -> Unit) {
+private fun InspectorSection(title: String, highlighted: Boolean = false, content: @Composable () -> Unit) {
     Column(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(
+                if (highlighted) {
+                    Modifier
+                        .border(
+                            BorderStroke(2.dp, HariMuColors.CapCutPurple),
+                            RoundedCornerShape(12.dp)
+                        )
+                        .padding(8.dp)
+                } else {
+                    Modifier
+                }
+            ),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Text(text = title, style = MaterialTheme.typography.labelLarge)
@@ -482,7 +512,7 @@ fun RowScope.ToolActionButton(label: String, icon: ImageVector, onClick: () -> U
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = HariMuColors.ElectricOrange,
+                tint = HariMuThemeTokens.semantic.contrastSafeAccent(HariMuColors.CapCutPurple),
                 modifier = Modifier.size(24.dp)
             )
             Text(

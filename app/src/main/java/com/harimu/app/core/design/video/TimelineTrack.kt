@@ -7,12 +7,14 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -23,6 +25,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
@@ -50,23 +53,30 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
 import com.harimu.app.R
 import com.harimu.app.core.data.EditorClipSpec
 import com.harimu.app.core.design.HariMuColors
+import com.harimu.app.core.design.HariMuThemeTokens
 import com.harimu.app.core.design.MonoTextStyle
 import com.harimu.app.core.media.VideoEditorMath
 import java.util.Locale
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -84,21 +94,19 @@ fun TimelineTrack(
     onZoomChanged: ((Float) -> Unit)? = null,
     showThumbnails: Boolean = true,
     minClipWidth: Float = 80f,
-    maxClipWidth: Float = 300f
+    maxClipWidth: Float = 300f,
+    /** Posisi playhead global timeline (ms) — dari posisi preview klip terpilih; 0 bila belum ada. */
+    playheadMs: Long = 0L,
+    /** Ketuk ruler timeline → minta preview pindah ke posisi global ini (ms). */
+    onSeekToMs: ((Long) -> Unit)? = null
 ) {
     val totalDurationMs = VideoEditorMath.totalTimelineDurationMs(clips)
+    val safePurple = HariMuThemeTokens.semantic.contrastSafeAccent(HariMuColors.CapCutPurple)
 
-    val clipWidths = remember(clips, zoomLevel, minClipWidth, maxClipWidth) {
-        clips.map { clip ->
-            val effectiveMs = VideoEditorMath.effectiveClipDurationMs(clip)
-            val proportion = if (totalDurationMs > 0 && clips.isNotEmpty()) {
-                effectiveMs.toFloat() / totalDurationMs
-            } else {
-                1f / clips.size.coerceAtLeast(1)
-            }
-            val baseWidth = proportion * 1000f * zoomLevel
-            baseWidth.coerceIn(minClipWidth, maxClipWidth)
-        }
+    // Lebar item dihitung fungsi murni yang sama dengan rumus playhead —
+    // render dan playhead selalu sepakat tentang geometri timeline.
+    val clipWidths = remember(clips, selectedClipId, zoomLevel, minClipWidth, maxClipWidth) {
+        VideoEditorMath.timelineItemWidthsDp(clips, selectedClipId, zoomLevel, minClipWidth, maxClipWidth)
     }
 
     Column(
@@ -123,10 +131,10 @@ fun TimelineTrack(
                 valueRange = 0.25f..4.0f,
                 steps = 15,
                 colors = SliderDefaults.colors(
-                    thumbColor = HariMuColors.ElectricOrange,
-                    activeTrackColor = HariMuColors.ElectricOrange
+                    thumbColor = HariMuColors.CapCutPurple,
+                    activeTrackColor = HariMuColors.CapCutPurple
                 ),
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp)
             )
             Text(
                 text = String.format(Locale.US, "%.1fx", zoomLevel),
@@ -192,34 +200,87 @@ fun TimelineTrack(
             }
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                LazyRow(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    contentPadding = PaddingValues(vertical = 4.dp),
-                    userScrollEnabled = true
+                // Klip + playhead: garis playhead menumpang di atas LazyRow
+                // dan mengikuti scroll-nya (offset dibaca di fase layout,
+                // bukan komposisi — §0.1 no. 6). Posisi garis dari data
+                // nyata: posisi preview klip terpilih → ms global timeline.
+                val listState = rememberLazyListState()
+                val density = LocalDensity.current
+                val playheadXDp = VideoEditorMath.playheadOffsetDp(playheadMs, clips, clipWidths)
+                Box(
+                    modifier = Modifier.fillMaxWidth().clipToBounds()
                 ) {
-                    itemsIndexed(clips, key = { _, item -> item.id }) { idx, clip ->
-                        val isSelected = selectedClipId == clip.id
-                        val effectiveMs = VideoEditorMath.effectiveClipDurationMs(clip)
-                        val clipWidth = clipWidths[idx]
+                    LazyRow(
+                        state = listState,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        contentPadding = PaddingValues(vertical = 4.dp),
+                        userScrollEnabled = true
+                    ) {
+                        itemsIndexed(clips, key = { _, item -> item.id }) { idx, clip ->
+                            val isSelected = selectedClipId == clip.id
+                            val effectiveMs = VideoEditorMath.effectiveClipDurationMs(clip)
+                            val clipWidth = clipWidths[idx]
 
-                        TimelineClipItem(
-                            index = idx,
-                            clip = clip,
-                            clipWidth = clipWidth,
-                            effectiveDurationMs = effectiveMs,
-                            isSelected = isSelected,
-                            onSelect = { onClipSelected(clip.id) },
-                            onMoveLeft = { onClipMoved?.invoke(idx, idx - 1) },
-                            onMoveRight = { onClipMoved?.invoke(idx, idx + 1) },
-                            onDuplicate = { onClipDuplicated?.invoke(clip.id) },
-                            onRemove = { onClipRemoved?.invoke(clip.id) },
-                            showThumbnail = showThumbnails,
-                            canMoveLeft = idx > 0,
-                            canMoveRight = idx < clips.size - 1
+                            TimelineClipItem(
+                                index = idx,
+                                clip = clip,
+                                clipWidth = clipWidth,
+                                effectiveDurationMs = effectiveMs,
+                                isSelected = isSelected,
+                                onSelect = { onClipSelected(clip.id) },
+                                onMoveLeft = { onClipMoved?.invoke(idx, idx - 1) },
+                                onMoveRight = { onClipMoved?.invoke(idx, idx + 1) },
+                                onDuplicate = { onClipDuplicated?.invoke(clip.id) },
+                                onRemove = { onClipRemoved?.invoke(clip.id) },
+                                showThumbnail = showThumbnails,
+                                canMoveLeft = idx > 0,
+                                canMoveRight = idx < clips.size - 1
+                            )
+                        }
+                    }
+
+                    if (playheadXDp != null) {
+                        // Jarak yang sudah ter-scroll (dp): lebar item yang
+                        // lewat + offset piksel item pertama yang terlihat.
+                        // 12 dp = padding horizontal LazyRow; 8 dp = spasi
+                        // antar item — sama dengan rumus playheadOffsetDp.
+                        val lineXDp: () -> Float = {
+                            var scrolled = 0f
+                            for (i in 0 until listState.firstVisibleItemIndex.coerceIn(0, clipWidths.size)) {
+                                scrolled += clipWidths[i] + 8f
+                            }
+                            scrolled += listState.firstVisibleItemScrollOffset / density.density
+                            12f + playheadXDp - scrolled
+                        }
+                        Box(
+                            modifier = Modifier
+                                .offset {
+                                    IntOffset((lineXDp() * density.density).roundToInt(), 0)
+                                }
+                                .fillMaxHeight()
+                                .width(2.dp)
+                                .background(HariMuColors.CapCutPink)
+                                .testTag("timeline_playhead")
                         )
+                        Box(
+                            modifier = Modifier
+                                .offset {
+                                    IntOffset(
+                                        ((lineXDp() * density.density) - 20.dp.toPx()).roundToInt(),
+                                        0
+                                    )
+                                }
+                                .background(HariMuColors.CapCutPink, RoundedCornerShape(4.dp))
+                                .padding(horizontal = 4.dp, vertical = 2.dp)
+                        ) {
+                            Text(
+                                text = formatDurationMs(playheadMs),
+                                style = MonoTextStyle.copy(fontSize = 10.sp, color = Color.White)
+                            )
+                        }
                     }
                 }
 
@@ -227,7 +288,8 @@ fun TimelineTrack(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 12.dp),
-                    totalDurationMs = totalDurationMs
+                    totalDurationMs = totalDurationMs,
+                    onSeekToMs = onSeekToMs
                 )
             }
         }
@@ -289,7 +351,7 @@ private fun TimelineClipItem(
         ),
         border = BorderStroke(
             if (isSelected) 2.dp else 1.dp,
-            if (isSelected) HariMuColors.ElectricOrange else MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
+            if (isSelected) HariMuColors.CapCutPurple else MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
         ),
         shape = RoundedCornerShape(8.dp)
     ) {
@@ -309,7 +371,7 @@ private fun TimelineClipItem(
                     text = "#${index + 1}",
                     style = MaterialTheme.typography.labelLarge.copy(
                         fontWeight = FontWeight.Bold,
-                        color = HariMuColors.ElectricOrange
+                        color = HariMuThemeTokens.semantic.contrastSafeAccent(HariMuColors.CapCutPurple)
                     )
                 )
                 Text(
@@ -319,16 +381,25 @@ private fun TimelineClipItem(
             }
 
             // Thumbnail or color bar
+            val bmp = thumbBitmap
             if (showThumbnail) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(40.dp)
                         .clip(RoundedCornerShape(6.dp))
-                        .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+                        .background(
+                            if (bmp != null && !bmp.isRecycled) {
+                                MaterialTheme.colorScheme.surfaceContainerHighest
+                            } else {
+                                // Fallback jujur bila ekstraksi thumbnail
+                                // gagal/lambat: blok warna klip + durasi
+                                // nyata — bukan placeholder palsu.
+                                HariMuColors.TimelineClipPalette[index % HariMuColors.TimelineClipPalette.size]
+                            }
+                        ),
                     contentAlignment = Alignment.Center
                 ) {
-                    val bmp = thumbBitmap
                     if (bmp != null && !bmp.isRecycled) {
                         Image(
                             bitmap = bmp.asImageBitmap(),
@@ -337,11 +408,35 @@ private fun TimelineClipItem(
                             modifier = Modifier.fillMaxSize()
                         )
                     } else {
-                        Icon(
-                            imageVector = Icons.Filled.MovieCreation,
-                            contentDescription = null,
-                            tint = getClipColor(index),
-                            modifier = Modifier.size(20.dp)
+                        Surface(
+                            color = Color.Black.copy(alpha = 0.55f),
+                            shape = RoundedCornerShape(4.dp)
+                        ) {
+                            Text(
+                                text = formatDurationMs(effectiveDurationMs),
+                                style = MonoTextStyle.copy(fontSize = 10.sp, color = Color.White),
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
+                    // Handle trim visual di tepi klip terpilih (ala
+                    // CapCut). Bukan drag handle: geser trim tetap lewat
+                    // RangeSlider inspector — drag di sini bertabrakan
+                    // dengan scroll horizontal LazyRow (lihat 04-VIDEO.md).
+                    if (isSelected) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.CenterStart)
+                                .width(4.dp)
+                                .fillMaxHeight()
+                                .background(HariMuColors.CapCutPink)
+                        )
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.CenterEnd)
+                                .width(4.dp)
+                                .fillMaxHeight()
+                                .background(HariMuColors.CapCutPink)
                         )
                     }
                 }
@@ -351,7 +446,7 @@ private fun TimelineClipItem(
                         .fillMaxWidth()
                         .height(8.dp)
                         .clip(RoundedCornerShape(4.dp))
-                        .background(getClipColor(index))
+                        .background(HariMuColors.TimelineClipPalette[index % HariMuColors.TimelineClipPalette.size])
                 )
             }
 
@@ -478,7 +573,7 @@ private fun TimelineClipItem(
 }
 
 @Composable
-private fun TimeRuler(modifier: Modifier = Modifier, totalDurationMs: Long) {
+private fun TimeRuler(modifier: Modifier = Modifier, totalDurationMs: Long, onSeekToMs: ((Long) -> Unit)? = null) {
     val totalSeconds = (totalDurationMs / 1000L).coerceAtLeast(1L)
     val majorInterval = when {
         totalSeconds <= 20 -> 5L
@@ -500,36 +595,65 @@ private fun TimeRuler(modifier: Modifier = Modifier, totalDurationMs: Long) {
         }.distinct()
     }
 
+    // Tinggi 48 dp agar strip ketuk memenuhi target sentuh minimum
+    // (§0.1 no. 7); visual ruler tetap 24 dp di atas. Ketuk di mana saja
+    // pada strip → seek ke fraksi yang sama dengan posisi tick (dipetakan
+    // lewat usableWidth yang sama, bukan lebar penuh).
     BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
-            .height(24.dp)
+            .height(48.dp)
     ) {
         val usableWidth = (maxWidth - 40.dp).coerceAtLeast(1.dp)
+        val density = LocalDensity.current
+        val usableWidthPx = with(density) { usableWidth.toPx() }
         Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .height(1.dp)
-                .align(Alignment.TopStart)
-                .background(MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
-        )
-        tickSeconds.forEach { sec ->
-            val fraction = (sec.toFloat() / totalSeconds.toFloat()).coerceIn(0f, 1f)
-            val xOffset = usableWidth * fraction
-            Column(
-                modifier = Modifier.offset(x = xOffset),
-                horizontalAlignment = Alignment.Start
-            ) {
-                Box(
-                    modifier = Modifier
-                        .width(1.dp)
-                        .height(6.dp)
-                        .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f))
+                .fillMaxSize()
+                .then(
+                    if (onSeekToMs != null) {
+                        Modifier
+                            .testTag("timeline_ruler")
+                            .pointerInput(totalDurationMs, usableWidthPx, onSeekToMs) {
+                                detectTapGestures { offset ->
+                                    onSeekToMs(
+                                        VideoEditorMath.seekMsFromFraction(
+                                            offset.x / usableWidthPx,
+                                            totalDurationMs
+                                        )
+                                    )
+                                }
+                            }
+                    } else {
+                        Modifier
+                    }
                 )
-                Text(
-                    text = formatTimeSec(sec),
-                    style = MonoTextStyle.copy(fontSize = 8.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                )
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .align(Alignment.TopStart)
+                    .background(MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
+            )
+            tickSeconds.forEach { sec ->
+                val fraction = (sec.toFloat() / totalSeconds.toFloat()).coerceIn(0f, 1f)
+                val xOffset = usableWidth * fraction
+                Column(
+                    modifier = Modifier.offset(x = xOffset),
+                    horizontalAlignment = Alignment.Start
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .width(1.dp)
+                            .height(6.dp)
+                            .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f))
+                    )
+                    Text(
+                        text = formatTimeSec(sec),
+                        style = MonoTextStyle.copy(fontSize = 8.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    )
+                }
             }
         }
     }
@@ -575,18 +699,4 @@ private fun formatTimeSec(sec: Long): String {
     } else {
         String.format(Locale.US, "%ds", seconds)
     }
-}
-
-private fun getClipColor(index: Int): Color {
-    val colors = listOf(
-        Color(0xFF6366F1), // Indigo
-        Color(0xFFEC4899), // Pink
-        Color(0xFF10B981), // Emerald
-        Color(0xFFF59E0B), // Amber
-        Color(0xFFEF4444), // Red
-        Color(0xFF8B5CF6), // Violet
-        Color(0xFF06B6D4), // Cyan
-        Color(0xFFF97316) // Orange
-    )
-    return colors[index % colors.size]
 }

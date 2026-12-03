@@ -53,7 +53,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -93,7 +95,11 @@ fun VideoPreview(
     onPositionChanged: ((Long) -> Unit)? = null,
     onPlaybackStateChanged: ((Boolean) -> Unit)? = null,
     showTrimHandles: Boolean = false,
-    contentScale: ContentScale = ContentScale.Fit
+    contentScale: ContentScale = ContentScale.Fit,
+    /** Permintaan seek dari luar (mis. ketuk ruler timeline): posisi sumber (ms) dalam klip ini. */
+    seekRequestMs: Long? = null,
+    /** Dipanggil setelah permintaan seek diterapkan — pemanggil meresetnya ke null. */
+    onSeekRequestConsumed: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -159,6 +165,18 @@ fun VideoPreview(
         exoPlayer.seekTo(effectiveStartMs)
         currentPosMs = effectiveStartMs
         onPositionChanged?.invoke(effectiveStartMs)
+    }
+
+    // Seek dari luar (ketuk ruler timeline). Dijalankan SETELAH efek muat
+    // di atas (urutan deklarasi) agar pada ganti klip seek diterapkan ke
+    // media yang baru dimuat, bukan ke klip lama.
+    LaunchedEffect(seekRequestMs) {
+        val target = seekRequestMs ?: return@LaunchedEffect
+        val clamped = target.coerceIn(effectiveStartMs, effectiveEndMs)
+        exoPlayer.seekTo(clamped)
+        currentPosMs = clamped
+        onPositionChanged?.invoke(clamped)
+        onSeekRequestConsumed?.invoke()
     }
 
     LaunchedEffect(exoPlayer, speed) {
@@ -243,7 +261,7 @@ fun VideoPreview(
             }
         } else if (isBuffering) {
             CircularProgressIndicator(
-                color = HariMuColors.ElectricOrange,
+                color = HariMuColors.CapCutPurple,
                 modifier = Modifier.size(36.dp)
             )
         }
@@ -286,11 +304,48 @@ fun VideoPreview(
 
         // Controls overlay
         if (showControls) {
+            // Dipakai tombol play bawah DAN tombol play tengah (CapCut).
+            val togglePlayback: () -> Unit = {
+                if (exoPlayer.isPlaying) {
+                    exoPlayer.pause()
+                } else {
+                    if (exoPlayer.currentPosition < effectiveStartMs ||
+                        exoPlayer.currentPosition >= effectiveEndMs
+                    ) {
+                        exoPlayer.seekTo(effectiveStartMs)
+                        currentPosMs = effectiveStartMs
+                    }
+                    exoPlayer.play()
+                }
+            }
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(Color.Black.copy(alpha = 0.25f))
             ) {
+                // Tombol play besar di tengah (CapCut) — tampil saat dijeda
+                // dan tidak buffering. Ikon putih di atas ungu: kontras
+                // ~4,0:1 (ikon, ambang 3:1).
+                if (!isPlaying && !isBuffering && playerError == null) {
+                    IconButton(
+                        onClick = togglePlayback,
+                        modifier = Modifier
+                            .align(Alignment.Center)
+                            .size(72.dp)
+                            .testTag("video_preview_center_play"),
+                        colors = IconButtonDefaults.iconButtonColors(
+                            containerColor = HariMuColors.CapCutPurple.copy(alpha = 0.9f),
+                            contentColor = Color.White
+                        )
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.PlayArrow,
+                            contentDescription = stringResource(R.string.action_resume),
+                            tint = Color.White,
+                            modifier = Modifier.size(36.dp)
+                        )
+                    }
+                }
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -310,8 +365,8 @@ fun VideoPreview(
                             },
                             valueRange = 0f..maxSec,
                             colors = SliderDefaults.colors(
-                                thumbColor = HariMuColors.ElectricOrange,
-                                activeTrackColor = HariMuColors.ElectricOrange,
+                                thumbColor = HariMuColors.CapCutPurple,
+                                activeTrackColor = HariMuColors.CapCutPurple,
                                 inactiveTrackColor = Color.White.copy(alpha = 0.3f)
                             ),
                             modifier = Modifier.fillMaxWidth(),
@@ -334,14 +389,14 @@ fun VideoPreview(
                                         .offset(x = trackWidth * startX)
                                         .width(2.dp)
                                         .fillMaxHeight()
-                                        .background(HariMuColors.ElectricOrange)
+                                        .background(HariMuColors.CapCutPurple)
                                 )
                                 Box(
                                     modifier = Modifier
                                         .offset(x = trackWidth * endX)
                                         .width(2.dp)
                                         .fillMaxHeight()
-                                        .background(HariMuColors.ElectricOrange)
+                                        .background(HariMuColors.CapCutPurple)
                                 )
                             }
                         }
@@ -354,7 +409,11 @@ fun VideoPreview(
                     ) {
                         Text(
                             text = formatTimeMs(currentPosMs),
-                            style = MonoTextStyle.copy(fontSize = 12.sp, color = Color.White)
+                            style = MonoTextStyle.copy(
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White
+                            )
                         )
                         Text(
                             text = formatTimeMs(durationMs),
@@ -407,22 +466,10 @@ fun VideoPreview(
                             )
                         }
                         IconButton(
-                            onClick = {
-                                if (exoPlayer.isPlaying) {
-                                    exoPlayer.pause()
-                                } else {
-                                    if (exoPlayer.currentPosition < effectiveStartMs ||
-                                        exoPlayer.currentPosition >= effectiveEndMs
-                                    ) {
-                                        exoPlayer.seekTo(effectiveStartMs)
-                                        currentPosMs = effectiveStartMs
-                                    }
-                                    exoPlayer.play()
-                                }
-                            },
+                            onClick = togglePlayback,
                             modifier = Modifier.size(56.dp),
                             colors = IconButtonDefaults.iconButtonColors(
-                                containerColor = HariMuColors.ElectricOrange.copy(alpha = 0.9f),
+                                containerColor = HariMuColors.CapCutPurple.copy(alpha = 0.9f),
                                 contentColor = Color.White
                             )
                         ) {
@@ -485,7 +532,7 @@ fun VideoPreview(
                                 R.string.editor_clip_speed_label,
                                 String.format(Locale.US, "%.2f", speed)
                             ),
-                            style = MonoTextStyle.copy(fontSize = 11.sp, color = HariMuColors.ElectricOrange)
+                            style = MonoTextStyle.copy(fontSize = 11.sp, color = HariMuColors.CapCutPurple)
                         )
                     }
                 }

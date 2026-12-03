@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.MovieCreation
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -50,6 +51,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -64,6 +66,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -74,13 +77,18 @@ import com.harimu.app.R
 import com.harimu.app.core.data.AppSettings
 import com.harimu.app.core.data.EditorClipSpec
 import com.harimu.app.core.data.VideoProjectEntity
+import com.harimu.app.core.design.HariMuColors
 import com.harimu.app.core.design.HariMuThemeTokens
 import com.harimu.app.core.design.MonoTextStyle
 import com.harimu.app.core.design.video.ClipInspector
 import com.harimu.app.core.design.video.ExportDialog
+import com.harimu.app.core.design.video.InspectorSection
 import com.harimu.app.core.design.video.TimelineTrack
 import com.harimu.app.core.design.video.VideoPreview
 import com.harimu.app.core.design.video.VideoPreviewPlaceholder
+import com.harimu.app.core.design.video.VideoToolToolbar
+import com.harimu.app.core.design.video.VideoToolbarTarget
+import com.harimu.app.core.design.video.buildVideoToolbarItems
 import com.harimu.app.core.media.VideoEditorMath
 import com.harimu.app.core.toolapi.ToolOutputFile
 import com.harimu.app.core.toolapi.ToolProgress
@@ -158,6 +166,34 @@ fun VideoEditorScreen(
         }
     }
 
+    // Fase 4 — CapCut: permintaan seek dari timeline (posisi sumber dalam
+    // klip terpilih) + seksi inspector yang difokuskan toolbar.
+    var seekRequestMs by remember { mutableStateOf<Long?>(null) }
+    var focusedSection by remember { mutableStateOf<InspectorSection?>(null) }
+    var focusRequest by remember { mutableIntStateOf(0) }
+
+    val onToolbarTarget: (VideoToolbarTarget) -> Unit = { target ->
+        when (target) {
+            is VideoToolbarTarget.FocusSection -> {
+                focusedSection = target.section
+                focusRequest++
+            }
+            is VideoToolbarTarget.OpenTool -> openInToolHandler(target.toolId, target.params)
+        }
+    }
+
+    // Ketuk ruler timeline → pilih klip yang berisi posisi itu lalu minta
+    // preview pindah ke posisi sumber di dalam klip tersebut.
+    val onTimelineSeek: (Long) -> Unit = { timelineMs ->
+        VideoEditorMath.seekTargetForTimelineMs(timelineMs, state.clips)?.let { target ->
+            if (target.clipId != state.selectedClip?.id) vm.selectClip(target.clipId)
+            seekRequestMs = target.sourceMs
+        }
+    }
+
+    // Preview CapCut: 55% tinggi viewport portrait.
+    val previewHeight: Dp = (configuration.screenHeightDp * 0.55f).dp
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -217,12 +253,18 @@ fun VideoEditorScreen(
                         androidx.compose.foundation.layout.Spacer(Modifier.width(4.dp))
                         Text(stringResource(R.string.editor_save_btn))
                     }
-                    // Export button opens dialog
+                    // Export button opens dialog — pill hijau CapCut (Fase 4):
+                    // teks gelap DeepObsidian di atas hijau terang.
                     Button(
                         onClick = {
                             showExportDialog = true
                         },
                         enabled = state.clips.isNotEmpty() && !state.isExporting,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = HariMuColors.CapCutExportGreen,
+                            contentColor = HariMuColors.DeepObsidian
+                        ),
+                        shape = RoundedCornerShape(100.dp),
                         modifier = Modifier
                             .testTag("editor_export_button")
                             .heightIn(min = 48.dp)
@@ -249,7 +291,13 @@ fun VideoEditorScreen(
                 vm = vm,
                 isEnglish = isEnglish,
                 onAddClips = onAddClipsClick,
-                onOpenInTool = openInToolHandler
+                onOpenInTool = openInToolHandler,
+                seekRequestMs = seekRequestMs,
+                onSeekRequestConsumed = { seekRequestMs = null },
+                onTimelineSeek = onTimelineSeek,
+                focusedSection = focusedSection,
+                focusRequest = focusRequest,
+                onToolbarTarget = onToolbarTarget
             )
         } else {
             // Portrait: Stacked layout
@@ -261,7 +309,14 @@ fun VideoEditorScreen(
                 vm = vm,
                 isEnglish = isEnglish,
                 onAddClips = onAddClipsClick,
-                onOpenInTool = openInToolHandler
+                onOpenInTool = openInToolHandler,
+                previewHeight = previewHeight,
+                seekRequestMs = seekRequestMs,
+                onSeekRequestConsumed = { seekRequestMs = null },
+                onTimelineSeek = onTimelineSeek,
+                focusedSection = focusedSection,
+                focusRequest = focusRequest,
+                onToolbarTarget = onToolbarTarget
             )
         }
     }
@@ -367,17 +422,124 @@ private fun PortraitLayout(
     vm: VideoEditorViewModel,
     isEnglish: Boolean,
     onAddClips: () -> Unit,
-    onOpenInTool: (String, Map<String, Any>) -> Unit
+    onOpenInTool: (String, Map<String, Any>) -> Unit,
+    previewHeight: Dp,
+    seekRequestMs: Long?,
+    onSeekRequestConsumed: () -> Unit,
+    onTimelineSeek: (Long) -> Unit,
+    focusedSection: InspectorSection?,
+    focusRequest: Int,
+    onToolbarTarget: (VideoToolbarTarget) -> Unit
 ) {
+    // Urutan CapCut (Fase 4): preview 55% atas → toolbar → timeline mini
+    // → inspector → kontrol proyek (judul + tambah klip + resolusi) di
+    // bawah agar preview tetap dominan. Kontrol proyek pindah dari atas
+    // ke bawah — perilaku tidak berubah.
+    val scrollState = rememberScrollState()
+    LaunchedEffect(focusRequest) {
+        if (focusRequest > 0) scrollState.animateScrollTo(scrollState.maxValue)
+    }
+
+    var activePlayheadMs by remember(state.selectedClip?.id) {
+        mutableLongStateOf(state.selectedClip?.trimStartMs ?: 0L)
+    }
+    // Posisi preview (sumber, dalam klip terpilih) → ms global timeline.
+    val timelinePlayheadMs = state.selectedClip?.let { selected ->
+        VideoEditorMath.timelinePositionMs(
+            state.clips,
+            selected.id,
+            activePlayheadMs,
+            selected.trimStartMs
+        )
+    } ?: 0L
+
     Box(modifier = modifier, contentAlignment = Alignment.TopCenter) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .widthIn(max = HariMuThemeTokens.layout.catalogMaxWidth)
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scrollState)
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+            // Preview area
+            if (state.selectedClip != null) {
+                VideoPreview(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(previewHeight)
+                        .testTag("editor_preview"),
+                    clipUriString = state.selectedClip!!.uriString,
+                    clipId = state.selectedClip!!.id,
+                    trimStartMs = state.selectedClip!!.trimStartMs,
+                    trimEndMs = state.selectedClip!!.trimEndMs,
+                    speed = state.selectedClip!!.speed,
+                    rotationDeg = state.selectedClip!!.rotationDeg,
+                    muteAudio = state.selectedClip!!.muteAudio,
+                    durationMs = state.selectedClip!!.durationMs,
+                    onPositionChanged = { pos -> activePlayheadMs = pos },
+                    showTrimHandles = true,
+                    seekRequestMs = seekRequestMs,
+                    onSeekRequestConsumed = onSeekRequestConsumed
+                )
+            } else {
+                VideoPreviewPlaceholder(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(previewHeight),
+                    title = stringResource(R.string.editor_preview_no_clip),
+                    subtitle = stringResource(R.string.editor_preview_select_clip)
+                )
+            }
+
+            // Toolbar CapCut — hanya bila ada klip terpilih.
+            state.selectedClip?.let { selected ->
+                VideoToolToolbar(
+                    items = buildVideoToolbarItems(selected),
+                    focusedSection = focusedSection,
+                    onTargetSelected = onToolbarTarget
+                )
+            }
+
+            // Timeline
+            TimelineTrack(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("editor_timeline"),
+                clips = state.clips,
+                selectedClipId = state.selectedClip?.id,
+                onClipSelected = vm::selectClip,
+                onClipMoved = { from, to ->
+                    state.clips.getOrNull(from)?.let { moved ->
+                        vm.moveClip(moved.id, if (to > from) 1 else -1)
+                    }
+                },
+                onClipRemoved = { clipId -> vm.removeClip(clipId) },
+                onClipDuplicated = { clipId -> vm.duplicateClip(clipId) },
+                zoomLevel = state.timelineZoom,
+                onZoomChanged = vm::setTimelineZoom,
+                showThumbnails = true,
+                playheadMs = timelinePlayheadMs,
+                onSeekToMs = onTimelineSeek
+            )
+
+            // Clip Inspector
+            state.selectedClip?.let { activeClip ->
+                val activeIndex = state.clips.indexOfFirst { it.id == activeClip.id }.coerceAtLeast(0)
+                ClipInspector(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("editor_inspector"),
+                    clipIndex = activeIndex,
+                    clip = activeClip,
+                    onUpdate = { updated -> vm.updateSelectedClip { updated } },
+                    onOpenInTool = onOpenInTool,
+                    currentPlayheadMs = { activePlayheadMs },
+                    showAdvancedActions = true,
+                    highlightSection = focusedSection
+                )
+            }
+
             // Project title
             OutlinedTextField(
                 value = state.title,
@@ -424,74 +586,6 @@ private fun PortraitLayout(
                     }
                 }
             }
-
-            var activePlayheadMs by remember(state.selectedClip?.id) {
-                mutableLongStateOf(state.selectedClip?.trimStartMs ?: 0L)
-            }
-
-            // Preview area
-            if (state.selectedClip != null) {
-                VideoPreview(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(280.dp)
-                        .testTag("editor_preview"),
-                    clipUriString = state.selectedClip!!.uriString,
-                    clipId = state.selectedClip!!.id,
-                    trimStartMs = state.selectedClip!!.trimStartMs,
-                    trimEndMs = state.selectedClip!!.trimEndMs,
-                    speed = state.selectedClip!!.speed,
-                    rotationDeg = state.selectedClip!!.rotationDeg,
-                    muteAudio = state.selectedClip!!.muteAudio,
-                    durationMs = state.selectedClip!!.durationMs,
-                    onPositionChanged = { pos -> activePlayheadMs = pos },
-                    showTrimHandles = true
-                )
-            } else {
-                VideoPreviewPlaceholder(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(280.dp),
-                    title = stringResource(R.string.editor_preview_no_clip),
-                    subtitle = stringResource(R.string.editor_preview_select_clip)
-                )
-            }
-
-            // Timeline
-            TimelineTrack(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("editor_timeline"),
-                clips = state.clips,
-                selectedClipId = state.selectedClip?.id,
-                onClipSelected = vm::selectClip,
-                onClipMoved = { from, to ->
-                    state.clips.getOrNull(from)?.let { moved ->
-                        vm.moveClip(moved.id, if (to > from) 1 else -1)
-                    }
-                },
-                onClipRemoved = { clipId -> vm.removeClip(clipId) },
-                onClipDuplicated = { clipId -> vm.duplicateClip(clipId) },
-                zoomLevel = state.timelineZoom,
-                onZoomChanged = vm::setTimelineZoom,
-                showThumbnails = true
-            )
-
-            // Clip Inspector
-            state.selectedClip?.let { activeClip ->
-                val activeIndex = state.clips.indexOfFirst { it.id == activeClip.id }.coerceAtLeast(0)
-                ClipInspector(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("editor_inspector"),
-                    clipIndex = activeIndex,
-                    clip = activeClip,
-                    onUpdate = { updated -> vm.updateSelectedClip { updated } },
-                    onOpenInTool = onOpenInTool,
-                    currentPlayheadMs = { activePlayheadMs },
-                    showAdvancedActions = true
-                )
-            }
         }
     }
 }
@@ -504,16 +598,36 @@ private fun LandscapeLayout(
     vm: VideoEditorViewModel,
     isEnglish: Boolean,
     onAddClips: () -> Unit,
-    onOpenInTool: (String, Map<String, Any>) -> Unit
+    onOpenInTool: (String, Map<String, Any>) -> Unit,
+    seekRequestMs: Long?,
+    onSeekRequestConsumed: () -> Unit,
+    onTimelineSeek: (Long) -> Unit,
+    focusedSection: InspectorSection?,
+    focusRequest: Int,
+    onToolbarTarget: (VideoToolbarTarget) -> Unit
 ) {
     var activePlayheadMs by remember(state.selectedClip?.id) {
         mutableLongStateOf(state.selectedClip?.trimStartMs ?: 0L)
+    }
+    val timelinePlayheadMs = state.selectedClip?.let { selected ->
+        VideoEditorMath.timelinePositionMs(
+            state.clips,
+            selected.id,
+            activePlayheadMs,
+            selected.trimStartMs
+        )
+    } ?: 0L
+
+    // Scroll panel kanan ke inspector saat toolbar meminta fokus seksi.
+    val rightScrollState = rememberScrollState()
+    LaunchedEffect(focusRequest) {
+        if (focusRequest > 0) rightScrollState.animateScrollTo(rightScrollState.maxValue)
     }
 
     Row(
         modifier = modifier.fillMaxSize()
     ) {
-        // Left pane: Preview (60% width)
+        // Left pane: Preview (60% width) + toolbar CapCut di bawahnya
         Box(
             modifier = Modifier
                 .weight(0.6f)
@@ -539,7 +653,9 @@ private fun LandscapeLayout(
                         muteAudio = state.selectedClip!!.muteAudio,
                         durationMs = state.selectedClip!!.durationMs,
                         onPositionChanged = { pos -> activePlayheadMs = pos },
-                        showTrimHandles = true
+                        showTrimHandles = true,
+                        seekRequestMs = seekRequestMs,
+                        onSeekRequestConsumed = onSeekRequestConsumed
                     )
                 } else {
                     VideoPreviewPlaceholder(
@@ -548,6 +664,14 @@ private fun LandscapeLayout(
                             .weight(1f),
                         title = stringResource(R.string.editor_preview_no_clip),
                         subtitle = stringResource(R.string.editor_preview_select_clip)
+                    )
+                }
+
+                state.selectedClip?.let { selected ->
+                    VideoToolToolbar(
+                        items = buildVideoToolbarItems(selected),
+                        focusedSection = focusedSection,
+                        onTargetSelected = onToolbarTarget
                     )
                 }
             }
@@ -563,7 +687,7 @@ private fun LandscapeLayout(
                 .background(MaterialTheme.colorScheme.surfaceContainerLowest)
         ) {
             Column(
-                modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),
+                modifier = Modifier.fillMaxSize().verticalScroll(rightScrollState).padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 // Project title (compact)
@@ -624,7 +748,9 @@ private fun LandscapeLayout(
                     onZoomChanged = vm::setTimelineZoom,
                     showThumbnails = true,
                     minClipWidth = 60f,
-                    maxClipWidth = 200f
+                    maxClipWidth = 200f,
+                    playheadMs = timelinePlayheadMs,
+                    onSeekToMs = onTimelineSeek
                 )
 
                 // Clip Inspector
@@ -639,7 +765,8 @@ private fun LandscapeLayout(
                         onUpdate = { updated -> vm.updateSelectedClip { updated } },
                         onOpenInTool = onOpenInTool,
                         currentPlayheadMs = { activePlayheadMs },
-                        showAdvancedActions = true
+                        showAdvancedActions = true,
+                        highlightSection = focusedSection
                     )
                 }
             }

@@ -19,12 +19,17 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import com.harimu.app.core.data.EditorClipSpec
 import com.harimu.app.core.data.JobEntity
 import com.harimu.app.core.design.jobs.JobCenterFilter
 import com.harimu.app.core.design.jobs.JobFilterChips
 import com.harimu.app.core.design.jobs.JobRow
 import com.harimu.app.core.design.jobs.JobStatusCounts
 import com.harimu.app.core.design.jobs.JobStatusSummary
+import com.harimu.app.core.design.video.InspectorSection
+import com.harimu.app.core.design.video.VideoToolToolbar
+import com.harimu.app.core.design.video.buildVideoToolbarItems
 import com.harimu.app.core.jobs.ToolJobWorker
 import java.text.SimpleDateFormat
 import java.util.Locale
@@ -430,5 +435,43 @@ private fun PreviewJobRoom() {
                 onOpenDetails = {}
             )
         }
+    }
+}
+
+@Preview(showBackground = true, name = "Video Tool Toolbar Light")
+@Preview(
+    showBackground = true,
+    uiMode = Configuration.UI_MODE_NIGHT_YES,
+    name = "Video Tool Toolbar Dark"
+)
+@Composable
+private fun PreviewVideoToolToolbar() {
+    val sampleClip = EditorClipSpec(
+        id = "preview-clip",
+        uriString = "file:///preview.mp4",
+        displayName = "Liburan.mp4",
+        durationMs = 30_000L,
+        trimStartMs = 5_000L,
+        trimEndMs = 25_000L,
+        speed = 1.0f,
+        rotationDeg = 0,
+        muteAudio = false
+    )
+    Column(
+        modifier = Modifier.padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        Text(text = "Toolbar — tanpa fokus", style = MaterialTheme.typography.labelLarge)
+        VideoToolToolbar(
+            items = buildVideoToolbarItems(sampleClip),
+            focusedSection = null,
+            onTargetSelected = {}
+        )
+        Text(text = "Toolbar — Potong fokus (Trim)", style = MaterialTheme.typography.labelLarge)
+        VideoToolToolbar(
+            items = buildVideoToolbarItems(sampleClip),
+            focusedSection = InspectorSection.Trim,
+            onTargetSelected = {}
+        )
     }
 }

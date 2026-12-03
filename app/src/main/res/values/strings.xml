@@ -234,6 +234,14 @@
     <string name="editor_tool_text_overlay">Teks Overlay</string>
     <string name="editor_tool_trim_precise">Trim Presisi</string>
     <string name="editor_tool_volume">Volume Video</string>
+
+    <!-- Video Tool Toolbar (Fase 4 — CapCut Mobile Studio) -->
+    <string name="video_toolbar_trim">Potong</string>
+    <string name="video_toolbar_text">Teks</string>
+    <string name="video_toolbar_sticker">Stiker</string>
+    <string name="video_toolbar_effects">Efek</string>
+    <string name="video_toolbar_audio">Audio</string>
+    <string name="video_toolbar_filter">Filter</string>
     <string name="video_cd_forward_10">Maju 10 detik</string>
     <string name="video_cd_forward_5">Maju 5 detik</string>
     <string name="video_cd_rewind_10">Mundur 10 detik</string>
