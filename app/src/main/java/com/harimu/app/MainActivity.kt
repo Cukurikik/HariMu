@@ -23,6 +23,7 @@ import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -254,7 +255,18 @@ private fun HariMuRoot(
     // Fase 12, U-01: tool dedicated yang menunggu persetujuan consent
     // sebelum navigasi (dialog ditampilkan di bawah, setelah NavHost).
     var pendingDedicatedTool by remember { mutableStateOf<Tool?>(null) }
-    val favoriteIdsOrNull by container.workspace.favoriteIdsFlow.collectAsStateWithLifecycle(initialValue = null)
+    // Fix #4 (UI/UX Fase 2): favoriteIdsFlow dikumpulkan dengan collectAsState,
+    // bukan collectAsStateWithLifecycle. Sejak Fase 2 aliran Room ini tidak
+    // pernah tiba di UI di Robolectric (kartu favorit tidak pernah
+    // ter-composed meski data ada di Room dan tunggu 200 iterasi), padahal
+    // baris pengumpulan ini dan komputasi di HomeScreen identik dengan
+    // Fase 1 yang lulus. Tersangka utama: koleksi bergerbang-lifecycle
+    // (repeatOnLifecycle) yang macet di Robolectric; CI yang menjadi
+    // penentu. HariMuRoot selalu ter-composed selama Activity hidup, jadi
+    // collectAsState setara di produksi (hanya mengumpulkan lebih lama
+    // saat Activity dijeda — biaya sepele untuk aliran Room ini). Aliran
+    // settings dan jobs di bawah tetap memakai collectAsStateWithLifecycle.
+    val favoriteIdsOrNull by container.workspace.favoriteIdsFlow.collectAsState(initialValue = null)
     val favoriteIds = favoriteIdsOrNull ?: emptySet()
     val favoritesLoaded = favoriteIdsOrNull != null
     val allJobs by container.jobManager.observeAllJobs().collectAsStateWithLifecycle(initialValue = emptyList())

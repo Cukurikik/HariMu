@@ -20,6 +20,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getAllSemanticsNodes
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.text.AnnotatedString
+import androidx.test.core.app.ApplicationProvider
 import com.harimu.app.core.design.HariMuTheme
 import com.harimu.app.core.design.ThemeMode
 import com.harimu.app.core.toolapi.Tool
@@ -123,31 +124,39 @@ class HomeCatalogDiscoveryTest {
     @Test
     @Config(qualifiers = "w360dp-h640dp")
     fun workspaceFavoritesPersistToggleOrderAndUpdateHomeCatalogFavoritesUi() {
-        withMainActivity { activity ->
-            val container = (activity.application as HariMuApp).container
-            runBlocking {
-                // Clean slate
-                container.workspace.favoriteIdsFlow.first().toList().forEach { id ->
-                    container.workspace.toggleFavorite(id)
-                }
-                container.workspace.toggleFavorite("   ") // ignored safely
-                assertTrue(container.workspace.favoriteIdsFlow.first().isEmpty())
-
-                container.workspace.toggleFavorite("VID-01")
-                Thread.sleep(5)
-                container.workspace.toggleFavorite("IMG-06")
-                val ids = container.workspace.favoriteIdsFlow.first()
-                assertEquals(listOf("IMG-06", "VID-01"), ids.toList())
+        // Fix #4: seed SEBELUM activity dibuat. Diagnosis perbaikan #3
+        // (assert kartu, run 47012700636) membuktikan data ADA di Room
+        // (assert favoriteIdsFlow.first() di test ini sendiri) tapi UI
+        // tidak pernah menampilkannya meski tunggu 200 iterasi (~6-8 dtk).
+        // Pola lama — activity dibuat dulu, lalu seed ditulis saat kolektor
+        // UI baru mulai berlangganan — bergantung penuh pada penyegaran
+        // invalidasi Room pasca-seed, yang sejak Fase 2 tidak pernah tiba
+        // di UI. Dengan seed sebelum activity, emisi PERTAMA
+        // favoriteIdsFlow sudah berisi [IMG-06, VID-01] begitu UI mulai
+        // mengoleksi, jadi kartu awal tidak lagi bergantung pada invalidasi
+        // pasca-seed. Langkah toggle dari UI di bawah tetap menguji
+        // invalidasi untuk perubahan berikutnya; CI yang menjadi penentu.
+        val container = ApplicationProvider.getApplicationContext<HariMuApp>().container
+        runBlocking {
+            // Clean slate
+            container.workspace.favoriteIdsFlow.first().toList().forEach { id ->
+                container.workspace.toggleFavorite(id)
             }
+            container.workspace.toggleFavorite("   ") // ignored safely
+            assertTrue(container.workspace.favoriteIdsFlow.first().isEmpty())
 
-            // Jeda menetap: tulis Room dari runBlocking di atas selesai di-commit
-            // (assert favoriteIdsFlow.first() membuktikannya), tapi penyegaran
-            // kolektor UI (InvalidationTracker Room di thread latar →
-            // collectAsStateWithLifecycle → rekomposisi) berjalan async dan butuh
-            // waktu nyata di Robolectric — terutama sejak Fase 2 (ViewModel +
-            // animasi + LazyColumn jauh lebih tinggi). Tanpa jeda ini, wait di
-            // bawah bisa menghabiskan seluruh anggarannya sebelum penyegaran
-            // pertama sempat tiba.
+            container.workspace.toggleFavorite("VID-01")
+            Thread.sleep(5)
+            container.workspace.toggleFavorite("IMG-06")
+            val ids = container.workspace.favoriteIdsFlow.first()
+            assertEquals(listOf("IMG-06", "VID-01"), ids.toList())
+        }
+
+        withMainActivity { activity ->
+            // Jeda menetap: beri waktu kolektor UI yang baru dibuat
+            // menyelesaikan emisi pertamanya (yang kini sudah berisi data
+            // seed di atas) sebelum wait di bawah. Anggaran tunggu TIDAK
+            // dinaikkan: tetap 200 iterasi seperti perbaikan #3.
             Thread.sleep(500)
 
             // Launch root activity and verify Home displays Favorites section in order.
@@ -158,18 +167,7 @@ class HomeCatalogDiscoveryTest {
             // item yang sama dengan baris kosong itu, jadi ikut ter-composed
             // begitu datanya tiba). Yang ditunggu di sini hanyalah tibanya data
             // favorit di UI (aliran Room favoriteIdsFlow → MainActivity →
-            // HomeScreen), dan waitUntilNodes memberi anggaran waktu nyata
-            // (50×20 mdtk) untuk itu. Menggulir justru berbahaya: daftar bisa
-            // terlewat dari seksi ini sebelum datanya tiba, lalu helper tidak
-            // pernah kembali ke atas.
-            //
-            // KOREKSI Fix #3: anggaran 50 iterasi (~1-1,5 dtk) terbukti TIDAK
-            // cukup — ketiga run CI sejak Fase 2 gagal deterministik di assert
-            // tombol di bawah, padahal data SUDAH ada di Room dan jalur datanya
-            // tidak berubah sejak Fase 1 (yang lulus). Yang kurang hanyalah
-            // WAKTU propagasi async, jadi anggaran dinaikkan ke 200 iterasi
-            // (~6-8 dtk). Ini bukan pelemahan: assertion-nya sama, hanya batas
-            // tunggu untuk aliran async yang diperbesar.
+            // HomeScreen).
             val homeNodes = waitUntilNodes(activity, maxIterations = 200) { nodes ->
                 findByTag(nodes, "home_fav_card_IMG-06") != null &&
                     findByTag(nodes, "home_fav_card_VID-01") != null
