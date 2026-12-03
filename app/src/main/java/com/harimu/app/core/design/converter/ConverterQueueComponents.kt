@@ -193,7 +193,7 @@ private fun ConverterJobCard(
         ToolJobWorker.STATUS_FAILED -> MaterialTheme.colorScheme.error.copy(alpha = 0.6f)
         ToolJobWorker.STATUS_INTERRUPTED -> semantic.warning.copy(alpha = 0.6f)
         ToolJobWorker.STATUS_PREPARING,
-        ToolJobWorker.STATUS_RUNNING -> HariMuColors.GroupConverter.copy(alpha = 0.65f)
+        ToolJobWorker.STATUS_RUNNING -> HariMuColors.PipelineSteelBlue.copy(alpha = 0.65f)
         else -> MaterialTheme.colorScheme.outlineVariant
     }
 
@@ -260,7 +260,7 @@ private fun ConverterJobCard(
                 LinearProgressIndicator(
                     progress = { (job.progressPercent.coerceIn(0, 100)) / 100f },
                     modifier = Modifier.fillMaxWidth(),
-                    color = HariMuColors.GroupConverter
+                    color = HariMuColors.PipelineSteelBlue
                 )
                 if (job.progressMessage.isNotBlank()) {
                     Text(

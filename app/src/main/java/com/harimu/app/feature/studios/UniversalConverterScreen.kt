@@ -65,6 +65,7 @@ import com.harimu.app.AppContainer
 import com.harimu.app.R
 import com.harimu.app.core.converter.ConverterWorkflow
 import com.harimu.app.core.data.AppSettings
+import com.harimu.app.core.data.JobEntity
 import com.harimu.app.core.design.EmptyState
 import com.harimu.app.core.design.EngineBadge
 import com.harimu.app.core.design.HariMuColors
@@ -83,9 +84,16 @@ import com.harimu.app.core.design.converter.ConverterSourceCard
 import com.harimu.app.core.design.converter.ConverterTargetMatrix
 import com.harimu.app.core.design.converter.ConverterWorkflowSearchBar
 import com.harimu.app.core.design.converter.ConverterWorkflowStrip
+import com.harimu.app.core.design.converter.ConveyorProgress
+import com.harimu.app.core.design.converter.PipelineArrowDown
+import com.harimu.app.core.design.converter.PipelineInputFormatRow
+import com.harimu.app.core.design.converter.PipelineMath
+import com.harimu.app.core.design.converter.PipelineOutputStation
+import com.harimu.app.core.design.converter.StationCard
 import com.harimu.app.core.jobs.ToolJobWorker
 import com.harimu.app.core.toolapi.Tool
 import com.harimu.app.core.toolapi.ToolGroup
+import com.harimu.app.core.toolapi.ToolOutputFile
 import com.harimu.app.core.toolapi.ToolRegistry
 import com.harimu.app.feature.toolscreen.ExportState
 import com.harimu.app.feature.toolscreen.ExportStatusBanner
@@ -150,6 +158,28 @@ fun UniversalConverterScreen(
         val cm = context.getSystemService(ClipboardManager::class.java)
         cm?.setPrimaryClip(ClipData.newPlainText("HariMu Converter Output", text))
         Toast.makeText(context, copiedToast, Toast.LENGTH_SHORT).show()
+    }
+
+    // Aksi keluaran dipakai dua tempat (stasiun Output Fase 6 + antrean job):
+    // didefinisikan sekali di sini agar perilakunya identik di keduanya.
+    val convertAgainToast = stringResource(R.string.pipeline_convert_again_added)
+    val onOpenOutput: (ToolOutputFile) -> Unit = { out -> openFile(out, container.storage, context) }
+    val onShareOutput: (ToolOutputFile) -> Unit = { out -> shareFile(out, container.storage, context) }
+    val onSaveOutput: (ToolOutputFile) -> Unit = { out ->
+        vm.exportToDefaultFolderOrRequestSaf(
+            output = out,
+            defaultTreeUri = settings.outputFolderUri,
+            onRequestSaf = { target -> safSaveLauncher.launch(target.displayName) }
+        )
+    }
+    val onUploadOutput: (ToolOutputFile) -> Unit = { out ->
+        uploadToCloud(out, container, settings, scope, context, isEnglish)
+    }
+    // "Konversi Lagi": berkas hasil menjadi masukan baru lewat jalur yang sama
+    // dengan pemilih berkas (vm.addFiles + FileProvider content Uri).
+    val onConvertAgain: (ToolOutputFile) -> Unit = { out ->
+        vm.addFiles(listOf(container.storage.contentUriForFile(out.file)))
+        Toast.makeText(context, convertAgainToast, Toast.LENGTH_SHORT).show()
     }
 
     val activeCount = jobs.count {
@@ -248,6 +278,7 @@ fun UniversalConverterScreen(
                         if (state.mode == ConverterScreenMode.WORKBENCH) {
                             ConverterWorkbenchPane(
                                 state = state,
+                                jobs = jobs,
                                 isEnglish = isEnglish,
                                 vm = vm,
                                 onPickFiles = { multiFilePicker.launch(arrayOf("*/*")) },
@@ -262,7 +293,11 @@ fun UniversalConverterScreen(
                                     )
                                 },
                                 onRun = ::triggerEnqueue,
-                                onOpenAdvancedTool = onOpenTool
+                                onOpenAdvancedTool = onOpenTool,
+                                onOpenOutput = onOpenOutput,
+                                onShareOutput = onShareOutput,
+                                onSaveOutput = onSaveOutput,
+                                onConvertAgain = onConvertAgain
                             )
                         } else {
                             ConverterWorkflowsPane(
@@ -293,18 +328,10 @@ fun UniversalConverterScreen(
                             onCancelJob = vm::cancelJob,
                             onRetryJob = { job -> vm.retryJob(job.jobId, isEnglish) },
                             canRetryJob = vm::canRetry,
-                            onOpenOutput = { out -> openFile(out, container.storage, context) },
-                            onShareOutput = { out -> shareFile(out, container.storage, context) },
-                            onSaveOutput = { out ->
-                                vm.exportToDefaultFolderOrRequestSaf(
-                                    output = out,
-                                    defaultTreeUri = settings.outputFolderUri,
-                                    onRequestSaf = { target -> safSaveLauncher.launch(target.displayName) }
-                                )
-                            },
-                            onUploadOutput = { out ->
-                                uploadToCloud(out, container, settings, scope, context, isEnglish)
-                            },
+                            onOpenOutput = onOpenOutput,
+                            onShareOutput = onShareOutput,
+                            onSaveOutput = onSaveOutput,
+                            onUploadOutput = onUploadOutput,
                             uploadTasks = uploadTasks,
                             onRetryUpload = { task -> retryCloudUpload(task, container, scope, context, isEnglish) },
                             onClearFinished = vm::clearFinishedJobs,
@@ -331,6 +358,7 @@ fun UniversalConverterScreen(
                     if (state.mode == ConverterScreenMode.WORKBENCH) {
                         ConverterWorkbenchPane(
                             state = state,
+                            jobs = jobs,
                             isEnglish = isEnglish,
                             vm = vm,
                             onPickFiles = { multiFilePicker.launch(arrayOf("*/*")) },
@@ -343,7 +371,11 @@ fun UniversalConverterScreen(
                                 textFilePicker.launch(arrayOf("text/*", "application/json", "application/xml", "*/*"))
                             },
                             onRun = ::triggerEnqueue,
-                            onOpenAdvancedTool = onOpenTool
+                            onOpenAdvancedTool = onOpenTool,
+                            onOpenOutput = onOpenOutput,
+                            onShareOutput = onShareOutput,
+                            onSaveOutput = onSaveOutput,
+                            onConvertAgain = onConvertAgain
                         )
                     } else {
                         ConverterWorkflowsPane(
@@ -365,18 +397,10 @@ fun UniversalConverterScreen(
                         onCancelJob = vm::cancelJob,
                         onRetryJob = { job -> vm.retryJob(job.jobId, isEnglish) },
                         canRetryJob = vm::canRetry,
-                        onOpenOutput = { out -> openFile(out, container.storage, context) },
-                        onShareOutput = { out -> shareFile(out, container.storage, context) },
-                        onSaveOutput = { out ->
-                            vm.exportToDefaultFolderOrRequestSaf(
-                                output = out,
-                                defaultTreeUri = settings.outputFolderUri,
-                                onRequestSaf = { target -> safSaveLauncher.launch(target.displayName) }
-                            )
-                        },
-                        onUploadOutput = { out ->
-                            uploadToCloud(out, container, settings, scope, context, isEnglish)
-                        },
+                        onOpenOutput = onOpenOutput,
+                        onShareOutput = onShareOutput,
+                        onSaveOutput = onSaveOutput,
+                        onUploadOutput = onUploadOutput,
                         uploadTasks = uploadTasks,
                         onRetryUpload = { task -> retryCloudUpload(task, container, scope, context, isEnglish) },
                         onClearFinished = vm::clearFinishedJobs,
@@ -433,13 +457,18 @@ private fun ConverterModeSwitcher(mode: ConverterScreenMode, onSelectMode: (Conv
 @Composable
 private fun ConverterWorkbenchPane(
     state: UniversalConverterUiState,
+    jobs: List<JobEntity>,
     isEnglish: Boolean,
     vm: UniversalConverterViewModel,
     onPickFiles: () -> Unit,
     onPickMedia: () -> Unit,
     onLoadTextFromFile: () -> Unit,
     onRun: () -> Unit,
-    onOpenAdvancedTool: (Tool) -> Unit
+    onOpenAdvancedTool: (Tool) -> Unit,
+    onOpenOutput: (ToolOutputFile) -> Unit,
+    onShareOutput: (ToolOutputFile) -> Unit,
+    onSaveOutput: (ToolOutputFile) -> Unit,
+    onConvertAgain: (ToolOutputFile) -> Unit
 ) {
     val context = LocalContext.current
     val focusedTool = state.focusedTool
@@ -451,117 +480,170 @@ private fun ConverterWorkbenchPane(
         )
     }
 
-    ConverterSourceCard(
-        isTextMode = state.isTextMode,
-        sources = state.sources,
-        textInput = state.textInput,
-        detectedTextFormat = state.detectedTextFormat,
-        isEnglish = isEnglish,
-        onSetTextMode = vm::setTextMode,
-        onPickMedia = onPickMedia,
-        onPickFiles = onPickFiles,
-        onRemoveFile = vm::removeFileAt,
-        onClearFiles = vm::clearFiles,
-        onTextChange = vm::setTextInput,
-        onLoadTextFromFile = onLoadTextFromFile,
-        onLoadSample = vm::loadSample,
-        sourceWarningMessage = state.sourceWarningMessage
-    )
-
     val hasAnyInput = if (state.isTextMode) state.textInput.isNotBlank() else state.sources.isNotEmpty()
-    if (!hasAnyInput) return
+    val activeJob = remember(jobs) { PipelineMath.activeJob(jobs) }
+    val finishedJob = remember(jobs) { PipelineMath.latestFinishedJob(jobs) }
 
-    ConverterTargetMatrix(
-        targets = state.availableTargets,
-        selectedTargetId = state.selectedTargetId,
-        unsupportedReasons = state.unsupportedReasons(isEnglish),
-        isEnglish = isEnglish,
-        onSelectTarget = vm::selectTarget,
-        mixedIncompatibleReason = state.mixedIncompatibleReason(isEnglish)
-    )
-
-    val target = state.selectedTarget
-    val tool = state.selectedTool
-    val validation = state.validate(isEnglish)
-
-    if (target != null && tool != null) {
-        target.limitNote(isEnglish)?.let { note ->
-            ConverterCapabilityNoticeBanner(
-                title = stringResource(R.string.converter_honest_limits_title),
-                message = note,
-                isWarning = target.isLimitedOrBasic,
-                modifier = Modifier.testTag("converter_target_limit_banner")
-            )
-        }
-
-        val visibleParams = state.visibleParams
-        if (visibleParams.isNotEmpty()) {
-            ToolParameterPanel(
-                params = visibleParams,
-                paramValues = state.mergedParams(),
-                onParamChange = vm::setParam,
-                validators = remember(tool.id, visibleParams, isEnglish) {
-                    ToolWorkspaceValidator.buildParamValidators(context, tool)
-                },
-                isEnglish = isEnglish
-            )
-        }
-
-        if (!state.isTextMode && state.sources.size > 1) {
-            ConverterBatchSummaryBanner(
-                fileCount = state.sources.size,
-                isSingleArchiveJob = target.supportsMultiInputSingleJob
-            )
-        }
-
-        validation.blockingError?.let { err ->
-            HariMuStatusBanner(
-                message = err,
-                tone = StatusTone.ERROR,
-                modifier = Modifier.testTag("converter_validation_error")
-            )
-        }
-
-        state.lastEnqueueMessage?.let { msg ->
-            HariMuStatusBanner(
-                message = msg,
-                tone = StatusTone.INFO,
-                modifier = Modifier.testTag("converter_enqueue_status")
-            )
-        }
-
-        val ctaText = when {
-            !state.isTextMode && state.sources.size > 1 && target.supportsMultiInputSingleJob ->
-                stringResource(R.string.converter_run_archive_multi, state.sources.size)
-            !state.isTextMode && state.sources.size > 1 ->
-                stringResource(R.string.converter_run_batch, state.sources.size)
-            else ->
-                stringResource(R.string.converter_run_single)
-        }
-
-        HariMuPrimaryButton(
-            text = ctaText,
-            onClick = onRun,
-            enabled = validation.isValid && !state.isEnqueueing,
-            icon = Icons.Filled.PlayArrow,
-            containerColor = HariMuColors.GroupConverter,
-            contentColor = MaterialTheme.colorScheme.onPrimary,
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag("converter_run_btn")
+    // Stasiun 01 — Input: berkas masuk + format asal + tombol "Tambah File".
+    StationCard(
+        number = "01",
+        title = stringResource(R.string.pipeline_station_input),
+        subtitle = stringResource(R.string.pipeline_station_input_sub)
+    ) {
+        ConverterSourceCard(
+            isTextMode = state.isTextMode,
+            sources = state.sources,
+            textInput = state.textInput,
+            detectedTextFormat = state.detectedTextFormat,
+            isEnglish = isEnglish,
+            onSetTextMode = vm::setTextMode,
+            onPickMedia = onPickMedia,
+            onPickFiles = onPickFiles,
+            onRemoveFile = vm::removeFileAt,
+            onClearFiles = vm::clearFiles,
+            onTextChange = vm::setTextInput,
+            onLoadTextFromFile = onLoadTextFromFile,
+            onLoadSample = vm::loadSample,
+            sourceWarningMessage = state.sourceWarningMessage
         )
+        PipelineInputFormatRow(
+            sources = state.sources,
+            targetExt = state.selectedTarget?.outputExt
+        )
+    }
 
-        OutlinedButton(
-            onClick = { onOpenAdvancedTool(tool) },
-            modifier = Modifier
-                .fillMaxWidth()
-                .minimumInteractiveComponentSize()
-                .testTag("converter_open_tool_screen_btn")
-        ) {
-            Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
-            Spacer(Modifier.width(6.dp))
-            Text("${stringResource(R.string.converter_open_tool_cta)} (${tool.id})")
+    PipelineArrowDown()
+
+    // Stasiun 02 — Mesin: pilih target + parameter + jalankan, lalu ban berjalan
+    // yang digerakkan progres nyata job aktif (JobManager).
+    StationCard(
+        number = "02",
+        title = stringResource(R.string.pipeline_station_machine),
+        subtitle = stringResource(R.string.pipeline_station_machine_sub)
+    ) {
+        if (!hasAnyInput) {
+            Text(
+                text = stringResource(R.string.pipeline_machine_idle),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.testTag("pipeline_machine_idle")
+            )
+        } else {
+            ConverterTargetMatrix(
+                targets = state.availableTargets,
+                selectedTargetId = state.selectedTargetId,
+                unsupportedReasons = state.unsupportedReasons(isEnglish),
+                isEnglish = isEnglish,
+                onSelectTarget = vm::selectTarget,
+                mixedIncompatibleReason = state.mixedIncompatibleReason(isEnglish)
+            )
+
+            val target = state.selectedTarget
+            val tool = state.selectedTool
+            val validation = state.validate(isEnglish)
+
+            if (target != null && tool != null) {
+                target.limitNote(isEnglish)?.let { note ->
+                    ConverterCapabilityNoticeBanner(
+                        title = stringResource(R.string.converter_honest_limits_title),
+                        message = note,
+                        isWarning = target.isLimitedOrBasic,
+                        modifier = Modifier.testTag("converter_target_limit_banner")
+                    )
+                }
+
+                val visibleParams = state.visibleParams
+                if (visibleParams.isNotEmpty()) {
+                    ToolParameterPanel(
+                        params = visibleParams,
+                        paramValues = state.mergedParams(),
+                        onParamChange = vm::setParam,
+                        validators = remember(tool.id, visibleParams, isEnglish) {
+                            ToolWorkspaceValidator.buildParamValidators(context, tool)
+                        },
+                        isEnglish = isEnglish
+                    )
+                }
+
+                if (!state.isTextMode && state.sources.size > 1) {
+                    ConverterBatchSummaryBanner(
+                        fileCount = state.sources.size,
+                        isSingleArchiveJob = target.supportsMultiInputSingleJob
+                    )
+                }
+
+                validation.blockingError?.let { err ->
+                    HariMuStatusBanner(
+                        message = err,
+                        tone = StatusTone.ERROR,
+                        modifier = Modifier.testTag("converter_validation_error")
+                    )
+                }
+
+                state.lastEnqueueMessage?.let { msg ->
+                    HariMuStatusBanner(
+                        message = msg,
+                        tone = StatusTone.INFO,
+                        modifier = Modifier.testTag("converter_enqueue_status")
+                    )
+                }
+
+                val ctaText = when {
+                    !state.isTextMode && state.sources.size > 1 && target.supportsMultiInputSingleJob ->
+                        stringResource(R.string.converter_run_archive_multi, state.sources.size)
+                    !state.isTextMode && state.sources.size > 1 ->
+                        stringResource(R.string.converter_run_batch, state.sources.size)
+                    else ->
+                        stringResource(R.string.converter_run_single)
+                }
+
+                HariMuPrimaryButton(
+                    text = ctaText,
+                    onClick = onRun,
+                    enabled = validation.isValid && !state.isEnqueueing,
+                    icon = Icons.Filled.PlayArrow,
+                    containerColor = HariMuColors.GroupConverter,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("converter_run_btn")
+                )
+
+                OutlinedButton(
+                    onClick = { onOpenAdvancedTool(tool) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .minimumInteractiveComponentSize()
+                        .testTag("converter_open_tool_screen_btn")
+                ) {
+                    Icon(
+                        Icons.AutoMirrored.Filled.OpenInNew,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text("${stringResource(R.string.converter_open_tool_cta)} (${tool.id})")
+                }
+            }
         }
+        ConveyorProgress(job = activeJob)
+    }
+
+    PipelineArrowDown()
+
+    // Stasiun 03 — Output: berkas selesai terbaru + aksi lanjutan.
+    StationCard(
+        number = "03",
+        title = stringResource(R.string.pipeline_station_output),
+        subtitle = stringResource(R.string.pipeline_station_output_sub)
+    ) {
+        PipelineOutputStation(
+            job = finishedJob,
+            onOpenOutput = onOpenOutput,
+            onShareOutput = onShareOutput,
+            onSaveOutput = onSaveOutput,
+            onConvertAgain = onConvertAgain
+        )
     }
 }
 

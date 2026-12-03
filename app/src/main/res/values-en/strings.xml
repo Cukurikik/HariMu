@@ -1156,6 +1156,18 @@
     <string name="pesantren_step_regency">Regency</string>
     <string name="pesantren_title">Pesantren</string>
 
+    <string name="pipeline_conveyor_cd">Conveyor belt, %1$d percent</string>
+    <string name="pipeline_conveyor_idle">Belt stopped — no conversion running</string>
+    <string name="pipeline_convert_again">Convert Again</string>
+    <string name="pipeline_convert_again_added">File added as a new input</string>
+    <string name="pipeline_machine_idle">Pick files in the Input station to set up the machine</string>
+    <string name="pipeline_output_empty">No finished files yet</string>
+    <string name="pipeline_station_input">Input</string>
+    <string name="pipeline_station_input_sub">Incoming files and source format</string>
+    <string name="pipeline_station_machine">Machine</string>
+    <string name="pipeline_station_machine_sub">Conversion running on the belt</string>
+    <string name="pipeline_station_output">Output</string>
+    <string name="pipeline_station_output_sub">Finished files and target format</string>
     <string name="prayer_badge">Prayer</string>
     <string name="prayer_city_label">City</string>
     <string name="prayer_city_placeholder">Enter city name…</string>

@@ -432,6 +432,20 @@
     <string name="converter_workflow_all">Semua (%1$d)</string>
     <string name="converter_workflow_search_hint">Cari konverter atau format (mis. webp, flac, zip)…</string>
 
+    <!-- Pipeline Factory (Fase 6 UI/UX) -->
+    <string name="pipeline_conveyor_cd">Ban berjalan, %1$d persen</string>
+    <string name="pipeline_conveyor_idle">Ban berjalan berhenti — tidak ada konversi berjalan</string>
+    <string name="pipeline_convert_again">Konversi Lagi</string>
+    <string name="pipeline_convert_again_added">Berkas ditambahkan sebagai masukan baru</string>
+    <string name="pipeline_machine_idle">Pilih berkas di stasiun Input untuk menyiapkan mesin</string>
+    <string name="pipeline_output_empty">Belum ada berkas selesai</string>
+    <string name="pipeline_station_input">Input</string>
+    <string name="pipeline_station_input_sub">Berkas masuk dan format asal</string>
+    <string name="pipeline_station_machine">Mesin</string>
+    <string name="pipeline_station_machine_sub">Proses konversi di ban berjalan</string>
+    <string name="pipeline_station_output">Output</string>
+    <string name="pipeline_station_output_sub">Berkas selesai dan format tujuan</string>
+
     <!-- Utilitas Nusantara & API Publik -->
     <string name="utility_cd_refresh">Muat ulang</string>
     <string name="utility_error_title">Gagal Memuat Data</string>

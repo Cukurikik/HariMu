@@ -26,6 +26,10 @@ import com.harimu.app.core.data.EditorClipSpec
 import com.harimu.app.core.data.JobEntity
 import com.harimu.app.core.design.audio.RotaryKnob
 import com.harimu.app.core.design.audio.TapeDeckPanel
+import com.harimu.app.core.design.converter.ConveyorProgress
+import com.harimu.app.core.design.converter.FormatChip
+import com.harimu.app.core.design.converter.PipelineArrowDown
+import com.harimu.app.core.design.converter.StationCard
 import com.harimu.app.core.design.jobs.JobCenterFilter
 import com.harimu.app.core.design.jobs.JobFilterChips
 import com.harimu.app.core.design.jobs.JobRow
@@ -35,6 +39,7 @@ import com.harimu.app.core.design.video.InspectorSection
 import com.harimu.app.core.design.video.VideoToolToolbar
 import com.harimu.app.core.design.video.buildVideoToolbarItems
 import com.harimu.app.core.jobs.ToolJobWorker
+import com.harimu.app.core.toolapi.ToolGroup
 import java.text.SimpleDateFormat
 import java.util.Locale
 
@@ -526,6 +531,58 @@ private fun PreviewAnalogTapeDeck() {
                 valueText = "+3 dB",
                 knobId = "preview_gain"
             )
+        }
+    }
+}
+
+@Preview(showBackground = true, name = "Pipeline Factory Light")
+@Preview(
+    showBackground = true,
+    uiMode = Configuration.UI_MODE_NIGHT_YES,
+    name = "Pipeline Factory Dark"
+)
+@Composable
+private fun PreviewPipelineFactory() {
+    HariMuTheme(themeMode = ThemeMode.SYSTEM, isSystemDark = false) {
+        Column(
+            modifier = Modifier.padding(HariMuThemeTokens.spacing.sm),
+            verticalArrangement = Arrangement.spacedBy(HariMuThemeTokens.spacing.xs)
+        ) {
+            StationCard(
+                number = "01",
+                title = stringResource(R.string.pipeline_station_input),
+                subtitle = stringResource(R.string.pipeline_station_input_sub)
+            ) {
+                FormatChip(sourceExt = "mp4", targetExt = "mp3")
+            }
+            PipelineArrowDown()
+            StationCard(
+                number = "02",
+                title = stringResource(R.string.pipeline_station_machine),
+                subtitle = stringResource(R.string.pipeline_station_machine_sub)
+            ) {
+                ConveyorProgress(
+                    job = JobEntity(
+                        jobId = "preview-1",
+                        workRequestId = "00000000-0000-0000-0000-000000000001",
+                        toolId = "CNV-01",
+                        toolTitle = "Video to MP3",
+                        groupName = ToolGroup.CONVERTER.name,
+                        isDummy = false,
+                        status = ToolJobWorker.STATUS_RUNNING,
+                        progressPercent = 42,
+                        progressMessage = "Mengonversi…"
+                    )
+                )
+            }
+            PipelineArrowDown()
+            StationCard(
+                number = "03",
+                title = stringResource(R.string.pipeline_station_output),
+                subtitle = stringResource(R.string.pipeline_station_output_sub)
+            ) {
+                FormatChip(sourceExt = null, targetExt = "mp3")
+            }
         }
     }
 }
