@@ -469,6 +469,15 @@
     <string name="audio_studio_vol_label">Volume: %1$.2fx</string>
     <string name="audio_studio_zoom_in">Zoom In</string>
     <string name="audio_studio_zoom_out">Zoom Out</string>
+    <string name="tape_deck_panel_label">Analog Tape Deck</string>
+    <string name="tape_knob_gain">Gain</string>
+    <string name="tape_knob_pan">Pan</string>
+    <string name="tape_knob_volume">Volume</string>
+    <string name="tape_transport_rec">Record</string>
+    <string name="tape_transport_stop">Stop</string>
+    <string name="tape_vu_left">Left</string>
+    <string name="tape_vu_level_cd">%1$s VU meter, %2$s dB</string>
+    <string name="tape_vu_right">Right</string>
     <string name="audio_tab_after">After</string>
     <string name="audio_tab_before">Before</string>
     <string name="audio_trim_range_title">Audio Trim Range</string>

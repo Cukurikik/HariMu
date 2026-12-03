@@ -27,7 +27,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -35,10 +34,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.AudioFile
+import androidx.compose.material.icons.filled.Circle
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FirstPage
@@ -47,6 +46,7 @@ import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SaveAlt
+import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.ZoomIn
 import androidx.compose.material.icons.filled.ZoomOut
@@ -56,13 +56,11 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -112,6 +110,10 @@ import com.harimu.app.core.design.audio.AudioStudioExportDialog
 import com.harimu.app.core.design.audio.AudioTimeRuler
 import com.harimu.app.core.design.audio.AudioTimelineMath
 import com.harimu.app.core.design.audio.AudioTimelineTrackRow
+import com.harimu.app.core.design.audio.RotaryKnob
+import com.harimu.app.core.design.audio.TapeDeckMath
+import com.harimu.app.core.design.audio.TapeDeckPanel
+import com.harimu.app.core.design.audio.TransportButton
 import com.harimu.app.core.toolapi.ToolOutputFile
 import com.harimu.app.core.toolapi.ToolProgress
 import com.harimu.app.feature.toolscreen.ToolPrefillBus
@@ -129,6 +131,7 @@ fun AudioStudioScreen(
     container: AppContainer,
     isEnglish: Boolean,
     onOpenTool: (String) -> Unit = {},
+    onOpenVoiceRecorder: (() -> Unit)? = null,
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
@@ -347,43 +350,56 @@ fun AudioStudioScreen(
                 color = MaterialTheme.colorScheme.surface,
                 border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant)
             ) {
-                FlowRow(
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = spacing.sm, vertical = spacing.xs),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalArrangement = Arrangement.spacedBy(spacing.xxs, Alignment.CenterVertically)
+                    verticalArrangement = Arrangement.spacedBy(spacing.xs)
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(
+                    // Baris transport: REC (opsional) + rewind + play/pause + STOP + mixer.
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(spacing.sm, Alignment.CenterHorizontally),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (onOpenVoiceRecorder != null) {
+                            TransportButton(
+                                onClick = onOpenVoiceRecorder,
+                                icon = Icons.Filled.Circle,
+                                contentDescription = stringResource(R.string.tape_transport_rec),
+                                testTag = "tape_transport_rec",
+                                isRecord = true
+                            )
+                        }
+                        TransportButton(
                             onClick = {
                                 vm.seekPlayhead(0L)
                                 playbackController.seekTo(state.tracks, 0L)
                             },
-                            enabled = hasAnyClips,
-                            modifier = Modifier.minimumInteractiveComponentSize()
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.FirstPage,
-                                contentDescription = stringResource(R.string.audio_studio_rewind)
-                            )
-                        }
-                        FilledIconButton(
+                            icon = Icons.Filled.FirstPage,
+                            contentDescription = stringResource(R.string.audio_studio_rewind),
+                            testTag = "tape_transport_rewind",
+                            enabled = hasAnyClips
+                        )
+                        TransportButton(
                             onClick = { vm.togglePlay() },
-                            enabled = hasAnyClips,
-                            colors = IconButtonDefaults.filledIconButtonColors(
-                                containerColor = HariMuColors.GroupAudio,
-                                contentColor = Color.White
-                            ),
-                            modifier = Modifier
-                                .minimumInteractiveComponentSize()
-                                .testTag("audio_studio_play_pause_btn")
-                        ) {
-                            Icon(
-                                imageVector = if (state.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                                contentDescription = stringResource(R.string.audio_cd_play_pause)
-                            )
-                        }
+                            icon = if (state.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                            contentDescription = stringResource(R.string.audio_cd_play_pause),
+                            testTag = "audio_studio_play_pause_btn",
+                            enabled = hasAnyClips
+                        )
+                        TransportButton(
+                            onClick = {
+                                vm.seekPlayhead(0L)
+                                vm.setPlaying(false)
+                                playbackController.pauseAll()
+                                playbackController.seekTo(state.tracks, 0L)
+                            },
+                            icon = Icons.Filled.Stop,
+                            contentDescription = stringResource(R.string.tape_transport_stop),
+                            testTag = "tape_transport_stop",
+                            enabled = hasAnyClips
+                        )
                         IconButton(
                             onClick = { showMixerPanel = !showMixerPanel },
                             modifier = Modifier
@@ -401,35 +417,57 @@ fun AudioStudioScreen(
                             )
                         }
                     }
-
-                    Text(
-                        text = "${AudioTimelineMath.formatDurationMs(
-                            state.playheadPositionMs
-                        )} / ${AudioTimelineMath.formatDurationMs(state.actualDurationMs)}",
-                        style = MonoTextStyle.copy(fontWeight = FontWeight.SemiBold),
-                        color = HariMuColors.GroupAudio,
-                        modifier = Modifier.align(Alignment.CenterVertically)
-                    )
-
+                    // Timecode + kenop putar (volume master, pan track terpilih, gain klip terpilih).
                     Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.widthIn(min = 120.dp, max = 168.dp)
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(spacing.sm, Alignment.CenterHorizontally),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.VolumeUp,
-                            contentDescription = if (isEnglish) "Master volume" else "Volume utama",
-                            modifier = Modifier.size(18.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        Text(
+                            text = "${AudioTimelineMath.formatDurationMs(
+                                state.playheadPositionMs
+                            )} / ${AudioTimelineMath.formatDurationMs(state.actualDurationMs)}",
+                            style = MonoTextStyle.copy(fontWeight = FontWeight.SemiBold),
+                            color = HariMuColors.GroupAudio
                         )
-                        Slider(
+                        RotaryKnob(
                             value = state.masterVolume,
-                            onValueChange = { vm.setMasterVolume(it) },
                             valueRange = 0f..2f,
-                            colors = SliderDefaults.colors(
-                                thumbColor = HariMuColors.GroupAudio,
-                                activeTrackColor = HariMuColors.GroupAudio
+                            onValueChange = { vm.setMasterVolume(it) },
+                            label = stringResource(R.string.tape_knob_volume),
+                            valueText = String.format(Locale.US, "%.2fx", state.masterVolume),
+                            knobId = "volume"
+                        )
+                        RotaryKnob(
+                            value = selectedTrackAndClip.first?.pan ?: 0f,
+                            valueRange = -1f..1f,
+                            onValueChange = { value ->
+                                selectedTrackAndClip.first?.let {
+                                    vm.updateTrackSettings(it.trackId, it.volume, value, it.mute, it.solo)
+                                }
+                            },
+                            label = stringResource(R.string.tape_knob_pan),
+                            valueText = AudioTimelineMath.formatPan(
+                                selectedTrackAndClip.first?.pan ?: 0f,
+                                stringResource(R.string.audio_studio_pan_center)
                             ),
-                            modifier = Modifier.fillMaxWidth()
+                            knobId = "pan",
+                            enabled = selectedTrackAndClip.first != null
+                        )
+                        RotaryKnob(
+                            value = selectedTrackAndClip.second?.gainDb ?: 0f,
+                            valueRange = -24f..24f,
+                            onValueChange = { value ->
+                                val clip = selectedTrackAndClip.second
+                                val track = selectedTrackAndClip.first
+                                if (clip != null && track != null) {
+                                    vm.updateClipGain(track.trackId, clip.id, value)
+                                }
+                            },
+                            label = stringResource(R.string.tape_knob_gain),
+                            valueText = String.format(Locale.US, "%+.0f dB", selectedTrackAndClip.second?.gainDb ?: 0f),
+                            knobId = "gain",
+                            enabled = selectedTrackAndClip.second != null
                         )
                     }
                 }
@@ -528,6 +566,31 @@ fun AudioStudioScreen(
                             .testTag("audio_studio_timeline_pane"),
                         verticalArrangement = Arrangement.spacedBy(spacing.sm)
                     ) {
+                        // Panel Tape Deck (Fase 5): jarum VU dari waveform nyata pada
+                        // playhead + rol berputar mengikuti playhead nyata.
+                        val (vuLeft, vuRight) = TapeDeckMath.vuStereoLevelsAtPlayhead(
+                            tracks = state.tracks,
+                            waveforms = state.clipWaveforms,
+                            playheadPositionMs = state.playheadPositionMs,
+                            masterVolume = state.masterVolume
+                        )
+                        TapeDeckPanel(
+                            leftLevel = vuLeft,
+                            rightLevel = vuRight,
+                            leftReelAngle = TapeDeckMath.reelAngleDegrees(
+                                state.playheadPositionMs,
+                                TapeDeckMath.SUPPLY_REEL_RPS
+                            ),
+                            rightReelAngle = TapeDeckMath.reelAngleDegrees(
+                                state.playheadPositionMs,
+                                TapeDeckMath.TAKEUP_REEL_RPS
+                            ),
+                            projectTitle = state.title,
+                            activeClipName = selectedTrackAndClip.second?.displayName,
+                            timecode = AudioTimelineMath.formatDurationMs(state.playheadPositionMs),
+                            isPlaying = state.isPlaying
+                        )
+
                         // Timeline toolbar
                         FlowRow(
                             modifier = Modifier.fillMaxWidth(),
@@ -756,6 +819,13 @@ fun AudioStudioScreen(
                                 containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
                             )
                         ) {
+                            // Strip kayu ala label kaset (Fase 5).
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(4.dp)
+                                    .background(HariMuColors.TapeWood)
+                            )
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()

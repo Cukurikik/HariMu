@@ -18,10 +18,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.harimu.app.R
 import com.harimu.app.core.data.EditorClipSpec
 import com.harimu.app.core.data.JobEntity
+import com.harimu.app.core.design.audio.RotaryKnob
+import com.harimu.app.core.design.audio.TapeDeckPanel
 import com.harimu.app.core.design.jobs.JobCenterFilter
 import com.harimu.app.core.design.jobs.JobFilterChips
 import com.harimu.app.core.design.jobs.JobRow
@@ -473,5 +477,55 @@ private fun PreviewVideoToolToolbar() {
             focusedSection = InspectorSection.Trim,
             onTargetSelected = {}
         )
+    }
+}
+
+@Preview(showBackground = true, name = "Analog Tape Deck Light")
+@Preview(showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES, name = "Analog Tape Deck Dark")
+@Composable
+private fun PreviewAnalogTapeDeck() {
+    Column(
+        modifier = Modifier.padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        TapeDeckPanel(
+            leftLevel = 0.62f,
+            rightLevel = 0.55f,
+            leftReelAngle = 120f,
+            rightReelAngle = 200f,
+            projectTitle = "Proyek Audio",
+            activeClipName = "rekaman-01.wav",
+            timecode = "00:12",
+            isPlaying = true
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceEvenly
+        ) {
+            RotaryKnob(
+                value = 1f,
+                valueRange = 0f..2f,
+                onValueChange = {},
+                label = stringResource(R.string.tape_knob_volume),
+                valueText = "1.00x",
+                knobId = "preview_volume"
+            )
+            RotaryKnob(
+                value = 0f,
+                valueRange = -1f..1f,
+                onValueChange = {},
+                label = stringResource(R.string.tape_knob_pan),
+                valueText = "C",
+                knobId = "preview_pan"
+            )
+            RotaryKnob(
+                value = 3f,
+                valueRange = -24f..24f,
+                onValueChange = {},
+                label = stringResource(R.string.tape_knob_gain),
+                valueText = "+3 dB",
+                knobId = "preview_gain"
+            )
+        }
     }
 }

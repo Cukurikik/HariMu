@@ -1,15 +1,18 @@
 package com.harimu.app.core.design.audio
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -126,6 +129,13 @@ fun AudioClipInspector(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(1.dp, HariMuColors.GroupAudio.copy(alpha = 0.4f))
     ) {
+        // Strip kayu Tape Deck (Fase 5).
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(4.dp)
+                .background(HariMuColors.TapeWood)
+        )
         Column(
             modifier = Modifier.padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -290,8 +300,8 @@ fun AudioClipInspector(
                     },
                     valueRange = -24f..24f,
                     colors = SliderDefaults.colors(
-                        thumbColor = HariMuColors.ElectricOrange,
-                        activeTrackColor = HariMuColors.ElectricOrange
+                        thumbColor = HariMuColors.TapeVuOrange,
+                        activeTrackColor = HariMuColors.TapeVuOrange
                     ),
                     modifier = Modifier
                         .fillMaxWidth()

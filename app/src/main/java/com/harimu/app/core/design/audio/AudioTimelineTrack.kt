@@ -73,7 +73,7 @@ fun AudioTimeRuler(
     val density = LocalDensity.current
     val tickColor = MaterialTheme.colorScheme.outlineVariant
     val majorTickColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f)
-    val playheadColor = HariMuColors.ElectricOrange
+    val playheadColor = HariMuColors.TapeVuOrange
     val rulerCd = stringResource(R.string.cd_audio_timeline_ruler)
 
     Row(
@@ -95,7 +95,7 @@ fun AudioTimeRuler(
             Text(
                 text = AudioTimelineMath.formatDurationMs(playheadPositionMs),
                 style = MonoTextStyle,
-                color = HariMuColors.ElectricOrange,
+                color = HariMuColors.TapeVuOrange,
                 maxLines = 1
             )
         }
@@ -216,6 +216,13 @@ fun AudioTimelineTrackRow(
                     .width(4.dp)
                     .fillMaxHeight()
                     .background(trackColor)
+            )
+            // Strip kayu Tape Deck (Fase 5).
+            Box(
+                modifier = Modifier
+                    .width(3.dp)
+                    .fillMaxHeight()
+                    .background(HariMuColors.TapeWood)
             )
             Column(
                 modifier = Modifier
@@ -428,13 +435,13 @@ fun AudioPlayheadOverlay(
                 modifier = Modifier
                     .size(10.dp)
                     .clip(CircleShape)
-                    .background(HariMuColors.ElectricOrange)
+                    .background(HariMuColors.TapeVuOrange)
             )
             Box(
                 modifier = Modifier
                     .width(2.dp)
                     .fillMaxHeight()
-                    .background(HariMuColors.ElectricOrange)
+                    .background(HariMuColors.TapeVuOrange)
             )
         }
     }

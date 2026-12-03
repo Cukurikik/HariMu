@@ -574,6 +574,7 @@ private fun HariMuRoot(
                         container = container,
                         isEnglish = settings.isEnglish,
                         onOpenTool = { toolId -> navController.navigate(ToolRoute(toolId)) },
+                        onOpenVoiceRecorder = { navController.navigate(VoiceRecorderRoute) },
                         onBack = { navController.popBackStack() }
                     )
                 }

@@ -218,6 +218,17 @@ fun AudioForgeScreen(
                     }
                 )
 
+                // Subtitle jumlah tool (Fase 5, cerminan header VideoForge) —
+                // disembunyikan saat mencari (saat itu jumlah hasil yang tampil).
+                if (searchQuery.isBlank()) {
+                    Text(
+                        text = stringResource(R.string.tool_count_badge, allAudioTools.size),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 4.dp)
+                    )
+                }
+
                 AudioSearchBar(
                     query = searchQuery,
                     onQueryChange = { searchQuery = it }

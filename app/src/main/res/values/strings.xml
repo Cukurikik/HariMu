@@ -772,6 +772,15 @@
     <string name="audio_studio_vol_label">Volume: %1$.2fx</string>
     <string name="audio_studio_zoom_in">Zoom In</string>
     <string name="audio_studio_zoom_out">Zoom Out</string>
+    <string name="tape_deck_panel_label">Analog Tape Deck</string>
+    <string name="tape_knob_gain">Gain</string>
+    <string name="tape_knob_pan">Pan</string>
+    <string name="tape_knob_volume">Volume</string>
+    <string name="tape_transport_rec">Rekam</string>
+    <string name="tape_transport_stop">Berhenti</string>
+    <string name="tape_vu_left">Kiri</string>
+    <string name="tape_vu_level_cd">Meter VU %1$s, %2$s dB</string>
+    <string name="tape_vu_right">Kanan</string>
     <string name="backup_cd_hide_password">Sembunyikan Kata Sandi</string>
     <string name="backup_cd_show_password">Tampilkan Kata Sandi</string>
     <string name="backup_created_fmt">%1$s · %2$s (%3$s)</string>
