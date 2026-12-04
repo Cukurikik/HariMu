@@ -523,13 +523,21 @@ class NusantaraAndUtilitiesUiTest {
             // G1-B (QW-5/C-01): seksi "Gempa Dirasakan" (feed gempadirasakan.json)
             // harus tampil beserta skala MMI — sebelumnya hanya repository-nya
             // yang diuji (NusantaraTest), tampilannya tidak pernah diasersi.
+            // Seksi ini di bawah lipatan LazyColumn (setelah kartu latest +
+            // seksi recent, viewport 360x640dp) — scroll dulu sampai header
+            // felt ter-compose; langkah 200px agar tidak melompati seksi
+            // (pelajaran Fase 2: langkah 900px melompati seksi).
+            val feltNodes = scrollUntilPredicate(activity, stepPx = 200f) { nodes ->
+                hasTextContaining(nodes, "Felt Earthquakes (1)")
+            }
+            val feltTags = feltNodes.mapNotNull { it.config.getOrNull(SemanticsProperties.TestTag) }
             assertTrue(
-                "Missing felt-earthquakes section header; tags=$qTags",
-                hasTextContaining(quakeNodes, "Felt Earthquakes (1)")
+                "Missing felt-earthquakes section header; tags=$feltTags",
+                hasTextContaining(feltNodes, "Felt Earthquakes (1)")
             )
             assertTrue(
-                "Missing felt MMI text; tags=$qTags",
-                hasTextContaining(quakeNodes, "Felt: II Kendari")
+                "Missing felt MMI text; tags=$feltTags",
+                hasTextContaining(feltNodes, "Felt: II Kendari")
             )
 
             // Quran Screen BackHandler

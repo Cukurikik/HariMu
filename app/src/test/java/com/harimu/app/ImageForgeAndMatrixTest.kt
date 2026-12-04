@@ -57,17 +57,17 @@ import org.robolectric.shadows.ShadowLooper
 class ImageForgeAndMatrixTest {
 
     @Test
-    fun imageForgeCategorizesAll47ToolsWithoutOverlapOrMissingIds() {
+    fun imageForgeCategorizesAll48ToolsWithoutOverlapOrMissingIds() {
         val imageTools = ToolRegistry.byGroup(ToolGroup.IMAGE)
-        assertEquals(47, imageTools.size)
+        assertEquals(48, imageTools.size)
 
-        val expectedIds = (1..47).map { "IMG-${"%02d".format(it)}" }.toSet()
+        val expectedIds = (1..48).map { "IMG-${"%02d".format(it)}" }.toSet()
         assertEquals(expectedIds, imageTools.map { it.id }.toSet())
 
         val grouped = ImageForgeCategory.entries.associateWith { cat ->
             imageTools.filter { categorizeImageTool(it.id) == cat }
         }
-        assertEquals(47, grouped.values.sumOf { it.size })
+        assertEquals(48, grouped.values.sumOf { it.size })
         ImageForgeCategory.entries.forEach { category ->
             assertTrue("Category $category should not be empty", grouped[category].orEmpty().isNotEmpty())
         }
