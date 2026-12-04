@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
@@ -147,6 +148,7 @@ class FinalisasiAccessibilityTest {
     }
 
     @Test
+    @OptIn(ExperimentalMaterial3Api::class)
     // Tindak lanjut Item 1 — judul 8 layar redesign membawa heading().
     // Empat layar TopAppBar di-render langsung (hanya butuh container);
     // PDF Vault + Nusantara diwakili HariMuTopBar-nya (mekanisme yang
