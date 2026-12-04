@@ -1080,3 +1080,177 @@ private data class RadioBrowserStationDto(
     val codec: String? = null,
     val clickcount: Int? = null
 )
+
+// ---------------------------------------------------------------------------
+// Lirik Lagu (A-02, Gelombang 2) — azharimm primer + Lyrics.ovh fallback (E-12).
+// Keputusan owner K4 (2026-12-01): D — terapkan lirik apa adanya. Risiko
+// konten lirik diterima dengan sadar; H-08 mengikat: atribusi provider +
+// judul + artis di setiap tampilan, lirik TIDAK PERNAH ditulis ke berkas
+// output, tidak ada redistribusi (lihat lyricsTool di DiscoveryTools.kt).
+//
+// Bukti Fase 2 (respons nyata, docs/public-api-expansion/_work/02-raw/):
+// - azharimm search `GET /search?q=Kala Cinta Menggoda` -> 200
+//   {"status":true,"data":[{"songId":"-c-chrisye-kala+cinta+menggoda_20227653",
+//   "artist":"· Chrisye","songTitle":"Kala Cinta Menggoda",
+//   "songLyrics":"<url lyrics di host yang sama>/lyrics/..."}]}
+//   (field songLyrics berisi URL cleartext http — itu URL yang dikembalikan
+//   provider, BUKAN yang dipanggil aplikasi: aplikasi membangun URL https
+//   sendiri dari songId; lyricsUrl disimpan tapi tidak pernah di-fetch.)
+//   Perhatikan: field `artist` hasil search diawali "· " (bersihkan lewat
+//   [AzharimmLyricsJson.cleanArtist]); detail mengembalikan artist bersih.
+// - azharimm detail `GET /lyrics/{songId}` -> 200
+//   {"status":true,"data":{"artist":"Chrisye","songTitle":"Kala Cinta Menggoda",
+//   "songLyrics":"Sejak jumpa kita pertama\n...","songLyricsArr":[...]}}
+// - Lyrics.ovh `GET /v1/Coldplay/Yellow` -> 200
+//   {"lyrics":"Look at the stars\nLook how they shine for you\n..."} (978 B).
+// azharimm adalah deployment Vercel tunggal (4 deployment saudara tercatat
+// mati DEPLOYMENT_NOT_FOUND) — fallback Lyrics.ovh WAJIB, bukan opsional.
+// Lisensi kedua provider BELUM TERVERIFIKASI (azharimm: repo publik tanpa
+// file LICENSE; Lyrics.ovh: situs tidak menyatakan lisensi/ketentuan) —
+// pemakaian API tidak menyalin kode; risiko konten lirik adalah risiko yang
+// diterima owner lewat K4. Jangan klaim lisensi apa pun sebelum diverifikasi.
+// ---------------------------------------------------------------------------
+
+/** Satu hasil pencarian lirik azharimm (songId + artis + judul). */
+data class LyricsSearchResult(val songId: String, val artist: String, val songTitle: String, val lyricsUrl: String?)
+
+/** Lirik lengkap satu lagu + nama provider untuk atribusi (H-08). */
+data class LyricsDetail(val artist: String, val songTitle: String, val lyrics: String, val source: String)
+
+interface AzharimmLyricsApi {
+    suspend fun search(query: String): List<LyricsSearchResult>
+    suspend fun lyrics(songId: String): LyricsDetail
+}
+
+class HttpAzharimmLyricsApi(private val baseUrl: String = DEFAULT_BASE_URL) : AzharimmLyricsApi {
+    override suspend fun search(query: String): List<LyricsSearchResult> {
+        val q = query.trim()
+        require(q.isNotEmpty()) { "Kueri lirik tidak boleh kosong" }
+        val url = HarimuHttp.url(baseUrl, "search").newBuilder()
+            .addQueryParameter("q", q).build().toString()
+        return AzharimmLyricsJson.parseSearch(HarimuHttp.getText(url, SERVICE))
+    }
+
+    override suspend fun lyrics(songId: String): LyricsDetail {
+        val id = songId.trim()
+        require(id.isNotEmpty()) { "songId lirik tidak boleh kosong" }
+        val url = HarimuHttp.url(baseUrl, "lyrics", id).toString()
+        return AzharimmLyricsJson.parseLyrics(HarimuHttp.getText(url, SERVICE))
+    }
+
+    companion object {
+        const val DEFAULT_BASE_URL = "https://song-lyrics-api-azharimm.vercel.app"
+        const val SERVICE = "azharimm"
+        const val PROVIDER_ID = "song-lyrics-api-azharimm.vercel.app"
+    }
+}
+
+interface LyricsOvhApi {
+    suspend fun lyrics(artist: String, title: String): LyricsDetail
+}
+
+class HttpLyricsOvhApi(private val baseUrl: String = DEFAULT_BASE_URL) : LyricsOvhApi {
+    override suspend fun lyrics(artist: String, title: String): LyricsDetail {
+        val artistClean = AzharimmLyricsJson.cleanArtist(artist)
+        val titleClean = title.trim()
+        require(artistClean.isNotEmpty() && titleClean.isNotEmpty()) {
+            "Artis dan judul lagu tidak boleh kosong"
+        }
+        val url = HarimuHttp.url(baseUrl, "v1", artistClean, titleClean).toString()
+        return LyricsOvhJson.parse(HarimuHttp.getText(url, SERVICE), artistClean, titleClean)
+    }
+
+    companion object {
+        const val DEFAULT_BASE_URL = "https://api.lyrics.ovh"
+        const val SERVICE = "Lyrics.ovh"
+        const val PROVIDER_ID = "api.lyrics.ovh"
+    }
+}
+
+object AzharimmLyricsJson {
+    fun parseSearch(body: String): List<LyricsSearchResult> {
+        val response = HarimuHttp.decode<AzharimmSearchResponse>(body, HttpAzharimmLyricsApi.SERVICE)
+        if (!response.status) return emptyList()
+        return response.data.orEmpty().mapNotNull { item ->
+            val id = item.songId.orEmpty().trim()
+            val title = item.songTitle.orEmpty().trim()
+            if (id.isBlank() || title.isBlank()) {
+                null
+            } else {
+                LyricsSearchResult(
+                    songId = id,
+                    artist = item.artist.orEmpty().trim(),
+                    songTitle = title,
+                    lyricsUrl = item.songLyrics?.trim()?.takeIf { it.isNotBlank() }
+                )
+            }
+        }
+    }
+
+    fun parseLyrics(body: String): LyricsDetail {
+        val response = HarimuHttp.decode<AzharimmLyricsResponse>(body, HttpAzharimmLyricsApi.SERVICE)
+        val data = response.data
+        val lyrics = data?.songLyrics.orEmpty().trim()
+        if (!response.status || data == null || lyrics.isBlank()) {
+            throw HarimuHttpException(ApiErrorKind.INVALID_RESPONSE, HttpAzharimmLyricsApi.SERVICE)
+        }
+        return LyricsDetail(
+            artist = data.artist.orEmpty().trim(),
+            songTitle = data.songTitle.orEmpty().trim(),
+            lyrics = lyrics,
+            source = HttpAzharimmLyricsApi.SERVICE
+        )
+    }
+
+    /**
+     * Hasil search azharimm mengawali nama artis dengan "· " (bukti Fase 2:
+     * "· Chrisye", sedangkan detail mengembalikan "Chrisye" bersih).
+     * Bersihkan sebelum dipakai sebagai input Lyrics.ovh (yang butuh artis
+     * persis) dan sebelum ditampilkan sebagai atribusi.
+     */
+    fun cleanArtist(raw: String): String = raw.trim().trimStart('·').trim()
+}
+
+object LyricsOvhJson {
+    fun parse(body: String, artist: String, title: String): LyricsDetail {
+        val response = HarimuHttp.decode<LyricsOvhResponse>(body, HttpLyricsOvhApi.SERVICE)
+        val lyrics = response.lyrics.orEmpty().trim()
+        if (lyrics.isBlank()) {
+            throw HarimuHttpException(ApiErrorKind.INVALID_RESPONSE, HttpLyricsOvhApi.SERVICE)
+        }
+        return LyricsDetail(
+            artist = artist.trim(),
+            songTitle = title.trim(),
+            lyrics = lyrics,
+            source = HttpLyricsOvhApi.SERVICE
+        )
+    }
+}
+
+@Serializable
+private data class AzharimmSearchResponse(val status: Boolean = false, val data: List<AzharimmSearchItem>? = null)
+
+@Serializable
+private data class AzharimmSearchItem(
+    @SerialName("songId") val songId: String? = null,
+    @SerialName("artist") val artist: String? = null,
+    @SerialName("songTitle") val songTitle: String? = null,
+    @SerialName("songLyrics") val songLyrics: String? = null
+)
+
+@Serializable
+private data class AzharimmLyricsResponse(val status: Boolean = false, val data: AzharimmLyricsData? = null)
+
+@Serializable
+private data class AzharimmLyricsData(
+    @SerialName("artist") val artist: String? = null,
+    @SerialName("songTitle") val songTitle: String? = null,
+    @SerialName("songLyrics") val songLyrics: String? = null,
+    @SerialName("songLyricsArr") val songLyricsArr: List<String>? = null
+)
+
+@Serializable
+private data class LyricsOvhResponse(
+    @SerialName("lyrics") val lyrics: String? = null,
+    @SerialName("error") val error: String? = null
+)

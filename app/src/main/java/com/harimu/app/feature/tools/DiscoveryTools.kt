@@ -4,22 +4,31 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Article
 import androidx.compose.material.icons.filled.EmojiObjects
 import androidx.compose.material.icons.filled.Fastfood
+import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Quiz
 import androidx.compose.material.icons.filled.Radio
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.SportsSoccer
 import androidx.compose.material.icons.filled.WbSunny
+import com.harimu.app.core.discovery.AzharimmLyricsJson
 import com.harimu.app.core.discovery.FoodProduct
+import com.harimu.app.core.discovery.HttpAzharimmLyricsApi
 import com.harimu.app.core.discovery.HttpFoodFactsApi
 import com.harimu.app.core.discovery.HttpInspirationApi
 import com.harimu.app.core.discovery.HttpJolpicaApi
+import com.harimu.app.core.discovery.HttpLyricsOvhApi
 import com.harimu.app.core.discovery.HttpOpenLigaDbApi
 import com.harimu.app.core.discovery.HttpSunriseApi
 import com.harimu.app.core.discovery.HttpUsgsApi
 import com.harimu.app.core.discovery.HttpWikipediaApi
 import com.harimu.app.core.discovery.InspirationKind
+import com.harimu.app.core.discovery.LyricsDetail
+import com.harimu.app.core.discovery.LyricsSearchResult
+import com.harimu.app.core.network.ApiErrorKind
+import com.harimu.app.core.network.FallbackStep
 import com.harimu.app.core.network.HarimuHttpException
+import com.harimu.app.core.network.ProviderChain
 import com.harimu.app.core.network.userMessage
 import com.harimu.app.core.toolapi.DedicatedScreenRoute
 import com.harimu.app.core.toolapi.InputSpec
@@ -42,7 +51,8 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 
 /**
- * Tool penemuan (Gelombang 1, Fase 7B; A-07/A-08/A-09 Fase 7C): CORE-17..24 + NUS-13.
+ * Tool penemuan (Gelombang 1, Fase 7B; A-07/A-08/A-09 Fase 7C; A-02 Fase G2-A):
+ * CORE-17..24 + CORE-27 + NUS-13.
  *
  * Semua tool memakai provider tanpa kunci yang VERIFIED Fase 2; tidak ada
  * secret di APK (H-02). Setiap hasil membawa penanda sumber provider (G-03)
@@ -63,7 +73,8 @@ fun discoveryTools(): List<Tool> = listOf(
     globalQuakeTool(),
     footballTool(),
     formula1Tool(),
-    radioTool()
+    radioTool(),
+    lyricsTool()
 )
 
 /**
@@ -831,3 +842,218 @@ private fun radioTool(): Tool = DedicatedTool(
     descId = "Dengarkan ribuan stasiun radio dunia (Radio Browser): terpopuler, cari, lalu putar stream langsung.",
     descEn = "Listen to thousands of radio stations worldwide (Radio Browser): most voted, search, then stream live."
 )
+
+// ---------------------------------------------------------------------------
+// CORE-27 Lirik Lagu (A-02, Gelombang 2) — azharimm primer + Lyrics.ovh fallback.
+// Keputusan owner K4 (2026-12-01): D — terapkan lirik apa adanya. Minimum
+// H-08 (wajib, diikat di sini):
+// - Atribusi provider + judul + artis di SETIAP tampilan lirik (header teks
+//   hasil + baris sumber + catatan hak cipta).
+// - Lirik TIDAK PERNAH ditulis ke berkas output: `outputs = emptyList()` —
+//   TIDAK ADA ToolOutputFile (beda dari wikipedia/kamus yang menulis .txt).
+//   Lirik hanya hidup di `textOutput` (tampilan + riwayat lokal Room seperti
+//   hasil tool lain; "berkas output" dalam H-08 adalah file output, bukan
+//   riwayat lokal — lihat DECISIONS butir 52; tidak ada redistribusi).
+// - Tidak ada redistribusi: tidak ada tombol bagikan/ekspor lirik dari tool ini.
+// Rantai fallback memakai [ProviderChain] (C-06) dengan langkah ber-id host
+// yang SAMA dengan OVERRIDE_FUNCTIONS (C-12) — jadi override provider di
+// Settings, kartu diagnostik F-11, aksi "coba provider lain" G-04, dan label
+// fallback dialog consent U-06 semuanya jalan. Dua langkah butuh input yang
+// berbeda (azharimm: kueri bebas; Lyrics.ovh: artis + judul persis) — karena
+// itu langkah 2 mengambil artis/judul dari parameter BILA diisi, kalau tidak
+// dari hasil search langkah 1 (bila search berhasil tapi detail gagal).
+// Perhatian C-06 §2: NOT_FOUND TIDAK dapat di-fallback — karena itu langkah 1
+// mengubah NOT_FOUND azharimm menjadi IllegalStateException (INVALID_RESPONSE,
+// dapat di-fallback) agar Lyrics.ovh tetap dicoba.
+// ---------------------------------------------------------------------------
+
+private fun lyricsTool(): Tool = object : Tool {
+    override val id = "CORE-27"
+    override val group = ToolGroup.CORE
+    override val engineLabel = "WEB"
+    override val icon = Icons.Filled.MusicNote
+    override val inputSpec = InputSpec.TextInput(
+        hintId = "Judul lagu, contoh: Kala Cinta Menggoda",
+        hintEn = "Song title, e.g. Kala Cinta Menggoda",
+        sample = "Kala Cinta Menggoda"
+    )
+    override val requiresNetwork = true
+
+    /** Fase 11, S-6: kueri lirik dikirim ke azharimm (fallback Lyrics.ovh) — wajib consent. */
+    override val consentDestination = "song-lyrics-api-azharimm.vercel.app"
+    override val params = listOf(
+        ToolParam.TextParam(
+            "artist",
+            "Artis (opsional, untuk fallback)",
+            "Artist (optional, for fallback)",
+            placeholderId = "cth: Chrisye",
+            placeholderEn = "e.g. Chrisye"
+        ),
+        ToolParam.TextParam(
+            "title",
+            "Judul lagu (opsional, untuk fallback)",
+            "Song title (optional, for fallback)",
+            placeholderId = "cth: Kala Cinta Menggoda",
+            placeholderEn = "e.g. Kala Cinta Menggoda"
+        )
+    )
+
+    override fun title(isEnglish: Boolean) = if (isEnglish) "Song Lyrics" else "Lirik Lagu"
+    override fun description(isEnglish: Boolean) = if (isEnglish) {
+        "Search song lyrics (azharimm, Lyrics.ovh fallback). Lyrics are shown as a quotation with attribution and are never saved to a file."
+    } else {
+        "Cari lirik lagu (azharimm, fallback Lyrics.ovh). Lirik ditampilkan sebagai kutipan dengan atribusi dan tidak pernah disimpan ke berkas."
+    }
+
+    override suspend fun run(ctx: ToolContext, input: ToolInput): Flow<ToolProgress> = flow {
+        val query = input.textInput.trim()
+        require(query.isNotEmpty()) {
+            if (ctx.isEnglish) "Type a song title to search" else "Tulis judul lagu yang ingin dicari"
+        }
+        val artistParam = input.getString("artist", "").trim()
+        val titleParam = input.getString("title", "").trim()
+        val azharimm = HttpAzharimmLyricsApi()
+        val ovh = HttpLyricsOvhApi()
+        // Hasil search langkah 1 — dipakai langkah 2 bila detail gagal, dan
+        // untuk daftar "Lagu terkait" di teks hasil.
+        var searchResults: List<LyricsSearchResult> = emptyList()
+
+        emit(ToolProgress.Running(20, "Mencari lirik…"))
+        val outcome = runDiscovery(ctx.isEnglish) {
+            ProviderChain.run(
+                functionId = "CORE-27",
+                steps = ProviderChain.applyOverride(
+                    listOf(
+                        FallbackStep(HttpAzharimmLyricsApi.PROVIDER_ID, "azharimm") {
+                            val results = try {
+                                azharimm.search(query)
+                            } catch (error: HarimuHttpException) {
+                                // NOT_FOUND tidak dapat di-fallback (C-06 §2) —
+                                // ubah jadi INVALID_RESPONSE agar Lyrics.ovh
+                                // tetap dicoba.
+                                if (error.kind == ApiErrorKind.NOT_FOUND) {
+                                    throw IllegalStateException("azharimm: $query tidak ditemukan")
+                                } else {
+                                    throw error
+                                }
+                            }
+                            searchResults = results
+                            val first = results.firstOrNull()
+                                ?: throw IllegalStateException("azharimm: $query tidak ditemukan")
+                            try {
+                                azharimm.lyrics(first.songId)
+                            } catch (error: HarimuHttpException) {
+                                if (error.kind == ApiErrorKind.NOT_FOUND) {
+                                    throw IllegalStateException(
+                                        "azharimm: lirik ${first.songId} tidak ditemukan"
+                                    )
+                                } else {
+                                    throw error
+                                }
+                            }
+                        },
+                        FallbackStep(HttpLyricsOvhApi.PROVIDER_ID, "Lyrics.ovh") {
+                            val artist = when {
+                                artistParam.isNotBlank() -> artistParam
+                                searchResults.isNotEmpty() ->
+                                    AzharimmLyricsJson.cleanArtist(searchResults.first().artist)
+                                else -> ""
+                            }
+                            val title = when {
+                                titleParam.isNotBlank() -> titleParam
+                                searchResults.isNotEmpty() -> searchResults.first().songTitle
+                                else -> ""
+                            }
+                            require(artist.isNotBlank() && title.isNotBlank()) {
+                                "Lyrics.ovh butuh artis + judul persis"
+                            }
+                            ovh.lyrics(artist, title)
+                        }
+                    ),
+                    ctx.settings?.providerOverride("CORE-27").orEmpty()
+                ),
+                health = ctx.providerHealth
+            ).getOrElse { failure ->
+                // Offline menjelaskan segalanya — biarkan pesan offline yang
+                // bicara; selain itu beri pesan "tidak ditemukan" yang ramah.
+                if (ProviderChain.kindOf(failure) == ApiErrorKind.NO_NETWORK) throw failure
+                throw IllegalStateException(
+                    if (ctx.isEnglish) {
+                        "No lyrics were found for \"$query\". Try the exact song title, " +
+                            "or fill in the artist and title fields to search Lyrics.ovh directly."
+                    } else {
+                        "Lirik untuk \"$query\" tidak ditemukan. Coba judul lagu yang lebih tepat, " +
+                            "atau isi kolom artis dan judul untuk mencari langsung di Lyrics.ovh."
+                    }
+                )
+            }
+        }
+        val detail = outcome.value
+        emit(ToolProgress.Running(90, "Menyusun lirik…"))
+        val text = buildLyricsText(ctx.isEnglish, detail, searchResults, outcome.fromFallback)
+        emit(
+            ToolProgress.Done(
+                // H-08: outputs SELALU kosong — lirik tidak pernah ditulis
+                // ke berkas output.
+                ToolResult(
+                    outputs = emptyList(),
+                    textOutput = text,
+                    summary = "${detail.songTitle} — ${detail.artist}"
+                )
+            )
+        )
+    }.flowOn(Dispatchers.IO)
+}
+
+/**
+ * Teks hasil lirik (H-08): judul + artis + baris sumber provider di awal,
+ * lalu lirik, lalu catatan hak cipta. Bila berhasil lewat fallback, baris
+ * sumber menyebut provider yang dipakai; bila search azharimm mengembalikan
+ * lebih dari satu lagu, sisanya didaftar sebagai "Lagu terkait".
+ */
+private fun buildLyricsText(
+    isEnglish: Boolean,
+    detail: LyricsDetail,
+    searchResults: List<LyricsSearchResult>,
+    fromFallback: Boolean
+): String = buildString {
+    appendLine(if (isEnglish) "Lyrics" else "Lirik")
+    appendLine()
+    appendLine(detail.songTitle)
+    appendLine(detail.artist)
+    appendLine(sourceLine(isEnglish, detail.source))
+    if (fromFallback) {
+        appendLine(
+            if (isEnglish) {
+                "(via fallback provider)"
+            } else {
+                "(lewat provider fallback)"
+            }
+        )
+    }
+    appendLine()
+    appendLine(detail.lyrics)
+    appendLine()
+    appendLine(
+        if (isEnglish) {
+            "Lyrics © their respective copyright holders. Shown as a quotation — do not redistribute."
+        } else {
+            "Lirik © pemilik hak cipta masing-masing. Ditampilkan sebagai kutipan — jangan disebarluaskan."
+        }
+    )
+    val related = searchResults.drop(1).take(5)
+    if (related.isNotEmpty()) {
+        appendLine()
+        appendLine(if (isEnglish) "Related songs:" else "Lagu terkait:")
+        related.forEach { result ->
+            val artist = AzharimmLyricsJson.cleanArtist(result.artist)
+            appendLine(
+                if (artist.isBlank()) {
+                    "- ${result.songTitle}"
+                } else {
+                    "- ${result.songTitle} — $artist"
+                }
+            )
+        }
+    }
+}

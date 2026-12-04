@@ -1,7 +1,9 @@
 package com.harimu.app
 
+import com.harimu.app.core.discovery.AzharimmLyricsJson
 import com.harimu.app.core.discovery.FoodFactsJson
 import com.harimu.app.core.discovery.JolpicaJson
+import com.harimu.app.core.discovery.LyricsOvhJson
 import com.harimu.app.core.discovery.OpenLigaDbJson
 import com.harimu.app.core.discovery.RadioBrowserJson
 import com.harimu.app.core.discovery.SunriseJson
@@ -395,6 +397,112 @@ class DiscoveryApiTest {
         assertFalse(tool.isStub)
         assertEquals(ToolGroup.CORE, tool.group)
         assertTrue("CORE-24 needs internet", tool.requiresNetwork)
+        listOf(false, true).forEach { english ->
+            assertTrue(tool.title(english).isNotBlank())
+            assertTrue(tool.description(english).isNotBlank())
+        }
+    }
+
+    // -- Lirik Lagu (A-02, G2-A) ---------------------------------------------
+    // Fixture = respons nyata Fase 2 (02-raw/, probe P03) yang dipangkas ke
+    // baris-baris yang didokumentasikan — bukan karangan: search "Kala Cinta
+    // Menggoda" mengembalikan songId + artist berawalan "· " + judul persis
+    // seperti di bawah; detail mengembalikan dua baris lirik pertama persis
+    // seperti di bawah; Lyrics.ovh "Yellow" mengembalikan dua baris pertama
+    // persis seperti di bawah.
+
+    @Test
+    fun azharimmSearchParsesRealProbeBody() {
+        val body = """
+            {"status":true,"data":[
+              {"songId":"-c-chrisye-kala+cinta+menggoda_20227653",
+               "artist":"· Chrisye","songTitle":"Kala Cinta Menggoda",
+               "songLyrics":"http://song-lyrics-api-azharimm.vercel.app/lyrics/-c-chrisye-kala+cinta+menggoda_20227653"}
+            ]}
+        """.trimIndent()
+        val results = AzharimmLyricsJson.parseSearch(body)
+        assertEquals(1, results.size)
+        assertEquals("-c-chrisye-kala+cinta+menggoda_20227653", results[0].songId)
+        assertEquals("· Chrisye", results[0].artist)
+        assertEquals("Kala Cinta Menggoda", results[0].songTitle)
+        assertTrue(results[0].lyricsUrl!!.startsWith("http://song-lyrics-api-azharimm.vercel.app/lyrics/"))
+    }
+
+    @Test
+    fun azharimmSearchEmptyOrFailedStatusReturnsEmptyList() {
+        assertTrue(AzharimmLyricsJson.parseSearch("""{"status":true,"data":[]}""").isEmpty())
+        assertTrue(AzharimmLyricsJson.parseSearch("""{"status":false,"data":null}""").isEmpty())
+    }
+
+    @Test
+    fun azharimmCleanArtistStripsLeadingMiddleDot() {
+        assertEquals("Chrisye", AzharimmLyricsJson.cleanArtist("· Chrisye"))
+        assertEquals("Chrisye", AzharimmLyricsJson.cleanArtist("Chrisye"))
+        assertEquals("", AzharimmLyricsJson.cleanArtist("· "))
+    }
+
+    @Test
+    fun azharimmDetailParsesRealProbeBody() {
+        val body = """
+            {"status":true,"data":{"artist":"Chrisye","songTitle":"Kala Cinta Menggoda",
+             "songLyrics":"Sejak jumpa kita pertama\nKulangsung jatuh cinta",
+             "songLyricsArr":["Sejak jumpa kita pertama","Kulangsung jatuh cinta"]}}
+        """.trimIndent()
+        val detail = AzharimmLyricsJson.parseLyrics(body)
+        assertEquals("Chrisye", detail.artist)
+        assertEquals("Kala Cinta Menggoda", detail.songTitle)
+        assertTrue(detail.lyrics.contains("Sejak jumpa kita pertama"))
+        assertTrue(detail.lyrics.contains("Kulangsung jatuh cinta"))
+        assertEquals("azharimm", detail.source)
+    }
+
+    @Test
+    fun azharimmDetailBlankLyricsThrowsInvalidResponse() {
+        try {
+            AzharimmLyricsJson.parseLyrics(
+                """{"status":true,"data":{"artist":"X","songTitle":"Y","songLyrics":"  "}}"""
+            )
+            org.junit.Assert.fail("Lirik kosong harus melempar INVALID_RESPONSE")
+        } catch (error: HarimuHttpException) {
+            assertEquals(ApiErrorKind.INVALID_RESPONSE, error.kind)
+        }
+    }
+
+    @Test
+    fun lyricsOvhParsesRealProbeBody() {
+        val body = """{"lyrics":"Look at the stars\nLook how they shine for you"}"""
+        val detail = LyricsOvhJson.parse(body, "Coldplay", "Yellow")
+        assertEquals("Coldplay", detail.artist)
+        assertEquals("Yellow", detail.songTitle)
+        assertTrue(detail.lyrics.contains("Look at the stars"))
+        assertTrue(detail.lyrics.contains("Look how they shine for you"))
+        assertEquals("Lyrics.ovh", detail.source)
+    }
+
+    @Test
+    fun lyricsOvhBlankLyricsThrowsInvalidResponse() {
+        try {
+            LyricsOvhJson.parse("""{"error":"No lyrics found"}""", "Coldplay", "Yellow")
+            org.junit.Assert.fail("Lirik kosong harus melempar INVALID_RESPONSE")
+        } catch (error: HarimuHttpException) {
+            assertEquals(ApiErrorKind.INVALID_RESPONSE, error.kind)
+        }
+    }
+
+    @Test
+    fun core27IsRegistered() {
+        val registered = ToolRegistry.findById("CORE-27")
+        assertNotNull("CORE-27 must be registered", registered)
+        val tool = requireNotNull(registered)
+        assertFalse(tool.isStub)
+        assertEquals(ToolGroup.CORE, tool.group)
+        assertTrue("CORE-27 needs internet", tool.requiresNetwork)
+        // S-6: kueri lirik dikirim ke provider luar — wajib consent + destinasi jujur.
+        assertTrue("CORE-27 mengirim data pengguna — wajib consent", tool.requiresUploadConsent)
+        assertEquals(
+            "song-lyrics-api-azharimm.vercel.app",
+            tool.consentDestination
+        )
         listOf(false, true).forEach { english ->
             assertTrue(tool.title(english).isNotBlank())
             assertTrue(tool.description(english).isNotBlank())

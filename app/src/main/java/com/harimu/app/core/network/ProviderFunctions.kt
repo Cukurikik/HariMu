@@ -79,6 +79,15 @@ val OVERRIDE_FUNCTIONS = listOf(
         )
     ),
     OverrideFunction(
+        "CORE-27",
+        "Lirik lagu",
+        "Song lyrics",
+        listOf(
+            ProviderAlternative("song-lyrics-api-azharimm.vercel.app", "azharimm"),
+            ProviderAlternative("api.lyrics.ovh", "Lyrics.ovh")
+        )
+    ),
+    OverrideFunction(
         "NUS-10",
         "Al-Qur'an",
         "Quran",

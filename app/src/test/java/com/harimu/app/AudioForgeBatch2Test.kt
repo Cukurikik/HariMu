@@ -87,7 +87,7 @@ class AudioForgeBatch2Test {
 
     @Test
     fun registryActivatesAllFase7AudioToolsAndDefersOnlyP8AndP11() {
-        assertEquals(195, ToolRegistry.allTools.size)
+        assertEquals(196, ToolRegistry.allTools.size)
         assertEquals(28, ToolRegistry.byGroup(ToolGroup.AUDIO).size)
 
         val fase7And8ActiveIds = listOf(

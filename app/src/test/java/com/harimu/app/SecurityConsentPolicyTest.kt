@@ -20,7 +20,8 @@ class SecurityConsentPolicyTest {
         val expected = mapOf(
             "CORE-17" to "wikipedia.org",
             "CORE-19" to "api.sunrise-sunset.org",
-            "CORE-20" to "world.openfoodfacts.org"
+            "CORE-20" to "world.openfoodfacts.org",
+            "CORE-27" to "song-lyrics-api-azharimm.vercel.app"
         )
         expected.forEach { (id, destination) ->
             val tool = byId.getValue(id)

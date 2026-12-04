@@ -37,6 +37,7 @@
 | CORE-24 | Radio Internet | REST | 7C | 🟢 | ✅ | Radio Browser (`de1/de2/nl1.api.radio-browser.info`, tanpa kunci); stasiun terpopuler + cari nama, putar stream langsung via ExoPlayer (tanpa unduhan). Batas: host `www` mengembalikan HTML SPA — tidak dipakai; kualitas stream tergantung stasiun |
 | CORE-25 | QR Code Generator & Scanner | LIB | G1-A | 🟢 | ✅ | ZXing core 3.5.4 + CameraX 1.7.0, on-device; generate QR teks/URL/Wi-Fi, scan kamera/galeri; simpan PNG, bagikan. Peringatan Wi-Fi QR: kata sandi ikut terbagi |
 | CORE-26 | Password Generator | NAT | G1-A | 🟢 | ✅ | SecureRandom; panjang 4–128, kelas karakter, passphrase Bahasa Indonesia (64 kata), cek kekuatan + entropi. Kata sandi hanya di memori + clipboard — tidak pernah disimpan |
+| CORE-27 | Lirik Lagu | REST | G2-A | 🟢 | ✅ | azharimm (primer) + Lyrics.ovh (fallback E-12); cari lirik lagu, atribusi provider+judul+artis di setiap tampilan, lirik tidak pernah disimpan ke berkas output (H-08, keputusan K4: terapkan apa adanya). Batas: azharimm deployment tunggal (fallback wajib); Lyrics.ovh butuh artis + judul persis |
 
 ## 2. Video Forge
 
@@ -249,14 +250,14 @@ Status sweep seluruh 102 entri katalog ada di `docs/PUBLIC_API_STATUS.md`.
 
 | Grup | Jumlah tool | Fase |
 |---|---|---|
-| Core | 26 | P2, P5, P11, P14, P15, P16, P17, 7B, 7C, G1-A |
+| Core | 27 | P2, P5, P11, P14, P15, P16, P17, 7B, 7C, G1-A, G2-A |
 | Video Forge | 30 | P4, P5, P11 |
 | Audio Forge/Studio | 28 | P6, P7, P8, P11 |
 | Image Forge/Matrix | 48 | P9, P10, P11, G1-B |
 | PDF Vault | 21 | P12 |
 | Universal Converter | 29 | P13, G1-A |
 | Nusantara | 13 | P18, P19, 7B |
-| **Total entri** | **195** (184 implementasi unik; 11 alias: 10 `AliasTool` CNV-01/02/04/05/07/08/09/11/12/15 + IMG-46 alias VID-22) | |
+| **Total entri** | **196** (185 implementasi unik; 11 alias: 10 `AliasTool` CNV-01/02/04/05/07/08/09/11/12/15 + IMG-46 alias VID-22) | |
 
 ## Item yang butuh keputusan Andikaa sebelum dikerjakan
 
