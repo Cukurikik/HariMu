@@ -37,6 +37,7 @@ import org.bouncycastle.cert.jcajce.JcaCertStore
 import org.bouncycastle.cert.jcajce.JcaX509CertificateConverter
 import org.bouncycastle.cert.jcajce.JcaX509ExtensionUtils
 import org.bouncycastle.cert.jcajce.JcaX509v3CertificateBuilder
+import org.bouncycastle.cert.selector.X509CertificateHolderSelector
 import org.bouncycastle.cms.CMSProcessableByteArray
 import org.bouncycastle.cms.CMSSignedData
 import org.bouncycastle.cms.CMSSignedDataGenerator
@@ -244,8 +245,12 @@ object PdfSignatureEngine {
                 val cert = buildSelfSignedCertificate(key, jcaAlg, sigAlg, cleanSigner)
                 val privateKey = privateKeyFromVault(key, jcaAlg)
                 val signature = PDSignature().apply {
-                    filter = PDSignature.FILTER_ADOBE_PPKLITE
-                    subFilter = PDSignature.SUBFILTER_ADBE_PKCS7_DETACHED
+                    // getFilter()/getSubFilter() mengembalikan String sementara
+                    // setFilter()/setSubFilter() menerima COSName — pasangan
+                    // JavaBean asimetris, jadi Kotlin hanya mensintesis val
+                    // String; pakai setter eksplisit (javap PDSignature 2.0.27.0).
+                    setFilter(PDSignature.FILTER_ADOBE_PPKLITE)
+                    setSubFilter(PDSignature.SUBFILTER_ADBE_PKCS7_DETACHED)
                     name = cleanSigner
                     if (reason.isNotBlank()) this.reason = reason.trim()
                     if (location.isNotBlank()) this.location = location.trim()
@@ -306,7 +311,9 @@ object PdfSignatureEngine {
 
     private fun verifyOne(fileBytes: ByteArray, sig: PDSignature): SignatureVerification {
         val contents = sig.contents
-        if (contents.isNullOrEmpty()) return invalidVerification("Isi tanda tangan kosong")
+        // getContents() mengembalikan byte[] (javap PDSignature 2.0.27.0) dan
+        // stdlib tidak punya ByteArray?.isNullOrEmpty() — cek eksplisit.
+        if (contents == null || contents.isEmpty()) return invalidVerification("Isi tanda tangan kosong")
         val signedContent = runCatching { sig.getSignedContent(fileBytes) }.getOrNull()
             ?: return invalidVerification("ByteRange tanda tangan tidak dapat dibaca")
         val cms = runCatching { CMSSignedData(CMSProcessableByteArray(signedContent), contents) }.getOrNull()
@@ -316,7 +323,13 @@ object PdfSignatureEngine {
             return invalidVerification("Jumlah penandatangan ${signers.size}, diharapkan 1")
         }
         val signer: SignerInformation = signers.first()
-        val certHolder = cms.certificates.getMatches(signer.sid)
+        // SignerId hanya mengimplementasikan Selector mentah (bukan
+        // Selector<X509CertificateHolder>), jadi getMatches menolaknya di Kotlin.
+        // X509CertificateHolderSelector dari issuer+serial+SKID mereproduksi
+        // semantik SignerId.match — ia mendelegasikan ke selector yang sama.
+        val sid = signer.sid
+        val certSelector = X509CertificateHolderSelector(sid.issuer, sid.serialNumber, sid.subjectKeyIdentifier)
+        val certHolder = cms.certificates.getMatches(certSelector)
             .filterIsInstance<X509CertificateHolder>().firstOrNull()
             ?: return invalidVerification("Sertifikat penandatangan tidak tertanam di tanda tangan")
         val cert = runCatching {
