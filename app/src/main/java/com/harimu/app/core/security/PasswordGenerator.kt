@@ -3,6 +3,7 @@ package com.harimu.app.core.security
 import java.security.SecureRandom
 import kotlin.math.log2
 import kotlin.random.Random
+import kotlin.random.asKotlinRandom
 
 /**
  * Generator kata sandi on-device (CORE-26, pendamping CORE-07 Key Vault).
@@ -90,7 +91,7 @@ object PasswordGenerator {
      * panjang di luar [MIN_LENGTH]..[MAX_LENGTH], tidak ada kelas karakter
      * yang dipilih, atau panjang < jumlah kelas saat [PasswordOptions.requireEachClass].
      */
-    fun generatePassword(options: PasswordOptions, random: Random = SecureRandom()): String {
+    fun generatePassword(options: PasswordOptions, random: Random = SecureRandom().asKotlinRandom()): String {
         require(options.length in MIN_LENGTH..MAX_LENGTH) {
             "Panjang kata sandi harus $MIN_LENGTH..$MAX_LENGTH"
         }
@@ -126,7 +127,7 @@ object PasswordGenerator {
     fun generatePassphrase(
         wordCount: Int = DEFAULT_PASSPHRASE_WORDS,
         separator: String = "-",
-        random: Random = SecureRandom()
+        random: Random = SecureRandom().asKotlinRandom()
     ): String {
         require(wordCount in 3..10) { "Jumlah kata passphrase harus 3..10" }
         return (1..wordCount)

@@ -150,10 +150,10 @@ private fun QrCreatePane(container: AppContainer) {
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = spacing.screenPadding),
-        verticalArrangement = Arrangement.spacedBy(spacing.sectionGap)
+            .padding(horizontal = spacing.md),
+        verticalArrangement = Arrangement.spacedBy(spacing.md)
     ) {
-        item { Spacer(Modifier.height(spacing.itemGap)) }
+        item { Spacer(Modifier.height(spacing.xs)) }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(
@@ -188,7 +188,7 @@ private fun QrCreatePane(container: AppContainer) {
                             .fillMaxWidth()
                             .testTag("qr_ssid_field")
                     )
-                    Spacer(Modifier.height(spacing.itemGap))
+                    Spacer(Modifier.height(spacing.xs))
                     OutlinedTextField(
                         value = wifiPassword,
                         onValueChange = { wifiPassword = it },
@@ -199,7 +199,7 @@ private fun QrCreatePane(container: AppContainer) {
                             .fillMaxWidth()
                             .testTag("qr_wifi_password_field")
                     )
-                    Spacer(Modifier.height(spacing.itemGap))
+                    Spacer(Modifier.height(spacing.xs))
                     WifiSecurityDropdown(security) { security = it }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(
@@ -237,10 +237,10 @@ private fun QrCreatePane(container: AppContainer) {
                     )
                 }
                 error?.let {
-                    Spacer(Modifier.height(spacing.itemGap))
+                    Spacer(Modifier.height(spacing.xs))
                     HariMuStatusBanner(message = it, tone = StatusTone.ERROR)
                 }
-                Spacer(Modifier.height(spacing.itemGap))
+                Spacer(Modifier.height(spacing.xs))
                 Button(
                     onClick = {
                         error = null
@@ -287,7 +287,7 @@ private fun QrCreatePane(container: AppContainer) {
                             .fillMaxWidth()
                             .testTag("qr_result_image")
                     )
-                    Spacer(Modifier.height(spacing.itemGap))
+                    Spacer(Modifier.height(spacing.xs))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(
                             onClick = {
@@ -351,7 +351,7 @@ private fun QrCreatePane(container: AppContainer) {
                 }
             }
         }
-        item { Spacer(Modifier.height(spacing.sectionGap)) }
+        item { Spacer(Modifier.height(spacing.md)) }
     }
 }
 
@@ -478,10 +478,10 @@ private fun QrScanPane() {
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = spacing.screenPadding),
-        verticalArrangement = Arrangement.spacedBy(spacing.sectionGap)
+            .padding(horizontal = spacing.md),
+        verticalArrangement = Arrangement.spacedBy(spacing.md)
     ) {
-        item { Spacer(Modifier.height(spacing.itemGap)) }
+        item { Spacer(Modifier.height(spacing.xs)) }
         if (scannedText == null) {
             item {
                 UtilitySectionCard {
@@ -495,7 +495,7 @@ private fun QrScanPane() {
                                 .height(320.dp)
                                 .testTag("qr_camera_preview")
                         )
-                        Spacer(Modifier.height(spacing.itemGap))
+                        Spacer(Modifier.height(spacing.xs))
                         Text(
                             text = stringResource(R.string.qr_scan_hint),
                             style = MaterialTheme.typography.bodyMedium,
@@ -507,7 +507,7 @@ private fun QrScanPane() {
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        Spacer(Modifier.height(spacing.itemGap))
+                        Spacer(Modifier.height(spacing.xs))
                         Button(
                             onClick = {
                                 if (hasCameraPermission) {
@@ -523,7 +523,7 @@ private fun QrScanPane() {
                             Text(stringResource(R.string.qr_start_camera_button))
                         }
                     }
-                    Spacer(Modifier.height(spacing.itemGap))
+                    Spacer(Modifier.height(spacing.xs))
                     OutlinedButton(
                         onClick = { galleryLauncher.launch("image/*") },
                         modifier = Modifier
@@ -553,7 +553,7 @@ private fun QrScanPane() {
                     )
                     val wifi = remember(text) { QrCodeEngine.parseWifiQrPayload(text) }
                     wifi?.let { data ->
-                        Spacer(Modifier.height(spacing.itemGap))
+                        Spacer(Modifier.height(spacing.xs))
                         Text(
                             text = stringResource(
                                 R.string.qr_scan_wifi_label,
@@ -563,14 +563,14 @@ private fun QrScanPane() {
                             style = MaterialTheme.typography.bodyMedium
                         )
                         if (data.security != QrCodeEngine.WifiSecurity.NOPASS) {
-                            Spacer(Modifier.height(spacing.itemGap))
+                            Spacer(Modifier.height(spacing.xs))
                             HariMuStatusBanner(
                                 message = stringResource(R.string.qr_wifi_warning),
                                 tone = StatusTone.WARNING
                             )
                         }
                     }
-                    Spacer(Modifier.height(spacing.itemGap))
+                    Spacer(Modifier.height(spacing.xs))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(
                             onClick = {
@@ -608,7 +608,7 @@ private fun QrScanPane() {
                 }
             }
         }
-        item { Spacer(Modifier.height(spacing.sectionGap)) }
+        item { Spacer(Modifier.height(spacing.md)) }
     }
 }
 

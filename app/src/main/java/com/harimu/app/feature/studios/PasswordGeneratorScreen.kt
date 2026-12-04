@@ -86,8 +86,8 @@ fun PasswordGeneratorScreen(isEnglish: Boolean, onBack: () -> Unit) {
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .padding(horizontal = spacing.screenPadding),
-            verticalArrangement = Arrangement.spacedBy(spacing.sectionGap)
+                .padding(horizontal = spacing.md),
+            verticalArrangement = Arrangement.spacedBy(spacing.md)
         ) {
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -167,7 +167,7 @@ fun PasswordGeneratorScreen(isEnglish: Boolean, onBack: () -> Unit) {
                             testTag = "pw_opt_no_ambiguous"
                         )
                     }
-                    Spacer(Modifier.height(spacing.itemGap))
+                    Spacer(Modifier.height(spacing.xs))
                     Button(
                         onClick = {
                             generated = if (isPassphrase) {
@@ -210,18 +210,19 @@ fun PasswordGeneratorScreen(isEnglish: Boolean, onBack: () -> Unit) {
                                     .weight(1f)
                                     .testTag("pw_result_text")
                             )
+                            val toggleDescription = stringResource(
+                                if (visible) {
+                                    R.string.pw_hide_password
+                                } else {
+                                    R.string.pw_show_password
+                                }
+                            )
                             IconButton(
                                 onClick = { visible = !visible },
                                 modifier = Modifier
                                     .testTag("pw_toggle_visibility")
                                     .semantics {
-                                        contentDescription = stringResource(
-                                            if (visible) {
-                                                R.string.pw_hide_password
-                                            } else {
-                                                R.string.pw_show_password
-                                            }
-                                        )
+                                        contentDescription = toggleDescription
                                     }
                             ) {
                                 Icon(
@@ -231,7 +232,7 @@ fun PasswordGeneratorScreen(isEnglish: Boolean, onBack: () -> Unit) {
                             }
                         }
                         strength?.let { result ->
-                            Spacer(Modifier.height(spacing.itemGap))
+                            Spacer(Modifier.height(spacing.xs))
                             LinearProgressIndicator(
                                 progress = { (result.entropyBits / 128.0).toFloat().coerceIn(0f, 1f) },
                                 modifier = Modifier
@@ -256,7 +257,7 @@ fun PasswordGeneratorScreen(isEnglish: Boolean, onBack: () -> Unit) {
                                 )
                             }
                         }
-                        Spacer(Modifier.height(spacing.itemGap))
+                        Spacer(Modifier.height(spacing.xs))
                         OutlinedButton(
                             onClick = {
                                 val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE)
@@ -288,7 +289,7 @@ fun PasswordGeneratorScreen(isEnglish: Boolean, onBack: () -> Unit) {
                     )
                 }
             }
-            item { Spacer(Modifier.height(spacing.sectionGap)) }
+            item { Spacer(Modifier.height(spacing.md)) }
         }
     }
 }

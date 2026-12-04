@@ -80,8 +80,8 @@ fun UnitConverterScreen(isEnglish: Boolean, onBack: () -> Unit) {
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .padding(horizontal = spacing.screenPadding),
-            verticalArrangement = Arrangement.spacedBy(spacing.sectionGap)
+                .padding(horizontal = spacing.md),
+            verticalArrangement = Arrangement.spacedBy(spacing.md)
         ) {
             item {
                 Row(
@@ -117,7 +117,7 @@ fun UnitConverterScreen(isEnglish: Boolean, onBack: () -> Unit) {
                             .fillMaxWidth()
                             .testTag("uc_input_field")
                     )
-                    Spacer(Modifier.height(spacing.itemGap))
+                    Spacer(Modifier.height(spacing.xs))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -131,6 +131,7 @@ fun UnitConverterScreen(isEnglish: Boolean, onBack: () -> Unit) {
                             onSelect = { fromId = it },
                             modifier = Modifier.weight(1f)
                         )
+                        val swapDescription = stringResource(R.string.uc_swap_description)
                         IconButton(
                             onClick = {
                                 val tmp = fromId
@@ -139,7 +140,7 @@ fun UnitConverterScreen(isEnglish: Boolean, onBack: () -> Unit) {
                             },
                             modifier = Modifier
                                 .testTag("uc_swap_button")
-                                .semantics { contentDescription = stringResource(R.string.uc_swap_description) }
+                                .semantics { contentDescription = swapDescription }
                         ) {
                             Icon(Icons.Filled.SwapHoriz, contentDescription = null)
                         }
@@ -201,7 +202,7 @@ fun UnitConverterScreen(isEnglish: Boolean, onBack: () -> Unit) {
                     }
                 }
             }
-            item { Spacer(Modifier.height(spacing.sectionGap)) }
+            item { Spacer(Modifier.height(spacing.md)) }
         }
     }
 }
