@@ -167,7 +167,7 @@ fun FavoritesScreen(
                                         .testTag("favorites_filter_all")
                                 )
                             }
-                            items(availableGroups, key = { it.name }) { group ->
+                            items(availableGroups, key = { it.name }, contentType = { "group" }) { group ->
                                 val accent = group.accentColor()
                                 val safeAccent = semantic.contrastSafeAccent(accent)
                                 FilterChip(
@@ -240,7 +240,7 @@ fun FavoritesScreen(
                                 )
                             }
                         } else {
-                            items(filteredFavorites, key = { it.id }) { tool ->
+                            items(filteredFavorites, key = { it.id }, contentType = { "tool" }) { tool ->
                                 ToolRowCard(
                                     tool = tool,
                                     isEnglish = isEnglish,

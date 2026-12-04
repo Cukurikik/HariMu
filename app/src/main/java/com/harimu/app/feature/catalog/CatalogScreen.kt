@@ -200,7 +200,7 @@ fun CatalogScreen(
                                 .testTag("filter_all")
                         )
                     }
-                    items(ToolGroup.entries, key = { it.name }) { group ->
+                    items(ToolGroup.entries, key = { it.name }, contentType = { "group" }) { group ->
                         val accent = group.accentColor()
                         val safeAccent = semantic.contrastSafeAccent(accent)
                         FilterChip(
@@ -231,7 +231,7 @@ fun CatalogScreen(
                     contentPadding = PaddingValues(horizontal = spacing.md),
                     horizontalArrangement = Arrangement.spacedBy(spacing.xs)
                 ) {
-                    items(CatalogCapabilityFilter.entries, key = { it.name }) { cap ->
+                    items(CatalogCapabilityFilter.entries, key = { it.name }, contentType = { "capability" }) { cap ->
                         val isSelected = capabilityFilter == cap
                         FilterChip(
                             selected = isSelected,
@@ -359,7 +359,7 @@ fun CatalogScreen(
                                     onSelectGroup = { selectedGroupName = section.group.name }
                                 )
                             }
-                            items(section.tools, key = { it.id }) { tool ->
+                            items(section.tools, key = { it.id }, contentType = { "tool" }) { tool ->
                                 ToolRowCard(
                                     tool = tool,
                                     isEnglish = isEnglish,
@@ -370,7 +370,7 @@ fun CatalogScreen(
                             }
                         }
                     } else {
-                        items(filtered, key = { it.id }) { tool ->
+                        items(filtered, key = { it.id }, contentType = { "tool" }) { tool ->
                             ToolRowCard(
                                 tool = tool,
                                 isEnglish = isEnglish,

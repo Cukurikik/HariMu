@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.harimu.app.core.data.AudioTrackSpec
 import com.harimu.app.core.design.HariMuTheme
+import com.harimu.app.core.design.HariMuTopBar
 import com.harimu.app.core.design.ThemeMode
 import com.harimu.app.core.design.image.OperationStackPanel
 import com.harimu.app.core.design.nusantara.NusantaraMapView
@@ -41,10 +42,20 @@ import com.harimu.app.core.image.ImageOperationStack
 import com.harimu.app.core.nusantara.WeatherForecast
 import com.harimu.app.core.nusantara.WeatherLocation
 import com.harimu.app.core.nusantara.WeatherSlot
+import com.harimu.app.feature.history.HistoryScreen
+import com.harimu.app.feature.home.HomeScreen
+import com.harimu.app.feature.home.HomeViewModel
+import com.harimu.app.feature.studios.AudioForgeScreen
+import com.harimu.app.feature.studios.ImageForgeScreen
 import com.harimu.app.feature.studios.ImageOperationStackUiState
 import com.harimu.app.feature.studios.TrackMixerCard
+import com.harimu.app.feature.studios.UniversalConverterScreen
+import com.harimu.app.feature.studios.VideoForgeScreen
+import java.time.LocalDateTime
 import java.util.Locale
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -58,7 +69,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowLooper
 
 /**
- * Fase 10 — sapuan aksesibilitas (3 test).
+ * Fase 10 — sapuan aksesibilitas (4 test).
  *
  * Menjepit perbaikan Fase 10: (1) label + slider tumpukan operasi menjadi
  * satu node semantics sehingga TalkBack mengumumkan label beserta nilainya —
@@ -66,6 +77,11 @@ import org.robolectric.shadows.ShadowLooper
  * parent: Slider M3 1.3.2 adalah merge boundary sendiri, lihat §11.3),
  * (2) chip cuaca peta memenuhi target sentuh 48 dp, (3) chip M/S mixer
  * mengumumkan aksinya (bukan huruf "M"/"S").
+ *
+ * Tindak lanjut Fase 10: (4) judul layar redesign membawa heading()
+ * (Item 1); slider baru Item 2 (maxEdge + kecerahan/kontras/saturasi)
+ * diuji lewat test (1) yang sama; test (1) kini juga menjepit Item 4 —
+ * label visual invisibleToUser sehingga label diumumkan tepat sekali.
  *
  * Harness mengikuti B14AccessibilityAdaptiveTest (Robolectric +
  * ActivityController + getAllSemanticsNodes) karena repo ini tanpa
@@ -89,7 +105,20 @@ class FinalisasiAccessibilityTest {
             val cases = listOf(
                 Triple(ImageOperation.Resize(id = "op1", scalePercent = 50), "Skala 50%", 50f),
                 Triple(ImageOperation.Compress(id = "op2", format = "JPG", quality = 85), "Kualitas 85", 85f),
-                Triple(ImageOperation.Watermark(id = "op3", text = "HariMu", opacityPercent = 60), "Opasitas 60%", 60f)
+                Triple(ImageOperation.Watermark(id = "op3", text = "HariMu", opacityPercent = 60), "Opasitas 60%", 60f),
+                // Tindak lanjut Item 2 — slider baru: maxEdge + 3 penyesuaian Filter.
+                Triple(
+                    ImageOperation.Resize(id = "op4", scalePercent = 100, maxEdge = 2048),
+                    "Sisi terpanjang 2048 px",
+                    2048f
+                ),
+                Triple(
+                    ImageOperation.Filter(id = "op5", preset = "warm", brightnessPercent = -20),
+                    "Kecerahan -20",
+                    -20f
+                ),
+                Triple(ImageOperation.Filter(id = "op6", preset = "warm", contrastPercent = 120), "Kontras 120%", 120f),
+                Triple(ImageOperation.Filter(id = "op7", preset = "warm", saturationPercent = 80), "Saturasi 80%", 80f)
             )
             for ((op, labelText, expectedValue) in cases) {
                 setTestContent(activity, isEnglish = false) {
@@ -115,6 +144,111 @@ class FinalisasiAccessibilityTest {
                 assertSliderLabelNode(nodes, labelText, expectedValue)
             }
         }
+    }
+
+    @Test
+    // Tindak lanjut Item 1 — judul 8 layar redesign membawa heading().
+    // Empat layar TopAppBar di-render langsung (hanya butuh container);
+    // PDF Vault + Nusantara diwakili HariMuTopBar-nya (mekanisme yang
+    // sama — kedua layar itu memakai HariMuTopBar, bukan judul sendiri);
+    // Home lewat ViewModel Factory; Jobs lewat judul jumlah riwayat
+    // HistoryScreen (Ruang Job tidak punya judul layar sendiri).
+    @Config(qualifiers = "in-rID-w360dp-h640dp")
+    fun redesignedScreenTitlesCarryHeadingSemantics() {
+        withMainActivity { activity ->
+            val container = (activity.application as HariMuApp).container
+            val topBarScreens = listOf<Pair<String, @Composable () -> Unit>>(
+                "Video Forge" to {
+                    VideoForgeScreen(container = container, isEnglish = false, onBack = {})
+                },
+                "Audio Forge" to {
+                    AudioForgeScreen(container = container, isEnglish = false, onBack = {})
+                },
+                "Universal Converter" to {
+                    UniversalConverterScreen(
+                        container = container,
+                        isEnglish = false,
+                        onOpenTool = {},
+                        onBack = {}
+                    )
+                },
+                "Image Forge" to {
+                    ImageForgeScreen(container = container, isEnglish = false, onBack = {})
+                }
+            )
+            for ((title, screen) in topBarScreens) {
+                setTestContent(activity, isEnglish = false) { screen() }
+                val nodes = waitUntilMergedNodes(activity) { current ->
+                    current.any { node -> nodeHasText(node, title) }
+                }
+                assertHeadingNode(nodes, title)
+            }
+            setTestContent(activity, isEnglish = false) {
+                HariMuTopBar(title = "PDF Vault")
+            }
+            val topBarNodes = waitUntilMergedNodes(activity) { current ->
+                current.any { node -> nodeHasText(node, "PDF Vault") }
+            }
+            assertHeadingNode(topBarNodes, "PDF Vault")
+            // Home: sapaan mengikuti jam saat ini (logika yang sama dengan
+            // HomeScreen: 5-10 pagi, 11-14 siang, 15-18 sore, sisanya malam).
+            val greeting = when (LocalDateTime.now().hour) {
+                in 5..10 -> "Selamat pagi"
+                in 11..14 -> "Selamat siang"
+                in 15..18 -> "Selamat sore"
+                else -> "Selamat malam"
+            }
+            val homeViewModel = HomeViewModel.Factory(container, "").create(HomeViewModel::class.java)
+            setTestContent(activity, isEnglish = false) {
+                HomeScreen(
+                    isEnglish = false,
+                    favoriteIds = emptySet(),
+                    viewModel = homeViewModel,
+                    themeMode = ThemeMode.SYSTEM,
+                    onOpenTool = {},
+                    onOpenGroup = {},
+                    onToggleFavorite = {}
+                )
+            }
+            val homeNodes = waitUntilMergedNodes(activity) { current ->
+                current.any { node -> nodeHasText(node, greeting) }
+            }
+            assertHeadingNode(homeNodes, greeting)
+            // Jobs: satu baris riwayat di-seed (DB dibersihkan dulu agar
+            // judul jumlah persis "1 item"), lalu judul seksi riwayat
+            // HistoryScreen dijepit heading-nya.
+            runBlocking(Dispatchers.IO) {
+                container.database.clearAllTables()
+                container.workspace.recordHistory(
+                    toolId = "IMG-02",
+                    toolTitle = "Smart Resizer",
+                    groupName = "IMAGE",
+                    outputFile = null,
+                    mimeType = "image/png",
+                    summary = "Resized output",
+                    jobId = "ui-hist-job"
+                )
+            }
+            setTestContent(activity, isEnglish = false) {
+                HistoryScreen(container = container)
+            }
+            val historyNodes = waitUntilMergedNodes(activity) { current ->
+                current.any { node -> nodeHasText(node, "1 item") }
+            }
+            assertHeadingNode(historyNodes, "1 item")
+            runBlocking(Dispatchers.IO) {
+                container.database.clearAllTables()
+            }
+        }
+    }
+
+    private fun assertHeadingNode(nodes: List<SemanticsNode>, titleText: String) {
+        val node = nodes.firstOrNull { candidate -> nodeHasText(candidate, titleText) }
+        assertNotNull("Judul '$titleText' harus ada di layar", node)
+        assertNotNull(
+            "Judul '$titleText' harus membawa properti heading()",
+            node!!.config.getOrNull(SemanticsProperties.Heading)
+        )
     }
 
     @Test
@@ -249,9 +383,27 @@ class FinalisasiAccessibilityTest {
         val rangeInfo = node!!.config.getOrNull(SemanticsProperties.ProgressBarRangeInfo)
         assertNotNull("Slider '$labelText' harus menerbitkan ProgressBarRangeInfo", rangeInfo)
         assertEquals("Nilai slider '$labelText'", expectedValue, rangeInfo!!.current, 0.01f)
-        assertTrue(
-            "Label visual '$labelText' harus tetap ada di layar",
-            nodes.any { candidate -> nodeHasText(candidate, labelText) }
+        // Label Text visual tetap dijepit keberadaannya (pengguna yang
+        // melihat tetap butuh label di layar). Tindak lanjut Item 4 —
+        // label diumumkan TEPAT SEKALI: node Text visual ditandai
+        // invisibleToUser sehingga TalkBack melewatinya, dan tepat satu
+        // node (slider) yang membawa label sebagai contentDescription.
+        // Bukti bytecode compose-ui 1.8.1: getAllSemanticsNodesToMap
+        // memasukkan SEMUA node tanpa cek visibilitas (dan
+        // SemanticsNode.getChildren tidak mengenal InvisibleToUser), jadi
+        // node visual tetap muncul di pohon tergabung — assert keberadaan
+        // di bawah tetap lolos dengan invisibleToUser, bukan dilemahkan.
+        val visualLabel = nodes.firstOrNull { candidate -> nodeHasText(candidate, labelText) }
+        assertNotNull("Label visual '$labelText' harus tetap ada di layar", visualLabel)
+        assertNotNull(
+            "Label visual '$labelText' harus invisibleToUser agar TalkBack tidak mengumumkannya 2x",
+            visualLabel!!.config.getOrNull(SemanticsProperties.InvisibleToUser)
+        )
+        val announcedCount = nodes.count { candidate -> nodeHasContentDescription(candidate, labelText) }
+        assertEquals(
+            "Label '$labelText' harus diumumkan tepat sekali (satu node pembawa: slider)",
+            1,
+            announcedCount
         )
     }
 

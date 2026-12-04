@@ -1414,6 +1414,10 @@
     <string name="op_stack_quality">Quality %1$d</string>
     <string name="op_stack_scale">Scale %1$d%%</string>
     <string name="op_stack_opacity">Opacity %1$d%%</string>
+    <string name="op_stack_max_edge">Longest edge %1$s</string>
+    <string name="op_stack_brightness">Brightness %1$d</string>
+    <string name="op_stack_contrast">Contrast %1$d%%</string>
+    <string name="op_stack_saturation">Saturation %1$d%%</string>
     <string name="op_stack_tiled">Tiled</string>
     <string name="op_stack_no_limit">No limit</string>
     <string name="op_stack_preview">Preview</string>

@@ -1427,6 +1427,10 @@
     <string name="op_stack_quality">Kualitas %1$d</string>
     <string name="op_stack_scale">Skala %1$d%%</string>
     <string name="op_stack_opacity">Opasitas %1$d%%</string>
+    <string name="op_stack_max_edge">Sisi terpanjang %1$s</string>
+    <string name="op_stack_brightness">Kecerahan %1$d</string>
+    <string name="op_stack_contrast">Kontras %1$d%%</string>
+    <string name="op_stack_saturation">Saturasi %1$d%%</string>
     <string name="op_stack_tiled">Berulang (ubin)</string>
     <string name="op_stack_no_limit">Tanpa batas</string>
     <string name="op_stack_preview">Pratinjau</string>

@@ -205,3 +205,109 @@ CI pada `f86b417` MERAH dengan **TOTAL=695 FAILURES=2** (unit-tests run 47277475
 **Dump pohon semantics:** TIDAK dijalankan lokal. RAM bebas 298 MB (tersedia 1.584 MB) di bawah kebutuhan minimum daemon Kotlin 2 GB — kompilasi lokal fix #1 OOM-killed dan fix #2 gagal 2× "Not enough memory to run compilation" dalam kondisi yang sama; komit file diagnostik ke main dilarang brief. Diagnosis dibuktikan dari bytecode AAR persis yang dipakai build (compose-ui 1.8.1, material3 1.3.2, foundation 1.8.1, ekstrak `classes.jar` + `javap -c -p`): `SemanticsNode.mergeConfig`/`getConfig`/`mergeChild`, `SemanticsNodeKt.getOuterMergingSemantics`, `SemanticsOwnerKt.getAllSemanticsNodesToMap`, `AbstractClickableNode.applySemantics`/`getShouldMergeDescendantSemantics`, `SurfaceKt$Surface$1/$2`, `ChipKt$SelectableChip$1`/`Chip$1`, `SliderKt.sliderSemantics`, `AccessibilityUtilKt.getIncreaseHorizontalSemanticsBounds`, `ProgressSemanticsKt.progressSemantics`.
 
 **Berkas fix #3 (6 berkas):** `app/src/main/java/com/harimu/app/feature/studios/AudioStudioScreen.kt` (Box dihapus, `contentDescription` + `selected` pada chip; import `selected`), `app/src/main/java/com/harimu/app/core/design/image/OperationStackPanel.kt` (3 situs slider; import `contentDescription`), `app/src/main/java/com/harimu/app/feature/studios/ImageOperationStackScreen.kt` (1 situs dialog ekspor; import `contentDescription`), `app/src/test/java/com/harimu/app/FinalisasiAccessibilityTest.kt` (predikat tunggu + helper `assertSliderLabelNode` + KDoc), `docs/uiux-redesign/10-FINAL.md` (§11.3 ini), `docs/DECISIONS.md` (butir baru di bawah 47). **Tidak ada perubahan ToolRegistry/ToolContract, tidak ada dependensi baru.** ktlint 0 pada 4 berkas Kotlin yang diubah + `check-secrets.sh` OK (jalankan Fix Agent #3). Kompilasi lokal **TIDAK DICOBA — gagal infrastruktur yang sudah terbukti, bukan kode**: RAM tersedia 1.584 MB < 2 GB minimum heap daemon Kotlin (pola yang sama dengan fix #1 OOM-killed + fix #2 "Not enough memory" 2×); ktlint (yang mem-parse penuh keempat berkas) adalah validasi lokal yang tersedia. **Target CI setelah push: TOTAL=695 FAILURES=0** — bila hijau, seluruh 10 fase UI/UX hijau.
+
+## 12. Tindak lanjut pasca-Fase 10 (5 item §10 + caveat §11.3)
+
+Dikerjakan 2026-12-04 oleh Follow-up Agent, **belum di-push** (koordinator yang push). **Target CI setelah push: TOTAL=704 FAILURES=0** (695 + 9 test baru: 3 model + 5 applier + 1 heading). Tidak ada perubahan ToolRegistry/ToolContract, tidak ada dependensi baru (benchmark/profileinstaller TIDAK ditambahkan — Item 5 hanya rencana, lihat §12.5), tidak ada assertion yang dilemahkan/dihapus/@Ignore.
+
+### 12.1 Item 1 — `heading()` pada judul layar redesign (SELESAI)
+
+6 situs produksi, pola yang sama seperti fix aksesibilitas Fase 10 (`Modifier.semantics { heading() }` pada `Text` judul):
+
+| Layar | Berkas:baris | Keterangan |
+|---|---|---|
+| Home Dashboard | `HomeScreen.kt:500` | Sapaan di `HomeDiscoveryHeader` |
+| Video CapCut | `VideoForgeScreen.kt:130` | Judul TopAppBar |
+| Audio Tape Deck | `AudioForgeScreen.kt:178` | Judul TopAppBar |
+| Converter Pipeline | `UniversalConverterScreen.kt:232` | Judul TopAppBar |
+| Image Layer Stack | `ImageForgeScreen.kt:191` | Judul TopAppBar |
+| Jobs Ruang Job | `HistoryScreen.kt:471` | **Bukan judul layar** — Jobs tidak punya judul layar; yang ditandai adalah judul jumlah riwayat (`history_count_title`) |
+
+PDF Vault dan Nusantara **tanpa perubahan**: keduanya memakai `HariMuTopBar` (`DesignChrome.kt:112`), yang sudah menerapkan `heading()` — Nusantara lewat `UtilityScreenScaffold` → `HariMuTopBar`.
+
+**Test baru** — `redesignedScreenTitlesCarryHeadingSemantics` di `FinalisasiAccessibilityTest.kt` (locale ID via `@Config(qualifiers = "in-rID-w360dp-h640dp")`, harness `withMainActivity` + `waitUntilMergedNodes` yang sama): (a) 4 layar TopAppBar di-render langsung (hanya butuh `container` + callback kosong), judul string ID di-assert `SemanticsProperties.Heading != null`; (b) `HariMuTopBar(title = "PDF Vault")` di-render langsung — menutup mekanisme PDF Vault + Nusantara; (c) Home: sapaan ekspektasi dihitung dari jam saat ini dengan rentang yang sama seperti `HomeScreen.kt:148` (5–10 pagi, 11–14 siang, 15–18 sore, sisanya malam), ViewModel lewat `HomeViewModel.Factory(container, "")` (init-nya hanya collect flow Room, tanpa jaringan); (d) Jobs: DB dibersihkan dulu (`runBlocking(Dispatchers.IO) { container.database.clearAllTables() }`, pola `JobCenterAndMigrationTest`), satu baris riwayat di-seed via `recordHistory` (`IMG-02`/`Smart Resizer`/`IMAGE`, `outputFile = null`), lalu judul `"1 item"` di-assert heading-nya; DB dibersihkan lagi di akhir test. `Heading` adalah `SemanticsPropertyKey<Unit>` — assert hanya memeriksa keberadaan properti.
+
+### 12.2 Item 2 — Expose `maxEdge` + Filter brightness/contrast/saturation (SELESAI)
+
+**Temuan awal (terbukti dari kode, bukan asumsi):** `Resize.maxEdge: Int = 0` SUDAH ADA di model dan dipakai applier + `resultDimensionsAfter` — hanya UI yang belum mengeksposnya. `ImageEngine.applyFilter(src, preset, brightness = 0f, contrast = 1f, saturation = 1f)` SUDAH ADA — brightness/contrast diterapkan pasca-preset untuk semua preset, tetapi `saturation` hanya dihormati di cabang `else` (preset tak dikenal); untuk 6 preset yang ditawarkan UI, saturasi diabaikan.
+
+**Produksi (5 berkas):**
+- `ImageOperationStack.kt` — `ImageOperation.Filter` mendapat `brightnessPercent: Int = 0, contrastPercent: Int = 100, saturationPercent: Int = 100` (default = netral engine; tumpukan lama tidak berubah keluarannya).
+- `ImageOperationApplier.kt` — Filter kini meneruskan ketiganya (`brightnessPercent.toFloat()`, `contrastPercent / 100f`, `saturationPercent / 100f`).
+- `ImageEngine.kt` — **perubahan perilaku engine, satu-satunya yang disengaja:** cabang `else -> cm.setSaturation(saturation)` menjadi `else -> Unit`, lalu `if (saturation != 1f) cm.postConcat(ColorMatrix().apply { setSaturation(saturation) })` SETELAH `when`. Bukti ekuivalensi untuk perilaku lama: (a) preset bernama + saturasi default 1f → `postConcat` dilewati → matriks identik; (b) preset tak dikenal + saturasi s → dulu `cm = S`, kini `cm = I` lalu `postConcat(S)` = S → identik. Yang berubah hanya yang memang bug: preset bernama + saturasi ≠ 1f kini benar-benar menyesuaikan saturasi. Catatan: preset "grayscale" + saturasi apa pun tetap abu-abu (matriks saturasi mempertahankan piksel abu-abu) — makna preset tidak rusak. Satu-satunya pemanggil `applyFilter` di codebase adalah applier — tidak ada pemanggil lain yang bergantung pada perilaku lama.
+- `OperationStackPanel.kt` — editor Resize mendapat slider maxEdge (0–4096, `steps = 15` → interval 256 px; label `op_stack_max_edge`, nilai 0 → string yatim `op_stack_no_limit` "Tanpa batas", sisanya "N px"; slider Skala `enabled = op.maxEdge == 0` karena engine mengabaikan skala bila maxEdge > 0) dan editor Filter mendapat 3 slider (kecerahan −100..100, kontras 0..200, saturasi 0..200; label + nilai, `contentDescription` PADA Slider — Slider adalah merge boundary, pelajaran fix #3). Label visual ketujuh slider memakai `invisibleToUser()` (lihat §12.4).
+- `strings.xml` + `strings.xml` (en): 4 nama baru × ID/EN — `op_stack_max_edge`, `op_stack_brightness`, `op_stack_contrast`, `op_stack_saturation`. **Paritas 1362 → 1366/1366** (dihitung dari disk, nama unik).
+
+**Test baru (8 test):**
+- `ImageOperationStackTest.kt` (+3, murni): `filterDefaultsAreNeutral`, `filterUpdatePreservesAdjustments`, `resizeMaxEdgeDefaultIsZeroAndUpdateKeepsIt` (dimensi maxEdge sudah dijepit test lama `resultDimensionsResizeFollowsScaleAndMaxEdge` — tidak diduplikasi).
+- `ImageOperationApplierTest.kt` (baru, 5 test Robolectric `@Config(sdk = [36])`, bitmap solid 8×8, baca piksel tengah): `filterDefaultsPreserveLegacyOutput` (Filter default vs `applyFilter(src, "warm")` langsung — piksel identik di 9 titik), `filterBrightnessBrightensAfterPreset` ((100,100,100) → warm (110,102,88) → +50 → (160,152,138), plus kontrol tanpa kecerahan), `filterContrastSpreadsFromMidGray` (preset "none" = matriks identitas, jadi kontras murni: 100 → 72, 200 → 255 dijepit), `filterSaturationZeroDesaturatesNamedPreset` (**test kunci perbaikan engine**: warm pada (200,100,50) lalu saturasi 0 → abu-abu ~131 di semua kanal; sebelum perbaikan hasilnya tetap (220,102,44)), `resizeMaxEdgeCapsLongestEdgeViaApplier` (100×50 → maxEdge 50 → 50×25; maxEdge menang atas skala 200%; tanpa maxEdge skala 50% → 50×25).
+- Urutan matriks yang dipakai menghitung nilai eksak **terverifikasi dari referensi API `ColorMatrix`, bukan asumsi**: `postConcat(x)` = `setConcat(x, this)` = terapkan matriks lama dulu, lalu x — jadi urutan aplikasi adalah preset → saturasi → kecerahan/kontras. Toleransi ±2 menutup pembulatan Skia. Piksel di bawah Robolectric 4.16.1 dikerjakan runtime native sungguhan (`nativeruntime` — alasan Robolectric mengekstrak ~205 MB ke /tmp), dan pola `createBitmap` + `eraseColor` + `getPixel` sudah hijau di `BackgroundSegmenterTest`/`ImageAuditB8Test`.
+- `FinalisasiAccessibilityTest.kt`: 4 kasus slider baru di test yang sama — Resize maxEdge 2048 ("Sisi terpanjang 2048 px", 2048f), Filter brightness −20, kontras 120%, saturasi 80%.
+
+### 12.3 Item 3 — `contentType` di `FavoritesScreen` dan `CatalogScreen` (SELESAI)
+
+6 situs, pola yang sama seperti Fase 10 §2, tanpa perubahan perilaku lain:
+
+| Layar | Berkas:baris | `contentType` |
+|---|---|---|
+| Favorites | `FavoritesScreen.kt:170` | `items(availableGroups, …)` → `"group"` |
+| Favorites | `FavoritesScreen.kt:243` | `items(filteredFavorites, …)` → `"tool"` |
+| Catalog | `CatalogScreen.kt:203` | `items(ToolGroup.entries, …)` → `"group"` |
+| Catalog | `CatalogScreen.kt:234` | `items(CatalogCapabilityFilter.entries, …)` → `"capability"` |
+| Catalog | `CatalogScreen.kt:362` | `items(section.tools, …)` → `"tool"` |
+| Catalog | `CatalogScreen.kt:373` | `items(filtered, …)` → `"tool"` |
+
+**Test: tidak ada test baru.** `contentType` netral terhadap komposisi (tidak mengubah node, teks, atau aksi), dan kedua layar sudah tertutup test navigasi/render yang ada (`HariMuUiAndNavigationTest`, `HomeCatalogDiscoveryTest`, `ImageForgeAndMatrixTest`, `P13UxAndAccessibilityTest`, `PdfVaultAndStudioTest`, `UniversalConverterTest` — semuanya mereferensikan `FavoritesScreen`/`CatalogScreen`). Bila CI merah di salah satu dari itu, penyebabnya bukan `contentType` — laporkan apa adanya.
+
+### 12.4 Item 4 — Label slider diumumkan TalkBack 2× (SELESAI)
+
+**Produksi — `invisibleToUser()` pada `Text` label visual, 4 situs fix #3** (3 di `OperationStackPanel.kt`: Skala `:401`, Kualitas `:466`, Opasitas `:495`) + 1 dialog ekspor di `ImageOperationStackScreen.kt:426`) — **ditambah** label 4 slider baru Item 2 (`:425` maxEdge, `:586` kecerahan, `:601` kontras, `:616` saturasi). Label kini hanya diumumkan sekali, lewat `contentDescription` slider.
+
+**Bukti bytecode (bukan asumsi):** dari AAR `compose-ui 1.8.1` persis yang dipakai build, `javap -c -p`: `getAllSemanticsNodesToMap$findAllSemanticNodesRecursive` memasukkan SEMUA node ke map tanpa cek visibilitas, dan `SemanticsNode.getChildren` tidak mengandung satu pun referensi `InvisibleToUser` — jadi node `invisibleToUser` **tetap muncul** di `getAllSemanticsNodes(mergingEnabled = true)`.
+
+**Test — helper `assertSliderLabelNode` DIPERKETAT, bukan dilemahkan:** assert lama "label visual harus tetap ada di layar" dipertahankan (dan tetap lolos berkat bukti bytecode di atas); ditambah (a) assert node pembawa `Text` itu memiliki `SemanticsProperties.InvisibleToUser != null` (`SemanticsPropertyKey<Unit>` — cek keberadaan saja), dan (b) assert tepat SATU node tergabung yang membawa label sebagai `contentDescription` — membuktikan pengumuman tunggal. Tidak ada assertion yang dilemahkan/dihapus/@Ignore. Slider dialog ekspor tidak tertutup test (sama seperti fix #3 — dicatat jujur).
+
+### 12.5 Item 5 — Baseline Profile / macrobenchmark (RENCANA SAJA — TERBLOKIR konkret)
+
+**Tidak diimplementasikan; tidak ada file modul yang ditulis dan tidak ada profil yang di-commit.** Keputusan sadar, dengan 3 blocker konkret:
+
+1. **Gradle lokal mati (terbukti lagi di tugas ini, §12.7):** `:app:compileDebugKotlin` gagal handshake daemon — modul baru tidak dapat dikompilasi/diverifikasi lokal sama sekali.
+2. **Generator butuh emulator/device — tidak ada yang bisa menjalankannya di sini.** `/dev/kvm` TIDAK ADA di VM ini (emulator lokal tidak viable). Job `instrumented` CI (`.github/workflows/android-ci.yml:119`, emulator API 34 via `reactivecircus/android-emulator-runner@v2.38.0`, `continue-on-error: true`) secara prinsip bisa menjalankan macrobenchmark — tetapi alur generate → artefak → salin profil ke `src/main/baselineProfiles/` → push lagi butuh **2 siklus CI** dan tidak dapat selesai dalam satu tugas ini.
+3. **Versi plugin Baseline Profile terbaru yang stabil TIDAK terverifikasi.** Fetch langsung metadata Maven Central ditolak 403; yang terverifikasi dari dokumen resmi Android Developers (per 2026-12-04): AGP minimum 8.0.0 (repo 9.1.1 ✓), `androidx.benchmark:benchmark-macro-junit4:1.5.0`, `androidx.profileinstaller:profileinstaller:1.4.1`, plugin Baseline Profile minimum 1.2.3. Versi stabil terbaru plugin harus dipin dari AndroidX release notes saat implementasi — jangan tebak.
+
+Menulis file modul tanpa verifikasi akan berbahaya: `gradle assembleDebug` di root membangun SEMUA modul, jadi modul `:benchmark` yang belum terkompilasi bisa memerahkan pipeline utama yang sedang hijau. **Rencana konkret (untuk dikerjakan saat blocker 1–2 teratasi):**
+
+- **Layout modul** — `benchmark/` (baru, `settings.gradle.kts` tambah `include(":benchmark")`): `benchmark/build.gradle.kts` (plugin `com.android.test` + `androidx.baselineprofile`; `namespace = "com.harimu.app.benchmark"`; `targetProjectPath = ":app"`; `experimentalProperties["android.experimental.self-instrumenting"] = true`; `buildTypes { create("benchmark") { isDebuggable = false; signingConfig = debug } }`; dependensi `androidTestImplementation(libs.androidx.benchmark.macro.junit4)` + `androidTestImplementation(libs.androidx.test.uiautomator)` bila perlu; **TANPA** blok `dependencyLocking` — repo mengunci hanya `:app`, jangan tambah blok baru), `benchmark/src/main/AndroidManifest.xml` (package benchmark, tanpa activity), `benchmark/src/main/java/com/harimu/app/benchmark/BaselineProfileGenerator.kt` (lihat di bawah).
+- **Katalog** (`gradle/libs.versions.toml`): versi `benchmarkMacroJunit4 = "1.5.0"`, `profileinstaller = "1.4.1"`, `baselineprofile = "<stabil terbaru ≥ 1.2.3, pin saat implementasi>"`; library `androidx-benchmark-macro-junit4`, `androidx-profileinstaller`; plugin `baselineprofile = { id = "androidx.baselineprofile", version.ref = "baselineprofile" }`.
+- **App** (`app/build.gradle.kts`): plugin `androidx.baselineprofile` + `dependencies { implementation(libs.androidx.profileinstaller) }`; profil hasil generate masuk `app/src/main/baselineProfiles/baseline-prof.txt` (AGP 9.1 mendukung direktori source set penuh; jangan commit profil palsu/kosong — hanya hasil generator).
+- **Generator** (`BaselineProfileGenerator.kt`, pola resmi `androidx.benchmark.macro`):
+  ```kotlin
+  @RunWith(AndroidJUnit4::class)
+  class BaselineProfileGenerator {
+      @get:Rule val rule = BaselineProfileRule()
+      @Test fun generate() = rule.collect("com.harimu.app") {
+          pressHome()
+          startActivityAndWait() // cold startup
+          // Perjalanan utama: Home → buka Video Forge → kembali →
+          // buka Image Forge → kembali → buka Jobs. Selector UI via
+          // By.text / By.res — sesuaikan dengan testTag yang ada.
+          device.waitForIdle()
+      }
+  }
+  ```
+  Perintah generate (di emulator): `./gradlew :benchmark:generateBaselineProfile` (atau `:app:generateBaselineProfile` bila plugin dipasang di `:app` — pilih `:benchmark` agar build app tidak tergantung modul test); keluaran di `benchmark/build/outputs/managed_device_android_test_additional_output/…/baseline-prof.txt`, disalin ke `app/src/main/baselineProfiles/`.
+- **CI** (workflow BARU `.github/workflows/baseline-profile.yml`, `workflow_dispatch` saja — manual, bukan tiap push): job `generate` di `macos-latest` atau `ubuntu-latest` + emulator API 34 (KVM; reuse `reactivecircus/android-emulator-runner@v2.38.0`), langkah `gradle :benchmark:generateBaselineProfile`, upload `baseline-prof.txt` sebagai artefak (nama `baseline-profile`); **profil TIDAK auto-commit** — maintainer mengunduh artefak, meninjau isinya (harus berisi aturan `H…`/`L…` nyata dari paket `com.harimu.app`, bukan kosong), lalu commit manual + push; job `instrumented` yang ada TIDAK diubah (tetap `connectedDebugAndroidTest`, tetap `continue-on-error`).
+- **LICENSES.md**: tambah baris `androidx.benchmark:benchmark-macro-junit4:1.5.0` + `androidx.baselineprofile` plugin + `androidx.profileinstaller:profileinstaller:1.4.1` — ketiganya **Apache-2.0** (AndroidX).
+- **Langkah berikutnya (berurutan):** (1) pin versi plugin stabil dari AndroidX release notes; (2) tulis file modul + katalog + workflow di atas; (3) push via koordinator, tunggu CI hijau (modul harus kompilasi bersih); (4) jalankan workflow `baseline-profile` manual, unduh artefak, verifikasi isi profil; (5) commit profil ke `app/src/main/baselineProfiles/` + push lagi, verifikasi CI hijau + ukur dampak startup (bandingkan sebelum/sesudah via macrobenchmark `StartupTimingMetric` bila diinginkan).
+
+### 12.6 Bonus — ukuran APK (TIDAK TERUKUR)
+
+Tidak ada APK debug lokal (`app/build/outputs/apk/debug/` kosong) dan `assembleDebug` lokal tidak mungkin (daemon Gradle mati, §12.7). CI workflow hanya mengunggah laporan, bukan APK — ukuran tidak dapat diambil dari artefak CI terakhir. **Angka terakhir yang tercatat tetap Fase 7: 179.759.233 B.** Jangan klaim angka baru sampai ada APK (lokal atau artefak CI) yang benar-benar ditimbang.
+
+### 12.7 Validasi lokal
+
+- **ktlint 0** pada 16 berkas yang diubah (CLI 1.5.0; `-F` dipakai sekali untuk merapikan baris panjang di 2 berkas test baru/editan, lalu cek ulang 0).
+- **`bash scripts/check-secrets.sh`: OK.**
+- **String: 1366/1366** (ID/EN, nama unik; +4 dari 1362).
+- **`:app:compileDebugKotlin` GAGAL infrastruktur (bukan kode)** — 1 percobaan, 5 mnt 35 dtk: `FAILURE: Build failed with an exception. * What went wrong: The first result from the daemon was empty. The daemon process may have died or a non-daemon process is reusing the same port.` (pola yang sama dengan Fase 10 §7.1 + fix #1/#2 — handshake daemon tidak pernah selesai; proxy MITM hidup `LISTEN 127.0.0.1:18080`, RAM tersedia ~2,3 GB). `:app:compileDebugUnitTestKotlin` tidak dicoba terpisah — gagal pada titik yang sama. **CI adalah verdict penuh.**
+- **Tidak ada push.** Seluruh perubahan ada di working tree (139 berkas berubah vs HEAD lokal yang sudah basi — itu akumulasi Fase 1–10 + tindak lanjut ini, bukan hanya tugas ini).

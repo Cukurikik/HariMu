@@ -84,6 +84,12 @@ sealed interface ImageOperation {
         override val id: String,
         /** Preset yang dipakai `ImageEngine.applyFilter`: "grayscale", "sepia", "invert", "warm", "cool", "vintage". */
         val preset: String = "grayscale",
+        /** Penyesuaian kecerahan −100..100 (0 = netral; diteruskan apa adanya ke `applyFilter`). */
+        val brightnessPercent: Int = 0,
+        /** Penyesuaian kontras 0..200 persen (100 = netral; diteruskan sebagai `contrastPercent / 100f`). */
+        val contrastPercent: Int = 100,
+        /** Penyesuaian saturasi 0..200 persen (100 = netral; diteruskan sebagai `saturationPercent / 100f`). */
+        val saturationPercent: Int = 100,
         override val enabled: Boolean = true
     ) : ImageOperation {
         override fun withEnabled(enabled: Boolean) = copy(enabled = enabled)

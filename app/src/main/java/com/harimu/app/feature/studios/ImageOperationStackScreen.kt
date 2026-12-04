@@ -58,6 +58,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.invisibleToUser
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -419,7 +420,10 @@ private fun OpStackExportDialog(
                     Text(
                         text = exportQualityLabel,
                         style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        // Label visual disembunyikan dari TalkBack: slider sudah
+                        // mengumumkannya lewat contentDescription (10-FINAL.md §11.3).
+                        modifier = Modifier.semantics { invisibleToUser() }
                     )
                     Slider(
                         value = quality.toFloat(),

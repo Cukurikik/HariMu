@@ -50,6 +50,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.invisibleToUser
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -394,13 +395,41 @@ private fun OperationParamEditor(
                 Text(
                     text = scaleLabel,
                     style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    // Label visual disembunyikan dari TalkBack: slider sudah
+                    // mengumumkannya lewat contentDescription (10-FINAL.md §11.3).
+                    modifier = Modifier.semantics { invisibleToUser() }
                 )
                 Slider(
                     value = op.scalePercent.toFloat(),
                     onValueChange = { onUpdate(op.copy(scalePercent = it.roundToInt())) },
                     valueRange = 25f..200f,
+                    // Skala diabaikan engine bila maxEdge > 0 (lihat Resize
+                    // di ImageOperationStack.kt) — slider dimatikan agar
+                    // tidak menjadi kontrol mati.
+                    enabled = op.maxEdge == 0,
                     modifier = Modifier.fillMaxWidth().semantics { contentDescription = scaleLabel }
+                )
+            }
+            // Sisi terpanjang (maxEdge): 0 = tanpa batas, skala yang dipakai.
+            // Nilai 0/256/…/4096 px (steps = 15 → interval 256 px).
+            val maxEdgeLabel = stringResource(
+                R.string.op_stack_max_edge,
+                if (op.maxEdge == 0) stringResource(R.string.op_stack_no_limit) else "${op.maxEdge} px"
+            )
+            Column {
+                Text(
+                    text = maxEdgeLabel,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = spacing.xs).semantics { invisibleToUser() }
+                )
+                Slider(
+                    value = op.maxEdge.toFloat(),
+                    onValueChange = { onUpdate(op.copy(maxEdge = it.roundToInt())) },
+                    valueRange = 0f..4096f,
+                    steps = 15,
+                    modifier = Modifier.fillMaxWidth().semantics { contentDescription = maxEdgeLabel }
                 )
             }
         }
@@ -433,7 +462,8 @@ private fun OperationParamEditor(
                     text = qualityLabel,
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = spacing.xs)
+                    // Label visual disembunyikan dari TalkBack (lihat Resize).
+                    modifier = Modifier.padding(top = spacing.xs).semantics { invisibleToUser() }
                 )
                 Slider(
                     value = op.quality.toFloat(),
@@ -461,7 +491,8 @@ private fun OperationParamEditor(
                     text = opacityLabel,
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = spacing.xs)
+                    // Label visual disembunyikan dari TalkBack (lihat Resize).
+                    modifier = Modifier.padding(top = spacing.xs).semantics { invisibleToUser() }
                 )
                 Slider(
                     value = op.opacityPercent.toFloat(),
@@ -540,6 +571,56 @@ private fun OperationParamEditor(
                         label = { Text(preset.replaceFirstChar { it.uppercase() }) }
                     )
                 }
+            }
+            // Penyesuaian kecerahan/kontras/saturasi — parameter engine
+            // `ImageEngine.applyFilter` yang sudah ada (bukan preset baru):
+            // model Filter membawa ketiganya, default = netral (0/100/100).
+            // Label ditempel sebagai contentDescription PADA Slider (pola
+            // yang sama dengan Resize — Slider adalah merge boundary).
+            val brightnessLabel = stringResource(R.string.op_stack_brightness, op.brightnessPercent)
+            Column {
+                Text(
+                    text = brightnessLabel,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = spacing.xs).semantics { invisibleToUser() }
+                )
+                Slider(
+                    value = op.brightnessPercent.toFloat(),
+                    onValueChange = { onUpdate(op.copy(brightnessPercent = it.roundToInt())) },
+                    valueRange = -100f..100f,
+                    modifier = Modifier.fillMaxWidth().semantics { contentDescription = brightnessLabel }
+                )
+            }
+            val contrastLabel = stringResource(R.string.op_stack_contrast, op.contrastPercent)
+            Column {
+                Text(
+                    text = contrastLabel,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = spacing.xs).semantics { invisibleToUser() }
+                )
+                Slider(
+                    value = op.contrastPercent.toFloat(),
+                    onValueChange = { onUpdate(op.copy(contrastPercent = it.roundToInt())) },
+                    valueRange = 0f..200f,
+                    modifier = Modifier.fillMaxWidth().semantics { contentDescription = contrastLabel }
+                )
+            }
+            val saturationLabel = stringResource(R.string.op_stack_saturation, op.saturationPercent)
+            Column {
+                Text(
+                    text = saturationLabel,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = spacing.xs).semantics { invisibleToUser() }
+                )
+                Slider(
+                    value = op.saturationPercent.toFloat(),
+                    onValueChange = { onUpdate(op.copy(saturationPercent = it.roundToInt())) },
+                    valueRange = 0f..200f,
+                    modifier = Modifier.fillMaxWidth().semantics { contentDescription = saturationLabel }
+                )
             }
         }
     }

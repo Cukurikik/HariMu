@@ -129,6 +129,49 @@ class ImageOperationStackTest {
     }
 
     @Test
+    fun filterDefaultsAreNeutral() {
+        // Default penyesuaian = netral engine (brightness 0, kontras 1x,
+        // saturasi 1x) — tumpukan lama yang dibuat sebelum Item 2 tidak
+        // berubah keluarannya.
+        val filter = ImageOperation.Filter(id = "op1", preset = "warm")
+        assertEquals(0, filter.brightnessPercent)
+        assertEquals(100, filter.contrastPercent)
+        assertEquals(100, filter.saturationPercent)
+    }
+
+    @Test
+    fun filterUpdatePreservesAdjustments() {
+        val stack = ImageOperationStack()
+            .add(ImageOperation.Filter(id = "op1", preset = "warm"))
+            .update(
+                ImageOperation.Filter(
+                    id = "op1",
+                    preset = "warm",
+                    brightnessPercent = -20,
+                    contrastPercent = 120,
+                    saturationPercent = 80
+                )
+            )
+        val updated = stack.applyOrder().first() as ImageOperation.Filter
+        assertEquals(-20, updated.brightnessPercent)
+        assertEquals(120, updated.contrastPercent)
+        assertEquals(80, updated.saturationPercent)
+        assertEquals(1, stack.applyOrder().size)
+    }
+
+    @Test
+    fun resizeMaxEdgeDefaultIsZeroAndUpdateKeepsIt() {
+        val resize = ImageOperation.Resize(id = "op1", scalePercent = 50)
+        assertEquals(0, resize.maxEdge)
+        val stack = ImageOperationStack()
+            .add(resize)
+            .update(ImageOperation.Resize(id = "op1", scalePercent = 50, maxEdge = 2048))
+        val updated = stack.applyOrder().first() as ImageOperation.Resize
+        assertEquals(2048, updated.maxEdge)
+        assertEquals(1, stack.applyOrder().size)
+    }
+
+    @Test
     fun stackDisabledHidesAllOperationsButKeepsThem() {
         val stack = ImageOperationStack()
             .add(crop("op1"))

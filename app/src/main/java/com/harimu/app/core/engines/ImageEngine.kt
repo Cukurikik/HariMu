@@ -222,7 +222,18 @@ object ImageEngine {
                     )
                 )
             }
-            else -> cm.setSaturation(saturation)
+            // Saturasi penyesuaian (bukan preset): diterapkan SETELAH matriks
+            // preset agar berlaku untuk SEMUA preset, bukan hanya preset yang
+            // tidak dikenal. Dengan nilai default 1f, postConcat dilewati —
+            // keluaran untuk tumpukan lama (tanpa penyesuaian) tidak berubah.
+            // Catatan: preset "grayscale" + saturasi apa pun tetap abu-abu
+            // (matriks saturasi mempertahankan piksel abu-abu), jadi makna
+            // preset tidak rusak.
+            else -> Unit
+        }
+
+        if (saturation != 1f) {
+            cm.postConcat(ColorMatrix().apply { setSaturation(saturation) })
         }
 
         if (contrast != 1f || brightness != 0f) {

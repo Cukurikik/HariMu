@@ -38,7 +38,14 @@ object ImageOperationApplier {
                         )
                     }
                 is ImageOperation.Rotate -> ImageEngine.rotateBitmap(current, op.degrees)
-                is ImageOperation.Filter -> ImageEngine.applyFilter(current, op.preset)
+                is ImageOperation.Filter ->
+                    ImageEngine.applyFilter(
+                        current,
+                        op.preset,
+                        op.brightnessPercent.toFloat(),
+                        op.contrastPercent / 100f,
+                        op.saturationPercent / 100f
+                    )
             }
             if (next !== current) {
                 if (ownsCurrent) current.recycle()
