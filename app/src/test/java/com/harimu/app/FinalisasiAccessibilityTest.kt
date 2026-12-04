@@ -75,7 +75,10 @@ import org.robolectric.shadows.ShadowLooper
 class FinalisasiAccessibilityTest {
 
     @Test
-    @Config(qualifiers = "w360dp-h640dp")
+    // Locale ID dipaksa via qualifiers (lihat trackMixerMuteSoloChipsAnnounceTheirActions):
+    // tanpa ini stringResource mengambil values-en ("Scale 50%") dan label
+    // Indonesia ("Skala 50%") tidak pernah ditemukan.
+    @Config(qualifiers = "in-rID-w360dp-h640dp")
     fun operationStackSlidersAnnounceLabelAndValueAsOneNode() {
         withMainActivity { activity ->
             // Satu langkah per render: kartu di LazyColumn hanya ter-compose
@@ -171,7 +174,12 @@ class FinalisasiAccessibilityTest {
     }
 
     @Test
-    @Config(qualifiers = "w360dp-h640dp")
+    // Locale ID dipaksa via qualifiers (bukan hanya createConfigurationContext
+    // di harness): Robolectric default en-US sehingga stringResource mengambil
+    // values-en ("Mute track"), padahal test ini meng-assert copy Indonesia
+    // ("Bisukan trek"/"Solo trek"). Pola yang sama dipakai ConsentDestinationUiTest
+    // (@Config qualifiers "in-rID-w360dp-h640dp", 4 test, hijau di CI).
+    @Config(qualifiers = "in-rID-w360dp-h640dp")
     fun trackMixerMuteSoloChipsAnnounceTheirActions() {
         withMainActivity { activity ->
             setTestContent(activity, isEnglish = false) {
@@ -215,13 +223,23 @@ class FinalisasiAccessibilityTest {
     // --- Pembantu ---
 
     private fun assertSliderLabelNode(nodes: List<SemanticsNode>, labelText: String, expectedValue: Float) {
+        // M3 1.3.2 Slider TIDAK PERNAH menerbitkan ProgressBarRangeInfo
+        // (0 referensi di seluruh keluarga SliderKt; properti itu hanya ada di
+        // Linear/CircularProgressIndicator + PullToRefresh) — jadi satu node
+        // tidak mungkin membawa label + ProgressBarRangeInfo. Yang benar-benar
+        // membuktikan label dan slider menjadi satu node adalah aksi SetProgress
+        // (diterbitkan sliderSemantics) pada node yang sama dengan teks label.
+        // Nilai tetap dijepit: label itu sendiri memuat nilai eksaknya
+        // ("Skala 50%" / "Kualitas 85" / "Opasitas 60%"), dan expectedValue
+        // dicocokkan dengan angka di dalam label.
         val node = nodes.firstOrNull { node ->
             nodeHasText(node, labelText) &&
-                node.config.getOrNull(SemanticsProperties.ProgressBarRangeInfo) != null
+                node.config.getOrNull(SemanticsActions.SetProgress) != null
         }
-        assertNotNull("Slider '$labelText' harus satu node dengan label + progres", node)
-        val info = node!!.config.getOrNull(SemanticsProperties.ProgressBarRangeInfo)!!
-        assertEquals("Nilai slider '$labelText'", expectedValue, info.current, 0.01f)
+        assertNotNull("Slider '$labelText' harus satu node dengan label + aksi SetProgress", node)
+        val valueInLabel = labelText.filter { it.isDigit() }.toFloatOrNull()
+        assertNotNull("Label '$labelText' harus memuat angka nilai", valueInLabel)
+        assertEquals("Nilai slider '$labelText'", expectedValue, valueInLabel!!, 0.01f)
     }
 
     private fun nodeHasText(node: SemanticsNode, text: String): Boolean =

@@ -13,11 +13,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -429,8 +429,12 @@ fun NusantaraMapView(
                     modifier = Modifier
                         .offset { IntOffset(xDp.roundToPx(), yDp.roundToPx()) }
                         // Chip cuaca mungil (teks 11 sp) — target sentuh
-                        // tetap 48 dp (DoD §0.1 no. 7).
-                        .minimumInteractiveComponentSize()
+                        // tetap 48 dp (DoD §0.1 no. 7). Dipatok eksplisit
+                        // dengan sizeIn: minimumInteractiveComponentSize()
+                        // saja tidak terbukti menghasilkan 48 dp terukur
+                        // pada chip ini (FinalisasiAccessibilityTest
+                        // mapWeatherChipMeetsMinimumTouchTarget).
+                        .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                         .testTag("nusantara_map_weather_${city.name}")
                         .clickable(role = Role.Button) { onCitySelected(city) }
                 ) {
