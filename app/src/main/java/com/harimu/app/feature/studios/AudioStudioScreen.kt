@@ -1068,6 +1068,11 @@ fun TrackMixerCard(
         )
     ) {
         Column(modifier = Modifier.padding(10.dp)) {
+            // stringResource adalah @Composable — tidak boleh dipanggil di dalam
+            // lambda Modifier.semantics; angkat ke val di scope @Composable ini.
+            val muteDescription = stringResource(R.string.audio_track_mute)
+            val soloDescription = stringResource(R.string.audio_track_solo)
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -1140,7 +1145,7 @@ fun TrackMixerCard(
                     // pembungkus (satu node semantics dengan chip).
                     Box(
                         modifier = Modifier.semantics(mergeDescendants = true) {
-                            contentDescription = stringResource(R.string.audio_track_mute)
+                            contentDescription = muteDescription
                         }
                     ) {
                         FilterChip(
@@ -1156,7 +1161,7 @@ fun TrackMixerCard(
                     }
                     Box(
                         modifier = Modifier.semantics(mergeDescendants = true) {
-                            contentDescription = stringResource(R.string.audio_track_solo)
+                            contentDescription = soloDescription
                         }
                     ) {
                         FilterChip(
