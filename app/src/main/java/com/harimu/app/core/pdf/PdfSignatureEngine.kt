@@ -47,6 +47,7 @@ import org.bouncycastle.cms.jcajce.JcaSimpleSignerInfoVerifierBuilder
 import org.bouncycastle.jce.provider.BouncyCastleProvider
 import org.bouncycastle.operator.jcajce.JcaContentSignerBuilder
 import org.bouncycastle.operator.jcajce.JcaDigestCalculatorProviderBuilder
+import org.bouncycastle.util.Selector
 
 /**
  * Tanda tangan digital PDF (Fase G2-B, PDF-22, QW-9 laporan kesenjangan):
@@ -323,12 +324,25 @@ object PdfSignatureEngine {
             return invalidVerification("Jumlah penandatangan ${signers.size}, diharapkan 1")
         }
         val signer: SignerInformation = signers.first()
-        // SignerId hanya mengimplementasikan Selector mentah (bukan
-        // Selector<X509CertificateHolder>), jadi getMatches menolaknya di Kotlin.
-        // X509CertificateHolderSelector dari issuer+serial+SKID mereproduksi
-        // semantik SignerId.match — ia mendelegasikan ke selector yang sama.
+        // SignerId maupun X509CertificateHolderSelector hanya mengimplementasikan
+        // Selector mentah (javap bcpkix 1.72), jadi getMatches(Selector<X509CertificateHolder>)
+        // menolak keduanya di Kotlin (Java lolos lewat raw-type — bukti javac fix #1
+        // menyesatkan). Dibungkus objek anonim yang mengimplementasikan
+        // Selector<X509CertificateHolder> dan mendelegasikan ke
+        // X509CertificateHolderSelector — semantik pencocokan sama persis
+        // (issuer+serial bila serial ada, bila tidak SKID; bytecode match()
+        // membuktikan itu, dan SignerId.match sendiri mendelegasikan ke
+        // baseSelector bertipe X509CertificateHolderSelector). Pola ini terbukti
+        // lolos kotlinc 2.2.21 terhadap jar asli; kontrol negatif pola lama gagal
+        // dengan error yang sama persis seperti CI.
         val sid = signer.sid
-        val certSelector = X509CertificateHolderSelector(sid.issuer, sid.serialNumber, sid.subjectKeyIdentifier)
+        val certSelector = object : Selector<X509CertificateHolder> {
+            private val delegate =
+                X509CertificateHolderSelector(sid.issuer, sid.serialNumber, sid.subjectKeyIdentifier)
+
+            override fun match(obj: X509CertificateHolder): Boolean = delegate.match(obj)
+            override fun clone(): Any = delegate.clone()
+        }
         val certHolder = cms.certificates.getMatches(certSelector)
             .filterIsInstance<X509CertificateHolder>().firstOrNull()
             ?: return invalidVerification("Sertifikat penandatangan tidak tertanam di tanda tangan")
