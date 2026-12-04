@@ -487,6 +487,23 @@ pada VU/playhead/progress; `key`+`contentType` di semua `Lazy*` baru; tanpa
 instrumented hijau; tidak ada `TODO`/string hardcode baru; laporan akhir fase mengikuti format
 SKILL.md §9.
 
+> **Catatan penutup Fase 10 (2026-12-04; laporan `docs/uiux-redesign/10-FINAL.md`, DECISIONS butir 47).**
+> (a) Sapuan aksesibilitas selesai dengan perbaikan + 3 test baru (`FinalisasiAccessibilityTest`);
+> (b) audit performa selesai — `key`+`contentType` kini lengkap di semua `items`/`itemsIndexed`
+> berulang layar redesign (13 situs ditambah/diperbaiki Fase 10, termasuk 1 yang terlewat Fase 3);
+> `item` tunggal (header/seksi sekali) sengaja tanpa `contentType` mengikuti konvensi fase-fase
+> sebelumnya; (c) paritas strings **1362/1362, diff 0**; (d) DESIGN-SYSTEM.md §8.11 +
+> DECISIONS butir 47 ditambahkan; (e) **CI hijau penuh + ukuran APK masih menunggu push
+> koordinator** — kompilasi lokal TIDAK dapat berjalan di VM sesi ini (handshake daemon Gradle
+> gagal 6× berturut-turut, bahkan `gradle help`; penyebab infrastruktur, bukan kode — lihat
+> laporan §7). Analisis R8 Path B TIDAK dipicu (tanpa dependensi/font baru; satu-satunya aset
+> baru seluruh redesign adalah `nusantara_map.json` 35.689 B — jauh di bawah ambang 2 MB);
+> ukuran APK dicatat dari CI. **Penyimpangan yang dicatat:** (i) §0.1 no. 6 — 1 pengecualian
+> `collectAsState()` tetap ada (`MainActivity.kt:288`, pra-ada, pengecualian sadar fix Fase 2 #4);
+> (ii) §0.1 no. 7 — preview + test font besar memakai `fontScale = 1.4f` mengikuti konvensi repo
+> (semua `@Preview` + test B14), bukan harfiah 1.5f; (iii) semantics `heading()` belum ditambahkan
+> ke judul layar redesign (item terbuka, butuh pass khusus + verifikasi TalkBack).
+
 ---
 
 ## 4. Definition of Done (DoD)

@@ -257,6 +257,8 @@
     <string name="audio_export_no_active_clips">Tidak ada klip aktif untuk diekspor.</string>
     <string name="audio_export_pan_included">Panning &amp; volume trek disertakan dalam mixdown.</string>
     <string name="audio_export_solo_active">Mode Solo aktif — hanya trek solo yang diekspor.</string>
+    <string name="audio_track_mute">Bisukan trek</string>
+    <string name="audio_track_solo">Solo trek</string>
     <string name="audio_export_start_btn">Mulai Ekspor Mix</string>
     <string name="audio_forge_open_eq10">Equalizer 10-Band</string>
     <string name="audio_forge_open_studio_pro">Buka Audio Studio Pro</string>

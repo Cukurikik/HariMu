@@ -88,6 +88,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -526,7 +528,9 @@ fun AudioStudioScreen(
                                 modifier = Modifier.weight(1f),
                                 verticalArrangement = Arrangement.spacedBy(spacing.xs)
                             ) {
-                                items(state.tracks.size, key = { idx -> state.tracks[idx].trackId }) { idx ->
+                                items(state.tracks.size, key = { idx ->
+                                    state.tracks[idx].trackId
+                                }, contentType = { "track" }) { idx ->
                                     val track = state.tracks[idx]
                                     val trackAccent = AudioTimelineMath.accentForTrack(idx)
                                     TrackMixerCard(
@@ -806,7 +810,7 @@ fun AudioStudioScreen(
                             )
                         }
                     }
-                    items(savedProjects, key = { it.id }) { proj ->
+                    items(savedProjects, key = { it.id }, contentType = { "project" }) { proj ->
                         Card(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -1131,26 +1135,41 @@ fun TrackMixerCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(
-                        selected = track.mute,
-                        onClick = { onUpdate(track.volume, track.pan, !track.mute, track.solo) },
-                        label = { Text("M", style = MaterialTheme.typography.labelMedium) },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = MaterialTheme.colorScheme.error.copy(alpha = 0.2f),
-                            selectedLabelColor = MaterialTheme.colorScheme.error
-                        ),
-                        modifier = Modifier.minimumInteractiveComponentSize()
-                    )
-                    FilterChip(
-                        selected = track.solo,
-                        onClick = { onUpdate(track.volume, track.pan, track.mute, !track.solo) },
-                        label = { Text("S", style = MaterialTheme.typography.labelMedium) },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = HariMuColors.TealEmerald.copy(alpha = 0.2f),
-                            selectedLabelColor = HariMuColors.TealEmerald
-                        ),
-                        modifier = Modifier.minimumInteractiveComponentSize()
-                    )
+                    // Label visual "M"/"S" adalah singkatan DAW — TalkBack
+                    // mengumumkan aksi lewat contentDescription pada
+                    // pembungkus (satu node semantics dengan chip).
+                    Box(
+                        modifier = Modifier.semantics(mergeDescendants = true) {
+                            contentDescription = stringResource(R.string.audio_track_mute)
+                        }
+                    ) {
+                        FilterChip(
+                            selected = track.mute,
+                            onClick = { onUpdate(track.volume, track.pan, !track.mute, track.solo) },
+                            label = { Text("M", style = MaterialTheme.typography.labelMedium) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = MaterialTheme.colorScheme.error.copy(alpha = 0.2f),
+                                selectedLabelColor = MaterialTheme.colorScheme.error
+                            ),
+                            modifier = Modifier.minimumInteractiveComponentSize()
+                        )
+                    }
+                    Box(
+                        modifier = Modifier.semantics(mergeDescendants = true) {
+                            contentDescription = stringResource(R.string.audio_track_solo)
+                        }
+                    ) {
+                        FilterChip(
+                            selected = track.solo,
+                            onClick = { onUpdate(track.volume, track.pan, track.mute, !track.solo) },
+                            label = { Text("S", style = MaterialTheme.typography.labelMedium) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = HariMuColors.TealEmerald.copy(alpha = 0.2f),
+                                selectedLabelColor = HariMuColors.TealEmerald
+                            ),
+                            modifier = Modifier.minimumInteractiveComponentSize()
+                        )
+                    }
                 }
                 Text(
                     text = stringResource(R.string.audio_studio_clip_count, track.clips.size),

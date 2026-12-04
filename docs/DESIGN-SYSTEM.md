@@ -288,6 +288,12 @@ Urutan vertikal `HistoryScreen` harus ketat membedakan Ruang Job dari dashboard.
 - **`testTag` baru:** `op_stack_preview`, `op_stack_badge`, `op_stack_toggle`, `op_stack_card_<id>`, `op_stack_vis_<id>`, `op_stack_up_<id>`, `op_stack_down_<id>`, `op_stack_del_<id>`, `op_stack_add_btn`, `op_stack_pick_image_btn`, `op_stack_pick_btn`, `op_stack_back_btn`, `op_stack_export_btn`, `image_forge_open_stack_btn`. `testTag` matriks lama dipertahankan (`matrix_layer_card_*`, `matrix_layer_vis_*`, `matrix_layer_del_*`, `image_forge_open_matrix_btn`).
 - **`@Preview` stack (`ComponentPreviews.kt`):** `PreviewOperationStackPanel` (4 langkah contoh: Potong 16:9, Ubah Ukuran 50%, Kompres dimatikan, Watermark "HariMu"; tanpa bitmap — placeholder "Pratinjau").
 
+### 8.11 Finalisasi Fase 10 — UI/UX Redesign (`docs/uiux-redesign/10-FINAL.md`, DECISIONS butir 47)
+
+- **Sapuan aksesibilitas (laporan §3):** label + `Slider` editor parameter (`OperationStackPanel`: Skala/Kualitas/Opasitas) + slider dialog ekspor tumpukan digabung satu node semantics (`semantics(mergeDescendants = true)`) — TalkBack mengumumkan label beserta nilai dalam satu kontrol; chip M/S `TrackMixerCard` mengumumkan aksi (`audio_track_mute`/`audio_track_solo`, baru, ID+EN) bukan huruf "M"/"S"; chip cuaca peta + baris tambah-langkah `ModalBottomSheet` (`AddStepRow`, `TextButton` M3 default 40 dp) kini memenuhi target sentuh 48 dp; `@Preview` dashboard ditambahkan (`PreviewDashboard` Light + `PreviewDashboardLargeFont` `fontScale = 1.4f` — mengikuti konvensi repo, bukan harfiah 1.5f rencana §0.1 no. 7).
+- **Audit performa (laporan §4):** `key` + `contentType` kini lengkap di semua `items`/`itemsIndexed` berulang layar redesign (13 situs; `item` tunggal sengaja tanpa `contentType` mengikuti konvensi fase-fase sebelumnya); playhead dibaca di fase Layout, progres job diisolasi per-baris, pratinjau image debounce 300 ms + `Dispatchers.Default`; daur hidup bitmap terverifikasi (`ImageOperationStackViewModel` me-recycle sumber lama, pratinjau pensiun, dan semua bitmap di `onCleared`); `rememberInfiniteTransition` 0 pemakaian nyata; `collectAsState()` 1 pengecualian sadar (`MainActivity.kt:288`). Tidak ada Baseline Profile / macrobenchmark / JankStats di repo.
+- **Paritas akhir:** strings **1362/1362** nama unik, diff 0; @Test **695** (692 + 3 baru `FinalisasiAccessibilityTest`); tidak ada dependensi/font baru; satu-satunya aset baru seluruh redesign adalah `nusantara_map.json` 35.689 B (R8 Path B tidak dipicu; ukuran APK dicatat dari CI).
+
 ---
 
 ## 9. Standar Performa Jetpack Compose ("Perfect 60/120fps" Engineering Contract)
@@ -341,7 +347,7 @@ Untuk membawa seluruh frontend HariMu ke standar spesifikasi di atas secara bert
 1. **Fase A — Polish Kontras, Token & Performa `core/design` + `HomeScreen` + `HistoryScreen`:**
    - ✅ SELESAI (Fase 14): Migrasi `GroupGridCard` (`HomeScreen.kt:460,543,697`) dan `ResultItemRow` (`ToolResultComponents.kt:798-799`) ke `HariMuThemeTokens.semantic.contrastSafeAccent(accent)` — terverifikasi di kode.
    - ✅ SELESAI (Fase 7A, R-10; terverifikasi Fase 14): `TextResultPreview` (`ToolResultComponents.kt`) membaca file secara asinkron di `Dispatchers.IO` via `produceState` dengan batas aman `<= 64 KB`.
-   - Tambahkan `key` dan `contentType` pada seluruh item `LazyColumn`/`LazyRow` di `HomeScreen.kt`, `FavoritesScreen.kt`, `HistoryScreen.kt`, `CatalogScreen.kt`.
+   - ✅ SELESAI (Fase 10, 2026-12-04; `docs/uiux-redesign/10-FINAL.md` §4): `key` + `contentType` lengkap di seluruh item `items`/`itemsIndexed` berulang di `HomeScreen.kt` (3 situs) dan `HistoryScreen.kt` (daftar job + riwayat + unggahan cloud — termasuk 1 situs unggahan yang terlewat audit Fase 3). Tersisa di luar lingkup redesign: `FavoritesScreen.kt` dan `CatalogScreen.kt` (tetap tanpa `contentType`; dicatat di laporan Fase 10 §10).
    - Terapkan `.heightIn(min = 48.dp)` pada `FilterChip` di `HistoryScreen.kt` dan `.sizeIn(minWidth = 48.dp, minHeight = 48.dp)` pada `ResultItemRow` action buttons.
 2. **Fase B — Penyatuan Shell, Search & Discovery:**
    - ✅ SELESAI (terverifikasi Fase 14): Judul & aksi kontekstual pada `HariMuTopBar` untuk 5 tab `TopLevelDestination` (`MainActivity.kt:335-342`).

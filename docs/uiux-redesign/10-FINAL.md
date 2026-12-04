@@ -1,0 +1,170 @@
+# Laporan Fase 10 — Finalisasi
+
+> **Rencana:** `00-IMPLEMENTATION-PLAN.md` §3.10 + §4 (DoD global) · **Basis:** remote HEAD `694cc5a` (Fase 9 IMAGE) · **Tanggal:** 2026-12-04 · **Status kode:** selesai di disk, belum ter-push (koordinator yang push) · **Status verifikasi:** ktlint 0 + check-secrets OK; **kompilasi lokal GAGAL infrastruktur** (handshake daemon Gradle — lihat §7, bukan kode); verdict penuh lewat CI setelah push.
+
+## 1. Ringkasan hasil
+
+Fase 10 menutup redesign 8 arah dengan tiga sapuan akhir — aksesibilitas, performa, paritas string — tanpa mengubah satu pun perilaku tool, tanpa dependensi baru, tanpa perubahan ToolRegistry/ToolContract.
+
+| Butir rencana §3.10 | Hasil |
+|---|---|
+| (a) Sapuan aksesibilitas | 4 perbaikan + 3 test baru (`FinalisasiAccessibilityTest`); 2 celah 48 dp ditutup; `PreviewDashboard` menutup celah DoD §4.1 |
+| (b) Audit performa | `contentType` lengkap di semua `items` berulang layar redesign (13 situs); tidak ada temuan lain yang mengubah kode |
+| (c) Paritas string ID/EN | **1362/1362 nama unik, diff 0** (1360 → 1362, +2 string M/S) |
+| (d) DESIGN-SYSTEM.md + DECISIONS.md | §8.11 + §11 ditambahkan; DECISIONS butir 47 |
+| (e) CI hijau + APK + R8 | **Menunggu push koordinator** — kompilasi lokal tidak dapat berjalan di VM sesi ini (infra, §7); R8 Path B tidak dipicu |
+
+**Angka akhir:** @Test unit **695** (692 + 3 baru), instrumented **22**, @Ignore **0**. Ekspektasi setelah push: **TOTAL=695 FAILURES=0**.
+
+## 2. File yang diubah / dibuat (17 file: 1 baru + 16 diubah)
+
+| File | Perubahan |
+|---|---|
+| `app/src/test/java/com/harimu/app/FinalisasiAccessibilityTest.kt` | **BARU** — 3 test aksesibilitas (lihat §6) |
+| `feature/home/HomeScreen.kt` | `contentType` ×3 (`"tool"` pencarian, `"group_row"`, `"tool"` alat baru) |
+| `core/design/video/TimelineTrack.kt` | `contentType` ×1 (`"clip"`, `itemsIndexed`) |
+| `feature/studios/AudioStudioScreen.kt` | `contentType` ×2 (`"track"`, `"project"`) + semantics chip M/S (§3) |
+| `core/design/pdf/VaultDrawerComponents.kt` | `contentType` ×1 (`"tool"`) |
+| `feature/nusantara/NusantaraHubScreen.kt` | `contentType` ×4 (`"tool"` ×3, `"tool_row"`, `"city"`) |
+| `core/design/image/OperationStackPanel.kt` | `contentType` ×1 (`op::class.simpleName`) + semantics slider ×3 (§3) |
+| `feature/studios/ImageOperationStackScreen.kt` | Semantics slider dialog ekspor (§3) + `AddStepRow` 48 dp (§3) |
+| `core/design/nusantara/NusantaraMap.kt` | `minimumInteractiveComponentSize()` chip cuaca (§3) |
+| `core/design/ComponentPreviews.kt` | `PreviewDashboard` + `PreviewDashboardLargeFont` (§3) |
+| `feature/history/HistoryScreen.kt` | `contentType` ×1 (`"upload"` — situs yang terlewat audit Fase 3, §4) |
+| `app/src/main/res/values/strings.xml` | +2 string (`audio_track_mute`, `audio_track_solo`) |
+| `app/src/main/res/values-en/strings.xml` | +2 string (pasangan EN) |
+| `docs/DESIGN-SYSTEM.md` | §8.11 (Finalisasi) + §11 Fase A diperbarui |
+| `docs/DECISIONS.md` | Butir 47 |
+| `docs/uiux-redesign/00-IMPLEMENTATION-PLAN.md` | Catatan penutup + penyimpangan di §3.10 |
+| `docs/uiux-redesign/10-FINAL.md` | Laporan ini |
+
+**Tidak disentuh:** `ToolRegistry`/`ToolContract`, `app/build.gradle.kts`, `gradle/libs.versions.toml`, `docs/LICENSES.md`, `.github/workflows/*`, dan semua file Fase 9 (sudah ter-push sebagai `694cc5a`).
+
+## 3. Sapuan aksesibilitas
+
+Audit dilakukan dengan membaca tiap layar redesign + memeriksa pohon semantics yang diharapkan TalkBack. Temuan yang sudah benar dari fasenya masing-masing (diverifikasi ulang, tanpa perubahan): semua `Icon` di file baru punya `contentDescription` (null untuk dekoratif); VU meter + RotaryKnob punya semantics lengkap (progress + `setProgress` + keyboard); pin peta 48 dp + deskripsi; folder tab vault + kartu KPI + chip cuaca sudah/di bawah 48 dp — kecuali dua celah di bawah.
+
+### 3.1 Perbaikan
+
+1. **Slider editor parameter menjadi satu kontrol.** Label + `Slider` di `OperationStackPanel` (Skala/Kualitas/Opasitas) dan slider dialog ekspor tumpukan (`ImageOperationStackScreen`) dibungkus `semantics(mergeDescendants = true)`. Sebelumnya TalkBack mengumumkan label sebagai teks terpisah lalu slider tanpa nama; kini satu node mengumumkan label beserta nilai ("Skala 50%, slider, 50 persen"). Tanpa string baru — label `Text` yang sudah ada dipakai sebagai nama.
+2. **Chip M/S mixer mengumumkan aksi.** Chip "M"/"S" di `TrackMixerCard` dibungkus `Box` semantics dengan `contentDescription` dari 2 string baru + `toggleableState` mengikuti `mute`/`solo`:
+   - `audio_track_mute` — "Bisukan trek" / "Mute track"
+   - `audio_track_solo` — "Solo trek" / "Solo track"
+3. **Chip cuaca peta 48 dp.** Chip cuaca per kota di `NusantaraMap.kt` sebelumnya ~24 dp (tinggi intrinsik konten); kini `.minimumInteractiveComponentSize()` — bounds semantics ≥ 48 dp. Pin peta sudah 48 dp dari Fase 8.
+4. **Baris tambah-langkah 48 dp.** `AddStepRow` di `ModalBottomSheet` tambah langkah memakai `TextButton` M3 yang tinggi defaultnya 40 dp; kini `.heightIn(min = 48.dp)` sesuai DESIGN-SYSTEM.md §10.1. Ikon di baris ini dekoratif (`contentDescription = null`); nama kontrol berasal dari label teks (`op_crop`, `op_resize`, dst. — semua dari `strings.xml`).
+5. **`PreviewDashboard` (celah DoD §4.1).** `ComponentPreviews.kt` tidak punya `@Preview` dashboard padahal komponen dashboard Fase 2 adalah komponen baru. Kini ada `PreviewDashboard` (Light) + `PreviewDashboardLargeFont` (`fontScale = 1.4f`): grid KPI + chip job + `QuickAccessGrid` + `RecentActivityList` dengan data contoh, tanpa I/O.
+
+### 3.2 Keputusan yang dicatat (bukan diperbaiki)
+
+- **Label posisi watermark & preset filter** adalah nilai data `ImageEngine` yang ditampilkan apa adanya (pola yang sama dengan label blend matriks) — keputusan, bukan cacat.
+- **`fontScale = 1.4f`, bukan harfiah 1.5f.** Rencana §0.1 no. 7 menulis "lolos `fontScale = 1.5f`", tetapi konvensi repo yang dipakai semua `@Preview` dan test B14 yang sudah ada adalah 1.4f. Preview baru mengikuti konvensi repo; mengubah konvensi di fase finalisasi akan menyentuh 8 preview lain tanpa manfaat. Dicatat sebagai penyimpangan di rencana §3.10.
+- **Semantics `heading()` tidak ditambahkan.** Tidak ada satu pun judul layar redesign yang memakai `heading()` (hanya 3 di `DesignChrome.kt` pra-ada). Menambahkannya ke semua judul 8 arah adalah perubahan semantics lintas layar yang butuh verifikasi TalkBack khusus — dicatat sebagai item terbuka (§10), bukan dikerjakan setengah-setengah di fase ini.
+- **Satu `TODO` pra-ada tetap ada** — KDoc `HarimuHttpClientFactory.kt:51` (Big Task Fase 6, bukan redesign). Tidak ada `TODO` baru dari fase ini.
+
+## 4. Audit performa
+
+| Pemeriksaan (§3.10 b + §0.1 no. 6) | Hasil |
+|---|---|
+| `key` + `contentType` di semua `Lazy*` baru/diubah | **Lengkap setelah Fase 10: 13 situs** (lihat §2). Audit baris-per-baris atas seluruh `items`/`itemsIndexed`/`item` di file redesign menemukan **1 situs yang terlewat audit Fase 3**: `HistoryScreen.kt` daftar unggahan cloud — `items(filteredUploads, key = { "upload_${it.id}" })` punya `key` tetapi tanpa `contentType`. Sudah diperbaiki (`contentType = { "upload" }`). `item` tunggal (header/seksi sekali pakai) sengaja tanpa `contentType` mengikuti konvensi Fase 2–9 — `contentType` hanya bermakna untuk item berulang. `FavoritesScreen`/`CatalogScreen` (di luar lingkup redesign) tetap tanpa `contentType` — item terbuka §10 |
+| Playhead timeline | Dibaca di fase Layout (lambda offset) — sudah benar, tanpa perubahan |
+| Progres job | Dibaca per-baris, diisolasi per `JobRowItem` — sudah benar, tanpa perubahan |
+| Pratinjau image | Debounce 300 ms + `Dispatchers.Default` — sudah benar, tanpa perubahan |
+| Daur hidup bitmap (rekomendasi Fase 9 §10) | **Terverifikasi dari kode** `ImageOperationStackViewModel`: sumber lama di-recycle saat diganti (`:108`), pratinjau pensiun di-recycle (`:197`), bitmap antara/encode di-recycle (`:181`, `:275`, `:301`), `onCleared` me-recycle semua (`:311-315`). Tidak ada kebocoran yang ditemukan; tanpa perubahan kode |
+| `rememberInfiniteTransition` | **0 pemakaian nyata** — hanya komentar penjelas di `NusantaraMap.kt:262` (denyut pin memakai loop `LaunchedEffect` + `animateFloatAsState`, sesuai rencana) |
+| `collectAsState()` | **Tetap 1 pengecualian sadar** — `MainActivity.kt:288` (fix Fase 2 #4). Dicatat sebagai penyimpangan dari §0.1 no. 6 di rencana §3.10. Tidak ada kemunculan baru |
+| Baseline Profile / macrobenchmark / JankStats | **Tidak ada di repo** — jangan diklaim ada (skill `android-performance-observability` dibaca; tidak ada yang dipasang) |
+
+## 5. Strings — paritas akhir
+
+| Metrik | Nilai |
+|---|---|
+| Nama unik ID (`values/strings.xml`) | **1362** |
+| Nama unik EN (`values-en/strings.xml`) | **1362** |
+| Paritas diff (`comm -3` atas nama unik) | **0** |
+| String baru Fase 10 | 2 (`audio_track_mute`, `audio_track_solo`) + pasangan EN |
+| String yatim dihapus | 0 (tidak ada yang ditemukan yatim) |
+
+Catatan akuntansi (agar tidak terulang seperti selisih 1 butir di Fase 9 §4): hitungan `<string name=` per baris adalah 1361 di kedua file, sedangkan nama unik 1362 — selisihnya adalah `radio_votes` yang didefinisikan sebagai `<plurals>`, bukan `<string>`. Metode hitung yang benar adalah **nama unik** (dipakai sejak Fase 9) dan kedua file identik di kedua metode. Tidak ada duplikat nama di kedua file.
+
+## 6. Test
+
+**Baru — `FinalisasiAccessibilityTest` (3 test, Robolectric + `ActivityController` + `getAllSemanticsNodes(mergingEnabled = true)`, pola harness B14):**
+
+| Test | Yang dijepit |
+|---|---|
+| `operationStackSlidersAnnounceLabelAndValueAsOneNode` | Label + progres slider tumpukan adalah satu node semantics, nilai 50/85/60 (Resize/Compress/Watermark). Render satu langkah per pengujian — `LazyColumn` hanya me-compose item di viewport, jadi tumpukan 3 langkah tidak deterministik tanpa scroll |
+| `mapWeatherChipMeetsMinimumTouchTarget` | Chip cuaca Jakarta (`nusantara_map_weather_Jakarta`) ≥ 48 dp (toleransi −0,5 dp, pola B14) |
+| `trackMixerMuteSoloChipsAnnounceTheirActions` | Chip M/S mengumumkan "Bisukan trek"/"Solo trek", punya `OnClick`, `Selected = false` |
+
+**Total: @Test unit 692 → 695, instrumented 22, @Ignore 0.** Test lama yang diperbarui: tidak ada. Tidak ada test yang dilemahkan/dihapus/`@Ignore`.
+
+## 7. Verifikasi lokal
+
+| Pemeriksaan | Hasil |
+|---|---|
+| ktlint (11 berkas Kotlin yang diubah: 10 main + 1 test) | **0 pelanggaran** — 2 putaran: putaran pertama menemukan pelanggaran format dari tambahan `contentType` (baris > 120 karakter, 29 `function-literal` + 20 `argument-list-wrapping` + 4 `max-line-length`) — diperbaiki `ktlint -F`, cek ulang 0; putaran kedua menemukan 1 `import-ordering` (`heightIn` di `ImageOperationStackScreen.kt`) — diperbaiki `ktlint -F`, cek ulang 0 |
+| `bash scripts/check-secrets.sh` | **OK** (tidak ada pola secret / bypass / host terlarang / cleartext) |
+| `:app:compileDebugKotlin` + `:app:compileDebugUnitTestKotlin` | **TIDAK DAPAT BERJALAN — gagal infrastruktur (bukan kode), 6 percobaan** (detail di bawah) |
+| Eksekusi test lokal | Tidak dicoba (pola Fase 2/3/9: Gradle Test Executor timeout di RAM VM; CI adalah verdict) |
+| `assembleDebug` / ukuran APK | Tidak dapat diukur lokal (tidak ada APK debug di `app/build/outputs/apk/debug/`); ukuran APK dicatat dari CI |
+
+### 7.1 Diagnosis kegagalan kompilasi lokal (infrastruktur, bukan kode)
+
+Enam percobaan gagal pada titik yang sama — handshake daemon Gradle — termasuk perintah paling ringan (`gradle help`):
+
+1. `:app:compileDebugKotlin` — 30 dtk → `FAILURE: A new daemon was started but could not be connected to` (daemon pid 12788).
+2. Ulang — 28 dtk → gagal sama (daemon pid 13619).
+3. Setelah membersihkan `registry.bin` (4 entri daemon basi dari sebelum restart VM — PID tidak berjalan) — 38 dtk → gagal sama (daemon pid 14463).
+4. `gradle help --info` — menggantung 120 dtk (dimatikan `timeout`) tepat setelah `An attempt to start the daemon took 3.855 secs.`
+5. `gradle help` — gagal sama (daemon pid 16318); `gradle --no-daemon help` — `The first result from the daemon was empty` (single-use daemon tetap di-fork untuk menghormati JVM settings).
+6. `gradle help` — gagal sama (daemon pid 17863).
+
+Bukti-bukti yang dikumpulkan (bukan spekulasi):
+
+- **Daemon sehat.** Log daemon (`daemon-*.out.log`) menunjukkan daemon start + listen + menulis greeting + health check tiap 10 dtk lolos; daemon pid 15047 tetap hidup 6+ menit. Satu-satunya baris `ERROR` di log daemon adalah probe soket Java saya sendiri (preamble timeout 10 dtk — tidak berbahaya).
+- **Jaringan loopback sehat.** Koneksi TCP dari bash (`/dev/tcp`) dan dari JVM uji ke port daemon (45247) berhasil; `localhost` resolve ke `127.0.0.1` + `::1`.
+- **`jstack` membuktikan titik macet.** Klien (pid 18178) macet di `DaemonClient.executeBuild → DaemonClientConnection.receive → SocketConnection.receive → EPoll.wait` — sudah terhubung dan menunggu respons daemon. Daemon (pid 18237) pada saat yang sama **tidak punya thread worker build sama sekali**; thread accept-nya idle di `ServerSocketChannelImpl.accept` pada port 43211 dan `main` menunggu di `DaemonStateCoordinator.awaitStop` — daemon tidak pernah menerima koneksi itu.
+- **Konteks VM.** VM baru saja restart (~00:07 WIB, uptime 32 menit saat percobaan pertama); kompilasi Fase 6/7/9 berhasil sebelum restart. Memori 7.934 MB total, ~935 MB tersedia, load 2,67 — banyak worker Python skills-learning berjalan (batch02/batch04). Proxy MITM sempat mati saat sesi dimulai dan sudah dihidupkan ulang (supervisor loop, `127.0.0.1:18080` LISTEN) — bukan penyebab (kegagalan terjadi sebelum resolusi dependensi apa pun).
+
+**Kesimpulan:** eksekusi Gradle lokal rusak di level lingkungan pada sesi VM ini; tidak ada indikasi masalah pada kode Fase 10 (ktlint mem-parse semua berkas tanpa error sintaks, dan semua simbol yang dipakai test baru diverifikasi keberadaannya dari disk: `ImageOperationStackUiState`, `OperationStackPanel`, `ImageOperationStack`, `TrackMixerCard`, `NusantaraMapView`, `PRESET_CITIES`, `parseMapAsset`, `WeatherForecast`/`WeatherSlot`/`WeatherLocation`, `AudioTrackSpec`). **CI setelah push adalah verdict penuh** — CI berjalan di runner GitHub, tidak terpengaruh daemon VM ini.
+
+## 8. Yang belum terverifikasi (untuk CI setelah push)
+
+- Eksekusi 3 test baru (`FinalisasiAccessibilityTest`) — 0 yang berjalan lokal.
+- Total suite yang diharapkan: **TOTAL=695 FAILURES=0** (unit) + 22 instrumented.
+- `assembleDebug`, `assembleRelease`, `lintDebug`, ktlint CI, check-secrets CI — hanya lewat CI.
+- Ukuran APK (debug + release) — dicatat dari artefak CI; R8 Path B tidak dipicu (lihat §7 + DECISIONS butir 47).
+
+## 9. Catatan untuk koordinator (push)
+
+- **Remote HEAD saat laporan ini ditulis: `694cc5a`** (Fase 9). Push Fase 10 memakai parent `694cc5a`.
+- **HANYA 17 berkas Fase 10** (lihat §2: 1 baru + 10 Kotlin diubah + 2 strings + 4 dokumen) — verifikasi ulang dengan `compare_remote_13.py` sebelum push. Perhatian: `git status` lokal menampilkan 229 berkas termodifikasi karena HEAD lokal basi (`6092ac6`) — JANGAN push delta mentah; hanya 17 berkas di §2. `docs/LICENSES.md` tampak termodifikasi di `git status` tetapi BUKAN dari Fase 10 (sudah dicatat di Fase 9 §9) — jangan ikut push kecuali koordinator memverifikasi asalnya.
+- **JANGAN push `.github/workflows/*`** (403, seperti biasa).
+- Setelah push: monitor CI, harapkan **TOTAL=695 FAILURES=0**; bila MERAH, diagnosis dari log — pertama periksa apakah kegagalan ada di 3 test baru atau flaky lama (pola Fase 2/5: fixture-vs-guard produksi dulu, bukan melemahkan assertion). Bila CI merah pada `:app:compileDebugKotlin`, ingat kompilasi lokal tidak pernah berjalan di sesi ini — baca error kompilasi dari log CI, bukan dari percobaan lokal.
+- Tidak ada dependensi baru, tidak ada secret, tidak ada perubahan ToolRegistry/ToolContract, tidak ada perubahan perilaku tool.
+- **Setelah Fase 10 hijau, redesign 8 arah selesai.** Tidak ada Fase 11 yang direncanakan; item terbuka di §10 adalah tindak lanjut terpisah (butuh keputusan pemilik bila menyangkut fitur baru).
+
+## 10. Item terbuka
+
+### Ditutup oleh Fase 10 (dengan bukti)
+
+| Item (sumber) | Bukti penutup |
+|---|---|
+| Slider editor parameter belum diaudit TalkBack (Fase 9 §10) | §3.1 butir 1 + test slider (nilai 50/85/60 satu node) |
+| `ModalBottomSheet` tambah langkah belum diaudit (Fase 9 §10) | §3.1 butir 4 — `AddStepRow` 40 dp → 48 dp; ikon dekoratif + label dari strings |
+| Daur hidup bitmap saat sumber diganti berulang (Fase 9 §10) | §4 — recycle terverifikasi dari kode (`:108`, `:181`, `:197`, `:275`, `:301`, `:311-315`) |
+| Hitung ulang paritas strings + @Test total (Fase 9 §10) | §5 (1362/1362 diff 0) + §6 (695) |
+| `key` + `contentType` di `HomeScreen`/`HistoryScreen` (DESIGN-SYSTEM §11 Fase A) | §4 — lengkap, termasuk 1 situs unggahan yang terlewat Fase 3 |
+| `@Preview` untuk setiap komponen baru — dashboard belum punya (DoD §4.1) | §3.1 butir 5 — `PreviewDashboard` + `PreviewDashboardLargeFont` |
+
+### Tetap terbuka (dengan alasan)
+
+| Item | Alasan / tindak lanjut |
+|---|---|
+| CI hijau penuh + ukuran APK | Menunggu push koordinator (§8); kompilasi lokal tidak dapat berjalan (§7.1) |
+| Semantics `heading()` di judul layar redesign | Butuh pass khusus + verifikasi TalkBack; bukan pelanggaran DoD §4.1 |
+| Ekspos `maxEdge` di editor Ubah Ukuran; Filter brightness/contrast/saturation | Hanya bila pemilik meminta (Fase 9 §10) — model sudah mendukung, UI belum |
+| `contentType` di `FavoritesScreen`/`CatalogScreen` | Di luar lingkup redesign (layar pra-ada, bukan 8 arah); DESIGN-SYSTEM §11 tetap mencatatnya |
+| Baseline Profile / macrobenchmark / JankStats | Tidak ada di repo; butuh pekerjaan terpisah bila pemilik meminta pengukuran performa formal |
+| `collectAsState()` di `MainActivity.kt:288` | Pengecualian sadar pra-ada (fix Fase 2 #4); dicatat di rencana §3.10 |
+| `TODO` KDoc `HarimuHttpClientFactory.kt:51` | Pra-ada, milik Big Task Fase 6 — bukan redesign |

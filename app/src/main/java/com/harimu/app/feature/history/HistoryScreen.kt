@@ -632,7 +632,7 @@ fun HistoryScreen(
                         )
                     }
                 } else {
-                    items(filteredUploads, key = { "upload_${it.id}" }) { task ->
+                    items(filteredUploads, key = { "upload_${it.id}" }, contentType = { "upload" }) { task ->
                         UploadTaskStatusRow(
                             task = task,
                             onRetry = if (task.status == UploadStatus.FAILED) {

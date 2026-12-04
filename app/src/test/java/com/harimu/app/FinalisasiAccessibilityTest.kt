@@ -1,0 +1,347 @@
+package com.harimu.app
+
+import android.content.ContextWrapper
+import android.content.res.Configuration
+import android.content.res.Resources
+import android.view.View
+import android.view.ViewGroup
+import androidx.activity.compose.LocalActivityResultRegistryOwner
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.node.RootForTest
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getAllSemanticsNodes
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import com.harimu.app.core.data.AudioTrackSpec
+import com.harimu.app.core.design.HariMuTheme
+import com.harimu.app.core.design.ThemeMode
+import com.harimu.app.core.design.image.OperationStackPanel
+import com.harimu.app.core.design.nusantara.NusantaraMapView
+import com.harimu.app.core.design.nusantara.PRESET_CITIES
+import com.harimu.app.core.design.nusantara.parseMapAsset
+import com.harimu.app.core.image.ImageOperation
+import com.harimu.app.core.image.ImageOperationStack
+import com.harimu.app.core.nusantara.WeatherForecast
+import com.harimu.app.core.nusantara.WeatherLocation
+import com.harimu.app.core.nusantara.WeatherSlot
+import com.harimu.app.feature.studios.ImageOperationStackUiState
+import com.harimu.app.feature.studios.TrackMixerCard
+import java.util.Locale
+import java.util.concurrent.TimeUnit
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.android.controller.ActivityController
+import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowLooper
+
+/**
+ * Fase 10 — sapuan aksesibilitas (3 test).
+ *
+ * Menjepit perbaikan Fase 10: (1) label + slider tumpukan operasi menjadi
+ * satu node semantics sehingga TalkBack mengumumkan label beserta nilainya,
+ * (2) chip cuaca peta memenuhi target sentuh 48 dp, (3) chip M/S mixer
+ * mengumumkan aksinya (bukan huruf "M"/"S").
+ *
+ * Harness mengikuti B14AccessibilityAdaptiveTest (Robolectric +
+ * ActivityController + getAllSemanticsNodes) karena repo ini tanpa
+ * createComposeRule; pohon semantics dibaca dalam keadaan TERGABUNG
+ * (mergingEnabled = true) — persis seperti yang dibaca TalkBack.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36], application = HariMuApp::class)
+class FinalisasiAccessibilityTest {
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp")
+    fun operationStackSlidersAnnounceLabelAndValueAsOneNode() {
+        withMainActivity { activity ->
+            // Satu langkah per render: kartu di LazyColumn hanya ter-compose
+            // bila masuk viewport, jadi tiap slider diuji dengan tumpukan
+            // satu langkah (deterministik tanpa scroll).
+            val cases = listOf(
+                Triple(ImageOperation.Resize(id = "op1", scalePercent = 50), "Skala 50%", 50f),
+                Triple(ImageOperation.Compress(id = "op2", format = "JPG", quality = 85), "Kualitas 85", 85f),
+                Triple(ImageOperation.Watermark(id = "op3", text = "HariMu", opacityPercent = 60), "Opasitas 60%", 60f)
+            )
+            for ((op, labelText, expectedValue) in cases) {
+                setTestContent(activity, isEnglish = false) {
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        OperationStackPanel(
+                            state = ImageOperationStackUiState(
+                                stack = ImageOperationStack(operations = listOf(op)),
+                                estimatedSizeText = "Perkiraan: 312 KB"
+                            ),
+                            onToggleStack = {},
+                            onToggleOp = {},
+                            onMoveOp = { _, _ -> },
+                            onRemoveOp = {},
+                            onUpdateOp = {},
+                            onAddStep = {},
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+                val nodes = waitUntilMergedNodes(activity) { current ->
+                    current.any { node -> nodeHasText(node, labelText) }
+                }
+                assertSliderLabelNode(nodes, labelText, expectedValue)
+            }
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp")
+    fun mapWeatherChipMeetsMinimumTouchTarget() {
+        withMainActivity { activity ->
+            val assetText = RuntimeEnvironment.getApplication().assets
+                .open("nusantara_map.json").bufferedReader().readText()
+            val asset = parseMapAsset(assetText)
+            val jakarta = PRESET_CITIES.first { it.name == "Jakarta" }
+            val forecast = WeatherForecast(
+                location = WeatherLocation(
+                    adm4 = jakarta.adm4,
+                    province = "DKI Jakarta",
+                    city = "Kota Jakarta Pusat",
+                    district = "Menteng",
+                    village = "Gondangdia"
+                ),
+                slots = listOf(
+                    WeatherSlot(
+                        localTime = "2026-01-21T12:00:00+07:00",
+                        temperatureC = 28,
+                        humidityPercent = 75,
+                        conditionId = "1",
+                        conditionEn = "Clear",
+                        windSpeed = "10",
+                        iconUrl = "",
+                        conditionDescId = "Cerah"
+                    )
+                )
+            )
+            setTestContent(activity, isEnglish = false) {
+                Column(modifier = Modifier.fillMaxSize().padding(8.dp)) {
+                    NusantaraMapView(
+                        asset = asset,
+                        pins = emptyList(),
+                        cities = PRESET_CITIES,
+                        selectedCity = jakarta,
+                        cityWeather = mapOf(jakarta.adm4 to forecast),
+                        showQuakes = false,
+                        showWeather = true,
+                        showPrayer = false,
+                        selectedPin = null,
+                        onCitySelected = {},
+                        onPinSelected = {},
+                        modifier = Modifier.fillMaxWidth().height(320.dp)
+                    )
+                }
+            }
+            val nodes = waitUntilMergedNodes(activity) { current ->
+                findByTag(current, "nusantara_map_weather_Jakarta") != null
+            }
+            val chip = findByTag(nodes, "nusantara_map_weather_Jakarta")
+            assertNotNull("Chip cuaca Jakarta harus ada", chip)
+            val density = activity.resources.displayMetrics.density
+            val heightDp = (chip!!.boundsInRoot.bottom - chip.boundsInRoot.top) / density
+            assertTrue("Tinggi target sentuh chip cuaca ${heightDp}dp < 48dp", heightDp >= 48f - 0.5f)
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp")
+    fun trackMixerMuteSoloChipsAnnounceTheirActions() {
+        withMainActivity { activity ->
+            setTestContent(activity, isEnglish = false) {
+                Column(modifier = Modifier.fillMaxSize().padding(8.dp)) {
+                    TrackMixerCard(
+                        track = AudioTrackSpec("t1", "Vocal"),
+                        trackColor = Color.Blue,
+                        isSelected = false,
+                        canDelete = true,
+                        isEnglish = false,
+                        onSelect = {},
+                        onRenameTrack = {},
+                        onUpdate = { _, _, _, _ -> },
+                        onAddClip = {},
+                        onDeleteTrack = {}
+                    )
+                }
+            }
+            val nodes = waitUntilMergedNodes(activity) { current ->
+                current.any { node -> nodeHasContentDescription(node, "Bisukan trek") }
+            }
+            val muteNode = nodes.firstOrNull { node -> nodeHasContentDescription(node, "Bisukan trek") }
+            assertNotNull("Chip bisukan harus mengumumkan 'Bisukan trek'", muteNode)
+            assertNotNull("Chip bisukan harus bisa diklik", muteNode!!.config.getOrNull(SemanticsActions.OnClick))
+            assertEquals(
+                "Chip bisukan harus tidak terpilih (trek tidak di-mute)",
+                false,
+                muteNode.config.getOrNull(SemanticsProperties.Selected)
+            )
+            val soloNode = nodes.firstOrNull { node -> nodeHasContentDescription(node, "Solo trek") }
+            assertNotNull("Chip solo harus mengumumkan 'Solo trek'", soloNode)
+            assertNotNull("Chip solo harus bisa diklik", soloNode!!.config.getOrNull(SemanticsActions.OnClick))
+            assertEquals(
+                "Chip solo harus tidak terpilih (trek tidak di-solo)",
+                false,
+                soloNode.config.getOrNull(SemanticsProperties.Selected)
+            )
+        }
+    }
+
+    // --- Pembantu ---
+
+    private fun assertSliderLabelNode(nodes: List<SemanticsNode>, labelText: String, expectedValue: Float) {
+        val node = nodes.firstOrNull { node ->
+            nodeHasText(node, labelText) &&
+                node.config.getOrNull(SemanticsProperties.ProgressBarRangeInfo) != null
+        }
+        assertNotNull("Slider '$labelText' harus satu node dengan label + progres", node)
+        val info = node!!.config.getOrNull(SemanticsProperties.ProgressBarRangeInfo)!!
+        assertEquals("Nilai slider '$labelText'", expectedValue, info.current, 0.01f)
+    }
+
+    private fun nodeHasText(node: SemanticsNode, text: String): Boolean =
+        node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == text } == true
+
+    private fun nodeHasContentDescription(node: SemanticsNode, description: String): Boolean =
+        node.config.getOrNull(SemanticsProperties.ContentDescription)?.any { it == description } == true
+
+    private fun withMainActivity(block: (MainActivity) -> Unit) {
+        val controller: ActivityController<MainActivity> = Robolectric.buildActivity(MainActivity::class.java).setup()
+        try {
+            val activity = controller.get()
+            flushMainUi(activity)
+            block(activity)
+        } finally {
+            runCatching { controller.pause().stop().destroy() }
+            flushMainUi()
+        }
+    }
+
+    private fun setTestContent(
+        activity: MainActivity,
+        isEnglish: Boolean,
+        themeMode: ThemeMode = ThemeMode.SYSTEM,
+        fontScale: Float = 1.0f,
+        content: @Composable () -> Unit
+    ) {
+        activity.setContent {
+            val baseContext = LocalContext.current
+            val baseConfig = LocalConfiguration.current
+            val baseDensity = LocalDensity.current
+            val targetLocale = if (isEnglish) Locale.ENGLISH else Locale.forLanguageTag("id")
+            val localizedConfig = remember(baseConfig, targetLocale, fontScale) {
+                Configuration(baseConfig).apply {
+                    setLocale(targetLocale)
+                    this.fontScale = fontScale
+                }
+            }
+            val localizedResources = remember(baseContext, localizedConfig) {
+                baseContext.createConfigurationContext(localizedConfig).resources
+            }
+            val localizedContext = remember(baseContext, localizedResources) {
+                object : ContextWrapper(baseContext) {
+                    override fun getResources(): Resources = localizedResources
+                }
+            }
+            CompositionLocalProvider(
+                LocalConfiguration provides localizedConfig,
+                LocalContext provides localizedContext,
+                LocalDensity provides Density(baseDensity.density, fontScale),
+                LocalActivityResultRegistryOwner provides activity,
+                LocalOnBackPressedDispatcherOwner provides activity
+            ) {
+                HariMuTheme(
+                    themeMode = themeMode,
+                    isSystemDark = themeMode == ThemeMode.DARK || themeMode == ThemeMode.AMOLED,
+                    dynamicColor = false,
+                    content = content
+                )
+            }
+        }
+        flushMainUi(activity)
+    }
+
+    private fun flushMainUi(activity: MainActivity? = null, frames: Int = 4) {
+        fun forceLayoutTree(view: View) {
+            view.forceLayout()
+            if (view is ViewGroup) {
+                for (i in 0 until view.childCount) {
+                    forceLayoutTree(view.getChildAt(i))
+                }
+            }
+        }
+        repeat(frames) {
+            ShadowLooper.runUiThreadTasksIncludingDelayedTasks()
+            ShadowLooper.idleMainLooper(16, TimeUnit.MILLISECONDS)
+            ShadowLooper.runUiThreadTasksIncludingDelayedTasks()
+            activity?.window?.decorView?.let { decor ->
+                val dm = activity.resources.displayMetrics
+                forceLayoutTree(decor)
+                decor.measure(
+                    View.MeasureSpec.makeMeasureSpec(dm.widthPixels, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(dm.heightPixels, View.MeasureSpec.EXACTLY)
+                )
+                decor.layout(0, 0, dm.widthPixels, dm.heightPixels)
+                decor.viewTreeObserver.dispatchOnPreDraw()
+            }
+        }
+    }
+
+    private fun waitUntilMergedNodes(
+        activity: MainActivity,
+        predicate: (List<SemanticsNode>) -> Boolean
+    ): List<SemanticsNode> {
+        repeat(50) {
+            flushMainUi(activity, frames = 2)
+            val nodes = collectSemanticsNodes(activity.window.decorView, mergingEnabled = true)
+            if (predicate(nodes)) return nodes
+            Thread.sleep(20)
+        }
+        return collectSemanticsNodes(activity.window.decorView, mergingEnabled = true)
+    }
+
+    private fun collectSemanticsNodes(rootView: View, mergingEnabled: Boolean = false): List<SemanticsNode> {
+        val roots = mutableListOf<RootForTest>()
+        fun walk(view: View) {
+            if (view is RootForTest) roots += view
+            if (view is ViewGroup) {
+                for (i in 0 until view.childCount) {
+                    walk(view.getChildAt(i))
+                }
+            }
+        }
+        walk(rootView)
+        return roots.flatMap { root ->
+            root.semanticsOwner.getAllSemanticsNodes(mergingEnabled = mergingEnabled)
+        }
+    }
+
+    private fun findByTag(nodes: List<SemanticsNode>, tag: String): SemanticsNode? = nodes.firstOrNull { node ->
+        node.config.getOrNull(SemanticsProperties.TestTag) == tag
+    }
+}

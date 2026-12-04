@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -427,6 +428,9 @@ fun NusantaraMapView(
                     color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
                     modifier = Modifier
                         .offset { IntOffset(xDp.roundToPx(), yDp.roundToPx()) }
+                        // Chip cuaca mungil (teks 11 sp) — target sentuh
+                        // tetap 48 dp (DoD §0.1 no. 7).
+                        .minimumInteractiveComponentSize()
                         .testTag("nusantara_map_weather_${city.name}")
                         .clickable(role = Role.Button) { onCitySelected(city) }
                 ) {

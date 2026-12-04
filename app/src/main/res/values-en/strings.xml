@@ -434,6 +434,8 @@
     <string name="audio_export_no_active_clips">No active clips to export.</string>
     <string name="audio_export_pan_included">Track panning and volume are applied in the mixdown.</string>
     <string name="audio_export_solo_active">Solo active — only solo tracks will be exported.</string>
+    <string name="audio_track_mute">Mute track</string>
+    <string name="audio_track_solo">Solo track</string>
     <string name="audio_export_start_btn">Start Mix Export</string>
     <string name="audio_forge_cat_convert_util">Convert &amp; Utilities</string>
     <string name="audio_forge_cat_edit_split">Edit &amp; Split</string>

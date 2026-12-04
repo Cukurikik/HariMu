@@ -219,7 +219,9 @@ fun TimelineTrack(
                         contentPadding = PaddingValues(vertical = 4.dp),
                         userScrollEnabled = true
                     ) {
-                        itemsIndexed(clips, key = { _, item -> item.id }) { idx, clip ->
+                        itemsIndexed(clips, key = { _, item ->
+                            item.id
+                        }, contentType = { _, _ -> "clip" }) { idx, clip ->
                             val isSelected = selectedClipId == clip.id
                             val effectiveMs = VideoEditorMath.effectiveClipDurationMs(clip)
                             val clipWidth = clipWidths[idx]

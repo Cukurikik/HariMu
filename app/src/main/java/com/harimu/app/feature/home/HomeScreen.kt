@@ -344,7 +344,7 @@ fun HomeScreen(
                         )
                     }
                 } else {
-                    items(searchResults, key = { it.id }) { tool ->
+                    items(searchResults, key = { it.id }, contentType = { "tool" }) { tool ->
                         ToolRowCard(
                             tool = tool,
                             isEnglish = isEnglish,
@@ -448,7 +448,9 @@ fun HomeScreen(
                 }
 
                 val rows = ToolGroup.entries.chunked(columns)
-                items(rows, key = { row -> row.joinToString("_") { it.name } }) { rowGroups ->
+                items(rows, key = { row ->
+                    row.joinToString("_") { it.name }
+                }, contentType = { "group_row" }) { rowGroups ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(spacing.sm)
@@ -544,7 +546,7 @@ private fun HomeNewToolsSection(isEnglish: Boolean, newTools: List<Tool>, onOpen
             modifier = Modifier.testTag("home_new_list"),
             horizontalArrangement = Arrangement.spacedBy(spacing.xs)
         ) {
-            items(newTools, key = { it.id }) { tool ->
+            items(newTools, key = { it.id }, contentType = { "tool" }) { tool ->
                 val accent = tool.group.accentColor()
                 Card(
                     modifier = Modifier

@@ -49,6 +49,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -165,7 +166,8 @@ fun OperationStackPanel(
             ) {
                 itemsIndexed(
                     items = state.stack.operations,
-                    key = { _, op -> op.id }
+                    key = { _, op -> op.id },
+                    contentType = { _, op -> op::class.simpleName }
                 ) { index, op ->
                     OperationStackCard(
                         op = op,
@@ -373,17 +375,22 @@ private fun OperationParamEditor(
             }
         }
         is ImageOperation.Resize -> {
-            Text(
-                text = stringResource(R.string.op_stack_scale, op.scalePercent),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Slider(
-                value = op.scalePercent.toFloat(),
-                onValueChange = { onUpdate(op.copy(scalePercent = it.roundToInt())) },
-                valueRange = 25f..200f,
-                modifier = Modifier.fillMaxWidth()
-            )
+            // Label + slider digabung satu node semantics (mergeDescendants):
+            // TalkBack mengumumkan "Skala 50%, slider, 50 persen" dalam satu
+            // hentian, bukan label dan slider sebagai dua elemen terpisah.
+            Column(modifier = Modifier.semantics(mergeDescendants = true) {}) {
+                Text(
+                    text = stringResource(R.string.op_stack_scale, op.scalePercent),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Slider(
+                    value = op.scalePercent.toFloat(),
+                    onValueChange = { onUpdate(op.copy(scalePercent = it.roundToInt())) },
+                    valueRange = 25f..200f,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
         }
         is ImageOperation.Compress -> {
             Text(
@@ -404,18 +411,21 @@ private fun OperationParamEditor(
                     )
                 }
             }
-            Text(
-                text = stringResource(R.string.op_stack_quality, op.quality),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = spacing.xs)
-            )
-            Slider(
-                value = op.quality.toFloat(),
-                onValueChange = { onUpdate(op.copy(quality = it.roundToInt())) },
-                valueRange = 10f..100f,
-                modifier = Modifier.fillMaxWidth()
-            )
+            // Label + slider satu node semantics (lihat Resize di atas).
+            Column(modifier = Modifier.semantics(mergeDescendants = true) {}) {
+                Text(
+                    text = stringResource(R.string.op_stack_quality, op.quality),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = spacing.xs)
+                )
+                Slider(
+                    value = op.quality.toFloat(),
+                    onValueChange = { onUpdate(op.copy(quality = it.roundToInt())) },
+                    valueRange = 10f..100f,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
         }
         is ImageOperation.Watermark -> {
             OutlinedTextField(
@@ -425,18 +435,21 @@ private fun OperationParamEditor(
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
-            Text(
-                text = stringResource(R.string.op_stack_opacity, op.opacityPercent),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = spacing.xs)
-            )
-            Slider(
-                value = op.opacityPercent.toFloat(),
-                onValueChange = { onUpdate(op.copy(opacityPercent = it.roundToInt())) },
-                valueRange = 5f..100f,
-                modifier = Modifier.fillMaxWidth()
-            )
+            // Label + slider satu node semantics (lihat Resize di atas).
+            Column(modifier = Modifier.semantics(mergeDescendants = true) {}) {
+                Text(
+                    text = stringResource(R.string.op_stack_opacity, op.opacityPercent),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = spacing.xs)
+                )
+                Slider(
+                    value = op.opacityPercent.toFloat(),
+                    onValueChange = { onUpdate(op.copy(opacityPercent = it.roundToInt())) },
+                    valueRange = 5f..100f,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
             Text(
                 text = stringResource(R.string.op_stack_choose_position),
                 style = MaterialTheme.typography.labelMedium,

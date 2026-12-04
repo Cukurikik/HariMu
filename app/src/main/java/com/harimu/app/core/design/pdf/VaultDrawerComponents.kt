@@ -237,7 +237,7 @@ fun FolderTabRow(tools: List<Tool>, isEnglish: Boolean, onToolClick: (Tool) -> U
         contentPadding = PaddingValues(horizontal = 2.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        items(tools, key = { it.id }) { tool ->
+        items(tools, key = { it.id }, contentType = { "tool" }) { tool ->
             Column(
                 modifier = Modifier
                     .width(148.dp)

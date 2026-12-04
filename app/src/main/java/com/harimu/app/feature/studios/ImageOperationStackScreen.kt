@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -56,6 +57,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -346,7 +348,10 @@ fun ImageOperationStackScreen(container: AppContainer, isEnglish: Boolean, onBac
 
 @Composable
 private fun AddStepRow(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
-    TextButton(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+    TextButton(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+    ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -401,17 +406,25 @@ private fun OpStackExportDialog(
                         )
                     }
                 }
-                Text(
-                    text = stringResource(R.string.op_stack_quality, quality),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Slider(
-                    value = quality.toFloat(),
-                    onValueChange = { quality = it.roundToInt() },
-                    valueRange = 10f..100f,
-                    modifier = Modifier.fillMaxWidth()
-                )
+                // Label + slider satu node semantics: TalkBack mengumumkan
+                // "Kualitas 85, slider, 85 persen" dalam satu hentian
+                // (pola yang sama dengan slider di OperationStackPanel).
+                Column(
+                    modifier = Modifier.semantics(mergeDescendants = true) {},
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(
+                        text = stringResource(R.string.op_stack_quality, quality),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Slider(
+                        value = quality.toFloat(),
+                        onValueChange = { quality = it.roundToInt() },
+                        valueRange = 10f..100f,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
                 when (progress) {
                     is ToolProgress.Running -> {
                         LinearProgressIndicator(

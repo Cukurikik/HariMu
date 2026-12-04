@@ -240,7 +240,7 @@ fun NusantaraHubScreen(
                             horizontalArrangement = Arrangement.spacedBy(spacing.xs),
                             modifier = Modifier.testTag("nusantara_quick_access")
                         ) {
-                            items(quickTools, key = { "quick_${it.id}" }) { tool ->
+                            items(quickTools, key = { "quick_${it.id}" }, contentType = { "tool" }) { tool ->
                                 QuickAccessChipCard(
                                     tool = tool,
                                     isEnglish = isEnglish,
@@ -322,7 +322,9 @@ fun NusantaraHubScreen(
                     }
                 } else if (isWide) {
                     val rows = filteredTools.chunked(2)
-                    items(rows, key = { pair -> pair.joinToString("_") { it.id } }) { pair ->
+                    items(rows, key = { pair ->
+                        pair.joinToString("_") { it.id }
+                    }, contentType = { "tool_row" }) { pair ->
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(spacing.sm)
@@ -341,7 +343,7 @@ fun NusantaraHubScreen(
                         }
                     }
                 } else {
-                    items(filteredTools, key = { it.id }) { tool ->
+                    items(filteredTools, key = { it.id }, contentType = { "tool" }) { tool ->
                         UtilityDirectoryCard(
                             tool = tool,
                             isEnglish = isEnglish,
@@ -512,7 +514,7 @@ private fun NusantaraMapSection(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.testTag("nusantara_map_cities")
             ) {
-                items(PRESET_CITIES, key = { it.name }) { city ->
+                items(PRESET_CITIES, key = { it.name }, contentType = { "city" }) { city ->
                     FilterChip(
                         selected = city == state.selectedCity,
                         onClick = { onSelectCity(city) },

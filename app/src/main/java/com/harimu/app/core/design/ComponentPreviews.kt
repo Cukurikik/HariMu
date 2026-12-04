@@ -26,6 +26,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.harimu.app.R
 import com.harimu.app.core.data.EditorClipSpec
+import com.harimu.app.core.data.HistoryEntity
 import com.harimu.app.core.data.JobEntity
 import com.harimu.app.core.design.audio.RotaryKnob
 import com.harimu.app.core.design.audio.TapeDeckPanel
@@ -33,6 +34,11 @@ import com.harimu.app.core.design.converter.ConveyorProgress
 import com.harimu.app.core.design.converter.FormatChip
 import com.harimu.app.core.design.converter.PipelineArrowDown
 import com.harimu.app.core.design.converter.StationCard
+import com.harimu.app.core.design.home.DashboardKpiDisplay
+import com.harimu.app.core.design.home.DashboardKpiGrid
+import com.harimu.app.core.design.home.QuickAccessGrid
+import com.harimu.app.core.design.home.RecentActivityList
+import com.harimu.app.core.design.home.RunningJobsChip
 import com.harimu.app.core.design.image.OperationStackPanel
 import com.harimu.app.core.design.jobs.JobCenterFilter
 import com.harimu.app.core.design.jobs.JobFilterChips
@@ -62,6 +68,7 @@ import com.harimu.app.core.nusantara.WeatherSlot
 import com.harimu.app.core.prayer.PrayerSchedule
 import com.harimu.app.core.toolapi.ToolGroup
 import com.harimu.app.core.toolapi.ToolRegistry
+import com.harimu.app.feature.home.RecentActivityItem
 import com.harimu.app.feature.studios.ImageOperationStackUiState
 import java.text.SimpleDateFormat
 import java.util.Locale
@@ -809,6 +816,88 @@ private fun PreviewOperationStackPanel() {
                 onRemoveOp = {},
                 onUpdateOp = {},
                 onAddStep = {}
+            )
+        }
+    }
+}
+
+/**
+ * Fase 10 — preview Dashboard (Fase 2) yang selama ini belum ada: grid KPI +
+ * chip job berjalan + Akses Cepat + Aktivitas Terbaru, dengan data contoh
+ * (bukan data nyata — hanya untuk render preview).
+ */
+@Preview(showBackground = true, name = "Dashboard Light")
+@Preview(showBackground = true, fontScale = 1.4f, name = "Dashboard LargeFont")
+@Composable
+private fun PreviewDashboard() {
+    HariMuTheme(themeMode = ThemeMode.SYSTEM, isSystemDark = false) {
+        Column(
+            modifier = Modifier.padding(HariMuThemeTokens.spacing.sm),
+            verticalArrangement = Arrangement.spacedBy(HariMuThemeTokens.spacing.sm)
+        ) {
+            DashboardKpiGrid(
+                toolsUsed = DashboardKpiDisplay(
+                    label = "Tool Dipakai",
+                    value = "12",
+                    countUpTarget = 12,
+                    delta = "+3",
+                    deltaTone = StatusTone.SUCCESS,
+                    sparkline = listOf(0.2f, 0.4f, 0.3f, 0.6f, 0.5f, 0.8f, 1f),
+                    testTag = "preview_kpi_tools"
+                ),
+                jobsCompleted = DashboardKpiDisplay(
+                    label = "Job Selesai",
+                    value = "46",
+                    delta = "+5",
+                    deltaTone = StatusTone.SUCCESS,
+                    testTag = "preview_kpi_jobs"
+                ),
+                storage = DashboardKpiDisplay(
+                    label = "Penyimpanan",
+                    value = "2,1 GB",
+                    testTag = "preview_kpi_storage"
+                ),
+                aiQuota = DashboardKpiDisplay(
+                    label = "Kuota AI",
+                    value = "62%",
+                    delta = "38% tersisa",
+                    deltaTone = StatusTone.INFO,
+                    testTag = "preview_kpi_quota"
+                ),
+                columns = 2
+            )
+            RunningJobsChip(activeCount = 2, attentionCount = 1, onClick = {})
+            QuickAccessGrid(
+                favoriteTools = listOfNotNull(
+                    ToolRegistry.findById("VID-01"),
+                    ToolRegistry.findById("IMG-06")
+                ),
+                isEnglish = false,
+                isLoading = false,
+                onOpenTool = {},
+                onToggleFavorite = {},
+                onOpenFavorites = {},
+                columns = 2
+            )
+            RecentActivityList(
+                items = listOf(
+                    RecentActivityItem(
+                        history = HistoryEntity(
+                            toolId = "VID-01",
+                            toolTitle = "Potong Video",
+                            groupName = "VIDEO",
+                            outputPath = "",
+                            outputName = "video.mp4",
+                            mimeType = "video/mp4",
+                            fileSizeBytes = 1024,
+                            summary = "Selesai"
+                        ),
+                        hasOutputFile = false
+                    )
+                ),
+                isLoading = false,
+                onOpenItem = {},
+                onShareItem = {}
             )
         }
     }
