@@ -13,9 +13,26 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /**
  * Tindak lanjut Fase 10 Item 2 — test piksel applier + engine.
+ *
+ * KELAS INI WAJIB `@GraphicsMode(NATIVE)` — JANGAN DIHAPUS. Alasannya
+ * (terbukti dari bytecode Robolectric 4.16.1, bukan asumsi):
+ * `ImageEngine.applyFilter` menggambar lewat `Canvas.drawBitmap` +
+ * `Paint(ColorMatrixColorFilter)`. Dalam mode grafis LEGACY (default
+ * Robolectric, tanpa anotasi ini), `ShadowLegacyCanvas.drawBitmap`
+ * HANYA mencatat deskripsi dan menyalin piksel sumber APA ADANYA ke
+ * bitmap target (`ShadowLegacyBitmap.drawBitmap(src, x, y)` — tanpa
+ * parameter `Paint`, jadi `ColorMatrixColorFilter` MUSTAHIL diterapkan).
+ * Akibatnya keluaran `applyFilter` di mode legacy = input tidak berubah,
+ * berapa pun preset/brightness/contrast/saturation-nya — persis 3
+ * kegagalan CI fix #1 (`R: expected 160, got 100`, dsb.). Mode NATIVE
+ * memakai raster Skia sungguhan sehingga filter warna benar-benar
+ * diterapkan dan nilai piksel di bawah dapat diamati. Tanpa anotasi ini,
+ * test `filterDefaultsPreserveLegacyOutput` pun lolos secara VACUOUS
+ * (kedua sisi sama-sama identitas).
  *
  * Urutan matriks di `ImageEngine.applyFilter` (terverifikasi dari referensi
  * API `ColorMatrix`: `postConcat(x)` = `setConcat(x, this)` = terapkan
@@ -25,6 +42,7 @@ import org.robolectric.annotation.Config
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], application = Application::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 class ImageOperationApplierTest {
 
     private fun solid(r: Int, g: Int, b: Int, w: Int = 8, h: Int = 8): Bitmap {

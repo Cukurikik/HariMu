@@ -159,14 +159,20 @@ class FinalisasiAccessibilityTest {
     fun redesignedScreenTitlesCarryHeadingSemantics() {
         withMainActivity { activity ->
             val container = (activity.application as HariMuApp).container
-            val topBarScreens = listOf<Pair<String, @Composable () -> Unit>>(
-                "Video Forge" to {
+            // "Universal Converter" punya DUPLIKAT teks di badan layar
+            // (ConverterHeroHeader memakai string judul yang sama tanpa
+            // heading()), jadi judul TopAppBar-nya dicari lewat testTag
+            // "converter_screen_title", bukan lewat teks — pencarian lewat
+            // teks menemukan simpul hero yang memang bukan judul layar
+            // (itulah penyebab gagalnya test ini di CI fix #1).
+            val topBarScreens = listOf<Triple<String, String?, @Composable () -> Unit>>(
+                Triple("Video Forge", null) {
                     VideoForgeScreen(container = container, isEnglish = false, onBack = {})
                 },
-                "Audio Forge" to {
+                Triple("Audio Forge", null) {
                     AudioForgeScreen(container = container, isEnglish = false, onBack = {})
                 },
-                "Universal Converter" to {
+                Triple("Universal Converter", "converter_screen_title") {
                     UniversalConverterScreen(
                         container = container,
                         isEnglish = false,
@@ -174,16 +180,28 @@ class FinalisasiAccessibilityTest {
                         onBack = {}
                     )
                 },
-                "Image Forge" to {
+                Triple("Image Forge", null) {
                     ImageForgeScreen(container = container, isEnglish = false, onBack = {})
                 }
             )
-            for ((title, screen) in topBarScreens) {
+            for ((title, titleTag, screen) in topBarScreens) {
                 setTestContent(activity, isEnglish = false) { screen() }
-                val nodes = waitUntilMergedNodes(activity) { current ->
-                    current.any { node -> nodeHasText(node, title) }
+                if (titleTag != null) {
+                    val nodes = waitUntilMergedNodes(activity) { current ->
+                        findByTag(current, titleTag) != null
+                    }
+                    val titleNode = findByTag(nodes, titleTag)
+                    assertNotNull("Judul '$title' harus ada di layar", titleNode)
+                    assertNotNull(
+                        "Judul '$title' harus membawa properti heading()",
+                        titleNode!!.config.getOrNull(SemanticsProperties.Heading)
+                    )
+                } else {
+                    val nodes = waitUntilMergedNodes(activity) { current ->
+                        current.any { node -> nodeHasText(node, title) }
+                    }
+                    assertHeadingNode(nodes, title)
                 }
-                assertHeadingNode(nodes, title)
             }
             setTestContent(activity, isEnglish = false) {
                 HariMuTopBar(title = "PDF Vault")

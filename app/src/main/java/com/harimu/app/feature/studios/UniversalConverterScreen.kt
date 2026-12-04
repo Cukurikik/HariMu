@@ -229,7 +229,12 @@ fun UniversalConverterScreen(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         // Judul layar adalah heading agar TalkBack bisa melompat ke sana.
-                        modifier = Modifier.semantics { heading() }
+                        // testTag: teks judul ini DIDUPLIKASI oleh ConverterHeroHeader
+                        // di badan layar (tanpa heading) — test cari simpul ini lewat
+                        // tag, bukan lewat teks (lihat FinalisasiAccessibilityTest).
+                        modifier = Modifier
+                            .testTag("converter_screen_title")
+                            .semantics { heading() }
                     )
                 },
                 navigationIcon = {
