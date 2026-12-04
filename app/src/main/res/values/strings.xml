@@ -409,7 +409,7 @@
     <string name="converter_focused_tool_title">%1$s · %2$s</string>
     <string name="converter_hero_queue_fmt">%1$d aktif · %2$d antre</string>
     <string name="converter_honest_limits_title">Catatan Kapasitas &amp; Batas Format</string>
-    <string name="converter_hub_subtitle">28 konverter media, dokumen, arsip aman, font, data &amp; mesh 3D</string>
+    <string name="converter_hub_subtitle">29 konverter media, dokumen, arsip aman, font, data &amp; mesh 3D</string>
     <string name="converter_hub_title">Universal Converter</string>
     <string name="converter_input_files">Mode Berkas</string>
     <string name="converter_input_text">Mode Teks</string>

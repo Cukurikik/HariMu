@@ -5,7 +5,7 @@
 HariMu's **Universal Converter** replaces flat 28-item converter browsing with a dedicated **format-aware Workbench + Workflow Explorer + Background Queue** experience (`UniversalConverterScreen` backed by `UniversalConverterViewModel`), while preserving every individual `CNV-01`..`CNV-28` tool in `ToolRegistry` and direct `ToolScreen` routes.
 
 ### Core Modules & Files
-- **`core/converter/ConverterWorkflow.kt`**: Partitions all 28 converter IDs (`CNV-01..CNV-28`) across 6 user-oriented workflows:
+- **`core/converter/ConverterWorkflow.kt`**: Partitions all 29 converter IDs (`CNV-01..CNV-29`) across 6 user-oriented workflows:
   1. `VIDEO_AUDIO` (`CNV-01..CNV-08`) — Video, Audio & Speech
   2. `IMAGES_VECTOR` (`CNV-09..CNV-12`) — Images, SVG, Icons & Base64
   3. `DOCUMENTS_BOOKS` (`CNV-13..CNV-15`, `CNV-19`, `CNV-20`) — Documents, OCR & E-Books

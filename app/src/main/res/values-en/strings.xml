@@ -815,7 +815,7 @@
     <string name="converter_honest_cnv21">Large XML/CSV datasets stream row-by-row to avoid excessive memory usage.</string>
     <string name="converter_honest_cnv22">3D mesh conversion handles ASCII/binary STL, OBJ, and PLY geometry vertices cleanly.</string>
     <string name="converter_honest_limits_title">Format Limits &amp; Notes</string>
-    <string name="converter_hub_subtitle">28 converters for media, docs, encrypted archives, fonts, data &amp; 3D mesh</string>
+    <string name="converter_hub_subtitle">29 converters for media, docs, encrypted archives, fonts, data &amp; 3D mesh</string>
     <string name="converter_hub_title">Universal Converter</string>
     <string name="converter_input_files">Files Mode</string>
     <string name="converter_input_text">Text Mode</string>

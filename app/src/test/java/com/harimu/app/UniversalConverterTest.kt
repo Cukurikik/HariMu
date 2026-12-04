@@ -78,13 +78,13 @@ import org.robolectric.shadows.ShadowStatFs
 class UniversalConverterTest {
 
     @Test
-    fun workflowMappingCoversAll28ConverterToolsWithoutDuplicates() {
+    fun workflowMappingCoversAll29ConverterToolsWithoutDuplicates() {
         val registryIds = ToolRegistry.byGroup(ToolGroup.CONVERTER).map { it.id }.toSet()
         val mapped = ConverterWorkflow.allMappedToolIds()
-        assertEquals(28, registryIds.size)
-        assertEquals("Every CNV-01..CNV-28 tool must belong to a ConverterWorkflow", registryIds, mapped)
+        assertEquals(29, registryIds.size)
+        assertEquals("Every CNV-01..CNV-29 tool must belong to a ConverterWorkflow", registryIds, mapped)
         val totalAcrossWorkflows = ConverterWorkflow.entries.sumOf { it.toolIds.size }
-        assertEquals("Workflows must partition the 28 converter tools cleanly", 28, totalAcrossWorkflows)
+        assertEquals("Workflows must partition the 29 converter tools cleanly", 29, totalAcrossWorkflows)
     }
 
     @Test

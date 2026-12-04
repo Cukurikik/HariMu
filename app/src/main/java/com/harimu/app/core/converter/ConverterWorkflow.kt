@@ -10,8 +10,8 @@ import androidx.compose.material.icons.filled.Movie
 import androidx.compose.ui.graphics.vector.ImageVector
 
 /**
- * Meaningful workflow grouping for all 28 Universal Converter tools (CNV-01 through CNV-28).
- * Prevents dumping 28 unrelated conversion entries into a giant flat list.
+ * Meaningful workflow grouping for all 29 Universal Converter tools (CNV-01 through CNV-29).
+ * Prevents dumping 29 unrelated conversion entries into a giant flat list.
  */
 enum class ConverterWorkflow(
     val titleId: String,
@@ -64,10 +64,10 @@ enum class ConverterWorkflow(
     DATA_CODE(
         titleId = "Data, Kode & Geo",
         titleEn = "Data, Code & Geo",
-        subtitleId = "JSON ⇄ XML, CSV ⇄ TSV, formatter JSON/CSS, Markdown → HTML & GeoJSON → KML",
-        subtitleEn = "JSON ⇄ XML, CSV ⇄ TSV, JSON/CSS formatting, Markdown → HTML & GeoJSON → KML",
+        subtitleId = "JSON ⇄ XML, CSV ⇄ TSV, formatter JSON/CSS, Markdown → HTML, GeoJSON → KML & konversi satuan",
+        subtitleEn = "JSON ⇄ XML, CSV ⇄ TSV, JSON/CSS formatting, Markdown → HTML, GeoJSON → KML & unit conversion",
         icon = Icons.Filled.Code,
-        toolIds = listOf("CNV-23", "CNV-24", "CNV-25", "CNV-26", "CNV-27")
+        toolIds = listOf("CNV-23", "CNV-24", "CNV-25", "CNV-26", "CNV-27", "CNV-29")
     );
 
     fun title(isEnglish: Boolean): String = if (isEnglish) titleEn else titleId
@@ -102,7 +102,9 @@ enum class ConverterWorkflow(
             "CNV-25" to "json css pretty minify format",
             "CNV-26" to "markdown md html",
             "CNV-27" to "geojson kml map coordinates",
-            "CNV-28" to "stl obj 3d mesh"
+            "CNV-28" to "stl obj 3d mesh",
+            "CNV-29" to
+                "unit converter satuan panjang massa berat suhu temperatur volume data kecepatan luas ons kuintal are hektar"
         )
 
         fun searchKeywordsForTool(toolId: String): String = TOOL_FORMAT_KEYWORDS[toolId].orEmpty()
