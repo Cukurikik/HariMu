@@ -35,6 +35,8 @@
 | CORE-22 | Sepak Bola Jerman | REST | 7C | 🟢 | ✅ | OpenLigaDB (`api.openligadb.de`, tanpa kunci); hasil Bundesliga/2. Bundesliga/3. Liga per pekan (1-34) per musim; skor akhir dari "Endergebnis". Batas: khusus liga Jerman (cakupan liga lain tidak diverifikasi) |
 | CORE-23 | Formula 1 | REST | 7C | 🟢 | ✅ | Jolpica (`api.jolpi.ca`, tanpa kunci, data format Ergast — Ergast asli sudah tutup); jadwal musim + hasil per seri (1-24): posisi, pembalap, konstruktor, grid, lap, status, poin. Batas: tanpa kualifikasi/lap tercepat |
 | CORE-24 | Radio Internet | REST | 7C | 🟢 | ✅ | Radio Browser (`de1/de2/nl1.api.radio-browser.info`, tanpa kunci); stasiun terpopuler + cari nama, putar stream langsung via ExoPlayer (tanpa unduhan). Batas: host `www` mengembalikan HTML SPA — tidak dipakai; kualitas stream tergantung stasiun |
+| CORE-25 | QR Code Generator & Scanner | LIB | G1-A | 🟢 | ✅ | ZXing core 3.5.4 + CameraX 1.7.0, on-device; generate QR teks/URL/Wi-Fi, scan kamera/galeri; simpan PNG, bagikan. Peringatan Wi-Fi QR: kata sandi ikut terbagi |
+| CORE-26 | Password Generator | NAT | G1-A | 🟢 | ✅ | SecureRandom; panjang 4–128, kelas karakter, passphrase Bahasa Indonesia (64 kata), cek kekuatan + entropi. Kata sandi hanya di memori + clipboard — tidak pernah disimpan |
 
 ## 2. Video Forge
 
@@ -216,6 +218,7 @@
 | CNV-26 | Markdown to HTML | NAT | P13 | ✅ heading, list, blockquote, hr, kode berpagar, tautan; URL `javascript:`/`data:` ditolak |
 | CNV-27 | GeoJSON to KML | NAT | P13 | ✅ Point/LineString/Polygon (termasuk lubang), Multi*, GeometryCollection |
 | CNV-28 | STL to OBJ | NAT | P13 | ✅ ASCII + binary (deteksi ukuran `84+50n`), normal diabaikan |
+| CNV-29 | Konverter Satuan | NAT | G1-A | ✅ Panjang, berat, suhu, volume, data, kecepatan, area — termasuk satuan Indonesia (ons, kuintal, are, hektar); rumus/faktor ditampilkan di UI |
 
 ## 7. Nusantara (data publik Indonesia)
 
@@ -245,14 +248,14 @@ Status sweep seluruh 102 entri katalog ada di `docs/PUBLIC_API_STATUS.md`.
 
 | Grup | Jumlah tool | Fase |
 |---|---|---|
-| Core | 24 | P2, P5, P11, P14, P15, P16, P17, 7B, 7C |
+| Core | 26 | P2, P5, P11, P14, P15, P16, P17, 7B, 7C, G1-A |
 | Video Forge | 30 | P4, P5, P11 |
 | Audio Forge/Studio | 28 | P6, P7, P8, P11 |
 | Image Forge/Matrix | 47 | P9, P10, P11 |
 | PDF Vault | 21 | P12 |
-| Universal Converter | 28 | P13 |
+| Universal Converter | 29 | P13, G1-A |
 | Nusantara | 13 | P18, P19, 7B |
-| **Total entri** | **191** (180 implementasi unik; 11 alias: 10 `AliasTool` CNV-01/02/04/05/07/08/09/11/12/15 + IMG-46 alias VID-22) | |
+| **Total entri** | **194** (183 implementasi unik; 11 alias: 10 `AliasTool` CNV-01/02/04/05/07/08/09/11/12/15 + IMG-46 alias VID-22) | |
 
 ## Item yang butuh keputusan Andikaa sebelum dikerjakan
 

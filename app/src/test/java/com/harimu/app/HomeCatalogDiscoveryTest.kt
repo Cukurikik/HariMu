@@ -61,11 +61,11 @@ class HomeCatalogDiscoveryTest {
             capabilityFilter = CatalogCapabilityFilter.ALL,
             sortOrder = CatalogSortOrder.DEFAULT
         )
-        assertEquals(191, all.size)
+        assertEquals(194, all.size)
 
         val sections = groupCatalogTools(all)
         assertEquals(7, sections.size)
-        assertEquals(191, sections.sumOf { it.tools.size })
+        assertEquals(194, sections.sumOf { it.tools.size })
 
         val online = filterAndSortCatalogTools(
             query = "",
@@ -298,11 +298,11 @@ class HomeCatalogDiscoveryTest {
                 )
             }
 
-            // Grouped view on large 191-tool catalog shows first section and summary
+            // Grouped view on large 194-tool catalog shows first section and summary
             val initialNodes = collectSemanticsNodes(activity.window.decorView)
             assertNotNull(findByTag(initialNodes, "catalog_section_CORE"))
             assertTrue(
-                collectAllText(initialNodes).any { it.contains("191") }
+                collectAllText(initialNodes).any { it.contains("194") }
             )
 
             // Filter by Online capability

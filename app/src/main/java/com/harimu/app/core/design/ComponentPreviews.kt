@@ -114,7 +114,7 @@ private fun PreviewChromeAndSurfaces() {
         ) {
             HariMuTopBar(
                 title = "Pro Video Editor",
-                subtitle = "191 tools • On-device",
+                subtitle = "194 tools • On-device",
                 onBack = {}
             )
             HariMuSectionCard {

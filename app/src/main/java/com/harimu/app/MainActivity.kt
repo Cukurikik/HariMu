@@ -82,9 +82,12 @@ import com.harimu.app.feature.studios.ImageForgeScreen
 import com.harimu.app.feature.studios.ImageMatrixScreen
 import com.harimu.app.feature.studios.ImageOperationStackScreen
 import com.harimu.app.feature.studios.KeyVaultScreen
+import com.harimu.app.feature.studios.PasswordGeneratorScreen
 import com.harimu.app.feature.studios.PdfStudioScreen
 import com.harimu.app.feature.studios.PdfVaultScreen
+import com.harimu.app.feature.studios.QrScannerScreen
 import com.harimu.app.feature.studios.ScreenRecorderScreen
+import com.harimu.app.feature.studios.UnitConverterScreen
 import com.harimu.app.feature.studios.UniversalConverterScreen
 import com.harimu.app.feature.studios.VideoEditorScreen
 import com.harimu.app.feature.studios.VideoForgeScreen
@@ -183,6 +186,12 @@ import kotlinx.serialization.Serializable
 @Serializable data object TriviaRoute
 
 @Serializable data object RadioRoute
+
+@Serializable data object QrScannerRoute
+
+@Serializable data object PasswordGeneratorRoute
+
+@Serializable data object UnitConverterRoute
 
 @Serializable data object OpenSourceLicensesRoute
 
@@ -329,6 +338,9 @@ private fun HariMuRoot(
             DedicatedScreenRoute.PESANTREN -> navController.navigate(PesantrenRoute)
             DedicatedScreenRoute.TRIVIA -> navController.navigate(TriviaRoute)
             DedicatedScreenRoute.RADIO -> navController.navigate(RadioRoute)
+            DedicatedScreenRoute.QR_SCANNER -> navController.navigate(QrScannerRoute)
+            DedicatedScreenRoute.PASSWORD_GENERATOR -> navController.navigate(PasswordGeneratorRoute)
+            DedicatedScreenRoute.UNIT_CONVERTER -> navController.navigate(UnitConverterRoute)
             DedicatedScreenRoute.SETTINGS -> navController.navigateToTopLevel(TopLevelDestination.SETTINGS)
         }
     }
@@ -645,6 +657,15 @@ private fun HariMuRoot(
                 }
                 composable<RadioRoute> {
                     RadioScreen(settings.isEnglish) { navController.popBackStack() }
+                }
+                composable<QrScannerRoute> {
+                    QrScannerScreen(container, settings.isEnglish) { navController.popBackStack() }
+                }
+                composable<PasswordGeneratorRoute> {
+                    PasswordGeneratorScreen(settings.isEnglish) { navController.popBackStack() }
+                }
+                composable<UnitConverterRoute> {
+                    UnitConverterScreen(settings.isEnglish) { navController.popBackStack() }
                 }
                 composable<BmkgWeatherRoute> { entry ->
                     val args = entry.toRoute<BmkgWeatherRoute>()

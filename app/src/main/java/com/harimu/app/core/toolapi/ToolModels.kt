@@ -65,8 +65,8 @@ enum class ToolGroup(
         titleRes = R.string.group_converter,
         titleId = "Universal Converter",
         titleEn = "Universal Converter",
-        subtitleId = "28 konverter media, dokumen, arsip aman, font, data & 3D",
-        subtitleEn = "28 converters for media, docs, secure archives, fonts, data & 3D"
+        subtitleId = "29 konverter media, dokumen, arsip aman, font, data & 3D",
+        subtitleEn = "29 converters for media, docs, secure archives, fonts, data & 3D"
     ),
     NUSANTARA(
         titleRes = R.string.group_nusantara,
@@ -104,6 +104,9 @@ enum class DedicatedScreenRoute {
     PESANTREN,
     TRIVIA,
     RADIO,
+    QR_SCANNER,
+    PASSWORD_GENERATOR,
+    UNIT_CONVERTER,
     SETTINGS
 }
 

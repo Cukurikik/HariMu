@@ -185,6 +185,10 @@ dependencies {
     implementation(libs.xz)
     implementation(libs.junrar)
     implementation(libs.zip4j)
+    implementation(libs.zxing.core)
+    implementation(libs.androidx.camera.camera2)
+    implementation(libs.androidx.camera.lifecycle)
+    implementation(libs.androidx.camera.view)
 
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)

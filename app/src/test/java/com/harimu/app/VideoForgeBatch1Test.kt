@@ -190,7 +190,7 @@ class VideoForgeBatch1Test {
 
     @Test
     fun registryContainsAll17ActiveBatch1ToolsAndKeepsOtherVideoStubsIntact() {
-        assertEquals(191, ToolRegistry.allTools.size)
+        assertEquals(194, ToolRegistry.allTools.size)
         val videoTools = ToolRegistry.byGroup(ToolGroup.VIDEO)
         assertEquals(30, videoTools.size)
 
