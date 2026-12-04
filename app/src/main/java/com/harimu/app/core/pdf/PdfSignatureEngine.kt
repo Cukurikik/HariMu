@@ -26,6 +26,8 @@ import java.security.spec.PKCS8EncodedKeySpec
 import java.security.spec.X509EncodedKeySpec
 import java.util.Calendar
 import java.util.Date
+import org.bouncycastle.asn1.ASN1OctetString
+import org.bouncycastle.asn1.cms.CMSAttributes
 import org.bouncycastle.asn1.x500.X500Name
 import org.bouncycastle.asn1.x509.BasicConstraints
 import org.bouncycastle.asn1.x509.Extension
@@ -355,14 +357,32 @@ object PdfSignatureEngine {
             SHA512_OID -> "SHA-512"
             else -> null
         } ?: return invalidVerification("Algoritma digest ${signer.digestAlgOID} tidak didukung")
-        val contentDigest = signer.contentDigest
-        val digestMatches = contentDigest != null &&
-            MessageDigest.getInstance(digestAlgName).digest(signedContent).contentEquals(contentDigest)
+        // URUTAN WAJIB: signer.verify() DULU, baru baca digest. BouncyCastle
+        // baru mengisi resultDigest saat verify() (doVerify() menghitung digest
+        // isi lalu memanggil verifyMessageDigestAttribute()); getContentDigest()
+        // melempar IllegalStateException bila dipanggil sebelumnya — javap
+        // SignerInformation 1.72: getContentDigest() melempar bila resultDigest
+        // == null. Inilah penyebab 7 test gagal di CI fix #3.
         val signatureValid = runCatching {
             val verifier = JcaSimpleSignerInfoVerifierBuilder()
                 .setProvider(BC_PROVIDER).build(certHolder)
             signer.verify(verifier)
         }.getOrDefault(false)
+        // Digest yang DIKLAIM penandatangan (atribut messageDigest yang
+        // ditandatangani) dibandingkan dengan digest isi saat ini — ini
+        // pemeriksaan pemalsuan yang sesungguhnya. signer.contentDigest TIDAK
+        // boleh dipakai untuk ini: itu digest yang dihitung BC atas isi saat
+        // ini saat verify(), jadi selalu sama dengan digest isi saat ini
+        // (pemeriksaan yang hampa). Atribut dibaca seperti yang dilakukan BC
+        // sendiri di verifyMessageDigestAttribute() (javap 1.72).
+        val claimedDigest = runCatching {
+            val attrValue = signer.signedAttributes
+                ?.get(CMSAttributes.messageDigest)
+                ?.attrValues?.getObjectAt(0)
+            (attrValue as? ASN1OctetString)?.octets
+        }.getOrNull()
+        val digestMatches = claimedDigest != null &&
+            MessageDigest.getInstance(digestAlgName).digest(signedContent).contentEquals(claimedDigest)
         val issuerIsSubject = cert.issuerX500Principal == cert.subjectX500Principal
         val selfSignatureOk = runCatching { cert.verify(cert.publicKey) }.isSuccess
         val certSelfSigned = issuerIsSubject && selfSignatureOk
@@ -373,6 +393,7 @@ object PdfSignatureEngine {
         val signerName = sig.name?.takeIf { it.isNotBlank() }
             ?: Regex("CN=([^,]+)").find(cert.subjectX500Principal.name)?.groupValues?.getOrNull(1).orEmpty()
         val detail = when {
+            claimedDigest == null -> "Atribut messageDigest tidak ditemukan — digest tidak dapat dibuktikan"
             !digestMatches -> "Digest dokumen tidak cocok — dokumen berubah setelah ditandatangani"
             !signatureValid -> "Tanda tangan kriptografis tidak cocok dengan sertifikat"
             !certSelfSigned -> "Sertifikat bukan self-signed yang valid"

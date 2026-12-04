@@ -8,6 +8,7 @@ import com.harimu.app.core.security.SecretBox
 import com.harimu.app.core.security.VaultCryptoEngine
 import com.harimu.app.core.toolapi.Tool
 import com.harimu.app.core.toolapi.ToolContext
+import com.harimu.app.core.toolapi.ToolGroup
 import com.harimu.app.core.toolapi.ToolInput
 import com.harimu.app.core.toolapi.ToolProgress
 import com.harimu.app.core.toolapi.ToolRegistry
@@ -123,7 +124,7 @@ class PdfSignToolTest {
     @Test
     fun pdf22_registeredWithCorrectMetadata() {
         val tool = ToolRegistry.findById("PDF-22") ?: error("PDF-22 harus terdaftar")
-        assertEquals("PDF", tool.group)
+        assertEquals(ToolGroup.PDF, tool.group)
         assertEquals(false, tool.requiresUploadConsent)
         assertEquals(false, tool.requiresNetwork)
         assertTrue(tool.title(isEnglish = false).isNotBlank())
