@@ -169,7 +169,7 @@ class PdfSignToolTest {
         val tool = ToolRegistry.findById("PDF-22")!!
         val result = runTool(tool, verifyInput(signed))
         assertTrue("Mode Verifikasi tidak menghasilkan berkas output", result.outputs.isEmpty())
-        assertTrue(result.textOutput.contains("VALID"))
+        assertTrue(result.textOutput?.contains("VALID") == true)
         assertTrue(result.summary.contains("1 dari 1"))
     }
 
@@ -180,7 +180,7 @@ class PdfSignToolTest {
         val tool = ToolRegistry.findById("PDF-22")!!
         val result = runTool(tool, verifyInput(source))
         assertTrue(result.outputs.isEmpty())
-        assertTrue(result.textOutput.contains("tidak memiliki tanda tangan digital"))
+        assertTrue(result.textOutput?.contains("tidak memiliki tanda tangan digital") == true)
         assertTrue(result.summary.contains("Tidak ada tanda tangan digital"))
     }
 

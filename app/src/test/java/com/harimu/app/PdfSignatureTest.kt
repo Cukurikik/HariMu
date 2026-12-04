@@ -15,8 +15,10 @@ import java.io.File
 import javax.crypto.spec.SecretKeySpec
 import org.bouncycastle.cert.X509CertificateHolder
 import org.bouncycastle.cert.jcajce.JcaX509CertificateConverter
+import org.bouncycastle.cert.selector.X509CertificateHolderSelector
 import org.bouncycastle.cms.CMSProcessableByteArray
 import org.bouncycastle.cms.CMSSignedData
+import org.bouncycastle.util.Selector
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -212,7 +214,20 @@ class PdfSignatureTest {
         PDDocument.load(signed).use { doc ->
             val sig = doc.signatureDictionaries.first()
             val cms = CMSSignedData(CMSProcessableByteArray(sig.getSignedContent(signed.readBytes())), sig.contents)
-            val holder = cms.certificates.getMatches(cms.signerInfos.signers.first().sid)
+            // SignerId maupun X509CertificateHolderSelector hanya mengimplementasikan
+            // Selector mentah (javap bcpkix 1.72) — dibungkus objek anonim yang
+            // mengimplementasikan Selector<X509CertificateHolder> dan mendelegasikan
+            // ke X509CertificateHolderSelector; pola yang sama seperti
+            // PdfSignatureEngine.verifyOne.
+            val sid = cms.signerInfos.signers.first().sid
+            val certSelector = object : Selector<X509CertificateHolder> {
+                private val delegate =
+                    X509CertificateHolderSelector(sid.issuer, sid.serialNumber, sid.subjectKeyIdentifier)
+
+                override fun match(obj: X509CertificateHolder): Boolean = delegate.match(obj)
+                override fun clone(): Any = delegate.clone()
+            }
+            val holder = cms.certificates.getMatches(certSelector)
                 .filterIsInstance<X509CertificateHolder>().first()
             val cert = JcaX509CertificateConverter().getCertificate(holder)
             assertEquals(
