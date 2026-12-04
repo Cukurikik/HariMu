@@ -76,7 +76,7 @@ enum class ImageForgeCategory(val titleRes: Int, val icon: ImageVector) {
 fun categorizeImageTool(toolId: String): ImageForgeCategory = when (toolId) {
     "IMG-47" -> ImageForgeCategory.STUDIO_COMPOSITOR
     "IMG-01", "IMG-02", "IMG-03", "IMG-04", "IMG-05",
-    "IMG-06", "IMG-07", "IMG-08", "IMG-09", "IMG-10" -> ImageForgeCategory.GEOMETRY_CROP
+    "IMG-06", "IMG-07", "IMG-08", "IMG-09", "IMG-10", "IMG-48" -> ImageForgeCategory.GEOMETRY_CROP
     "IMG-28", "IMG-33", "IMG-35", "IMG-36", "IMG-39", "IMG-40" -> ImageForgeCategory.COLOR_TYPOGRAPHY
     "IMG-31", "IMG-32", "IMG-34", "IMG-37", "IMG-38", "IMG-41", "IMG-42" -> ImageForgeCategory.EFFECTS_OVERLAYS
     "IMG-11", "IMG-12", "IMG-13", "IMG-14", "IMG-15", "IMG-16",

@@ -157,6 +157,7 @@
 | IMG-45 | Animated GIF Maker | NAT/GIF | P10 | 🟡 | ✅ |
 | IMG-46 | Video Frame Extractor | NAT | P10 | 🟢 | ✅ | (alias VID-22) |
 | IMG-47 | Image Matrix AI (kanvas editor multifungsi) | NAT/ML | P10/K7a | 🔴 | ✅ (Hapus latar layer memakai IMG-12 Penuh + tombol Dasar; fitur AI lain di P11) |
+| IMG-48 | Pas Foto (ID Photo 3×4/4×6, ganti latar, watermark) | ML/NAT | G1-B | 🟢 | ✅ (Crop rasio 3:4/2:3 → segmentasi latar IMG-12 → skala 354×472 / 472×709 px @300 DPI → watermark opsional; on-device, tanpa jaringan) |
 
 ## 5. PDF Vault
 
@@ -251,11 +252,11 @@ Status sweep seluruh 102 entri katalog ada di `docs/PUBLIC_API_STATUS.md`.
 | Core | 26 | P2, P5, P11, P14, P15, P16, P17, 7B, 7C, G1-A |
 | Video Forge | 30 | P4, P5, P11 |
 | Audio Forge/Studio | 28 | P6, P7, P8, P11 |
-| Image Forge/Matrix | 47 | P9, P10, P11 |
+| Image Forge/Matrix | 48 | P9, P10, P11, G1-B |
 | PDF Vault | 21 | P12 |
 | Universal Converter | 29 | P13, G1-A |
 | Nusantara | 13 | P18, P19, 7B |
-| **Total entri** | **194** (183 implementasi unik; 11 alias: 10 `AliasTool` CNV-01/02/04/05/07/08/09/11/12/15 + IMG-46 alias VID-22) | |
+| **Total entri** | **195** (184 implementasi unik; 11 alias: 10 `AliasTool` CNV-01/02/04/05/07/08/09/11/12/15 + IMG-46 alias VID-22) | |
 
 ## Item yang butuh keputusan Andikaa sebelum dikerjakan
 

@@ -10,15 +10,15 @@ import org.junit.Test
 class ToolRegistryTest {
 
     @Test
-    fun registryContainsAll194CatalogEntriesAcrossSevenGroups() {
+    fun registryContainsAll195CatalogEntriesAcrossSevenGroups() {
         val all = ToolRegistry.allTools
-        assertEquals("Catalog must register all 194 tools", 194, all.size)
-        assertEquals("All tool IDs must be unique", 194, all.map { it.id }.toSet().size)
+        assertEquals("Catalog must register all 195 tools", 195, all.size)
+        assertEquals("All tool IDs must be unique", 195, all.map { it.id }.toSet().size)
 
         assertEquals(26, ToolRegistry.countByGroup(ToolGroup.CORE))
         assertEquals(30, ToolRegistry.countByGroup(ToolGroup.VIDEO))
         assertEquals(28, ToolRegistry.countByGroup(ToolGroup.AUDIO))
-        assertEquals(47, ToolRegistry.countByGroup(ToolGroup.IMAGE))
+        assertEquals(48, ToolRegistry.countByGroup(ToolGroup.IMAGE))
         assertEquals(21, ToolRegistry.countByGroup(ToolGroup.PDF))
         assertEquals(29, ToolRegistry.countByGroup(ToolGroup.CONVERTER))
         assertEquals(13, ToolRegistry.countByGroup(ToolGroup.NUSANTARA))
@@ -41,12 +41,12 @@ class ToolRegistryTest {
             (1..26).forEach { add("CORE-%02d".format(it)) }
             (1..30).forEach { add("VID-%02d".format(it)) }
             (1..28).forEach { add("AUD-%02d".format(it)) }
-            (1..47).forEach { add("IMG-%02d".format(it)) }
+            (1..48).forEach { add("IMG-%02d".format(it)) }
             (1..21).forEach { add("PDF-%02d".format(it)) }
             (1..29).forEach { add("CNV-%02d".format(it)) }
             (1..13).forEach { add("NUS-%02d".format(it)) }
         }
-        assertEquals(194, expectedIds.size)
+        assertEquals(195, expectedIds.size)
         expectedIds.forEach { id ->
             val tool = ToolRegistry.findById(id)
             assertNotNull("Missing tool $id in ToolRegistry", tool)

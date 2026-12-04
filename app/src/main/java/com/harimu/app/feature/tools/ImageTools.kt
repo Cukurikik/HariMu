@@ -6,11 +6,13 @@ import androidx.compose.material.icons.filled.BorderOuter
 import androidx.compose.material.icons.filled.Flip
 import androidx.compose.material.icons.filled.Gradient
 import androidx.compose.material.icons.filled.PhotoSizeSelectLarge
+import androidx.compose.material.icons.filled.Portrait
 import androidx.compose.material.icons.filled.TextFields
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.WaterDrop
 import com.harimu.app.core.engines.ImageEngine
 import com.harimu.app.core.engines.ImageIO
+import com.harimu.app.core.passfoto.PasFotoEngine
 import com.harimu.app.core.toolapi.DedicatedScreenRoute
 import com.harimu.app.core.toolapi.InputSpec
 import com.harimu.app.core.toolapi.Tool
@@ -357,6 +359,95 @@ fun imageTools(): List<Tool> = imageForgeBatch1Tools() + imageForgeBatch2Tools()
             emit(
                 ToolProgress.Done(
                     ToolResult(listOf(ToolOutputFile(dest, "image/png", dest.name)), summary = "Efek $mode selesai")
+                )
+            )
+        }.flowOn(Dispatchers.IO)
+    },
+    object : Tool {
+        override val id = "IMG-48"
+        override val group = ToolGroup.IMAGE
+        override val engineLabel = "ML/NAT"
+        override val icon = Icons.Filled.Portrait
+        override val inputSpec = InputSpec.SingleImage
+        override val requiresUploadConsent = false
+        override val params = listOf(
+            ToolParam.DropdownParam(
+                "size",
+                "Ukuran Pas Foto",
+                "ID Photo Size",
+                listOf("3×4", "4×6"),
+                "3×4"
+            ),
+            ToolParam.DropdownParam(
+                "background",
+                "Warna Latar",
+                "Background Colour",
+                listOf("Merah", "Biru", "Putih"),
+                "Merah"
+            ),
+            ToolParam.TextParam(
+                "watermark",
+                "Teks Watermark (opsional)",
+                "Watermark Text (optional)",
+                "",
+                "cth: Hanya untuk keperluan melamar kerja",
+                "e.g. For job application only"
+            ),
+            ToolParam.SliderParam(
+                "watermarkOpacity",
+                "Opasitas Watermark (%)",
+                "Watermark Opacity (%)",
+                10f,
+                100f,
+                60f,
+                5f,
+                "%"
+            ),
+            ToolParam.DropdownParam(
+                "format",
+                "Format Simpan",
+                "Save Format",
+                listOf("PNG", "JPG"),
+                "PNG"
+            )
+        )
+        override fun title(isEnglish: Boolean) = if (isEnglish) "ID Photo (Pas Foto)" else "Pas Foto"
+        override fun description(isEnglish: Boolean) = if (isEnglish) {
+            "Crop to 3×4 or 4×6 cm (300 DPI), replace the background with red, blue or white, " +
+                "and add an optional purpose watermark — fully on-device."
+        } else {
+            "Potong ke 3×4 atau 4×6 cm (300 DPI), ganti latar merah/biru/putih, dan tambah " +
+                "watermark keperluan opsional — sepenuhnya on-device."
+        }
+        override suspend fun run(ctx: ToolContext, input: ToolInput): Flow<ToolProgress> = flow {
+            val uri = input.uris.firstOrNull() ?: error("Pilih 1 gambar")
+            val size = PasFotoEngine.PasFotoSize.fromParam(input.getString("size", "3×4"))
+            val background = PasFotoEngine.PasFotoBackground.fromParam(input.getString("background", "Merah"))
+            val watermark = input.getString("watermark", "")
+            val opacity = input.getFloat("watermarkOpacity", 60f).toInt()
+            val format = input.getString("format", "PNG")
+            emit(ToolProgress.Running(20, "Mendekode gambar…"))
+            val src = ImageIO.decodePreview(ctx.appContext, uri, 2400)
+            emit(ToolProgress.Running(50, "Mengganti latar ${background.paramValue}…"))
+            var out: Bitmap? = null
+            val dest = try {
+                out = PasFotoEngine.process(ctx.appContext, src, size, background, watermark, opacity)
+                val ext = if (format == "JPG") "jpg" else "png"
+                val outFile = ctx.storage.createOutputFile("IMG_PASFOTO", ext)
+                ImageIO.encode(out, outFile, format, 92)
+                outFile
+            } finally {
+                if (out != null && out !== src && !out.isRecycled) out.recycle()
+                if (!src.isRecycled) src.recycle()
+            }
+            val mime = if (format == "JPG") "image/jpeg" else "image/png"
+            emit(
+                ToolProgress.Done(
+                    ToolResult(
+                        listOf(ToolOutputFile(dest, mime, dest.name)),
+                        summary = "Pas foto ${size.paramValue} cm • latar ${background.paramValue} • " +
+                            "${size.widthPx}×${size.heightPx} px"
+                    )
                 )
             )
         }.flowOn(Dispatchers.IO)

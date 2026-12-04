@@ -520,6 +520,17 @@ class NusantaraAndUtilitiesUiTest {
                 "Missing earthquake_shakemap_image; tags=$qTags",
                 findByTag(quakeNodes, "earthquake_shakemap_image")
             )
+            // G1-B (QW-5/C-01): seksi "Gempa Dirasakan" (feed gempadirasakan.json)
+            // harus tampil beserta skala MMI — sebelumnya hanya repository-nya
+            // yang diuji (NusantaraTest), tampilannya tidak pernah diasersi.
+            assertTrue(
+                "Missing felt-earthquakes section header; tags=$qTags",
+                hasTextContaining(quakeNodes, "Felt Earthquakes (1)")
+            )
+            assertTrue(
+                "Missing felt MMI text; tags=$qTags",
+                hasTextContaining(quakeNodes, "Felt: II Kendari")
+            )
 
             // Quran Screen BackHandler
             val quranOwner = FakeVmOwner()

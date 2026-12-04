@@ -97,7 +97,7 @@ class VideoToolbarAndTimelineTest {
             items[5].target
         )
 
-        // Setiap target tool benar-benar ada di registry (194 tool).
+        // Setiap target tool benar-benar ada di registry (195 tool).
         items.mapNotNull { (it.target as? VideoToolbarTarget.OpenTool)?.toolId }
             .forEach { toolId ->
                 assertNotNull("Tool toolbar tidak ada di registry: $toolId", ToolRegistry.findById(toolId))
