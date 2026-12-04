@@ -132,11 +132,11 @@ class ImageOperationApplierTest {
 
     @Test
     fun filterSaturationZeroDesaturatesNamedPreset() {
-        // INI test kunci perbaikan engine Item 2: sebelum perbaikan,
-        // saturasi diabaikan untuk preset bernama, jadi "warm" pada
-        // (200,100,50) tetap (220,102,44). Sesudah perbaikan, saturasi 0
-        // diterapkan setelah preset: abu-abu 0.299*220 + 0.587*102 +
-        // 0.114*44 = ~131 di semua kanal.
+        // INI test kunci perbaikan Item 2: saturasi 0 diterapkan setelah
+        // preset "warm" pada (200,100,50) -> (220,102,44), lalu
+        // ColorMatrix.setSaturation(0) memakai koefisien Rec. 709
+        // (0.213/0.715/0.072): abu-abu 0.213*220 + 0.715*102 +
+        // 0.072*44 = ~123 di semua kanal.
         val out = apply(
             ImageOperationStack().add(
                 ImageOperation.Filter(id = "f", preset = "warm", saturationPercent = 0)
@@ -146,7 +146,7 @@ class ImageOperationApplierTest {
         val (r, g, b) = channels(out)
         assertTrue("R≈G, got $r vs $g", kotlin.math.abs(r - g) <= 2)
         assertTrue("G≈B, got $g vs $b", kotlin.math.abs(g - b) <= 2)
-        assertTrue("gray ~131, got $r", r in 125..137)
+        assertTrue("gray ~123, got $r", r in 117..129)
     }
 
     @Test
