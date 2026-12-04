@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
@@ -34,6 +35,7 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
@@ -64,7 +66,11 @@ import com.harimu.app.core.toolapi.Tool
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun ImageMatrixHeroCard(onOpenImageMatrix: () -> Unit, modifier: Modifier = Modifier) {
+fun ImageMatrixHeroCard(
+    onOpenImageMatrix: () -> Unit,
+    onOpenOperationStack: (() -> Unit)? = null,
+    modifier: Modifier = Modifier
+) {
     val accent = HariMuColors.GroupImage
     val safeAccent = HariMuThemeTokens.semantic.contrastSafeAccent(accent)
     Card(
@@ -119,6 +125,26 @@ fun ImageMatrixHeroCard(onOpenImageMatrix: () -> Unit, modifier: Modifier = Modi
                             text = stringResource(R.string.image_forge_open_matrix),
                             fontWeight = FontWeight.SemiBold
                         )
+                    }
+                    // Fase 9 — pintu masuk kedua: Tumpukan Operasi (satu
+                    // gambar, urutan operasi). Sistem berbeda dari matriks;
+                    // tombol sekunder agar tidak tertukar dengan kanvas.
+                    if (onOpenOperationStack != null) {
+                        OutlinedButton(
+                            onClick = onOpenOperationStack,
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = safeAccent),
+                            border = BorderStroke(1.dp, accent.copy(alpha = 0.6f)),
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .testTag("image_forge_open_stack_btn")
+                        ) {
+                            Icon(Icons.Filled.FilterList, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = stringResource(R.string.image_forge_open_stack),
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
                     }
                 }
             }

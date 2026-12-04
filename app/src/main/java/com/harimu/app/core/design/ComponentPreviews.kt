@@ -33,6 +33,7 @@ import com.harimu.app.core.design.converter.ConveyorProgress
 import com.harimu.app.core.design.converter.FormatChip
 import com.harimu.app.core.design.converter.PipelineArrowDown
 import com.harimu.app.core.design.converter.StationCard
+import com.harimu.app.core.design.image.OperationStackPanel
 import com.harimu.app.core.design.jobs.JobCenterFilter
 import com.harimu.app.core.design.jobs.JobFilterChips
 import com.harimu.app.core.design.jobs.JobRow
@@ -51,6 +52,8 @@ import com.harimu.app.core.design.pdf.VaultStamp
 import com.harimu.app.core.design.video.InspectorSection
 import com.harimu.app.core.design.video.VideoToolToolbar
 import com.harimu.app.core.design.video.buildVideoToolbarItems
+import com.harimu.app.core.image.ImageOperation
+import com.harimu.app.core.image.ImageOperationStack
 import com.harimu.app.core.jobs.ToolJobWorker
 import com.harimu.app.core.nusantara.Earthquake
 import com.harimu.app.core.nusantara.WeatherForecast
@@ -59,6 +62,7 @@ import com.harimu.app.core.nusantara.WeatherSlot
 import com.harimu.app.core.prayer.PrayerSchedule
 import com.harimu.app.core.toolapi.ToolGroup
 import com.harimu.app.core.toolapi.ToolRegistry
+import com.harimu.app.feature.studios.ImageOperationStackUiState
 import java.text.SimpleDateFormat
 import java.util.Locale
 
@@ -779,3 +783,33 @@ private fun previewForecast() = WeatherForecast(
         )
     )
 )
+
+@Preview(showBackground = true, name = "Operation Stack Panel Light")
+@Composable
+private fun PreviewOperationStackPanel() {
+    HariMuTheme(themeMode = ThemeMode.SYSTEM, isSystemDark = false) {
+        Column(modifier = Modifier.padding(HariMuThemeTokens.spacing.sm)) {
+            OperationStackPanel(
+                state = ImageOperationStackUiState(
+                    sourceWidth = 1600,
+                    sourceHeight = 900,
+                    stack = ImageOperationStack(
+                        operations = listOf(
+                            ImageOperation.Crop(id = "op1", ratioLabel = "16:9"),
+                            ImageOperation.Resize(id = "op2", scalePercent = 50),
+                            ImageOperation.Compress(id = "op3", format = "JPG", quality = 85, enabled = false),
+                            ImageOperation.Watermark(id = "op4", text = "HariMu", opacityPercent = 60)
+                        )
+                    ),
+                    estimatedSizeText = "Perkiraan: 312 KB • 800 × 450"
+                ),
+                onToggleStack = {},
+                onToggleOp = {},
+                onMoveOp = { _, _ -> },
+                onRemoveOp = {},
+                onUpdateOp = {},
+                onAddStep = {}
+            )
+        }
+    }
+}

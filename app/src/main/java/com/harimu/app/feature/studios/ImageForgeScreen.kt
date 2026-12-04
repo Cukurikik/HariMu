@@ -91,6 +91,7 @@ fun ImageForgeScreen(
     isEnglish: Boolean,
     onOpenTool: ((Tool) -> Unit)? = null,
     onOpenImageMatrix: (() -> Unit)? = null,
+    onOpenOperationStack: (() -> Unit)? = null,
     onBack: () -> Unit
 ) {
     var searchQuery by rememberSaveable { mutableStateOf("") }
@@ -127,6 +128,17 @@ fun ImageForgeScreen(
         when (fallbackScreen) {
             "MATRIX" -> {
                 ImageMatrixScreen(
+                    container = container,
+                    isEnglish = isEnglish,
+                    onBack = { fallbackScreen = null }
+                )
+                return
+            }
+
+            // Fase 9 — Tumpukan Operasi: sistem berbeda dari matriks
+            // (satu gambar + urutan operasi, bukan kanvas multi-lapisan).
+            "STACK" -> {
+                ImageOperationStackScreen(
                     container = container,
                     isEnglish = isEnglish,
                     onBack = { fallbackScreen = null }
@@ -212,6 +224,9 @@ fun ImageForgeScreen(
                 ImageMatrixHeroCard(
                     onOpenImageMatrix = {
                         if (onOpenImageMatrix != null) onOpenImageMatrix() else fallbackScreen = "MATRIX"
+                    },
+                    onOpenOperationStack = {
+                        if (onOpenOperationStack != null) onOpenOperationStack() else fallbackScreen = "STACK"
                     }
                 )
 

@@ -35,6 +35,7 @@ import com.harimu.app.feature.studios.ImageForgeCategory
 import com.harimu.app.feature.studios.ImageForgeScreen
 import com.harimu.app.feature.studios.ImageMatrixScreen
 import com.harimu.app.feature.studios.ImageMatrixViewModel
+import com.harimu.app.feature.studios.ImageOperationStackScreen
 import com.harimu.app.feature.studios.categorizeImageTool
 import com.harimu.app.feature.toolscreen.ToolScreen
 import java.util.Locale
@@ -461,9 +462,101 @@ class ImageForgeAndMatrixTest {
         node.config.getOrNull(SemanticsProperties.TestTag) == tag
     }
 
+    private fun findByTagPrefix(nodes: List<SemanticsNode>, prefix: String): SemanticsNode? =
+        nodes.firstOrNull { node ->
+            node.config.getOrNull(SemanticsProperties.TestTag)?.startsWith(prefix) == true
+        }
+
     private fun clickNode(node: SemanticsNode) {
         val action = node.config.getOrNull(SemanticsActions.OnClick)?.action
             ?: error("Semantics node ${node.config.getOrNull(SemanticsProperties.TestTag)} has no OnClick action")
         action.invoke()
+    }
+
+    @Test
+    @Config(qualifiers = "w840dp-h900dp")
+    fun imageForgeHubShowsOperationStackButtonAndOpensStackScreen() {
+        withMainActivity { activity ->
+            val container = (activity.application as HariMuApp).container
+            var openedStack = false
+
+            setTestContent(activity, isEnglish = true) {
+                ImageForgeScreen(
+                    container = container,
+                    isEnglish = true,
+                    onOpenTool = {},
+                    onOpenImageMatrix = {},
+                    onOpenOperationStack = { openedStack = true },
+                    onBack = {}
+                )
+            }
+
+            val nodes = collectSemanticsNodes(activity.window.decorView)
+            // Kedua pintu masuk ada dan berbeda: matriks (kanvas) vs stack (operasi).
+            assertNotNull(findByTag(nodes, "image_forge_open_matrix_btn"))
+            assertNotNull(findByTag(nodes, "image_forge_open_stack_btn"))
+
+            clickNode(findByTag(nodes, "image_forge_open_stack_btn")!!)
+            flushMainUi(activity)
+            assertTrue(openedStack)
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h840dp")
+    fun imageOperationStackScreenShowsEmptyStateWithoutImage() {
+        withMainActivity { activity ->
+            val container = (activity.application as HariMuApp).container
+
+            setTestContent(activity, isEnglish = true) {
+                ImageOperationStackScreen(
+                    container = container,
+                    isEnglish = true,
+                    onBack = {}
+                )
+            }
+
+            val nodes = collectSemanticsNodes(activity.window.decorView)
+            assertNotNull(findByTag(nodes, "op_stack_back_btn"))
+            assertNotNull(findByTag(nodes, "op_stack_pick_image_btn"))
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h840dp")
+    fun imageMatrixLayerRowRendersAfterFase9Restyle() {
+        withMainActivity { activity ->
+            val container = (activity.application as HariMuApp).container
+
+            setTestContent(activity, isEnglish = true) {
+                ImageMatrixScreen(
+                    container = container,
+                    isEnglish = true,
+                    onBack = {}
+                )
+            }
+
+            // Tambah satu lapisan teks (pola yang sama dengan test compact).
+            clickNode(findByTag(collectSemanticsNodes(activity.window.decorView), "matrix_add_text_btn")!!)
+            flushMainUi(activity)
+            val textField = findByTag(collectAllWindowSemanticsNodes(activity), "matrix_text_dialog_input")
+            assertNotNull(textField)
+            textField!!.config.getOrNull(SemanticsActions.SetText)?.action?.invoke(
+                androidx.compose.ui.text.AnnotatedString("Banner Sale")
+            )
+            flushMainUi(activity)
+            clickNode(findByTag(collectAllWindowSemanticsNodes(activity), "matrix_text_dialog_confirm")!!)
+            flushMainUi(activity, frames = 8)
+
+            // Pindah ke tab Lapisan: kartu lapisan hasil restyle Fase 9
+            // (pegangan susun + redup saat tersembunyi) tetap ter-render
+            // dengan testTag yang sama seperti sebelum restyle.
+            clickNode(findByTag(collectSemanticsNodes(activity.window.decorView), "matrix_tab_layers")!!)
+            flushMainUi(activity)
+            val layerNodes = collectSemanticsNodes(activity.window.decorView)
+            assertNotNull(findByTagPrefix(layerNodes, "matrix_layer_card_"))
+            assertNotNull(findByTagPrefix(layerNodes, "matrix_layer_vis_"))
+            assertNotNull(findByTagPrefix(layerNodes, "matrix_layer_del_"))
+        }
     }
 }

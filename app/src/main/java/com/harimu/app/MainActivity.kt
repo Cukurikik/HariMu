@@ -80,6 +80,7 @@ import com.harimu.app.feature.studios.BackupScreen
 import com.harimu.app.feature.studios.EqualizerScreen
 import com.harimu.app.feature.studios.ImageForgeScreen
 import com.harimu.app.feature.studios.ImageMatrixScreen
+import com.harimu.app.feature.studios.ImageOperationStackScreen
 import com.harimu.app.feature.studios.KeyVaultScreen
 import com.harimu.app.feature.studios.PdfStudioScreen
 import com.harimu.app.feature.studios.PdfVaultScreen
@@ -130,6 +131,8 @@ import kotlinx.serialization.Serializable
 @Serializable data object ImageForgeRoute
 
 @Serializable data object ImageMatrixRoute
+
+@Serializable data object ImageOperationStackRoute
 
 @Serializable data object AudioForgeRoute
 
@@ -550,11 +553,15 @@ private fun HariMuRoot(
                         isEnglish = settings.isEnglish,
                         onOpenTool = ::openTool,
                         onOpenImageMatrix = { navController.navigate(ImageMatrixRoute) },
+                        onOpenOperationStack = { navController.navigate(ImageOperationStackRoute) },
                         onBack = { navController.popBackStack() }
                     )
                 }
                 composable<ImageMatrixRoute> {
                     ImageMatrixScreen(container, settings.isEnglish) { navController.popBackStack() }
+                }
+                composable<ImageOperationStackRoute> {
+                    ImageOperationStackScreen(container, settings.isEnglish) { navController.popBackStack() }
                 }
                 composable<AudioForgeRoute> {
                     AudioForgeScreen(

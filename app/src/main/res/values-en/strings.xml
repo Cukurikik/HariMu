@@ -1390,4 +1390,46 @@
     <string name="weather_source">Source</string>
     <string name="weather_title">BMKG Weather</string>
     <string name="weather_wind">Wind %1$s km/h</string>
+
+    <!-- Phase 9 — Image Operation Stack -->
+    <string name="op_stack_title">Operation Stack</string>
+    <string name="op_stack_subtitle">One image, step by step</string>
+    <string name="op_stack_meta">%1$d steps • %2$d × %3$d</string>
+    <string name="op_stack_pick_image">Choose Image</string>
+    <string name="op_stack_no_image_title">No Image Yet</string>
+    <string name="op_stack_no_image_subtitle">Choose an image to start stacking operations.</string>
+    <string name="op_stack_add_step">Add Step</string>
+    <string name="op_stack_add_step_title">Choose a Step</string>
+    <string name="op_stack_export">Export</string>
+    <string name="op_stack_stack_enabled">Stack on</string>
+    <string name="op_stack_estimate">Estimate: %1$s</string>
+    <string name="op_stack_dimensions">%1$d × %2$d</string>
+    <string name="op_stack_empty">Stack is empty — add the first step.</string>
+    <string name="op_stack_exporting">Exporting…</string>
+    <string name="op_stack_export_done">Saved: %1$s (%2$s)</string>
+    <string name="op_stack_export_failed">Export failed</string>
+    <string name="op_stack_watermark_hint">Watermark text</string>
+    <string name="op_stack_quality">Quality %1$d</string>
+    <string name="op_stack_scale">Scale %1$d%%</string>
+    <string name="op_stack_opacity">Opacity %1$d%%</string>
+    <string name="op_stack_tiled">Tiled</string>
+    <string name="op_stack_no_limit">No limit</string>
+    <string name="op_stack_preview">Preview</string>
+    <string name="op_stack_ratio_original">Original</string>
+    <string name="op_stack_choose_format">Format</string>
+    <string name="op_stack_choose_ratio">Ratio</string>
+    <string name="op_stack_choose_preset">Preset</string>
+    <string name="op_stack_choose_position">Position</string>
+    <string name="op_stack_choose_degrees">Rotate</string>
+    <string name="op_stack_msg_export_need_image">Choose an image before exporting.</string>
+    <string name="op_stack_msg_export_cancelled">Export cancelled.</string>
+    <string name="op_stack_msg_export_rendering">Applying stack…</string>
+    <string name="op_stack_msg_export_saving">Saving %1$s…</string>
+    <string name="op_crop">Crop</string>
+    <string name="op_resize">Resize</string>
+    <string name="op_compress">Compress</string>
+    <string name="op_watermark">Watermark</string>
+    <string name="op_rotate">Rotate</string>
+    <string name="op_filter">Filter</string>
+    <string name="image_forge_open_stack">Operation Stack</string>
 </resources>

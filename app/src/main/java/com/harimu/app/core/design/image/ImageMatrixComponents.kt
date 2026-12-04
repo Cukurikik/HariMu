@@ -33,6 +33,7 @@ import androidx.compose.material.icons.filled.CenterFocusStrong
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material.icons.filled.EmojiEmotions
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.Image
@@ -325,6 +326,7 @@ fun ImageMatrixLayerRow(
     Card(
         modifier = modifier
             .fillMaxWidth()
+            .graphicsLayer { alpha = if (layer.visible) 1f else 0.6f }
             .clickable(onClick = onSelect)
             .testTag("matrix_layer_card_${layer.id}"),
         colors = CardDefaults.cardColors(
@@ -344,6 +346,14 @@ fun ImageMatrixLayerRow(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                // Fase 9 — pegangan susun (motif visual; urutan tetap lewat
+                // tombol Naik/Turun karena drag bertabrakan dengan scroll).
+                Icon(
+                    Icons.Filled.DragHandle,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp)
+                )
                 Box(
                     modifier = Modifier
                         .size(34.dp)

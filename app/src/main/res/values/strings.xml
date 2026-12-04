@@ -1404,4 +1404,46 @@
     <string name="workspace_share_no_app">Tidak ada aplikasi yang bisa membagikan berkas ini.</string>
     <string name="voice_recorder_grant_mic">Berikan izin mikrofon</string>
 
+    <!-- Fase 9 — Tumpukan Operasi gambar -->
+    <string name="op_stack_title">Tumpukan Operasi</string>
+    <string name="op_stack_subtitle">Satu gambar, langkah demi langkah</string>
+    <string name="op_stack_meta">%1$d langkah • %2$d × %3$d</string>
+    <string name="op_stack_pick_image">Pilih Gambar</string>
+    <string name="op_stack_no_image_title">Belum Ada Gambar</string>
+    <string name="op_stack_no_image_subtitle">Pilih gambar untuk mulai menyusun operasi.</string>
+    <string name="op_stack_add_step">Tambah Langkah</string>
+    <string name="op_stack_add_step_title">Pilih Langkah</string>
+    <string name="op_stack_export">Ekspor</string>
+    <string name="op_stack_stack_enabled">Tumpukan aktif</string>
+    <string name="op_stack_estimate">Perkiraan: %1$s</string>
+    <string name="op_stack_dimensions">%1$d × %2$d</string>
+    <string name="op_stack_empty">Tumpukan kosong — tambah langkah pertama.</string>
+    <string name="op_stack_exporting">Mengekspor…</string>
+    <string name="op_stack_export_done">Tersimpan: %1$s (%2$s)</string>
+    <string name="op_stack_export_failed">Ekspor gagal</string>
+    <string name="op_stack_watermark_hint">Teks watermark</string>
+    <string name="op_stack_quality">Kualitas %1$d</string>
+    <string name="op_stack_scale">Skala %1$d%%</string>
+    <string name="op_stack_opacity">Opasitas %1$d%%</string>
+    <string name="op_stack_tiled">Berulang (ubin)</string>
+    <string name="op_stack_no_limit">Tanpa batas</string>
+    <string name="op_stack_preview">Pratinjau</string>
+    <string name="op_stack_ratio_original">Asli</string>
+    <string name="op_stack_choose_format">Format</string>
+    <string name="op_stack_choose_ratio">Rasio</string>
+    <string name="op_stack_choose_preset">Preset</string>
+    <string name="op_stack_choose_position">Posisi</string>
+    <string name="op_stack_choose_degrees">Putar</string>
+    <string name="op_stack_msg_export_need_image">Pilih gambar dulu sebelum mengekspor.</string>
+    <string name="op_stack_msg_export_cancelled">Ekspor dibatalkan.</string>
+    <string name="op_stack_msg_export_rendering">Menerapkan tumpukan…</string>
+    <string name="op_stack_msg_export_saving">Menyimpan %1$s…</string>
+    <string name="op_crop">Potong</string>
+    <string name="op_resize">Ubah Ukuran</string>
+    <string name="op_compress">Kompres</string>
+    <string name="op_watermark">Watermark</string>
+    <string name="op_rotate">Putar</string>
+    <string name="op_filter">Filter</string>
+    <string name="image_forge_open_stack">Tumpukan Operasi</string>
+
 </resources>
