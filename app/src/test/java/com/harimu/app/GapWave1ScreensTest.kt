@@ -323,8 +323,8 @@ class GapWave1ScreensTest {
     }
 
     private fun setTextNode(node: SemanticsNode, text: String) {
-        val action = node.config.getOrNull(SemanticsActions.SetText)
+        val action = node.config.getOrNull(SemanticsActions.SetText)?.action
             ?: error("Semantics node ${node.config.getOrNull(SemanticsProperties.TestTag)} has no SetText action")
-        action.invoke(AnnotatedString(text), null)
+        action.invoke(AnnotatedString(text))
     }
 }
