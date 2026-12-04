@@ -1,0 +1,368 @@
+package com.harimu.app.core.pdf
+
+import android.content.Context
+import android.net.Uri
+import android.util.Base64
+import com.harimu.app.core.data.VaultKeyEntity
+import com.harimu.app.core.files.FileStorageManager
+import com.harimu.app.core.security.VaultCryptoEngine
+import com.tom_roush.pdfbox.pdmodel.PDDocument
+import com.tom_roush.pdfbox.pdmodel.interactive.digitalsignature.PDSignature
+import com.tom_roush.pdfbox.pdmodel.interactive.digitalsignature.SignatureInterface
+import com.tom_roush.pdfbox.pdmodel.interactive.digitalsignature.SignatureOptions
+import java.io.File
+import java.io.FileOutputStream
+import java.io.IOException
+import java.io.InputStream
+import java.math.BigInteger
+import java.security.KeyFactory
+import java.security.MessageDigest
+import java.security.PrivateKey
+import java.security.PublicKey
+import java.security.SecureRandom
+import java.security.Security
+import java.security.cert.X509Certificate
+import java.security.spec.PKCS8EncodedKeySpec
+import java.security.spec.X509EncodedKeySpec
+import java.util.Calendar
+import java.util.Date
+import org.bouncycastle.asn1.x500.X500Name
+import org.bouncycastle.asn1.x509.BasicConstraints
+import org.bouncycastle.asn1.x509.Extension
+import org.bouncycastle.asn1.x509.KeyUsage
+import org.bouncycastle.asn1.x509.SubjectKeyIdentifier
+import org.bouncycastle.asn1.x509.SubjectPublicKeyInfo
+import org.bouncycastle.cert.X509CertificateHolder
+import org.bouncycastle.cert.jcajce.JcaCertStore
+import org.bouncycastle.cert.jcajce.JcaX509CertificateConverter
+import org.bouncycastle.cert.jcajce.JcaX509ExtensionUtils
+import org.bouncycastle.cert.jcajce.JcaX509v3CertificateBuilder
+import org.bouncycastle.cms.CMSProcessableByteArray
+import org.bouncycastle.cms.CMSSignedData
+import org.bouncycastle.cms.CMSSignedDataGenerator
+import org.bouncycastle.cms.SignerInformation
+import org.bouncycastle.cms.jcajce.JcaSignerInfoGeneratorBuilder
+import org.bouncycastle.cms.jcajce.JcaSimpleSignerInfoVerifierBuilder
+import org.bouncycastle.jce.provider.BouncyCastleProvider
+import org.bouncycastle.operator.jcajce.JcaContentSignerBuilder
+import org.bouncycastle.operator.jcajce.JcaDigestCalculatorProviderBuilder
+
+/**
+ * Tanda tangan digital PDF (Fase G2-B, PDF-22, QW-9 laporan kesenjangan):
+ * tanda tangan KRIPTOGRAFIS CMS/PKCS#7 detached (`adbe.pkcs7.detached`) dengan
+ * kunci RSA/ECDSA dari Key Vault (CORE-07) + sertifikat X.509 self-signed yang
+ * dibuat per penandatanganan. BUKAN stempel visual — itu PDF-12 watermark.
+ *
+ * Alur memakai API penandatanganan PDFBox-Android (`PDSignature` +
+ * `SignatureInterface` + `saveIncremental`) dan BouncyCastle untuk CMS +
+ * sertifikat. BouncyCastle 1.72 (jdk15to18) sudah ditarik pdfbox-android secara
+ * transitif; G2-B mendeklarasikannya eksplisit di katalog versi agar build tidak
+ * bergantung pada kecelakaan transitif (lisensi: Bouncy Castle Licence, gaya MIT
+ * — lihat `docs/LICENSES.md`).
+ *
+ * Kejujuran yang diikat di sini:
+ * - Sertifikat bersifat SELF-SIGNED (bukan CA): pembaca PDF akan menampilkan
+ *   penandatangan sebagai "validitas tidak diketahui" sampai pengguna mempercayai
+ *   sertifikat itu secara manual. Tanda tangannya sendiri tetap dapat diverifikasi
+ *   secara kriptografis dari berkas (lihat [verifyPdfSignatures]).
+ * - Kunci privat vault TIDAK PERNAH ditulis ke disk: PEM dibuka segelnya di
+ *   memori saja (`VaultCryptoEngine.exportPrivatePem`), dipakai membangun CMS,
+ *   lalu dibuang bersama objek kuncinya.
+ * - Tidak ada tampilan tanda tangan visual (visible appearance) di G2-B —
+ *   tindak lanjut yang dicatat di laporan implementasi.
+ */
+object PdfSignatureEngine {
+
+    /** Ruang yang dicadangkan untuk isi CMS; CMS RSA-4096 + 1 sertifikat ~2-4 KB. */
+    const val PREFERRED_SIGNATURE_SIZE = 16_384
+
+    /** Masa berlaku sertifikat self-signed yang dibuat per penandatanganan. */
+    const val CERT_VALIDITY_YEARS = 10
+
+    private val BC_PROVIDER = BouncyCastleProvider()
+
+    private const val SHA256_OID = "2.16.840.1.101.3.4.2.1"
+    private const val SHA384_OID = "2.16.840.1.101.3.4.2.2"
+    private const val SHA512_OID = "2.16.840.1.101.3.4.2.3"
+
+    data class SignReport(
+        val signerName: String,
+        val keyAlias: String,
+        val keyAlgorithm: String,
+        val certSubject: String,
+        val certNotAfterMillis: Long,
+        val pages: Int,
+        val verified: Boolean
+    )
+
+    data class SignatureVerification(
+        val signerName: String,
+        val signDateMillis: Long?,
+        val digestAlgorithm: String,
+        val certSubject: String,
+        val certSelfSigned: Boolean,
+        val certValidAtSigningDate: Boolean,
+        val digestMatches: Boolean,
+        val signatureValid: Boolean,
+        val valid: Boolean,
+        val detail: String
+    )
+
+    private fun ensureBcProvider() {
+        if (Security.getProvider(BouncyCastleProvider.PROVIDER_NAME) == null) {
+            Security.addProvider(BC_PROVIDER)
+        }
+    }
+
+    private fun jcaAlgorithm(key: VaultKeyEntity): String = when {
+        key.algorithm.startsWith("ECDSA") -> "EC"
+        key.algorithm.startsWith("RSA") -> "RSA"
+        else -> error("Kunci ${key.algorithm} tidak mendukung tanda tangan asimetris (pakai RSA/ECDSA Vault)")
+    }
+
+    private fun signatureAlgorithm(jcaAlg: String): String = if (jcaAlg == "EC") "SHA256withECDSA" else "SHA256withRSA"
+
+    private fun decodePem(pem: String): ByteArray {
+        val clean = pem.lines().filter { !it.startsWith("-----") && it.isNotBlank() }.joinToString("")
+        return Base64.decode(clean, Base64.DEFAULT)
+    }
+
+    private fun privateKeyFromVault(key: VaultKeyEntity, jcaAlg: String): PrivateKey {
+        val der = decodePem(VaultCryptoEngine.exportPrivatePem(key))
+        return KeyFactory.getInstance(jcaAlg).generatePrivate(PKCS8EncodedKeySpec(der))
+    }
+
+    private fun publicKeyFromVault(key: VaultKeyEntity, jcaAlg: String): PublicKey {
+        val der = decodePem(key.publicKeyPem)
+        return KeyFactory.getInstance(jcaAlg).generatePublic(X509EncodedKeySpec(der))
+    }
+
+    /** Buang karakter yang merusak parsing DN (RFC 4514) + batasi panjang CN. */
+    private fun sanitizeDnValue(raw: String): String = raw
+        .map { if (it in ",=+\"\\<>;") ' ' else it }
+        .joinToString("")
+        .trim()
+        .replace(Regex("\\s+"), " ")
+        .take(64)
+
+    /**
+     * Sertifikat X.509 self-signed dari pasangan kunci vault. Dibuat segar di
+     * setiap penandatanganan (tidak disimpan di Room — sertifikat yang sama
+     * tertanam di dalam tanda tangan PDF, jadi verifikasi tidak butuh penyimpanan
+     * terpisah). Subjek = penandatangan; penerbit = subjek yang sama.
+     */
+    private fun buildSelfSignedCertificate(
+        key: VaultKeyEntity,
+        jcaAlg: String,
+        sigAlg: String,
+        signerName: String
+    ): X509Certificate {
+        ensureBcProvider()
+        val publicKey = publicKeyFromVault(key, jcaAlg)
+        val privateKey = privateKeyFromVault(key, jcaAlg)
+        val cleanName = sanitizeDnValue(signerName).ifBlank { sanitizeDnValue(key.alias) }
+        val subject = X500Name("CN=$cleanName, OU=HariMu Key Vault, O=HariMu")
+        val serial = BigInteger(64, SecureRandom()).let { if (it == BigInteger.ZERO) BigInteger.ONE else it }
+        val notBefore = Date()
+        val notAfter = Calendar.getInstance().apply { add(Calendar.YEAR, CERT_VALIDITY_YEARS) }.time
+        val skiDigest = MessageDigest.getInstance("SHA-1")
+            .digest(SubjectPublicKeyInfo.getInstance(publicKey.encoded).publicKeyData.bytes)
+        val builder = JcaX509v3CertificateBuilder(subject, serial, notBefore, notAfter, subject, publicKey)
+        builder.addExtension(Extension.basicConstraints, true, BasicConstraints(false))
+        builder.addExtension(
+            Extension.keyUsage,
+            true,
+            KeyUsage(KeyUsage.digitalSignature or KeyUsage.nonRepudiation)
+        )
+        builder.addExtension(Extension.subjectKeyIdentifier, false, SubjectKeyIdentifier(skiDigest))
+        builder.addExtension(
+            Extension.authorityKeyIdentifier,
+            false,
+            JcaX509ExtensionUtils().createAuthorityKeyIdentifier(publicKey)
+        )
+        val holder = builder.build(
+            JcaContentSignerBuilder(sigAlg).setProvider(BC_PROVIDER).build(privateKey)
+        )
+        return JcaX509CertificateConverter().setProvider(BC_PROVIDER).getCertificate(holder)
+    }
+
+    /** Membangun CMS/PKCS#7 detached dari byte konten yang diberikan PDFBox. */
+    private class CmsSigner(
+        private val privateKey: PrivateKey,
+        private val sigAlg: String,
+        private val cert: X509Certificate
+    ) : SignatureInterface {
+        override fun sign(content: InputStream): ByteArray {
+            try {
+                val contentBytes = content.readBytes()
+                val contentSigner = JcaContentSignerBuilder(sigAlg)
+                    .setProvider(BC_PROVIDER).build(privateKey)
+                val digestProvider = JcaDigestCalculatorProviderBuilder()
+                    .setProvider(BC_PROVIDER).build()
+                val generator = CMSSignedDataGenerator()
+                generator.addSignerInfoGenerator(
+                    JcaSignerInfoGeneratorBuilder(digestProvider)
+                        .build(contentSigner, X509CertificateHolder(cert.encoded))
+                )
+                generator.addCertificates(JcaCertStore(listOf(cert)))
+                return generator.generate(CMSProcessableByteArray(contentBytes), false).encoded
+            } catch (e: IOException) {
+                throw e
+            } catch (e: Exception) {
+                throw IOException("Gagal membangun tanda tangan CMS: ${e.message}", e)
+            }
+        }
+    }
+
+    /**
+     * Menandatangani PDF dengan kunci vault. Hasil ditulis sebagai incremental
+     * update (dokumen asli utuh + blok tanda tangan), lalu diverifikasi internal
+     * sebelum dikembalikan — bila verifikasi internal gagal, fungsi melempar dan
+     * TIDAK mengembalikan berkas yang cacat.
+     */
+    fun signPdf(
+        context: Context,
+        storage: FileStorageManager,
+        uri: Uri,
+        dest: File,
+        key: VaultKeyEntity,
+        signerName: String,
+        reason: String,
+        location: String
+    ): SignReport {
+        require(!key.keystoreBacked) {
+            "Kunci Keystore tidak dapat dipakai di sini; pilih kunci RSA/ECDSA Vault"
+        }
+        val jcaAlg = jcaAlgorithm(key)
+        val sigAlg = signatureAlgorithm(jcaAlg)
+        val cleanSigner = signerName.trim().ifBlank { key.alias }
+        PdfVaultEngine.ensureInit(context)
+        val temp = storage.copyUriToTemp(uri, "pdfsign", "pdf")
+        try {
+            PDDocument.load(temp).use { doc ->
+                require(!doc.isEncrypted) { "PDF ini terenkripsi — dekripsi lebih dahulu dengan PDF-11" }
+                val cert = buildSelfSignedCertificate(key, jcaAlg, sigAlg, cleanSigner)
+                val privateKey = privateKeyFromVault(key, jcaAlg)
+                val signature = PDSignature().apply {
+                    filter = PDSignature.FILTER_ADOBE_PPKLITE
+                    subFilter = PDSignature.SUBFILTER_ADBE_PKCS7_DETACHED
+                    name = cleanSigner
+                    if (reason.isNotBlank()) this.reason = reason.trim()
+                    if (location.isNotBlank()) this.location = location.trim()
+                    signDate = Calendar.getInstance()
+                }
+                val options = SignatureOptions().apply {
+                    setPreferredSignatureSize(PREFERRED_SIGNATURE_SIZE)
+                }
+                doc.addSignature(signature, CmsSigner(privateKey, sigAlg, cert), options)
+                FileOutputStream(dest).use { out -> doc.saveIncremental(out) }
+                val pages = doc.numberOfPages
+                val checks = verifyPdfSignatures(context, dest)
+                val check = checks.firstOrNull()
+                require(checks.size == 1 && check != null && check.valid) {
+                    "Verifikasi internal gagal setelah penandatanganan: ${check?.detail}"
+                }
+                return SignReport(
+                    signerName = cleanSigner,
+                    keyAlias = key.alias,
+                    keyAlgorithm = key.algorithm,
+                    certSubject = cert.subjectX500Principal.name,
+                    certNotAfterMillis = cert.notAfter.time,
+                    pages = pages,
+                    verified = true
+                )
+            }
+        } finally {
+            runCatching { temp.delete() }
+        }
+    }
+
+    /**
+     * Memverifikasi semua tanda tangan di sebuah PDF dari berkasnya saja
+     * (sertifikat penandatangan dibaca dari dalam tanda tangan — tidak butuh
+     * akses ke Key Vault). Daftar kosong = PDF tidak memiliki tanda tangan.
+     */
+    fun verifyPdfSignatures(context: Context, file: File): List<SignatureVerification> {
+        ensureBcProvider()
+        PdfVaultEngine.ensureInit(context)
+        val fileBytes = file.readBytes()
+        PDDocument.load(file).use { doc ->
+            return doc.signatureDictionaries.map { sig -> verifyOne(fileBytes, sig) }
+        }
+    }
+
+    private fun invalidVerification(detail: String): SignatureVerification = SignatureVerification(
+        signerName = "",
+        signDateMillis = null,
+        digestAlgorithm = "",
+        certSubject = "",
+        certSelfSigned = false,
+        certValidAtSigningDate = false,
+        digestMatches = false,
+        signatureValid = false,
+        valid = false,
+        detail = detail
+    )
+
+    private fun verifyOne(fileBytes: ByteArray, sig: PDSignature): SignatureVerification {
+        val contents = sig.contents
+        if (contents.isNullOrEmpty()) return invalidVerification("Isi tanda tangan kosong")
+        val signedContent = runCatching { sig.getSignedContent(fileBytes) }.getOrNull()
+            ?: return invalidVerification("ByteRange tanda tangan tidak dapat dibaca")
+        val cms = runCatching { CMSSignedData(CMSProcessableByteArray(signedContent), contents) }.getOrNull()
+            ?: return invalidVerification("Isi CMS (PKCS#7) tidak dapat diurai")
+        val signers = cms.signerInfos.signers
+        if (signers.size != 1) {
+            return invalidVerification("Jumlah penandatangan ${signers.size}, diharapkan 1")
+        }
+        val signer: SignerInformation = signers.first()
+        val certHolder = cms.certificates.getMatches(signer.sid)
+            .filterIsInstance<X509CertificateHolder>().firstOrNull()
+            ?: return invalidVerification("Sertifikat penandatangan tidak tertanam di tanda tangan")
+        val cert = runCatching {
+            JcaX509CertificateConverter().setProvider(BC_PROVIDER).getCertificate(certHolder)
+        }.getOrNull() ?: return invalidVerification("Sertifikat penandatangan tidak dapat dibaca")
+        val digestAlgName = when (signer.digestAlgOID) {
+            SHA256_OID -> "SHA-256"
+            SHA384_OID -> "SHA-384"
+            SHA512_OID -> "SHA-512"
+            else -> null
+        } ?: return invalidVerification("Algoritma digest ${signer.digestAlgOID} tidak didukung")
+        val contentDigest = signer.contentDigest
+        val digestMatches = contentDigest != null &&
+            MessageDigest.getInstance(digestAlgName).digest(signedContent).contentEquals(contentDigest)
+        val signatureValid = runCatching {
+            val verifier = JcaSimpleSignerInfoVerifierBuilder()
+                .setProvider(BC_PROVIDER).build(certHolder)
+            signer.verify(verifier)
+        }.getOrDefault(false)
+        val issuerIsSubject = cert.issuerX500Principal == cert.subjectX500Principal
+        val selfSignatureOk = runCatching { cert.verify(cert.publicKey) }.isSuccess
+        val certSelfSigned = issuerIsSubject && selfSignatureOk
+        val signDate = sig.signDate?.time
+        val certValidAtSigning = signDate == null ||
+            (signDate >= cert.notBefore && signDate <= cert.notAfter)
+        val valid = digestMatches && signatureValid && certSelfSigned && certValidAtSigning
+        val signerName = sig.name?.takeIf { it.isNotBlank() }
+            ?: Regex("CN=([^,]+)").find(cert.subjectX500Principal.name)?.groupValues?.getOrNull(1).orEmpty()
+        val detail = when {
+            !digestMatches -> "Digest dokumen tidak cocok — dokumen berubah setelah ditandatangani"
+            !signatureValid -> "Tanda tangan kriptografis tidak cocok dengan sertifikat"
+            !certSelfSigned -> "Sertifikat bukan self-signed yang valid"
+            !certValidAtSigning -> "Sertifikat tidak berlaku pada tanggal penandatanganan"
+            else -> "VALID"
+        }
+        return SignatureVerification(
+            signerName = signerName,
+            signDateMillis = signDate?.time,
+            digestAlgorithm = digestAlgName,
+            certSubject = cert.subjectX500Principal.name,
+            certSelfSigned = certSelfSigned,
+            certValidAtSigningDate = certValidAtSigning,
+            digestMatches = digestMatches,
+            signatureValid = signatureValid,
+            valid = valid,
+            detail = detail
+        )
+    }
+}

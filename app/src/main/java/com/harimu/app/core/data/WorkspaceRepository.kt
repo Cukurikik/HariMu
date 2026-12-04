@@ -3,6 +3,7 @@ package com.harimu.app.core.data
 import androidx.room.withTransaction
 import com.harimu.app.core.backup.BackupEngine
 import com.harimu.app.core.files.FileStorageManager
+import com.harimu.app.core.toolapi.VaultKeyLookup
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -24,7 +25,7 @@ class WorkspaceRepository(
     private val db: AppDatabase,
     private val settings: SettingsRepository,
     private val storage: FileStorageManager
-) {
+) : VaultKeyLookup {
     private val json = Json {
         prettyPrint = true
         ignoreUnknownKeys = true
@@ -85,6 +86,13 @@ class WorkspaceRepository(
 
     suspend fun saveVaultKey(entity: VaultKeyEntity): Long = db.vaultKeyDao().insert(entity)
     suspend fun deleteVaultKey(id: Long) = db.vaultKeyDao().deleteById(id)
+
+    /** Pencarian kunci vault berdasarkan alias (G2-B, PDF-22) — alias dicocokkan persis setelah trim. */
+    override suspend fun byAlias(alias: String): VaultKeyEntity? =
+        db.vaultKeyDao().getAllOnce().firstOrNull { it.alias == alias.trim() }
+
+    /** Daftar alias kunci vault, untuk pesan error yang membantu (G2-B, PDF-22). */
+    override suspend fun aliases(): List<String> = db.vaultKeyDao().getAllOnce().map { it.alias }
 
     suspend fun saveVideoProject(
         id: String,

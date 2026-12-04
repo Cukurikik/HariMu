@@ -8,7 +8,7 @@ import org.junit.Test
 
 /**
  * Tes murni-Kotlin untuk bagian PDF Vault yang tidak butuh Android/PDFBox:
- * parser rentang halaman, formatter, dan kelengkapan 21 tool katalog.
+ * parser rentang halaman, formatter, dan kelengkapan 22 tool katalog.
  *
  * Operasi I/O PDF (enkripsi, redaksi, OCR, konversi Office) tidak bisa diuji di sini —
  * toolchain Android dihapus pada lingkungan ini, jadi tidak ada klaim build/test lulus.
@@ -68,9 +68,9 @@ class PdfVaultTest {
     @Test
     fun pdfVaultExposesExactlyCatalogIds() {
         val ids = pdfVaultToolIds()
-        assertEquals(21, ids.size)
-        assertEquals(21, ids.toSet().size)
-        (1..21).forEach { number ->
+        assertEquals(22, ids.size)
+        assertEquals(22, ids.toSet().size)
+        (1..22).forEach { number ->
             val id = "PDF-%02d".format(number)
             assertTrue("Missing $id", ids.contains(id))
         }

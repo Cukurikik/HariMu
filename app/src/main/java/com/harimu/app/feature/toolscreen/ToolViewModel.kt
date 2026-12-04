@@ -494,7 +494,8 @@ class ToolViewModel(
                 models = container.modelManager,
                 apiCache = container.apiCache,
                 providerHealth = container.providerHealthRecorder,
-                settings = container.settings
+                settings = container.settings,
+                vaultKeys = container.workspace
             )
             var lastDbPct = -1
             var lastDbStatus = ToolJobWorker.STATUS_PREPARING

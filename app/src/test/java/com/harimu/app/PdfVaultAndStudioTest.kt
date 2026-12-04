@@ -94,17 +94,17 @@ class PdfVaultAndStudioTest {
     }
 
     @Test
-    fun pdfVaultCategorizesAll21ToolsAndHonestCapabilities() {
+    fun pdfVaultCategorizesAll22ToolsAndHonestCapabilities() {
         val pdfTools = ToolRegistry.byGroup(ToolGroup.PDF)
-        assertEquals(21, pdfTools.size)
-        val expectedIds = (1..21).map { "PDF-%02d".format(it) }.toSet()
+        assertEquals(22, pdfTools.size)
+        val expectedIds = (1..22).map { "PDF-%02d".format(it) }.toSet()
         assertEquals(expectedIds, pdfTools.map { it.id }.toSet())
         assertTrue(pdfTools.none { it.isStub })
 
         val grouped = PdfVaultCategory.entries.associateWith { cat ->
             pdfTools.filter { categorizePdfTool(it.id) == cat }
         }
-        assertEquals(21, grouped.values.sumOf { it.size })
+        assertEquals(22, grouped.values.sumOf { it.size })
         PdfVaultCategory.entries.forEach { category ->
             assertTrue("Category $category should not be empty", grouped[category].orEmpty().isNotEmpty())
         }
@@ -122,10 +122,12 @@ class PdfVaultAndStudioTest {
         assertEquals(PdfCapabilityMode.LOSSLESS_OBJECT, pdfToolCapability("PDF-01"))
         assertEquals(PdfCapabilityMode.LOSSLESS_OBJECT, pdfToolCapability("PDF-10"))
         assertEquals(PdfCapabilityMode.LOSSLESS_OBJECT, pdfToolCapability("PDF-20"))
+        assertEquals(PdfCapabilityMode.LOSSLESS_OBJECT, pdfToolCapability("PDF-22"))
 
         // Studio tab routing
         assertEquals(PdfStudioTab.PAGES_MERGE, tabForPdfTool("PDF-01"))
         assertEquals(PdfStudioTab.SECURITY_REDACT, tabForPdfTool("PDF-14"))
+        assertEquals(PdfStudioTab.SECURITY_REDACT, tabForPdfTool("PDF-22"))
         assertEquals(PdfStudioTab.FORMS_META, tabForPdfTool("PDF-21"))
         assertEquals(PdfStudioTab.COMPARE, tabForPdfTool("PDF-20"))
         assertEquals(PdfStudioTab.INSPECT, tabForPdfTool("PDF-15"))

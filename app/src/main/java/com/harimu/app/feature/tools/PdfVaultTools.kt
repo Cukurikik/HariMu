@@ -10,6 +10,7 @@ import androidx.compose.material.icons.filled.Compress
 import androidx.compose.material.icons.filled.ContentCut
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.DocumentScanner
+import androidx.compose.material.icons.filled.Draw
 import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.FormatListNumbered
 import androidx.compose.material.icons.filled.Image
@@ -26,6 +27,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import com.harimu.app.core.pdf.OfficeConvertEngine
 import com.harimu.app.core.pdf.PdfOcrEngine
 import com.harimu.app.core.pdf.PdfRenderUtils
+import com.harimu.app.core.pdf.PdfSignatureEngine
 import com.harimu.app.core.pdf.PdfVaultEngine
 import com.harimu.app.core.toolapi.InputSpec
 import com.harimu.app.core.toolapi.Tool
@@ -63,6 +65,7 @@ private class PdfVaultTool(
     private val descEn: String,
     override val engineLabel: String = "LIB",
     override val requiresNetwork: Boolean = false,
+    override val requiresUploadConsent: Boolean = true,
     private val block: suspend (ToolContext, ToolInput, ProgressSink) -> ToolResult
 ) : Tool {
 
@@ -1241,6 +1244,123 @@ fun pdfVaultTools(): List<Tool> = listOf(
                         "$filled dari ${values.size} field terisi" +
                             (if (unknown.isEmpty()) "" else " • tidak ditemukan: ${unknown.joinToString(", ")}") +
                             " • ${ctx.storage.formatBytes(dest.length())}"
+                    }
+                )
+            }
+        }
+    ),
+    // ------------------------------------------------- tanda tangan digital
+    PdfVaultTool(
+        id = "PDF-22",
+        icon = Icons.Filled.Draw,
+        inputSpec = InputSpec.SinglePdf,
+        params = listOf(
+            ToolParam.DropdownParam(
+                "mode",
+                "Mode",
+                "Mode",
+                listOf("Tandatangani", "Verifikasi"),
+                "Tandatangani"
+            ),
+            ToolParam.TextParam("keyAlias", "Alias Kunci Vault", "Vault Key Alias", ""),
+            ToolParam.TextParam("signerName", "Nama Penandatangan", "Signer Name", ""),
+            ToolParam.TextParam("reason", "Alasan (opsional)", "Reason (optional)", ""),
+            ToolParam.TextParam("location", "Lokasi (opsional)", "Location (optional)", "")
+        ),
+        titleId = "Tanda Tangan Digital PDF",
+        titleEn = "Sign PDF Digitally",
+        descId = "Tandatangani PDF secara kriptografis (CMS/PKCS#7) dengan kunci RSA/ECDSA " +
+            "dari Key Vault + sertifikat self-signed; atau verifikasi tanda tangan yang ada.",
+        descEn = "Sign a PDF cryptographically (CMS/PKCS#7) with an RSA/ECDSA key from " +
+            "Key Vault + a self-signed certificate; or verify existing signatures.",
+        requiresUploadConsent = false,
+        block = { ctx, input, progress ->
+            val mode = input.getString("mode", "Tandatangani")
+            val uri = pdfOf(input, ctx.isEnglish)
+            if (mode == "Verifikasi") {
+                progress(40, if (ctx.isEnglish) "Verifying signatures..." else "Memverifikasi tanda tangan...")
+                val temp = ctx.storage.copyUriToTemp(uri, "pdfsign-verify", "pdf")
+                try {
+                    val checks = PdfSignatureEngine.verifyPdfSignatures(ctx.appContext, temp)
+                    val listing = if (checks.isEmpty()) {
+                        if (ctx.isEnglish) {
+                            "This PDF has no digital signatures."
+                        } else {
+                            "PDF ini tidak memiliki tanda tangan digital."
+                        }
+                    } else {
+                        checks.mapIndexed { index, check ->
+                            val status = if (check.valid) {
+                                "VALID"
+                            } else if (ctx.isEnglish) {
+                                "INVALID"
+                            } else {
+                                "TIDAK VALID"
+                            }
+                            val signer = check.signerName.ifBlank {
+                                if (ctx.isEnglish) "unknown signer" else "penandatangan tak dikenal"
+                            }
+                            "${index + 1}. $signer — $status (${check.detail})"
+                        }.joinToString("\n")
+                    }
+                    ToolResult(
+                        textOutput = listing,
+                        summary = if (checks.isEmpty()) {
+                            if (ctx.isEnglish) "No digital signatures found" else "Tidak ada tanda tangan digital"
+                        } else {
+                            val validCount = checks.count { it.valid }
+                            if (ctx.isEnglish) {
+                                "$validCount of ${checks.size} signature(s) valid"
+                            } else {
+                                "$validCount dari ${checks.size} tanda tangan valid"
+                            }
+                        }
+                    )
+                } finally {
+                    runCatching { temp.delete() }
+                }
+            } else {
+                val alias = input.getString("keyAlias", "").trim()
+                require(alias.isNotBlank()) {
+                    if (ctx.isEnglish) "Enter a Vault key alias" else "Isi alias kunci Vault"
+                }
+                val lookup = ctx.vaultKeys ?: error(
+                    if (ctx.isEnglish) {
+                        "Key Vault is not available in this environment"
+                    } else {
+                        "Key Vault tidak tersedia di lingkungan ini"
+                    }
+                )
+                val available = lookup.aliases().joinToString(", ")
+                val key = lookup.byAlias(alias) ?: error(
+                    if (ctx.isEnglish) {
+                        "Vault key \"$alias\" not found. Available: ${available.ifBlank { "none" }}"
+                    } else {
+                        "Kunci Vault \"$alias\" tidak ditemukan. Yang tersedia: ${available.ifBlank { "tidak ada" }}"
+                    }
+                )
+                progress(30, if (ctx.isEnglish) "Preparing signature..." else "Menyiapkan tanda tangan...")
+                val dest = ctx.storage.createOutputFile("PDF_SIGN", "pdf")
+                val report = PdfSignatureEngine.signPdf(
+                    ctx.appContext,
+                    ctx.storage,
+                    uri,
+                    dest,
+                    key,
+                    input.getString("signerName", ""),
+                    input.getString("reason", ""),
+                    input.getString("location", "")
+                )
+                ToolResult(
+                    outputs = listOf(ToolOutputFile(dest, "application/pdf", dest.name)),
+                    summary = if (ctx.isEnglish) {
+                        "Signed by ${report.signerName} with ${report.keyAlias} (${report.keyAlgorithm}) • " +
+                            "${report.pages} pages • ${ctx.storage.formatBytes(dest.length())} • " +
+                            "self-signed certificate (not CA-trusted) • internal verification passed"
+                    } else {
+                        "Ditandatangani ${report.signerName} dengan ${report.keyAlias} (${report.keyAlgorithm}) • " +
+                            "${report.pages} halaman • ${ctx.storage.formatBytes(dest.length())} • " +
+                            "sertifikat self-signed (bukan CA) • verifikasi internal lolos"
                     }
                 )
             }

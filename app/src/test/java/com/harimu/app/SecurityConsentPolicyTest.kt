@@ -33,7 +33,10 @@ class SecurityConsentPolicyTest {
     @Test
     fun directToolsTanpaDataPengguna_bolehOptOut() {
         val byId = ToolRegistry.allTools.associateBy { it.id }
-        listOf("CORE-18", "CORE-21", "NUS-13", "CORE-22", "CORE-23", "CORE-25", "CORE-26", "CNV-29").forEach { id ->
+        listOf(
+            "CORE-18", "CORE-21", "NUS-13", "CORE-22", "CORE-23",
+            "CORE-25", "CORE-26", "CNV-29", "PDF-22"
+        ).forEach { id ->
             val tool = byId.getValue(id)
             assertFalse("$id tidak mengirim data pengguna — tidak perlu consent", tool.requiresUploadConsent)
         }

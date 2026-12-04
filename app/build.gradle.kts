@@ -179,6 +179,8 @@ dependencies {
     implementation(libs.okhttp)
     implementation(libs.androidx.paging.compose)
     implementation(libs.pdfbox.android)
+    implementation(libs.bouncycastle.bcprov)
+    implementation(libs.bouncycastle.bcpkix)
     implementation(libs.tesseract4android)
     implementation(libs.androidsvg)
     implementation(libs.commons.compress)

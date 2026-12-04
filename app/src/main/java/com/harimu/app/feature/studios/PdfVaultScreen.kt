@@ -67,7 +67,7 @@ enum class PdfVaultCategory(val titleRes: Int, val icon: ImageVector) {
 
 fun categorizePdfTool(toolId: String): PdfVaultCategory = when (toolId) {
     "PDF-01", "PDF-02", "PDF-03", "PDF-04", "PDF-05", "PDF-08" -> PdfVaultCategory.PAGES_ORGANIZE
-    "PDF-10", "PDF-11", "PDF-12", "PDF-13", "PDF-14" -> PdfVaultCategory.SECURITY_PRIVACY
+    "PDF-10", "PDF-11", "PDF-12", "PDF-13", "PDF-14", "PDF-22" -> PdfVaultCategory.SECURITY_PRIVACY
     "PDF-15", "PDF-16", "PDF-17" -> PdfVaultCategory.OCR_AI
     "PDF-06", "PDF-07", "PDF-09" -> PdfVaultCategory.CONVERT_COMPRESS
     "PDF-18", "PDF-19", "PDF-20", "PDF-21" -> PdfVaultCategory.FORMS_FINISHING

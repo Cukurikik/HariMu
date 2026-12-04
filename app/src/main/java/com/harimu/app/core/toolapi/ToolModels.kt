@@ -6,6 +6,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import com.harimu.app.R
 import com.harimu.app.core.ai.AiClient
 import com.harimu.app.core.data.SettingsRepository
+import com.harimu.app.core.data.VaultKeyEntity
 import com.harimu.app.core.files.FileStorageManager
 import com.harimu.app.core.files.ModelManager
 import com.harimu.app.core.network.ApiCache
@@ -181,6 +182,19 @@ data class ModelSpec(
     val sha256: String = ""
 )
 
+/**
+ * Pencarian kunci Key Vault (CORE-07) berdasarkan alias, untuk tool yang memakai kunci
+ * vault tanpa membawa Room ke dalam kontrak tool (Fase G2-B, PDF-22).
+ *
+ * Implementasi tinggal di [com.harimu.app.core.data.WorkspaceRepository]; null di
+ * [ToolContext] bila tool tidak memakai vault — mengikuti pola nullable yang sama
+ * dengan `ai`/`models`/`apiCache`/`providerHealth`/`settings`.
+ */
+interface VaultKeyLookup {
+    suspend fun byAlias(alias: String): VaultKeyEntity?
+    suspend fun aliases(): List<String>
+}
+
 data class ToolContext(
     val appContext: Context,
     val storage: FileStorageManager,
@@ -194,7 +208,9 @@ data class ToolContext(
     /** Pencatat kesehatan provider pasif (F-7); null bila tool tidak mencatat. */
     val providerHealth: ProviderHealthRecorder? = null,
     /** Repository pengaturan (F-11); null bila tool tidak membaca override provider. */
-    val settings: SettingsRepository? = null
+    val settings: SettingsRepository? = null,
+    /** Pencarian kunci Key Vault (G2-B, PDF-22); null bila tool tidak memakai vault. */
+    val vaultKeys: VaultKeyLookup? = null
 )
 
 data class ToolInput(

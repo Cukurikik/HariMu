@@ -66,8 +66,8 @@ import kotlin.math.sin
  *
  * Pemetaan `toolId` → stempel hidup di [stampForPdfTool] dan **terverifikasi
  * terhadap `feature/tools/PdfVaultTools.kt`** (lihat `VaultStampMappingTest`):
- * hanya PDF-09 (Kompres) dan PDF-10 (Enkripsi) yang menghasilkan klaim yang
- * bisa dicap; semua tool lain → [ORIGINAL].
+ * hanya PDF-09 (Kompres), PDF-10 (Enkripsi), dan PDF-22 (Tanda Tangan Digital)
+ * yang menghasilkan klaim yang bisa dicap; semua tool lain → [ORIGINAL].
  */
 enum class VaultStamp(val labelRes: Int) {
     /** Dokumen hasil tool tanpa klaim khusus (termasuk dekripsi/watermark/redaksi). */
@@ -80,21 +80,22 @@ enum class VaultStamp(val labelRes: Int) {
     ENCRYPTED(R.string.vault_stamp_encrypted),
 
     /**
-     * Didefinisikan agar [StampBadge] bisa me-render-nya, tetapi **tidak pernah
-     * dikembalikan [stampForPdfTool]**: tidak ada satu pun dari 21 tool PDF yang
-     * menandatangani dokumen secara digital (PDF-12 hanya menambah watermark,
-     * bukan tanda tangan). Stempel ini tidak dipakai sampai ada tool tanda
-     * tangan yang terverifikasi (rencana §5.5).
+     * Didefinisikan agar [StampBadge] bisa me-render-nya; sejak G2-B dikembalikan
+     * [stampForPdfTool] untuk PDF-22 "Tanda Tangan Digital PDF" — satu-satunya tool
+     * yang menandatangani dokumen secara digital (PDF-12 hanya menambah watermark,
+     * bukan tanda tangan).
      */
     SIGNED(R.string.vault_stamp_signed)
 }
 
 /**
  * Pemetaan murni `toolId` → stempel, terverifikasi terhadap
- * `feature/tools/PdfVaultTools.kt` (2026-12-04):
+ * `feature/tools/PdfVaultTools.kt` (2026-12-05):
  *
  * - PDF-09 "Kompres PDF" → [VaultStamp.COMPRESSED] (satu-satunya tool kompresi).
  * - PDF-10 "Enkripsi PDF" → [VaultStamp.ENCRYPTED] (satu-satunya tool enkripsi).
+ * - PDF-22 "Tanda Tangan Digital PDF" → [VaultStamp.SIGNED] (satu-satunya tool
+ *   tanda tangan kriptografis; G2-B — sebelumnya tidak ada tool yang menandatangani).
  * - PDF-11 "Dekripsi PDF" → [VaultStamp.ORIGINAL]: hasilnya justru TANPA
  *   enkripsi — mencap TERENKRIPSI adalah klaim palsu.
  * - PDF-12 "Tambah Watermark" → [VaultStamp.ORIGINAL]: watermark bukan tanda
@@ -110,6 +111,7 @@ enum class VaultStamp(val labelRes: Int) {
 fun stampForPdfTool(toolId: String): VaultStamp = when (toolId) {
     "PDF-09" -> VaultStamp.COMPRESSED
     "PDF-10" -> VaultStamp.ENCRYPTED
+    "PDF-22" -> VaultStamp.SIGNED
     else -> VaultStamp.ORIGINAL
 }
 

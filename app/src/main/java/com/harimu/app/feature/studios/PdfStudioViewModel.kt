@@ -39,7 +39,7 @@ enum class PdfStudioTab(val titleRes: Int) {
 
 fun tabForPdfTool(toolId: String?): PdfStudioTab = when (toolId) {
     "PDF-01", "PDF-02", "PDF-03", "PDF-04", "PDF-05", "PDF-08" -> PdfStudioTab.PAGES_MERGE
-    "PDF-10", "PDF-11", "PDF-12", "PDF-13", "PDF-14" -> PdfStudioTab.SECURITY_REDACT
+    "PDF-10", "PDF-11", "PDF-12", "PDF-13", "PDF-14", "PDF-22" -> PdfStudioTab.SECURITY_REDACT
     "PDF-18", "PDF-19", "PDF-21" -> PdfStudioTab.FORMS_META
     "PDF-20" -> PdfStudioTab.COMPARE
     else -> PdfStudioTab.INSPECT
@@ -908,7 +908,8 @@ class PdfStudioViewModel(
                 storage = container.storage,
                 isEnglish = isEnglish,
                 ai = container.aiClient,
-                models = container.modelManager
+                models = container.modelManager,
+                vaultKeys = container.workspace
             )
             var terminal: ToolResult? = null
             tool.run(

@@ -57,11 +57,16 @@ class VaultStampMappingTest {
     }
 
     @Test
-    fun stampForPdfToolNeverReturnsSigned() {
-        // Tidak ada satu pun dari 21 tool PDF yang menandatangani dokumen.
-        (1..21).forEach { number ->
+    fun stampForPdfToolReturnsSignedOnlyForPdf22() {
+        // G2-B: PDF-22 "Tanda Tangan Digital PDF" adalah satu-satunya tool PDF
+        // yang menandatangani dokumen secara kriptografis — semua tool lain
+        // (termasuk PDF-12 watermark, yang BUKAN tanda tangan) tetap ASLI.
+        assertEquals(VaultStamp.SIGNED, stampForPdfTool("PDF-22"))
+        (1..22).forEach { number ->
             val id = "PDF-%02d".format(number)
-            assertNotEquals("Tool $id tidak boleh dicap DITANDATANGANI", VaultStamp.SIGNED, stampForPdfTool(id))
+            if (id != "PDF-22") {
+                assertNotEquals("Tool $id tidak boleh dicap DITANDATANGANI", VaultStamp.SIGNED, stampForPdfTool(id))
+            }
         }
         assertEquals(VaultStamp.ORIGINAL, stampForPdfTool("PDF-99"))
         assertEquals(VaultStamp.ORIGINAL, stampForPdfTool(""))

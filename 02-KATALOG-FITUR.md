@@ -185,6 +185,7 @@
 | PDF-19 | Metadata Editor | LIB | P12 | 🟢 | ✅ (judul/penulis/subjek/kata kunci) |
 | PDF-20 | Document Comparison | LIB+NAT | P12 | 🟡 | ✅ (diff baris + gambar diff visual per halaman) |
 | PDF-21 | Form Filler (AcroForm) | LIB | P12 | 🟡 | ✅ (AcroForm teks; XFA tidak didukung) |
+| PDF-22 | Tanda Tangan Digital PDF | LIB | G2-B | 🟢 | ✅ (CMS/PKCS#7 detached via PDFBox + BouncyCastle; kunci RSA/ECDSA Key Vault + sertifikat X.509 self-signed 10 tahun; verifikasi digest + tanda tangan + sertifikat dari berkas; tanpa tampilan visual) |
 
 ## 6. Universal Converter
 
@@ -254,10 +255,10 @@ Status sweep seluruh 102 entri katalog ada di `docs/PUBLIC_API_STATUS.md`.
 | Video Forge | 30 | P4, P5, P11 |
 | Audio Forge/Studio | 28 | P6, P7, P8, P11 |
 | Image Forge/Matrix | 48 | P9, P10, P11, G1-B |
-| PDF Vault | 21 | P12 |
+| PDF Vault | 22 | P12, G2-B |
 | Universal Converter | 29 | P13, G1-A |
 | Nusantara | 13 | P18, P19, 7B |
-| **Total entri** | **196** (185 implementasi unik; 11 alias: 10 `AliasTool` CNV-01/02/04/05/07/08/09/11/12/15 + IMG-46 alias VID-22) | |
+| **Total entri** | **197** (186 implementasi unik; 11 alias: 10 `AliasTool` CNV-01/02/04/05/07/08/09/11/12/15 + IMG-46 alias VID-22) | |
 
 ## Item yang butuh keputusan Andikaa sebelum dikerjakan
 
