@@ -89,6 +89,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -1141,40 +1142,52 @@ fun TrackMixerCard(
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     // Label visual "M"/"S" adalah singkatan DAW — TalkBack
-                    // mengumumkan aksi lewat contentDescription pada
-                    // pembungkus (satu node semantics dengan chip).
-                    Box(
-                        modifier = Modifier.semantics(mergeDescendants = true) {
-                            contentDescription = muteDescription
-                        }
-                    ) {
-                        FilterChip(
-                            selected = track.mute,
-                            onClick = { onUpdate(track.volume, track.pan, !track.mute, track.solo) },
-                            label = { Text("M", style = MaterialTheme.typography.labelMedium) },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = MaterialTheme.colorScheme.error.copy(alpha = 0.2f),
-                                selectedLabelColor = MaterialTheme.colorScheme.error
-                            ),
-                            modifier = Modifier.minimumInteractiveComponentSize()
-                        )
-                    }
-                    Box(
-                        modifier = Modifier.semantics(mergeDescendants = true) {
-                            contentDescription = soloDescription
-                        }
-                    ) {
-                        FilterChip(
-                            selected = track.solo,
-                            onClick = { onUpdate(track.volume, track.pan, track.mute, !track.solo) },
-                            label = { Text("S", style = MaterialTheme.typography.labelMedium) },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = HariMuColors.TealEmerald.copy(alpha = 0.2f),
-                                selectedLabelColor = HariMuColors.TealEmerald
-                            ),
-                            modifier = Modifier.minimumInteractiveComponentSize()
-                        )
-                    }
+                    // mengumumkan aksi lewat contentDescription + selected
+                    // yang ditempel LANGSUNG pada FilterChip.
+                    //
+                    // Pembungkus Box semantics(mergeDescendants = true) yang
+                    // dipakai Fase 10 TIDAK PERNAH bisa bekerja: FilterChip
+                    // M3 1.3.2 adalah merge boundary sendiri — Surface-nya
+                    // memakai clickable yang getShouldMergeDescendantSemantics
+                    // = true — sehingga mergeConfig parent MELEWATINYA dan
+                    // OnClick tidak pernah mendarat di node Box (CI f86b417:
+                    // node "Bisukan trek" ditemukan tanpa OnClick). Label +
+                    // state harus berada pada node chip itu sendiri — node
+                    // yang sama dengan OnClick — agar TalkBack mengumumkannya
+                    // dalam satu hentian. `selected` ditempel eksplisit:
+                    // FilterChip tidak pernah menerbitkan properti Selected
+                    // (tidak ada setSelected di ChipKt/SelectableChip) —
+                    // klaim "toggleableState" di DECISIONS butir 47 keliru.
+                    FilterChip(
+                        selected = track.mute,
+                        onClick = { onUpdate(track.volume, track.pan, !track.mute, track.solo) },
+                        label = { Text("M", style = MaterialTheme.typography.labelMedium) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = MaterialTheme.colorScheme.error.copy(alpha = 0.2f),
+                            selectedLabelColor = MaterialTheme.colorScheme.error
+                        ),
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .semantics {
+                                contentDescription = muteDescription
+                                selected = track.mute
+                            }
+                    )
+                    FilterChip(
+                        selected = track.solo,
+                        onClick = { onUpdate(track.volume, track.pan, track.mute, !track.solo) },
+                        label = { Text("S", style = MaterialTheme.typography.labelMedium) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = HariMuColors.TealEmerald.copy(alpha = 0.2f),
+                            selectedLabelColor = HariMuColors.TealEmerald
+                        ),
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .semantics {
+                                contentDescription = soloDescription
+                                selected = track.solo
+                            }
+                    )
                 }
                 Text(
                     text = stringResource(R.string.audio_studio_clip_count, track.clips.size),

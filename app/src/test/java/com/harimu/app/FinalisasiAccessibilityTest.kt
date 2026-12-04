@@ -61,7 +61,9 @@ import org.robolectric.shadows.ShadowLooper
  * Fase 10 — sapuan aksesibilitas (3 test).
  *
  * Menjepit perbaikan Fase 10: (1) label + slider tumpukan operasi menjadi
- * satu node semantics sehingga TalkBack mengumumkan label beserta nilainya,
+ * satu node semantics sehingga TalkBack mengumumkan label beserta nilainya —
+ * label ditempel sebagai contentDescription PADA Slider (bukan mergeDescendants
+ * parent: Slider M3 1.3.2 adalah merge boundary sendiri, lihat §11.3),
  * (2) chip cuaca peta memenuhi target sentuh 48 dp, (3) chip M/S mixer
  * mengumumkan aksinya (bukan huruf "M"/"S").
  *
@@ -108,7 +110,7 @@ class FinalisasiAccessibilityTest {
                     }
                 }
                 val nodes = waitUntilMergedNodes(activity) { current ->
-                    current.any { node -> nodeHasText(node, labelText) }
+                    current.any { node -> nodeHasContentDescription(node, labelText) }
                 }
                 assertSliderLabelNode(nodes, labelText, expectedValue)
             }
@@ -223,23 +225,34 @@ class FinalisasiAccessibilityTest {
     // --- Pembantu ---
 
     private fun assertSliderLabelNode(nodes: List<SemanticsNode>, labelText: String, expectedValue: Float) {
-        // M3 1.3.2 Slider TIDAK PERNAH menerbitkan ProgressBarRangeInfo
-        // (0 referensi di seluruh keluarga SliderKt; properti itu hanya ada di
-        // Linear/CircularProgressIndicator + PullToRefresh) — jadi satu node
-        // tidak mungkin membawa label + ProgressBarRangeInfo. Yang benar-benar
-        // membuktikan label dan slider menjadi satu node adalah aksi SetProgress
-        // (diterbitkan sliderSemantics) pada node yang sama dengan teks label.
-        // Nilai tetap dijepit: label itu sendiri memuat nilai eksaknya
-        // ("Skala 50%" / "Kualitas 85" / "Opasitas 60%"), dan expectedValue
-        // dicocokkan dengan angka di dalam label.
+        // M3 1.3.2 Slider adalah merge boundary sendiri: sliderSemantics
+        // merangkai getIncreaseHorizontalSemanticsBounds() yang menerapkan
+        // semantics(mergeDescendants = true) pada node akar Slider — jadi
+        // properti slider TIDAK PERNAH bisa ditarik ke Column pembungkus
+        // oleh mergeDescendants, apa pun isi helper ini. Yang benar:
+        // label ditempel sebagai contentDescription PADA Slider (produksi),
+        // sehingga node tergabung Slider sendiri membawa label + SetProgress
+        // + ProgressBarRangeInfo. Koreksi atas fix #2: ProgressBarRangeInfo
+        // MEMANG diterbitkan Slider — bukan oleh SliderKt, melainkan oleh
+        // foundation ProgressSemanticsKt.progressSemantics yang dipanggil
+        // sliderSemantics (bytecode: ProgressBarRangeInfo.<init> +
+        // setProgressBarRangeInfo); klaim "0 referensi" fix #2 keliru
+        // karena hanya menggeledah SliderKt. Nilai kini dijepit eksak dari
+        // ProgressBarRangeInfo.current, bukan dari angka di dalam label.
+        // Label Text visual tetap dijepit keberadaannya (pengguna yang
+        // melihat tetap butuh label di layar).
         val node = nodes.firstOrNull { node ->
-            nodeHasText(node, labelText) &&
+            nodeHasContentDescription(node, labelText) &&
                 node.config.getOrNull(SemanticsActions.SetProgress) != null
         }
         assertNotNull("Slider '$labelText' harus satu node dengan label + aksi SetProgress", node)
-        val valueInLabel = labelText.filter { it.isDigit() }.toFloatOrNull()
-        assertNotNull("Label '$labelText' harus memuat angka nilai", valueInLabel)
-        assertEquals("Nilai slider '$labelText'", expectedValue, valueInLabel!!, 0.01f)
+        val rangeInfo = node!!.config.getOrNull(SemanticsProperties.ProgressBarRangeInfo)
+        assertNotNull("Slider '$labelText' harus menerbitkan ProgressBarRangeInfo", rangeInfo)
+        assertEquals("Nilai slider '$labelText'", expectedValue, rangeInfo!!.current, 0.01f)
+        assertTrue(
+            "Label visual '$labelText' harus tetap ada di layar",
+            nodes.any { candidate -> nodeHasText(candidate, labelText) }
+        )
     }
 
     private fun nodeHasText(node: SemanticsNode, text: String): Boolean =

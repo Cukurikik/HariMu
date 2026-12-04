@@ -57,6 +57,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -406,15 +407,17 @@ private fun OpStackExportDialog(
                         )
                     }
                 }
-                // Label + slider satu node semantics: TalkBack mengumumkan
-                // "Kualitas 85, slider, 85 persen" dalam satu hentian
-                // (pola yang sama dengan slider di OperationStackPanel).
+                // Label ditempel sebagai contentDescription PADA Slider:
+                // mergeDescendants pada Column pembungkus tidak pernah bisa
+                // menarik properti keluar dari Slider M3 1.3.2 yang adalah
+                // merge boundary sendiri (pola yang sama dengan slider di
+                // OperationStackPanel; lihat 10-FINAL.md §11.3).
+                val exportQualityLabel = stringResource(R.string.op_stack_quality, quality)
                 Column(
-                    modifier = Modifier.semantics(mergeDescendants = true) {},
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Text(
-                        text = stringResource(R.string.op_stack_quality, quality),
+                        text = exportQualityLabel,
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -422,7 +425,7 @@ private fun OpStackExportDialog(
                         value = quality.toFloat(),
                         onValueChange = { quality = it.roundToInt() },
                         valueRange = 10f..100f,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth().semantics { contentDescription = exportQualityLabel }
                     )
                 }
                 when (progress) {

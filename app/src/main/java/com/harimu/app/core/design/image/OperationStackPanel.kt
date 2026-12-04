@@ -49,6 +49,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -375,12 +376,23 @@ private fun OperationParamEditor(
             }
         }
         is ImageOperation.Resize -> {
-            // Label + slider digabung satu node semantics (mergeDescendants):
-            // TalkBack mengumumkan "Skala 50%, slider, 50 persen" dalam satu
-            // hentian, bukan label dan slider sebagai dua elemen terpisah.
-            Column(modifier = Modifier.semantics(mergeDescendants = true) {}) {
+            // Label ditempel sebagai contentDescription PADA Slider (bukan
+            // mergeDescendants pada Column pembungkus): M3 1.3.2 Slider
+            // adalah merge boundary sendiri — sliderSemantics merangkai
+            // getIncreaseHorizontalSemanticsBounds() yang menerapkan
+            // semantics(mergeDescendants = true) pada node akar Slider —
+            // sehingga mergeConfig parent MELEWATINYA dan SetProgress /
+            // ProgressBarRangeInfo tidak pernah mendarat di node Column
+            // (CI f86b417). Node tergabung Slider sendiri kini membawa
+            // label + SetProgress + ProgressBarRangeInfo (nilai eksak).
+            // Label Text visual tetap ada untuk pengguna yang melihat;
+            // TalkBack mengumumkannya sekali sebagai teks lalu sekali lagi
+            // sebagai deskripsi slider — duplikasi kecil yang dicatat di
+            // 10-FINAL.md §11.3 (bukan data palsu).
+            val scaleLabel = stringResource(R.string.op_stack_scale, op.scalePercent)
+            Column {
                 Text(
-                    text = stringResource(R.string.op_stack_scale, op.scalePercent),
+                    text = scaleLabel,
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -388,7 +400,7 @@ private fun OperationParamEditor(
                     value = op.scalePercent.toFloat(),
                     onValueChange = { onUpdate(op.copy(scalePercent = it.roundToInt())) },
                     valueRange = 25f..200f,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().semantics { contentDescription = scaleLabel }
                 )
             }
         }
@@ -411,10 +423,14 @@ private fun OperationParamEditor(
                     )
                 }
             }
-            // Label + slider satu node semantics (lihat Resize di atas).
-            Column(modifier = Modifier.semantics(mergeDescendants = true) {}) {
+            // Label ditempel sebagai contentDescription PADA Slider (lihat
+            // Resize di atas — mergeDescendants parent tidak pernah bisa
+            // menarik properti keluar dari Slider yang adalah merge
+            // boundary sendiri).
+            val qualityLabel = stringResource(R.string.op_stack_quality, op.quality)
+            Column {
                 Text(
-                    text = stringResource(R.string.op_stack_quality, op.quality),
+                    text = qualityLabel,
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = spacing.xs)
@@ -423,7 +439,7 @@ private fun OperationParamEditor(
                     value = op.quality.toFloat(),
                     onValueChange = { onUpdate(op.copy(quality = it.roundToInt())) },
                     valueRange = 10f..100f,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().semantics { contentDescription = qualityLabel }
                 )
             }
         }
@@ -435,10 +451,14 @@ private fun OperationParamEditor(
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
-            // Label + slider satu node semantics (lihat Resize di atas).
-            Column(modifier = Modifier.semantics(mergeDescendants = true) {}) {
+            // Label ditempel sebagai contentDescription PADA Slider (lihat
+            // Resize di atas — mergeDescendants parent tidak pernah bisa
+            // menarik properti keluar dari Slider yang adalah merge
+            // boundary sendiri).
+            val opacityLabel = stringResource(R.string.op_stack_opacity, op.opacityPercent)
+            Column {
                 Text(
-                    text = stringResource(R.string.op_stack_opacity, op.opacityPercent),
+                    text = opacityLabel,
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = spacing.xs)
@@ -447,7 +467,7 @@ private fun OperationParamEditor(
                     value = op.opacityPercent.toFloat(),
                     onValueChange = { onUpdate(op.copy(opacityPercent = it.roundToInt())) },
                     valueRange = 5f..100f,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().semantics { contentDescription = opacityLabel }
                 )
             }
             Text(
