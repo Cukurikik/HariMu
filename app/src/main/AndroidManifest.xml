@@ -47,6 +47,33 @@
             </intent-filter>
         </activity>
 
+        <!-- G2-C: widget layar utama (Glance). exported=true wajib agar
+             launcher/pemilih widget dapat mengikat receiver; APPWIDGET_UPDATE
+             adalah aksi sistem untuk update widget. -->
+        <receiver
+            android:name=".feature.widget.PrayerWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_prayer_title">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_prayer_info" />
+        </receiver>
+
+        <receiver
+            android:name=".feature.widget.JobsWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_jobs_title">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_jobs_info" />
+        </receiver>
+
         <service
             android:name=".core.recording.VoiceRecordingService"
             android:exported="false"

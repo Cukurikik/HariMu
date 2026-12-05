@@ -1182,6 +1182,20 @@
     <string name="prayer_source_c04">Sumber: jadwalsholatorg (cadangan)</string>
     <string name="prayer_previous_month_notice">Jadwal bulan lalu (%1$s), bukan jadwal hari ini.</string>
     <string name="prayer_title">Waktu Sholat</string>
+
+    <!-- G2-C: widget layar utama (Glance) -->
+    <string name="widget_prayer_title">Sholat Berikutnya</string>
+    <string name="widget_prayer_description">Menampilkan waktu sholat berikutnya dari jadwal yang tersimpan.</string>
+    <string name="widget_prayer_tomorrow">Besok</string>
+    <string name="widget_prayer_empty">Pilih kota di Jadwal Sholat</string>
+    <string name="widget_jobs_title">Job Berjalan</string>
+    <string name="widget_jobs_description">Menampilkan job yang sedang berjalan dan jalan pintas tool favorit.</string>
+    <string name="widget_jobs_empty">Tidak ada job berjalan</string>
+    <string name="widget_jobs_last">Terakhir: %1$s (%2$s)</string>
+    <string name="widget_jobs_more">dan %1$d job lain</string>
+    <string name="widget_updated_at">Diperbarui %1$s</string>
+    <string name="widget_error">Widget tidak dapat ditampilkan</string>
+
     <string name="quran_audio_error">Error Audio Quran</string>
     <string name="quran_back_list">Kembali ke Daftar</string>
     <string name="quran_badge">Quran</string>

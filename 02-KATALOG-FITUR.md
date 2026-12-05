@@ -4,6 +4,7 @@
 **Fase:** lihat kolom Fase per baris (P0–P19)
 **Status:** ⬜ belum · 🟨 sedang · ✅ selesai (agent wajib memperbarui kolom ini)
 **Risiko:** 🟢 rendah · 🟡 sedang · 🔴 tinggi/perlu keputusan
+**Widget layar utama (G2-C, bukan tool — registry tetap 197):** Sholat Berikutnya + Job Berjalan (Glance 1.2.0), lihat `docs/feature-gaps/G2-C-IMPLEMENTATION.md`.
 
 ---
 

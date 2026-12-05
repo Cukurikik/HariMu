@@ -5,6 +5,7 @@ Semua library dan aset di proyek ini diverifikasi memakai lisensi permisif (tanp
 | Komponen | Lisensi | Catatan Penggunaan |
 |---|---|---|
 | AndroidX (`core-ktx`, `activity-compose`, `navigation-compose`, `room`, `datastore`, `exifinterface`, `lifecycle`) | Apache-2.0 | Komponen resmi Android Jetpack |
+| Glance (`androidx.glance:glance-appwidget:1.2.0`) | Apache-2.0 | Widget layar utama (G2-C) — komponen resmi Android Jetpack, rilis stabil 1.2.0 (26 Agu 2026, developer.android.com) |
 | Jetpack Compose & Material 3 | Apache-2.0 | UI & theming Material Design 3 |
 | Kotlin Standard Library, Coroutines, `kotlinx-serialization` | Apache-2.0 | Bahasa, konkurensi, dan serialisasi JSON |
 | Coil (`io.coil-kt:coil-compose:2.7.0`) | Apache-2.0 | Pemuatan preview gambar hasil |

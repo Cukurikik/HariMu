@@ -1213,6 +1213,19 @@
     <string name="prayer_previous_month_notice">Last month\'s schedule (%1$s), not today\'s schedule.</string>
     <string name="prayer_title">Prayer Times</string>
 
+    <!-- G2-C: home-screen widgets (Glance) -->
+    <string name="widget_prayer_title">Next Prayer</string>
+    <string name="widget_prayer_description">Shows the next prayer time from the saved schedule.</string>
+    <string name="widget_prayer_tomorrow">Tomorrow</string>
+    <string name="widget_prayer_empty">Choose a city in Prayer Times</string>
+    <string name="widget_jobs_title">Running Jobs</string>
+    <string name="widget_jobs_description">Shows running jobs and shortcuts to favorite tools.</string>
+    <string name="widget_jobs_empty">No running jobs</string>
+    <string name="widget_jobs_last">Last: %1$s (%2$s)</string>
+    <string name="widget_jobs_more">and %1$d more jobs</string>
+    <string name="widget_updated_at">Updated %1$s</string>
+    <string name="widget_error">Widget could not be displayed</string>
+
     <string name="quran_audio_error">Quran audio playback failed.</string>
     <string name="quran_back_list">Back to Surahs</string>
     <string name="quran_badge">Quran</string>

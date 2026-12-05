@@ -46,3 +46,7 @@
 # SLF4J 1.x optional binder probed by runtime dependencies (e.g. junrar)
 -dontwarn org.slf4j.impl.StaticLoggerBinder
 
+# Glance (G2-C): ActionCallback dibuat lewat refleksi
+# (Class.getDeclaredConstructor().newInstance()) — jaga <init>() tanpa argumen.
+-keep class * implements androidx.glance.appwidget.action.ActionCallback { public <init>();}
+

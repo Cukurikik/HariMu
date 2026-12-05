@@ -1,6 +1,6 @@
 ---
 name: harimu-android-dev
-description: Skill untuk agent yang membangun aplikasi Android multiguna "HariMu" (Kotlin + Jetpack Compose) berisi 197 tool video, audio, gambar, PDF, konverter, AI, perekam, dan utilitas. Gunakan setiap kali tugas menyentuh arsitektur, tool baru, engine media, AI gateway, penyimpanan, UI, pengujian, atau rilis HariMu.
+description: Skill untuk agent yang membangun aplikasi Android multiguna "HariMu" (Kotlin + Jetpack Compose) berisi 197 tool video, audio, gambar, PDF, konverter, AI, perekam, dan utilitas — plus 2 widget layar utama Glance (Sholat Berikutnya + Job Berjalan, permukaan baru, bukan tool). Gunakan setiap kali tugas menyentuh arsitektur, tool baru, engine media, AI gateway, penyimpanan, UI, pengujian, atau rilis HariMu.
 ---
 
 # SKILL: HariMu — Aplikasi Android Multiguna

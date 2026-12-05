@@ -23,6 +23,7 @@ import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -52,6 +53,9 @@ import com.harimu.app.core.toolapi.Tool
 import com.harimu.app.core.toolapi.ToolGroup
 import com.harimu.app.core.toolapi.ToolOutputFile
 import com.harimu.app.core.toolapi.ToolRegistry
+import com.harimu.app.core.widget.WidgetDeepLink
+import com.harimu.app.core.widget.WidgetDeepLinkBus
+import com.harimu.app.core.widget.WidgetDestination
 import com.harimu.app.feature.area.AreaLookupScreen
 import com.harimu.app.feature.catalog.CatalogScreen
 import com.harimu.app.feature.favorites.FavoritesScreen
@@ -202,6 +206,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         val container = (application as HariMuApp).container
         handleOAuthIntent(intent)
+        handleWidgetIntent(intent)
 
         setContent {
             val settings by container.settings.settingsFlow.collectAsStateWithLifecycle(initialValue = AppSettings())
@@ -247,6 +252,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         handleOAuthIntent(intent)
+        handleWidgetIntent(intent)
     }
 
     private fun handleOAuthIntent(intent: Intent?) {
@@ -254,6 +260,16 @@ class MainActivity : ComponentActivity() {
         if (data.scheme == "harimu" && data.host == "oauth") {
             OAuthCallbackBus.publish(data.toString())
         }
+    }
+
+    // G2-C: deep link dari widget layar utama (extra Intent yang dipasang
+    // Glance lewat ActionParameters; extra dihapus setelah dibaca supaya
+    // rotasi/rekreasi activity tidak membuka tujuan yang sama dua kali).
+    private fun handleWidgetIntent(intent: Intent?) {
+        val destination = WidgetDeepLink.parse(intent?.getStringExtra(WidgetDeepLink.EXTRA_DESTINATION))
+            ?: return
+        intent?.removeExtra(WidgetDeepLink.EXTRA_DESTINATION)
+        WidgetDeepLinkBus.publish(destination)
     }
 }
 
@@ -365,6 +381,20 @@ private fun HariMuRoot(
             }
         } else {
             navController.navigate(ToolRoute(tool.id, jobId))
+        }
+    }
+
+    // G2-C: deep link widget layar utama (pola yang sama dengan OAuthCallbackBus).
+    // Jalan pintas tool lewat openTool supaya gate consent U-01 tetap berlaku.
+    LaunchedEffect(Unit) {
+        WidgetDeepLinkBus.flow.collect { destination ->
+            when (destination) {
+                WidgetDestination.Prayer -> navController.navigate(PrayerTimesRoute)
+                WidgetDestination.Jobs -> navController.navigateToTopLevel(TopLevelDestination.HISTORY)
+                is WidgetDestination.Tool -> {
+                    ToolRegistry.findById(destination.toolId)?.let { openTool(it) }
+                }
+            }
         }
     }
 

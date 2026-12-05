@@ -71,6 +71,12 @@ interface JobDao {
     @Query("SELECT * FROM jobs WHERE status IN ('QUEUED', 'PREPARING', 'RUNNING') ORDER BY createdAt ASC")
     suspend fun getPendingOrRunning(): List<JobEntity>
 
+    @Query(
+        "SELECT * FROM jobs WHERE status IN ('SUCCEEDED', 'FAILED', 'CANCELLED', 'INTERRUPTED') " +
+            "ORDER BY completedAt DESC LIMIT 1"
+    )
+    suspend fun getLatestFinishedOnce(): JobEntity?
+
     @Query("SELECT * FROM jobs WHERE jobId = :jobId LIMIT 1")
     suspend fun getById(jobId: String): JobEntity?
 

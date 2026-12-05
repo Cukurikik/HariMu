@@ -16,6 +16,7 @@ import com.harimu.app.core.toolapi.ToolInputCodec
 import com.harimu.app.core.toolapi.ToolOutputCodec
 import com.harimu.app.core.toolapi.ToolRegistry
 import com.harimu.app.core.toolapi.ToolResult
+import com.harimu.app.core.widget.WidgetSync
 import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -126,6 +127,7 @@ class JobManager(
                 completedAt = System.currentTimeMillis()
             )
             jobDao.upsert(failed)
+            WidgetSync.request(context)
             return failed
         }
         val queuedMessage = context.getString(R.string.job_queued_message)
@@ -162,6 +164,7 @@ class JobManager(
         if (queuePolicy.enqueue(jobId) == EnqueueOutcome.START_NOW) {
             workManager.enqueue(request)
         }
+        WidgetSync.request(context)
         return entity
     }
 
@@ -189,6 +192,7 @@ class JobManager(
             updatedAt = now
         )
         jobDao.upsert(entity)
+        WidgetSync.request(context)
         return entity
     }
 
@@ -219,6 +223,7 @@ class JobManager(
             textOutput = result.textOutput.orEmpty(),
             isRetryable = false
         )
+        WidgetSync.request(context)
     }
 
     suspend fun failInProcessJob(jobId: String, error: String) {
@@ -235,6 +240,7 @@ class JobManager(
             errorMessage = error,
             isRetryable = retryable
         )
+        WidgetSync.request(context)
     }
 
     suspend fun cancelJob(jobId: String) {
@@ -254,6 +260,7 @@ class JobManager(
                 errorMessage = "",
                 isRetryable = retryable
             )
+            WidgetSync.request(context)
             return
         }
 
@@ -280,6 +287,7 @@ class JobManager(
         )
 
         promotedId?.let { dispatchQueuedJob(it) }
+        WidgetSync.request(context)
     }
 
     fun canRetry(job: JobEntity): Boolean = JobInputValidator.canRetry(context, job)
@@ -308,10 +316,12 @@ class JobManager(
             cancelJob(jobId)
         }
         jobDao.deleteById(jobId)
+        WidgetSync.request(context)
     }
 
     suspend fun clearFinishedJobs() {
         jobDao.clearFinished()
+        WidgetSync.request(context)
     }
 
     suspend fun onWorkerFinished(jobId: String) {
@@ -319,6 +329,7 @@ class JobManager(
         if (promotedId != null) {
             dispatchQueuedJob(promotedId)
         }
+        WidgetSync.request(context)
     }
 
     suspend fun recoverPendingJobs() {

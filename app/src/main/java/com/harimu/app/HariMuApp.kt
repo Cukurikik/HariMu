@@ -37,6 +37,7 @@ import com.harimu.app.core.nusantara.TtsRepository
 import com.harimu.app.core.nusantara.WeatherRepository
 import com.harimu.app.core.prayer.HttpPrayerC04Api
 import com.harimu.app.core.prayer.PrayerTimesRepository
+import com.harimu.app.core.widget.WidgetSync
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -144,6 +145,10 @@ class HariMuApp :
             // F-12/C-15-A: tugas QUEUED lama dimigrasi ke WorkManager
             // (bukan drain-first); tugas baru dijadwalkan saat enqueue().
             container.uploadQueue.schedulePendingUploads()
+            // G2-C: sinkronisasi widget layar utama (Glance) tiap 15 menit
+            // + satu kali segera saat aplikasi mulai.
+            WidgetSync.schedulePeriodic(this@HariMuApp)
+            WidgetSync.request(this@HariMuApp)
         }
     }
 }
