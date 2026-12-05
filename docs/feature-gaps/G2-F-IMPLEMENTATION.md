@@ -157,3 +157,53 @@ Count-lock registry 198 → 199 diperbarui di 9 file: `ToolRegistryTest` (nama t
 - Test count-lock + consent (10): `ToolRegistryTest.kt`, `SecurityConsentPolicyTest.kt`, `AudioForgeBatch1Test.kt`, `AudioForgeBatch2Test.kt`, `HomeCatalogDiscoveryTest.kt`, `MediaEngineTest.kt`, `NusantaraPhase2Test.kt`, `VideoForgeBatch1Test.kt`, `VideoForgeBatch2AndEditorTest.kt`, `VideoToolbarAndTimelineTest.kt`.
 
 **Tidak disentuh:** fase lain, Gelombang 3, `~/MEMORY.md`, `docs/LICENSES.md` (tidak ada dependensi baru), `NusantaraTest.kt` (tahun lahir, bukan count-lock).
+
+## 8. Fix #1 — CI MERAH: `Unresolved reference 'Spellcheck'` (1 baris import hilang)
+
+**CI G2-F MERAH (head `4af5f417`, unit-tests run 47548037638, android-ci run 47548037557): TOTAL=0 FAILURES=0 — 0 test jalan, kompilasi main gagal. Gateway job SUCCESS (vitest 57/57) — sisi gateway tidak bermasalah. Tepat 1 error, deterministik, identik di 3 job Android (unit log :283; android-ci build :348; instrumented :632):**
+
+```
+AiCloudTools.kt:1036:38 Unresolved reference 'Spellcheck'.
+```
+
+### Akar masalah (dengan bukti kode/baris)
+
+**Bukan dependensi yang hilang dan bukan ikon yang tidak ada — hanya 1 baris import yang lupa ditulis.** Bukti:
+
+1. `material-icons-extended` **sudah** dideklarasikan proyek: `gradle/libs.versions.toml:54` (`androidx-material-icons-extended`, grup `androidx.compose.material`) + `app/build.gradle.kts:156` (`implementation(libs.androidx.material.icons.extended)`).
+2. `Spellcheck` **ada** di artefak itu: `SpellcheckKt.class` (`androidx/compose/material/icons/filled/`) di dalam `material-icons-extended-release.aar` **1.7.8** (versi yang di-resolve Compose BOM 2025.05.00, `libs.versions.toml:8`) — diverifikasi dari `classes.jar` AAR di Gradle cache (2.084 ikon filled; `AutoAwesome` yang dipakai berkas yang sama juga ada di sana). `Spellcheck` memang **tidak ada** di `material-icons-core` (dicek, 0 hasil) — jadi klaim laporan §1.2 bahwa ikon ini butuh extended adalah benar.
+3. Yang hilang hanya importnya: `AiCloudTools.kt` memakai `Icons.Filled.Spellcheck` di :1036 (`grammarTool()`, CORE-29) tetapi daftar import :4–:17 mencantumkan **13** ikon filled lain (`AutoAwesome`, `Brush`, `Cloud`, `Colorize`, `CurrencyExchange`, `FaceRetouchingNatural`, `ImageSearch`, `Landscape`, `MenuBook`, `MovieCreation`, `Palette`, `RemoveCircleOutline`, `Star`) — **tanpa** `Spellcheck`. Setiap `Icons.Filled.*` di berkas ini butuh import eksplisit per-ikon (konvensi yang sama di seluruh `app/src/main`); tanpa itu compiler tidak dapat me-resolve `Spellcheck`. Kolom :38 adalah posisi tepat awal kata `Spellcheck` setelah `Icons.Filled.` — cocok dengan log CI.
+4. `Spellcheck` adalah satu-satunya kemunculan di seluruh `app/src/main` (grep) — tidak ada berkas lain yang terdampak.
+
+### Perbaikan (1 berkas, +1/−0, tanpa perubahan logika)
+
+`app/src/main/java/com/harimu/app/feature/tools/AiCloudTools.kt` — tambah 1 baris import pada posisi alfabetis yang benar menurut ktlint (di antara `RemoveCircleOutline` :16 dan `Star` :17):
+
+```kotlin
+import androidx.compose.material.icons.filled.Spellcheck
+```
+
+Tanpa dependensi baru, tanpa mengubah ID/grup/consent/logika tool. Pemakaian bergeser :1036 → :1037 (hanya karena 1 baris import baru di atasnya).
+
+### Angka (tetap — fix ini tidak menambah apa pun)
+
+| | Sebelum | Sesudah |
+|---|---|---|
+| Registry | 199 | **199** |
+| @Test | 858 | **858** (dihitung ulang dari disk) |
+| Strings ID / EN | 1478 / 1478 | **1478 / 1478** (dihitung ulang dari disk) |
+| Dependensi baru | — | **tidak ada** |
+
+### Validasi
+
+- **ktlint: 0** pada berkas yang diubah (`--relative`, `$?` langsung).
+- **check-secrets: OK.**
+- **Bukti kotlinc atas `AiCloudTools.kt` itu sendiri — LOLOS, dengan kontrol negatif.** Bukti persisten di `~/workspace/harimu-local-logs/kotlinc-proof-g2f-fix1/` (`compile.sh`, `compile-old.log`, `compile-new.log`, `old/` = berkas persis sebelum fix, `new/` = sesudah fix, `real/` = `ToolModels.kt` + `ProviderChain.kt` + `GrammarCheckApi.kt` asli, `stubs/` = 6 berkas stub bertanda STUB, `libs/` = `classes.jar` asli dari AAR `material-icons-extended`/`material-icons-core`/`ui-graphics`/`ui`/`runtime` + `android.jar` 36):
+  - Compiler `kotlin-compiler-embeddable-2.2.10` + plugin Compose `kotlin-compose-compiler-plugin-embeddable-2.2.10` (pasangan cocok, sesuai Kotlin 2.2.10 proyek) + coroutines 1.10.2. (Launcher butuh `kotlinx-coroutines-core-jvm` di `java -cp`, tanpa itu mati `NoClassDefFoundError: kotlinx/coroutines/CoroutineScope` — pelajaran G2-E fix #1.)
+  - **Kontrol negatif (varian `old`): exit 1, TEPAT 1 error** — `AiCloudTools.kt:1036:38: error: unresolved reference 'Spellcheck'.` — baris/kolom/pesan identik dengan log CI (beda hanya framing: Gradle `e: file://` vs kotlinc CLI `path:line:col: error:`, dan kapital huruf pertama "Unresolved" vs "unresolved" di rendering — isi sama). Tidak ada error lain: seluruh closure ter-resolve.
+  - **Varian `new`: exit 0, 0 error**, kelas ter-emit; `javap` memastikan `AiCloudToolsKt$grammarTool$1` memanggil `SpellcheckKt.getSpellcheck(...)` — referensi ikon terkompilasi sebagai panggilan nyata ke AAR extended.
+  - Catatan jujur: varian `new` memunculkan **1 warning deprecation yang sudah ada sebelumnya** (`Icons.Filled.MenuBook` di :881, `dictionaryTool()` CORE-14 dari Fase 7B — "Use the AutoMirrored version") — bukan dari fix ini, tidak disentuh, dan warning tidak menggagalkan build CI.
+
+### Sisa risiko (jujur)
+
+- Eksekusi test Robolectric/Compose tetap tidak pernah jalan lokal — **CI adalah verdict, target TOTAL=858 FAILURES=0**.
