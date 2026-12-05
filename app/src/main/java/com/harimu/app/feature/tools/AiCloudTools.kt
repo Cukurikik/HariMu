@@ -20,7 +20,6 @@ import androidx.compose.material.icons.filled.Star
 import com.harimu.app.core.ai.AiClient
 import com.harimu.app.core.ai.AiException
 import com.harimu.app.core.ai.AiMessage
-import com.harimu.app.core.ai.AiMusicSearchResult
 import com.harimu.app.core.ai.FrankfurterHistoryJson
 import com.harimu.app.core.ai.GRAMMAR_DEFAULT_LANGUAGE
 import com.harimu.app.core.ai.GRAMMAR_MAX_TOTAL_CHARS
@@ -1368,29 +1367,50 @@ private fun musicSearchTool(): Tool = object : Tool {
         val term = listOf(artist, title, album).filter { it.isNotBlank() }.joinToString(" ")
 
         emit(ToolProgress.Running(25, "Mencari \"$term\" di katalog iTunes…"))
-        val chain = ProviderChain<AiMusicSearchResult>(
+        // Rantai fallback (G2-G, C-06): gateway → iTunes langsung.
+        // `NOT_CONFIGURED` dapat di-fallback — tool tetap berfungsi tanpa
+        // gateway. Override provider (F-11, C-12) dari Settings memaksa
+        // satu langkah saja. `RATE_LIMITED` dapat di-fallback (C-06) —
+        // batas gateway jatuh ke langsung.
+        val outcome = ProviderChain.run(
             functionId = "AUD-29",
-            settings = ctx.settings,
-            steps = listOf(
-                FallbackStep(
-                    providerId = "gateway-music",
-                    label = "AI Gateway",
-                    timeoutMs = 30_000,
-                    run = { GatewayMusicSearchApi(client).search(term, country, MUSIC_MAX_RESULTS) }
-                ),
-                FallbackStep(
-                    providerId = "itunes-direct",
-                    label = "iTunes langsung",
-                    timeoutMs = 30_000,
-                    run = { HttpDirectItunesApi().search(term, country, MUSIC_MAX_RESULTS) },
-                    onHttpError = { e ->
-                        e is AiException && (e.code == "rate_limited" || e.code == "http_429" || e.code == "http_403")
+            steps = ProviderChain.applyOverride(
+                listOf(
+                    FallbackStep("gateway-music", "AI Gateway") {
+                        GatewayMusicSearchApi(client).search(term, country, MUSIC_MAX_RESULTS)
+                    },
+                    FallbackStep(
+                        HttpDirectItunesApi.PROVIDER_ID,
+                        "iTunes langsung"
+                    ) {
+                        HttpDirectItunesApi().search(term, country, MUSIC_MAX_RESULTS)
                     }
-                )
+                ),
+                ctx.settings?.providerOverride("AUD-29").orEmpty()
+            ),
+            health = ctx.providerHealth,
+            allowNotConfiguredFallback = true
+        ).getOrElse { failure ->
+            // Offline menjelaskan segalanya — biarkan pesan offline yang
+            // bicara; selain itu beri pesan ramah sesuai jenis kegagalan.
+            if (ProviderChain.kindOf(failure) == ApiErrorKind.NO_NETWORK) throw failure
+            val kind = ProviderChain.kindOf(failure)
+            throw IllegalStateException(
+                when {
+                    kind == ApiErrorKind.RATE_LIMITED -> if (ctx.isEnglish) {
+                        "iTunes usage limit reached. Try again in a moment."
+                    } else {
+                        "Batas pemakaian iTunes tercapai. Coba lagi sebentar lagi."
+                    }
+                    else -> if (ctx.isEnglish) {
+                        "Music could not be searched. Both the gateway and iTunes are unreachable — try again in a moment."
+                    } else {
+                        "Musik tidak dapat dicari. Gateway dan iTunes sama-sama tidak terjangkau — coba lagi sebentar lagi."
+                    }
+                }
             )
-        )
-        val outcome = chain.run(ctx, allowNotConfiguredFallback = true)
-        val searchResult = outcome.result
+        }
+        val searchResult = outcome.value
         val best = MusicMatchScorer.pickBest(searchResult.tracks, title, artist, durationMs)
         if (best == null) {
             MediaUriUtils.cleanupQuietly(jobDir)

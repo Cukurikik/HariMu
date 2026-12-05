@@ -307,7 +307,137 @@ Diubah (24):
 - `02-KATALOG-FITUR.md`, `SKILL.md`, `docs/DESIGN-SYSTEM.md`,
   `docs/DECISIONS.md` (butir 58), `docs/LICENSES.md`
 
-**JANGAN push** — parent verifikasi (compare vs `9a407db3`, baca kode yang
+## 9. Fix #1 — API ProviderChain karangan (CI G2-G MERAH, TOTAL=0)
+
+CI `a72b4152` MERAH: unit-tests run 47564097655 + android-ci run 47564097730,
+`TOTAL=0 FAILURES=0` — kompilasi main gagal, 0 test jalan. Gateway job
+SUCCESS, check-secrets OK. Tepat **27 error `e: file://`**, semuanya di
+`AiCloudTools.kt` (~1371–1475).
+
+### 9.1 Akar masalah
+
+Agen G2-G **mengarang API ProviderChain yang tidak ada**:
+
+```kotlin
+val chain = ProviderChain<AiMusicSearchResult>(
+    functionId = "AUD-29",
+    settings = ctx.settings,
+    steps = listOf(
+        FallbackStep(providerId = "gateway-music", label = "AI Gateway",
+            timeoutMs = 30_000,
+            run = { GatewayMusicSearchApi(client).search(...) }),
+        FallbackStep(providerId = "itunes-direct", label = "iTunes langsung",
+            timeoutMs = 30_000,
+            run = { HttpDirectItunesApi().search(...) },
+            onHttpError = { e -> ... })
+    )
+)
+val outcome = chain.run(ctx, allowNotConfiguredFallback = true)
+val searchResult = outcome.result
+```
+
+API nyata (`core/network/ProviderChain.kt`, dibaca langsung + pemakaian
+`grammarTool()` G2-F `AiCloudTools.kt:1101-1160` yang lolos CI):
+
+- `ProviderChain` adalah **`object`**, bukan class — tidak bisa
+  dikonstruksi (`ProviderChain<T>(...)` → `Unresolved reference
+  'ProviderChain'` di :1371:21, error pertama log CI).
+- `FallbackStep<T>(providerId, displayName, fetch: suspend () -> T)` —
+  TIDAK ada parameter `label`/`timeoutMs`/`run`/`onHttpError`; `fetch`
+  adalah trailing lambda.
+- `ProviderChain.run(functionId, steps, health = null,
+  allowNotConfiguredFallback = false): Result<ChainOutcome<T>>` —
+  fungsi `object`, bukan method instance; TIDAK ada parameter `settings`
+  atau `ctx`.
+- `ChainOutcome<T>(value, providerId, attemptedProviderIds,
+  fromFallback)` — field-nya **`value`**, bukan `result`.
+- `ProviderChain.applyOverride(steps, overrideProviderId)` untuk
+  override F-11/C-12; `ProviderChain.kindOf(failure)` untuk klasifikasi.
+
+Import `ProviderChain`/`FallbackStep` memang sudah ada di berkas (:53/:55)
+— yang salah murni pemanggilannya, bukan import yang hilang.
+
+### 9.2 Perbaikan (1 berkas produksi, tanpa perubahan logika lain)
+
+`AiCloudTools.kt` — tulis ulang HANYA pemanggilan rantai di
+`musicSearchTool()` agar meniru persis `grammarTool()` (G2-F):
+
+```kotlin
+val outcome = ProviderChain.run(
+    functionId = "AUD-29",
+    steps = ProviderChain.applyOverride(
+        listOf(
+            FallbackStep("gateway-music", "AI Gateway") {
+                GatewayMusicSearchApi(client).search(term, country, MUSIC_MAX_RESULTS)
+            },
+            FallbackStep(HttpDirectItunesApi.PROVIDER_ID, "iTunes langsung") {
+                HttpDirectItunesApi().search(term, country, MUSIC_MAX_RESULTS)
+            }
+        ),
+        ctx.settings?.providerOverride("AUD-29").orEmpty()
+    ),
+    health = ctx.providerHealth,
+    allowNotConfiguredFallback = true
+).getOrElse { failure ->
+    if (ProviderChain.kindOf(failure) == ApiErrorKind.NO_NETWORK) throw failure
+    val kind = ProviderChain.kindOf(failure)
+    throw IllegalStateException(when {
+        kind == ApiErrorKind.RATE_LIMITED -> /* pesan batas iTunes (ID/EN) */
+        else -> /* pesan gateway + iTunes tak terjangkau (ID/EN) */
+    })
+}
+val searchResult = outcome.value
+```
+
+- `getOrElse` mengikuti `grammarTool()` (bukan `getOrThrow()` ala
+  CORE-13/14): NO_NETWORK dilempar apa adanya (pesan offline yang bicara),
+  sisanya pesan ramah ID/EN.
+- `onHttpError` karangan DIBUANG tanpa pengganti: `RATE_LIMITED` sudah
+  `isFallbackable()` (`ApiError.kt:119`) — batas gateway jatuh ke langsung
+  dengan sendirinya; pada langkah langsung (terakhir) kind hanya menentukan
+  nilai kegagalan akhir.
+- Hapus 1 import yang jadi tak terpakai: `AiMusicSearchResult` (hanya
+  dipakai konstruktor karangan) — ktlint `no-unused-imports`.
+- TIDAK diubah: scorer, `GatewayMusicSearchApi`, `HttpDirectItunesApi`,
+  consent (tetap upfront), output, `sourceLabel` (`outcome.providerId`
+  tetap `"gateway-music"` / `"itunes-direct"`).
+
+### 9.3 Validasi
+
+- **ktlint: 0** pada `AiCloudTools.kt` (`--relative`, `$?` langsung).
+- **check-secrets: OK.**
+- **Bukti kotlinc atas `AiCloudTools.kt` itu sendiri** (persisten di
+  `~/workspace/harimu-local-logs/kotlinc-proof-g2g-fix1/` — `compile.sh`,
+  `compile-old.log`, `compile-new.log`, `old/`/`new/`, `real/` =
+  `ToolModels.kt` + `ProviderChain.kt` ASLI + `GrammarCheckApi.kt` ASLI,
+  `stubs/` = permukaan verbatim `MusicTypes.kt`/`MediaTypes.kt` +
+  `AiTypes.kt`/`NetworkTypes.kt`/`FileTypes.kt`/`DataTypes.kt`/
+  `ImageIOStub.kt`/`RStub.kt`, `libs/` = `classes.jar` asli AAR):
+  - Compiler `kotlin-compiler-embeddable-2.2.10` + plugin Compose 2.2.10.
+  - **Kontrol negatif (varian `old`, rekonstruksi persis pra-fix,
+    `val chain` di :1371): exit 1, TEPAT 27 error** — 26 di antaranya
+    byte-identik dengan log CI (baris, kolom, pesan); 1 baris berbeda
+    hanya pada nama member yang dipulihkan error-recovery di posisi yang
+    sama (:1393:36 — CI: `Unresolved reference 'result'`, bukti CLI:
+    `unresolved reference 'value'`; posisi + penyebab sama, beda
+    rendering frontend CLI vs Gradle).
+  - **Varian `new`: exit 0, 0 error**; `javap` memastikan kelas
+    `musicSearchTool$1$run$2` memanggil `ProviderChain.INSTANCE` +
+    `applyOverride` + `run` + `kindOf` (×2) dan konstruktor
+    `FallbackStep(String, String, Function1)` (×2) — rantai nyata,
+    bukan karangan.
+  - Warning varian baru: 4 — 3 warning launcher kotlinc-home (artefak
+    harness, bukan kode) + 1 deprecation yang sudah ada sebelumnya
+    (`Icons.Filled.MenuBook` :894, `dictionaryTool()` CORE-14 Fase 7B —
+    bukan dari fix ini, tidak disentuh).
+
+### 9.4 Angka (tetap — fix ini tidak menambah apa pun)
+
+| Registry | AUDIO | Unik | @Test | Strings ID / EN | Dep baru |
+|---|---|---|---|---|---|
+| 200 | 29 | 189 | **875** | **1478 / 1478** | tidak ada |
+
+**JANGAN push** — parent verifikasi (compare vs `a72b4152`, baca kode yang
 diubah, hitungan, ktlint + check-secrets sendiri) lalu push + monitor CI
 (SHA PENUH, target TOTAL=**875**). **JANGAN edit `~/MEMORY.md`.**
 Fase lain / Gelombang 3 tidak disentuh.
