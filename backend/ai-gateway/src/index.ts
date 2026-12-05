@@ -11,6 +11,11 @@ import { geocodePlace } from "./providers/geocoding";
 import { exchangeRates } from "./providers/rates";
 import { lookupWord } from "./providers/dictionary";
 import {
+  checkGrammar,
+  GRAMMAR_MAX_TEXT_CHARS,
+  SUPPORTED_GRAMMAR_LANGUAGES,
+} from "./providers/grammar";
+import {
   optionalFile,
   optionalString,
   readJson,
@@ -402,6 +407,37 @@ async function route(request: Request, env: Env, requestId: string): Promise<Res
         truncated: result.truncated,
         mock: result.mock === true,
         attribution: result.source,
+        quotaRemaining: Math.max(0, quota.limit - quota.used),
+      },
+      200,
+      requestId,
+    );
+  }
+
+  // G2-F (S-8, A-11): cek tata bahasa via LanguageTool (tier gratis, tanpa
+  // API key). Validasi dilakukan SEBELUM kuota — 400 tidak memotong kuota
+  // (pola yang sama dengan translate Fase 13: provider dicek sebelum kuota).
+  if (path === "/v1/grammar-check" && method === "POST") {
+    const body = await readJson<{ text?: string; language?: string }>(request, 131072);
+    const text = requireString(body.text, "text", GRAMMAR_MAX_TEXT_CHARS);
+    const language = (body.language ?? "en-US").trim() || "en-US";
+    if (!(SUPPORTED_GRAMMAR_LANGUAGES as readonly string[]).includes(language)) {
+      throw new ApiError(
+        400,
+        "bad_request",
+        `Bahasa '${language}' tidak didukung LanguageTool (Bahasa Indonesia belum didukung provider)`,
+      );
+    }
+    const quota = await enforceQuota(env, auth.installId, QUOTA_COST.grammar);
+    const result = await checkGrammar(env, text, language);
+    return jsonResponse(
+      {
+        language: result.language,
+        detectedLanguage: result.detectedLanguage,
+        matches: result.matches,
+        totalMatches: result.totalMatches,
+        truncated: result.truncated,
+        mock: result.mock === true,
         quotaRemaining: Math.max(0, quota.limit - quota.used),
       },
       200,

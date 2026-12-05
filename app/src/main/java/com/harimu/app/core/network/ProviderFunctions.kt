@@ -88,6 +88,15 @@ val OVERRIDE_FUNCTIONS = listOf(
         )
     ),
     OverrideFunction(
+        "CORE-29",
+        "Cek Tata Bahasa",
+        "Grammar check",
+        listOf(
+            ProviderAlternative("gateway-grammar", "AI Gateway"),
+            ProviderAlternative("languagetool-direct", "LanguageTool langsung")
+        )
+    ),
+    OverrideFunction(
         "NUS-10",
         "Al-Qur'an",
         "Quran",

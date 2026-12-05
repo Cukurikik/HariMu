@@ -195,6 +195,98 @@ describe("translate", () => {
   });
 });
 
+describe("grammar check", () => {
+  it("returns a mock match and consumes 1 quota", async () => {
+    const token = await issueToken(installId("grammar"));
+    const response = await SELF.fetch(`${BASE}/v1/grammar-check`, {
+      method: "POST",
+      headers: { ...auth(token), "content-type": "application/json" },
+      body: JSON.stringify({ text: "This are teh test.", language: "en-US" }),
+    });
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as {
+      language: { name: string; code: string };
+      matches: { ruleId: string; replacements: string[]; offset: number; length: number }[];
+      totalMatches: number;
+      truncated: boolean;
+      mock: boolean;
+      quotaRemaining: number;
+    };
+    expect(body.mock).toBe(true);
+    expect(body.language.code).toBe("en-US");
+    expect(body.totalMatches).toBe(1);
+    expect(body.matches).toHaveLength(1);
+    expect(body.matches[0].ruleId).toBe("MOCK_TEH");
+    expect(body.matches[0].replacements).toEqual(["the"]);
+    expect(body.matches[0].offset).toBe(9);
+    expect(body.matches[0].length).toBe(3);
+    expect(body.truncated).toBe(false);
+    expect(body.quotaRemaining).toBe(4);
+
+    const quota = await SELF.fetch(`${BASE}/v1/quota`, { headers: auth(token) });
+    const quotaBody = (await quota.json()) as { used: number };
+    expect(quotaBody.used).toBe(1);
+  });
+
+  it("returns no mock matches for clean text", async () => {
+    const token = await issueToken(installId("grammar-clean"));
+    const response = await SELF.fetch(`${BASE}/v1/grammar-check`, {
+      method: "POST",
+      headers: { ...auth(token), "content-type": "application/json" },
+      body: JSON.stringify({ text: "This is fine.", language: "en-US" }),
+    });
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as { matches: unknown[]; mock: boolean };
+    expect(body.mock).toBe(true);
+    expect(body.matches).toEqual([]);
+  });
+
+  it("rejects an empty text", async () => {
+    const token = await issueToken(installId("grammar-empty"));
+    const response = await SELF.fetch(`${BASE}/v1/grammar-check`, {
+      method: "POST",
+      headers: { ...auth(token), "content-type": "application/json" },
+      body: JSON.stringify({ text: "   " }),
+    });
+    expect(response.status).toBe(400);
+  });
+
+  it("rejects text over 20000 characters without charging quota", async () => {
+    const token = await issueToken(installId("grammar-long"));
+    const response = await SELF.fetch(`${BASE}/v1/grammar-check`, {
+      method: "POST",
+      headers: { ...auth(token), "content-type": "application/json" },
+      body: JSON.stringify({ text: "x".repeat(20001), language: "en-US" }),
+    });
+    expect(response.status).toBe(400);
+
+    const quota = await SELF.fetch(`${BASE}/v1/quota`, { headers: auth(token) });
+    const quotaBody = (await quota.json()) as { used: number };
+    expect(quotaBody.used).toBe(0);
+  });
+
+  it("rejects an unsupported language (Indonesian is not supported by the provider)", async () => {
+    const token = await issueToken(installId("grammar-id"));
+    const response = await SELF.fetch(`${BASE}/v1/grammar-check`, {
+      method: "POST",
+      headers: { ...auth(token), "content-type": "application/json" },
+      body: JSON.stringify({ text: "Saya pergi ke pasar.", language: "id" }),
+    });
+    expect(response.status).toBe(400);
+    const body = (await response.json()) as { message: string };
+    expect(body.message).toContain("tidak didukung");
+  });
+
+  it("rejects requests without a token", async () => {
+    const response = await SELF.fetch(`${BASE}/v1/grammar-check`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ text: "Hello.", language: "en-US" }),
+    });
+    expect(response.status).toBe(401);
+  });
+});
+
 describe("image endpoints", () => {
   it("returns a PNG and marks the response as mock", async () => {
     const token = await issueToken(installId("img"));

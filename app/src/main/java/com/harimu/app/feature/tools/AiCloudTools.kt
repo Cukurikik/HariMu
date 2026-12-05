@@ -19,9 +19,14 @@ import com.harimu.app.core.ai.AiClient
 import com.harimu.app.core.ai.AiException
 import com.harimu.app.core.ai.AiMessage
 import com.harimu.app.core.ai.FrankfurterHistoryJson
+import com.harimu.app.core.ai.GRAMMAR_DEFAULT_LANGUAGE
+import com.harimu.app.core.ai.GRAMMAR_MAX_TOTAL_CHARS
+import com.harimu.app.core.ai.GRAMMAR_SUPPORTED_LANGUAGES
+import com.harimu.app.core.ai.GatewayGrammarCheckApi
 import com.harimu.app.core.ai.GeocodeRepository
 import com.harimu.app.core.ai.HttpCurrencyApiDirectApi
 import com.harimu.app.core.ai.HttpDirectDictionaryApi
+import com.harimu.app.core.ai.HttpDirectLanguageToolApi
 import com.harimu.app.core.ai.HttpFrankfurterDirectApi
 import com.harimu.app.core.ai.HttpFrankfurterHistoryApi
 import com.harimu.app.core.ai.HttpWiktionaryDirectApi
@@ -1022,7 +1027,210 @@ private fun dictionaryTool(): Tool = object : Tool {
 }
 
 /** Utilitas data publik yang tidak butuh kunci API di APK (lewat gateway). */
-fun utilityApiTools(): List<Tool> = listOf(exchangeRateTool(), dictionaryTool())
+fun utilityApiTools(): List<Tool> = listOf(exchangeRateTool(), dictionaryTool(), grammarTool())
+
+private fun grammarTool(): Tool = object : Tool {
+    override val id = "CORE-29"
+    override val group = ToolGroup.CORE
+    override val engineLabel = "CL"
+    override val icon = Icons.Filled.Spellcheck
+    override val inputSpec = InputSpec.TextInput(
+        hintId = "Teks, contoh: This are a test.",
+        hintEn = "Text, e.g. This are a test.",
+        sample = "This are a test."
+    )
+    override val requiresNetwork = true
+    override val params = listOf(
+        ToolParam.DropdownParam(
+            "lang",
+            "Bahasa",
+            "Language",
+            GRAMMAR_SUPPORTED_LANGUAGES,
+            GRAMMAR_DEFAULT_LANGUAGE
+        )
+    )
+
+    override fun title(isEnglish: Boolean) = if (isEnglish) "Grammar Check" else "Cek Tata Bahasa"
+    override fun description(isEnglish: Boolean) = if (isEnglish) {
+        "LanguageTool via gateway (free tier). Checks grammar and spelling in English and 11 other languages. Bahasa Indonesia is not supported by the provider yet. Works without a gateway (direct fallback)."
+    } else {
+        "LanguageTool lewat gateway (tier gratis). Memeriksa tata bahasa dan ejaan dalam bahasa Inggris dan 11 bahasa lain. Bahasa Indonesia belum didukung provider. Tetap berfungsi tanpa gateway (fallback langsung)."
+    }
+
+    override suspend fun run(ctx: ToolContext, input: ToolInput): Flow<ToolProgress> = flow {
+        val text = input.textInput.trim()
+        require(text.isNotEmpty()) {
+            if (ctx.isEnglish) "Type the text to check" else "Tulis teks yang ingin diperiksa"
+        }
+        require(text.length <= GRAMMAR_MAX_TOTAL_CHARS) {
+            if (ctx.isEnglish) {
+                "Text is too long (max $GRAMMAR_MAX_TOTAL_CHARS characters). Split it into shorter parts."
+            } else {
+                "Teks terlalu panjang (maks $GRAMMAR_MAX_TOTAL_CHARS karakter). Bagi menjadi bagian yang lebih pendek."
+            }
+        }
+        val language = input.getString("lang", GRAMMAR_DEFAULT_LANGUAGE)
+        require(GRAMMAR_SUPPORTED_LANGUAGES.contains(language)) {
+            if (ctx.isEnglish) {
+                "Language '$language' is not supported by LanguageTool (Bahasa Indonesia is not supported by the provider yet)."
+            } else {
+                "Bahasa '$language' tidak didukung LanguageTool (Bahasa Indonesia belum didukung provider)."
+            }
+        }
+        emit(ToolProgress.Running(20, if (ctx.isEnglish) "Checking grammar…" else "Memeriksa tata bahasa…"))
+        // Rantai fallback (G2-F, C-06): gateway (kontrak ternormalisasi) →
+        // LanguageTool langsung (skema yang sama). `NOT_CONFIGURED` dapat
+        // di-fallback — tool tetap berfungsi tanpa gateway. Override provider
+        // (F-11, C-12) dari Settings memaksa satu langkah saja. Penolakan
+        // consent gateway jatuh ke langsung (bukan cloud) — preseden CORE-13.
+        val outcome = ProviderChain.run(
+            functionId = "CORE-29",
+            steps = ProviderChain.applyOverride(
+                listOf(
+                    FallbackStep("gateway-grammar", "AI Gateway") {
+                        val client = ctx.aiOrFail()
+                        ensureConsent(client, ctx.isEnglish)
+                        GatewayGrammarCheckApi(client).check(text, language)
+                    },
+                    FallbackStep(
+                        HttpDirectLanguageToolApi.PROVIDER_ID,
+                        "LanguageTool langsung"
+                    ) {
+                        HttpDirectLanguageToolApi().check(text, language)
+                    }
+                ),
+                ctx.settings?.providerOverride("CORE-29").orEmpty()
+            ),
+            health = ctx.providerHealth,
+            allowNotConfiguredFallback = true
+        ).getOrElse { failure ->
+            // Offline menjelaskan segalanya — biarkan pesan offline yang
+            // bicara; selain itu beri pesan ramah sesuai jenis kegagalan.
+            if (ProviderChain.kindOf(failure) == ApiErrorKind.NO_NETWORK) throw failure
+            val kind = ProviderChain.kindOf(failure)
+            throw IllegalStateException(
+                when {
+                    kind == ApiErrorKind.RATE_LIMITED -> if (ctx.isEnglish) {
+                        "LanguageTool usage limit reached. Try again in a moment."
+                    } else {
+                        "Batas pemakaian LanguageTool tercapai. Coba lagi sebentar lagi."
+                    }
+                    kind == ApiErrorKind.PAYLOAD_TOO_LARGE -> if (ctx.isEnglish) {
+                        "Text is too long. Split it into shorter parts and check again."
+                    } else {
+                        "Teks terlalu panjang. Bagi menjadi bagian yang lebih pendek lalu periksa lagi."
+                    }
+                    else -> if (ctx.isEnglish) {
+                        "Grammar could not be checked. Both the gateway and LanguageTool are unreachable — try again in a moment."
+                    } else {
+                        "Tata bahasa tidak dapat diperiksa. Gateway dan LanguageTool sama-sama tidak terjangkau — coba lagi sebentar lagi."
+                    }
+                }
+            )
+        }
+        val result = outcome.value
+        val sourceLabel = when (outcome.providerId) {
+            "gateway-grammar" -> if (ctx.isEnglish) {
+                "Source: LanguageTool via gateway"
+            } else {
+                "Sumber: LanguageTool via gateway"
+            }
+            else -> if (ctx.isEnglish) {
+                "Source: direct, LanguageTool (api.languagetool.org)"
+            } else {
+                "Sumber: langsung, LanguageTool (api.languagetool.org)"
+            }
+        }
+        val languageLabel = result.detectedLanguage?.let { detected ->
+            if (ctx.isEnglish) {
+                "${result.language.name} (detected: ${detected.name})"
+            } else {
+                "${result.language.name} (terdeteksi: ${detected.name})"
+            }
+        } ?: result.language.name.ifBlank { language }
+        val outputText = buildString {
+            appendLine(
+                if (ctx.isEnglish) {
+                    "Checked text ($languageLabel) • $sourceLabel"
+                } else {
+                    "Teks diperiksa ($languageLabel) • $sourceLabel"
+                }
+            )
+            appendLine()
+            if (result.matches.isEmpty()) {
+                appendLine(
+                    if (ctx.isEnglish) {
+                        "No grammar or spelling issues found."
+                    } else {
+                        "Tidak ditemukan masalah tata bahasa atau ejaan."
+                    }
+                )
+            } else {
+                appendLine(
+                    if (ctx.isEnglish) {
+                        "Found ${result.totalMatches} issue(s):"
+                    } else {
+                        "Ditemukan ${result.totalMatches} masalah:"
+                    }
+                )
+                result.matches.forEachIndexed { index, match ->
+                    appendLine()
+                    val fragment = text.substring(
+                        match.offset.coerceIn(0, text.length),
+                        (match.offset + match.length).coerceIn(0, text.length)
+                    )
+                    appendLine("${index + 1}. \"$fragment\" — ${match.message}")
+                    if (match.replacements.isNotEmpty()) {
+                        appendLine(
+                            "   ${if (ctx.isEnglish) "Suggestion" else "Saran"}: ${match.replacements.joinToString(
+                                ", "
+                            )}"
+                        )
+                    }
+                    appendLine("   ${if (ctx.isEnglish) "Rule" else "Aturan"}: ${match.ruleId}")
+                }
+                if (result.truncated) {
+                    appendLine()
+                    appendLine(
+                        if (ctx.isEnglish) {
+                            "Showing ${result.matches.size} of ${result.totalMatches} issues"
+                        } else {
+                            "Menampilkan ${result.matches.size} dari ${result.totalMatches} masalah"
+                        }
+                    )
+                }
+            }
+            appendLine()
+            appendLine(sourceLabel)
+            appendLine(
+                if (ctx.isEnglish) {
+                    "Note: Bahasa Indonesia is not supported by LanguageTool yet."
+                } else {
+                    "Catatan: Bahasa Indonesia belum didukung LanguageTool."
+                }
+            )
+        }.trim()
+        val outputs = mutableListOf<ToolOutputFile>()
+        val dest = ctx.storage.createOutputFile("AI_GRAMMAR_CHECK", "txt")
+        dest.writeText(outputText)
+        outputs.add(ToolOutputFile(dest, "text/plain", dest.name))
+        emit(
+            ToolProgress.Done(
+                ToolResult(
+                    outputs = outputs,
+                    textOutput = outputText,
+                    summary = if (result.mock) {
+                        "Cek tata bahasa MOCK, bukan pemeriksaan sungguhan"
+                    } else if (outcome.providerId == "gateway-grammar") {
+                        "${result.totalMatches} masalah • $languageLabel • sisa kuota: ${result.quotaRemaining ?: 0}"
+                    } else {
+                        "${result.totalMatches} masalah • $languageLabel • langsung: LanguageTool"
+                    }
+                )
+            )
+        )
+    }.flowOn(Dispatchers.IO)
+}
 
 // ------------------------------------------------------- IMG-13..18, 20
 

@@ -95,6 +95,7 @@ export interface Env {
   GEOCODE_BASE_URL?: string;
   RATES_BASE_URL?: string;
   DICTIONARY_BASE_URL?: string;
+  GRAMMAR_BASE_URL?: string;
 
   RATE_LIMIT_PER_MIN?: string;
   DAILY_QUOTA?: string;

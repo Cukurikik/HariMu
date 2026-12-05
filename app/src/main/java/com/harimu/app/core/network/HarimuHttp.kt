@@ -9,6 +9,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import okhttp3.FormBody
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
@@ -124,6 +125,51 @@ object HarimuHttp {
                 throw mapIoException(error, service)
             }
         }
+
+    /**
+     * POST form-urlencoded dengan pre-check konektivitas, retry, throttle,
+     * dan batas ukuran 2 MB (C-01 §4–§5) — cerminan [getText] untuk endpoint
+     * POST tanpa kunci (G2-F: LanguageTool `/v2/check`). Gagal cepat dengan
+     * [HarimuHttpException] `NO_NETWORK` bila perangkat offline.
+     */
+    suspend fun postForm(
+        url: String,
+        formParams: Map<String, String>,
+        service: String,
+        profile: HttpProfile = HttpProfile.TEXT
+    ): String = withContext(Dispatchers.IO) {
+        if (connectivity?.isOnline() == false) {
+            throw HarimuHttpException(ApiErrorKind.NO_NETWORK, service)
+        }
+        val formBody = FormBody.Builder().apply {
+            formParams.forEach { (key, value) -> add(key, value) }
+        }.build()
+        val request = Request.Builder()
+            .url(url)
+            .header("Accept", "application/json")
+            .post(formBody)
+            .build()
+        try {
+            executeCancellable(request, profile).use { response ->
+                if (!response.isSuccessful) {
+                    throw mapHttpStatus(
+                        code = response.code,
+                        service = service,
+                        retryAfterSeconds = RetryPolicy.retryAfterMillis(
+                            response.header("Retry-After")
+                        )?.div(1_000L) ?: 0L
+                    )
+                }
+                readCapped(response.body, service).toString(Charsets.UTF_8)
+            }
+        } catch (error: HarimuHttpException) {
+            throw error
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: IOException) {
+            throw mapIoException(error, service)
+        }
+    }
 
     /**
      * GET biner kecil (mis. audio pengucapan kamus, beberapa KB) dengan

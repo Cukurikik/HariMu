@@ -40,6 +40,7 @@
 | CORE-26 | Password Generator | NAT | G1-A | 🟢 | ✅ | SecureRandom; panjang 4–128, kelas karakter, passphrase Bahasa Indonesia (64 kata), cek kekuatan + entropi. Kata sandi hanya di memori + clipboard — tidak pernah disimpan |
 | CORE-27 | Lirik Lagu | REST | G2-A | 🟢 | ✅ | azharimm (primer) + Lyrics.ovh (fallback E-12); cari lirik lagu, atribusi provider+judul+artis di setiap tampilan, lirik tidak pernah disimpan ke berkas output (H-08, keputusan K4: terapkan apa adanya). Batas: azharimm deployment tunggal (fallback wajib); Lyrics.ovh butuh artis + judul persis |
 | CORE-28 | Pencari Duplikat | NAT | G2-E | 🟢 | ✅ | SHA-256 streaming on-device; pindai outputs + recordings, kelompokkan berkas ber-hash sama, hapus salinan hanya setelah konfirmasi (default: semua kecuali yang tertua); berkas job aktif/antrean unggah dilindungi; ringkasan ukuran per grup tool + cache temp. Batas: tidak memindai cache temp untuk duplikat (hanya dilaporkan ukurannya); tidak menyentuh MediaStore/SAF |
+| CORE-29 | Cek Tata Bahasa | CL | G2-F | 🟡 | ✅ | LanguageTool via AI Gateway (`POST /v1/grammar-check`, kuota 1/chunk) + fallback langsung `api.languagetool.org/v2/check` (tanpa kunci); 13 bahasa (default `en-US` eksplisit, `auto` tersedia); teks dipecah per 20.000 karakter (maks total 100.000); hasil txt + saran per aturan. Batas: Bahasa Indonesia TIDAK didukung provider (400 live); `auto` pada teks Indonesia salah deteksi Esperanto; tier gratis 20 req/menit, 75.000 karakter/menit — aktivasi penuh butuh verifikasi batas/self-host (lihat `docs/feature-gaps/G2-F-IMPLEMENTATION.md`) |
 
 ## 2. Video Forge
 
@@ -260,7 +261,7 @@ Status sweep seluruh 102 entri katalog ada di `docs/PUBLIC_API_STATUS.md`.
 | PDF Vault | 22 | P12, G2-B |
 | Universal Converter | 29 | P13, G1-A |
 | Nusantara | 13 | P18, P19, 7B |
-| **Total entri** | **198** (187 implementasi unik; 11 alias: 10 `AliasTool` CNV-01/02/04/05/07/08/09/11/12/15 + IMG-46 alias VID-22) | |
+| **Total entri** | **199** (188 implementasi unik; 11 alias: 10 `AliasTool` CNV-01/02/04/05/07/08/09/11/12/15 + IMG-46 alias VID-22) | |
 
 ## Item yang butuh keputusan Andikaa sebelum dikerjakan
 

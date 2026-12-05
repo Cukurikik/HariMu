@@ -97,6 +97,23 @@ class SecurityConsentPolicyTest {
     }
 
     @Test
+    fun gatewayToolsYangMengirimDataPengguna_wajibConsent_tanpaDestinasiHardcode() {
+        // G2-F, S-6: tool gateway (CORE-13/14/29) mengirim teks pengguna ke
+        // gateway — wajib consent, tetapi destinasi TIDAK di-hardcode di
+        // tool: gate U-01 menampilkan host gateway + label fallback dari
+        // OVERRIDE_FUNCTIONS (CORE-29: gateway-grammar / languagetool-direct).
+        val byId = ToolRegistry.allTools.associateBy { it.id }
+        listOf("CORE-13", "CORE-14", "CORE-29").forEach { id ->
+            val tool = byId.getValue(id)
+            assertTrue("$id mengirim data pengguna ke gateway — wajib consent", tool.requiresUploadConsent)
+            assertNull(
+                "$id tool gateway — destinasi ditampilkan gate dari OVERRIDE_FUNCTIONS, bukan hardcode",
+                tool.consentDestination
+            )
+        }
+    }
+
+    @Test
     fun oAuthState_hanyaValid_bilaKeduanyaTidakKosongDanSama() {
         assertTrue(OAuthPkce.isStateValid("abc", "abc"))
         assertFalse("state berbeda harus ditolak", OAuthPkce.isStateValid("abc", "xyz"))

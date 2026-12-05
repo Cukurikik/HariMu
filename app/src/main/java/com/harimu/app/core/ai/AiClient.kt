@@ -170,6 +170,38 @@ data class AiDictionaryResult(
     val quotaRemaining: Int?
 )
 
+/** Bahasa hasil cek tata bahasa (G2-F) — nama + kode dari LanguageTool. */
+data class AiGrammarLanguage(val name: String, val code: String, val confidence: Double? = null)
+
+/** Satu temuan tata bahasa/ejaan (G2-F): posisi dalam teks + saran. */
+data class AiGrammarMatch(
+    val ruleId: String,
+    val message: String,
+    val shortMessage: String?,
+    val replacements: List<String>,
+    val offset: Int,
+    val length: Int,
+    val context: String,
+    val contextOffset: Int,
+    val sentence: String?
+)
+
+/**
+ * Hasil cek tata bahasa dari gateway (`POST /v1/grammar-check`, G2-F) —
+ * bentuk ternormalisasi yang sama dipakai adapter langsung
+ * (`HttpDirectLanguageToolApi`) agar UI tidak perlu membedakan sumber.
+ * `totalMatches`/`truncated` memberi tahu bila temuan dipotong (maks 100).
+ */
+data class AiGrammarResult(
+    val language: AiGrammarLanguage,
+    val detectedLanguage: AiGrammarLanguage?,
+    val matches: List<AiGrammarMatch>,
+    val totalMatches: Int,
+    val truncated: Boolean,
+    val mock: Boolean,
+    val quotaRemaining: Int?
+)
+
 /**
  * Klien AI Gateway (FASE 11).
  *
@@ -682,6 +714,63 @@ class AiClient(
                 meanings = meanings,
                 source = payload.string("source").orEmpty(),
                 totalDefinitions = totalDefinitions,
+                truncated = payload.boolean("truncated") ?: false,
+                mock = payload.boolean("mock") ?: false,
+                quotaRemaining = payload.int("quotaRemaining")
+            )
+        }
+    }
+
+    /**
+     * Cek tata bahasa (`POST /v1/grammar-check`, G2-F): satu panggilan =
+     * satu teks (maks 20.000 karakter — teks lebih panjang dipecah di
+     * [GatewayGrammarCheckApi], bukan di sini, seperti `dictionary()` yang
+     * tidak pernah memecah kata). Bahasa `id` ditolak gateway dengan 400
+     * (provider tidak mendukungnya) — daftar bahasa yang ditawarkan dijaga
+     * di [GRAMMAR_SUPPORTED_LANGUAGES].
+     */
+    suspend fun grammarCheck(text: String, language: String = "en-US"): AiGrammarResult {
+        val body = buildString {
+            append("{\"text\":").append(jsonString(text))
+            append(",\"language\":").append(jsonString(language))
+            append("}")
+        }
+        val requestBody = body.toRequestBody(JSON_MEDIA)
+        val response = authed("/v1/grammar-check", "POST", { requestBody })
+        return response.use {
+            val payload = readJsonObject(it, "grammar-check")
+            AiGrammarResult(
+                language = payload["language"]?.jsonObject?.let { lang ->
+                    AiGrammarLanguage(
+                        name = lang.string("name").orEmpty(),
+                        code = lang.string("code").orEmpty()
+                    )
+                } ?: AiGrammarLanguage(name = language, code = language),
+                detectedLanguage = payload["detectedLanguage"]?.jsonObject?.let { detected ->
+                    AiGrammarLanguage(
+                        name = detected.string("name").orEmpty(),
+                        code = detected.string("code").orEmpty(),
+                        confidence = detected["confidence"]?.jsonPrimitive?.doubleOrNull
+                    )
+                },
+                matches = payload["matches"]?.jsonArray?.mapNotNull { element ->
+                    val obj = element as? JsonObject ?: return@mapNotNull null
+                    AiGrammarMatch(
+                        ruleId = obj.string("ruleId").orEmpty(),
+                        message = obj.string("message").orEmpty(),
+                        shortMessage = obj.string("shortMessage"),
+                        replacements = obj["replacements"]?.jsonArray
+                            ?.mapNotNull { item -> item.jsonPrimitive.contentOrNull?.trim() }
+                            ?.filter { replacement -> replacement.isNotBlank() }
+                            ?: emptyList(),
+                        offset = obj.int("offset") ?: 0,
+                        length = obj.int("length") ?: 0,
+                        context = obj.string("context").orEmpty(),
+                        contextOffset = obj.int("contextOffset") ?: 0,
+                        sentence = obj.string("sentence")
+                    )
+                } ?: emptyList(),
+                totalMatches = payload.int("totalMatches") ?: 0,
                 truncated = payload.boolean("truncated") ?: false,
                 mock = payload.boolean("mock") ?: false,
                 quotaRemaining = payload.int("quotaRemaining")

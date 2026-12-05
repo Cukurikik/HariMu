@@ -97,6 +97,7 @@ export const QUOTA_COST = {
   geocode: 1,
   rates: 1,
   dictionary: 1,
+  grammar: 1,
   imageAnalyze: 1,
   imageGenerate: 2,
   imageEdit: 2,

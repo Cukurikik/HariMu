@@ -1,0 +1,159 @@
+# Fase G2-F — Cek Tata Bahasa (CORE-29, S-8 / A-11)
+
+**Scope:** S-8 laporan kesenjangan fitur (§2.1) + F3-A-11 dokumen Fase 3 — tool baru grup CORE, provider LanguageTool `/v2/check`, via gateway seperti tool AI lain, tanpa kunci di APK. Keputusan K3 (2026-12-01) mengizinkan *uji* POST; aktivasi penuh tetap butuh verifikasi batas tier gratis/self-host — hasil verifikasi itu ada di §1.3 dan §6, dan **aktivasi penuh TIDAK diklaim** di laporan ini.
+
+## 1. Verifikasi dari kode dulu (bukan dari dokumen)
+
+### 1.1 Yang sudah ada: hanya throttle tanpa pemakai
+
+Grep `grammar|LanguageTool|tata bahasa` di `app/src/main` (2026-12-05):
+
+- `app/src/main/java/com/harimu/app/core/network/NetworkPolicy.kt:180` — satu-satunya temuan:
+  ` "api.languagetool.org" to HostThrottleRule(maxPerMinute = 20)`. Aturan throttle disiapkan Fase 2, **tanpa satu pun pemakai** — tidak ada tool, API, `AiClient` method, atau UI cek tata bahasa.
+- Katalog `02-KATALOG-FITUR.md`: tidak ada baris A-11/CORE-29.
+- `grep -ri "grammar" backend/ai-gateway/src` sebelum G2-F: 0.
+
+**Kesimpulan: S-8 BENAR-BENAR baru** — bukan item "sudah jadi" seperti 4 dari 5 item G1-B atau sebagian S-4/G2-D. Semua yang di §2 dibangun dari nol.
+
+### 1.2 Pola yang dipakai ulang (bukan ditemukan ulang)
+
+- `dictionaryTool()` CORE-14 (`AiCloudTools.kt`): `AiClient` + `readJsonObject`, ProviderChain gateway → langsung, `allowNotConfiguredFallback = true`, consent gateway default, `ensureConsent` di langkah gateway, output txt, `Icons.Filled.*` (`material-icons-extended` sudah diimplementasikan di `app/build.gradle.kts:156`).
+- `DirectDictionaryApi.kt` / `DirectLanguageToolApi.kt`: parser JSON mentah provider → skema ternormalisasi yang sama dengan gateway.
+- `HarimuHttp.getText` / `getBytes`: pre-check offline, retry, throttle, cap 2 MB — `postForm` adalah cerminan POST-nya (tidak ada method POST di `HarimuHttp` sebelum G2-F).
+- `ProviderChain` + `OVERRIDE_FUNCTIONS` (F-11, C-12): override provider dari Settings, label fallback jujur.
+
+### 1.3 Verifikasi batas tier gratis LanguageTool — LIVE, bukan dari ingatan
+
+Uji POST diizinkan K3. Semua panggilan ke `https://api.languagetool.org` dari VM ini, 2026-12-05 ~16:21 WIB (fixture mentah tersimpan di `/tmp/lt-*.json` — **/tmp dihapus saat restart VM; isi yang dipakai test sudah disalin verbatim ke dalam berkas test**, §3):
+
+| Uji | Hasil |
+|---|---|
+| `GET /v2/languages` | 200, 3.425 B, **62 bahasa** — identik dengan fixture Fase 2 (`docs/public-api-expansion/_work/02-raw/P02-languagetool.body`) |
+| `POST /v2/check`, en-US, teks berisi kesalahan | 200, **5 match**: THIS_NNS, PLURAL_VERB_AFTER_THIS, BASE_FORM, THEIR_IS, MANY_NN |
+| `POST /v2/check`, `language=id` | **400** — `"'id' is not a language code known to LanguageTool"` |
+| `POST /v2/check`, `language=auto`, teks Indonesia | 200, tetapi terdeteksi **Esperanto (eo, confidence 0,99)** dengan **10 match HUNSPELL_RULE palsu** berbahasa Esperanto |
+| `POST /v2/check`, `language=auto`, teks Inggris | 200, terdeteksi en-US (0,9999), 2 match — auto bekerja bila teksnya memang Inggris |
+| `POST /v2/check`, teks 20.001 karakter | **413** — `"Your text exceeds the limit of 20000 characters"` |
+
+Tier gratis (dari dokumentasi + perilaku teramati): **20 req/menit, 75.000 karakter/menit, 20.000 karakter/request**. Apakah batas itu per-IP atau global **tidak dapat diverifikasi dari satu VM** — dicatat sebagai ketidakpastian, bukan diklaim.
+
+**Konsekuensi desain yang diambil dari hasil ini (bukan dari asumsi):**
+
+1. `id` **tidak ditawarkan** — tool menolaknya sendiri (`require` sebelum ada panggilan jaringan) dan gateway menolaknya dengan 400 sebagai pertahanan kedua.
+2. Default bahasa adalah **`en-US` eksplisit, bukan `auto`** — `auto` tersedia di dropdown tetapi bukan default, karena auto pada teks Indonesia menghasilkan pemeriksaan palsu.
+3. Teks dipecah per 20.000 karakter (batas 413) dengan total maks 100.000 karakter (5 chunk) agar satu tempelan tidak menghabiskan kuota.
+4. Throttle `api.languagetool.org` 20/menit di `NetworkPolicy.kt:180` sudah ada dan langsung berlaku untuk adapter langsung (ditegakkan `HarimuHttp` lewat factory klien).
+
+## 2. Yang dikerjakan
+
+### 2.1 Gateway — `backend/ai-gateway/src/providers/grammar.ts` (266 baris, baru)
+
+- `checkGrammar(text, language)`: `POST {base}/v2/check` (form `text` + `language`), memetakan respons mentah ke skema ternormalisasi yang sama dengan Android (`language`/`detectedLanguage`/`matches[]`/`totalMatches`/`truncated`/`mock`/`quotaRemaining`); maks 100 match (`MAX_MATCHES=100`, `truncated=true` bila dipotong).
+- `GRAMMAR_MAX_TEXT_CHARS = 20000`; `SUPPORTED_GRAMMAR_LANGUAGES` = auto + en-US/en-GB/de-DE/fr-FR/es-ES/pt-BR/nl-NL/it-IT/ja-JP/zh-CN/ru-RU/ar (13 — kurasi dari 62 bahasa yang didukung, diverifikasi §1.3); `GRAMMAR_BASE_URL` env override untuk self-host di masa depan (tanpa mengubah kode).
+- Cabang mock: menandai literal `"teh"` → `"the"` sebagai `MOCK_TEH` (hanya smoke test; bukan data nyata — lihat §6).
+- `src/index.ts`: rute `POST /v1/grammar-check`; **validasi SEBELUM kuota** sehingga 400 (teks kosong / >20.000 karakter / bahasa tidak didukung) tidak menghabiskan kuota; `readJson` 131072; `requireString(text, 20000)`.
+- `src/config.ts`: `+GRAMMAR_BASE_URL`; `src/limits.ts`: `+grammar: 1` (1 kredit per chunk).
+- `test/gateway.test.ts`: describe `"grammar check"` — 6 test (mock match + kuota, teks bersih, teks kosong 400, >20.000 karakter 400 + kuota 0, bahasa `id` 400, tanpa token 401).
+
+### 2.2 Android — klien + adapter + tool
+
+**`AiClient.kt`** (+data class + method, mengikuti `dictionary()` persis):
+
+- `AiGrammarLanguage` / `AiGrammarMatch` / `AiGrammarResult` — bentuk ternormalisasi yang sama dipakai kedua adapter agar UI tidak membedakan sumber.
+- `grammarCheck(text, language = "en-US")`: `POST /v1/grammar-check` via `authed()` + `readJsonObject` (cap JSON seperti semua method gateway lain). Satu panggilan = satu teks (maks 20.000 karakter — pemecahan dilakukan adapter, bukan klien).
+
+**`core/ai/GrammarCheckApi.kt` (144 baris, baru):**
+
+- `GRAMMAR_SUPPORTED_LANGUAGES` / `GRAMMAR_DEFAULT_LANGUAGE = "en-US"` / `GRAMMAR_MAX_TEXT_CHARS = 20000` / `GRAMMAR_MAX_TOTAL_CHARS = 100000`.
+- `interface GrammarCheckApi` + `GatewayGrammarCheckApi(client: AiClient)`: pecah → kirim per chunk → gabung.
+- `GrammarCheckChunker` (murni JVM): `split()` memotong pada **batas kalimat terakhir** dalam jendela (`. ` / `! ` / `? ` / baris baru) agar kalimat tidak terbelah; bila satu kalimat sendiri melebihi batas, potong keras. Offset **tidak pernah diubah** (chunk berikutnya dimulai tepat setelah karakter terakhir chunk sebelumnya, termasuk spasi). `merge()` menggeser offset tiap temuan sejauh posisi awal chunk-nya, menjumlah `totalMatches`, `truncated` bila ada yang terpotong, `mock` hanya bila SEMUA chunk mock, `quotaRemaining` dari hasil terakhir.
+
+**`core/ai/DirectLanguageToolApi.kt` (147 baris, baru):**
+
+- `HttpDirectLanguageToolApi` (`PROVIDER_ID = "languagetool-direct"`): `POST https://api.languagetool.org/v2/check` via `HarimuHttp.postForm` baru; chunking + merge yang sama dengan adapter gateway.
+- `DirectLanguageToolJson.parse()`: DTO `@Serializable` (hanya field yang dipakai; `ignoreUnknownKeys = true`) → `AiGrammarResult`. `shortMessage` kosong (`""`) dipetakan ke `null`; saran dibatasi 3 per temuan.
+
+**`core/network/HarimuHttp.kt`** (`+postForm`): POST form-urlencoded — cerminan `getText` (pre-check offline → `NO_NETWORK`, retry, throttle, cap 2 MB, `mapHttpStatus`/`mapIoException` yang sama). Tanpa ini tidak ada adapter langsung yang mungkin.
+
+**`core/network/ProviderFunctions.kt`**: entri override CORE-29 (`gateway-grammar` / `languagetool-direct`).
+
+**`feature/tools/AiCloudTools.kt`** — `grammarTool()` (CORE-29) + `utilityApiTools()` kini `listOf(exchangeRateTool(), dictionaryTool(), grammarTool())`:
+
+- `engineLabel = "CL"`, ikon `Icons.Filled.Spellcheck`, `InputSpec.TextInput` (sample `"This are a test."`), dropdown `lang` (13 bahasa, default `en-US`), `requiresNetwork = true`.
+- Validasi sebelum jaringan: teks kosong ditolak; teks >100.000 karakter ditolak; bahasa di luar daftar ditolak (pesan menyebut Bahasa Indonesia belum didukung provider).
+- Rantai `ProviderChain.run` gateway → langsung, `allowNotConfiguredFallback = true` (tool tetap berfungsi tanpa gateway), override dari Settings, `ensureConsent` di langkah gateway. **Penolakan consent gateway jatuh ke langsung (bukan cloud)** — preseden CORE-13/14, komentar di `AiCloudTools.kt:710` berlaku sama.
+- Kegagalan dipetakan ramah berdasarkan jenis: `RATE_LIMITED` → "Batas pemakaian LanguageTool tercapai"; `PAYLOAD_TOO_LARGE` → "Teks terlalu panjang…"; `NO_NETWORK` diteruskan apa adanya (pesan offline yang bicara); selain itu "Gateway dan LanguageTool sama-sama tidak terjangkau".
+- Hasil: teks bilingual (judul + jumlah temuan + tiap temuan: potongan teks asli pada offset-nya, pesan aturan, saran, ID aturan; catatan bila dipotong) + **sumber + catatan "Bahasa Indonesia belum didukung LanguageTool"** di setiap hasil + file output txt `AI_GRAMMAR_CHECK`. Ringkasan: `"N masalah • <bahasa> • sisa kuota: X"` (gateway) / `"N masalah • <bahasa> • langsung: LanguageTool"` (fallback) / `"Cek tata bahasa MOCK, bukan pemeriksaan sungguhan"` (mock).
+- Consent (S-6): `requiresUploadConsent` default **true**, `consentDestination` default **null** — sama seperti CORE-13/14: tool gateway tidak meng-hardcode destinasi; gate U-01 menampilkan host gateway + label fallback dari `OVERRIDE_FUNCTIONS`. Dijepit test §3.
+
+### 2.3 Strings + dokumen
+
+- **Strings tetap 1478/1478, diff 0** — judul/deskripsi/param inline bilingual seperti semua tool AI; tanpa entri `strings.xml` (dihitung dari atribut `name=` unik, bukan `grep -c "<string "`).
+- Katalog `02-KATALOG-FITUR.md`: baris CORE-29 (setelah CORE-28) + total **198 → 199** (188 implementasi unik; 11 alias tidak berubah).
+- `SKILL.md` §1: "198 tool" → "199 tool", "(198 entri di katalog)" → "(199 entri)", Core 28 → **29 tool** (+ "Cek Tata Bahasa (LanguageTool)" di daftar).
+- `docs/DESIGN-SYSTEM.md`: 6 situs "198" → "199" (:13, :21, :156, :170, :345, :354).
+- `docs/DECISIONS.md`: butir **57** (G2-F).
+- `ComponentPreviews.kt:117`: `"199 tools • On-device"`.
+
+## 3. Test baru — 14 test
+
+| Berkas | Jumlah | Isi |
+|---|---|---|
+| `GrammarCheckJsonTest.kt` (baru, 230 baris) | 8 | Parser langsung dari **fixture live verbatim** (`/tmp/lt-check-en.json`, 4.248 B — disalin ke dalam test sebagai 46 chunk raw-string yang bila digabung **byte-identik** dengan fixture asli, diverifikasi skrip); chunker (utuh / batas kalimat / potong keras / merge offset); daftar bahasa (tanpa `id`, default `en-US`) |
+| `GrammarToolTest.kt` (baru, 234 baris) | 5 | Tool-level Robolectric mengikuti `GapWave1DictionaryAudioTest` (FakeSettings + OkHttp palsu yang sama di `AiClient` dan `HarimuHttp`): gateway merender match + saran + sumber + kuota; fallback ke langsung saat gateway 429 (`retryable:false` eksplisit supaya `AiClient` tidak me-retry); teks bersih 0 masalah; tolak bahasa `id`; tolak teks kosong |
+| `SecurityConsentPolicyTest.kt` | 1 | Consent gateway CORE-13/14/29: wajib consent + destinasi null (ditampilkan gate, bukan hardcode) |
+| `test/gateway.test.ts` | 6 | Rute grammar-check (mock, bersih, kosong 400, >20.000 karakter 400 + kuota 0, `id` 400, tanpa token 401) |
+| **Total** | **14 Android + 6 gateway** | |
+
+Count-lock registry 198 → 199 diperbarui di 9 file: `ToolRegistryTest` (nama test, 2 assert, CORE 28→29, `(1..28)`→`(1..29)`), `AudioForgeBatch1Test:90`, `AudioForgeBatch2Test:90`, `HomeCatalogDiscoveryTest:64/68/301/305` (termasuk teks UI "199" di CatalogScreen), `MediaEngineTest:416`, `NusantaraPhase2Test:271`, `VideoForgeBatch1Test:193`, `VideoForgeBatch2AndEditorTest:140`, `VideoToolbarAndTimelineTest:100` (komentar). `NusantaraTest.kt:75/77` TIDAK disentuh ("1981"/"1980" adalah tahun lahir, bukan hitungan tool). Tidak ada test yang dilemahkan/dihapus/`@Ignore`.
+
+## 4. Angka
+
+| Ukuran | Sebelum | Sesudah |
+|---|---|---|
+| Registry (`ToolRegistry.allTools`) | 198 | **199** |
+| Grup CORE | 28 | **29** |
+| Implementasi unik | 187 | **188** |
+| Alias | 11 | 11 (tidak berubah) |
+| @Test (dihitung dari anotasi `@Test` di `app/src/test`) | 844 (target CI G2-E) | **858** (target CI; +14) |
+| Strings ID / EN (unique `name=`) | 1478 / 1478 | **1478 / 1478, diff 0** |
+| Test gateway (vitest) | 51 | **57** |
+| Dependensi baru | — | **tidak ada** (LanguageTool via HTTP form, tanpa library) |
+
+## 5. Validasi
+
+- **vitest gateway 57/57 PASS** (`npx vitest run`, 5,81 dtk): `gateway.test.ts` 51 test + `quota-order.test.ts` 6 test. Sebelum G2-F total 51.
+- **ktlint 0** pada 19 berkas Kotlin yang diubah (`--relative`, `$?` langsung): `--format` memperbaiki 16 pelanggaran (class-signature, argument-list-wrapping, condition-wrapping, unused import); 5 baris >120 diperbaiki manual — termasuk fixture live di `GrammarCheckJsonTest.kt:183` yang dipecah jadi 46 chunk raw-string (gabungan diverifikasi byte-identik dengan `/tmp/lt-check-en.json`, 4.248 B).
+- **check-secrets OK** (`scripts/check-secrets.sh`, exit 0): tidak ada pola secret / bypass / host terlarang / cleartext.
+- **Bukti kotlinc — runtime, 32/32 PASS** (bukan sekadar kompilasi): berkas ASLI `GrammarCheckApi.kt` + `DirectLanguageToolApi.kt` dikompilasi dengan kotlinc 2.2.10 (compiler + plugin serialisasi 2.2.10 dari cache Gradle; kompilasi bersih **exit 0**) melawan stub setia — data class `AiGrammar*` disalin verbatim dari `AiClient.kt`, `HarimuHttp.json` + `decode` memakai kode yang sama persis dengan `HarimuHttp.kt` — lalu harness `/tmp/g2f-proof/ProofMain.kt` mengeksekusi: chunker (utuh / batas kalimat / potong keras / merge offset), parser dari **fixture live** (`lt-check-en.json`: 5 match, rule ID + offset + saran; `lt-check-auto-id.json`: Esperanto `eo` + 10 match; `lt-check-auto.json`: en-US + 2 match; teks bersih; `{}`), dan 4 kontrol negatif (split `maxChars=0`, merge kosong, JSON rusak → `INVALID_RESPONSE`, body error 400 `id` → `INVALID_RESPONSE`, bukan hasil kosong yang menyesatkan).
+- **Yang TIDAK terverifikasi lokal (jujur):** kompilasi Gradle penuh + test Robolectric/Compose **tidak pernah jalan lokal** — CI adalah verdict (target TOTAL=858 FAILURES=0). Ukuran APK dicatat dari CI setelah push. `AiClient.grammarCheck()` dan `grammarTool()` sendiri hanya tercakup test Robolectric (CI); yang terbukti kotlinc lokal adalah chunker + parser langsung (§5, 32 cek) — keduanya berkas yang benar-benar berisiko logika murni.
+
+## 6. Risiko jujur / yang TIDAK dilakukan
+
+1. **Bahasa Indonesia TIDAK didukung provider** (400 live, §1.3). Tool menolak `id` sebelum jaringan dan setiap hasil mencantumkan catatan itu. Ini batasan provider, bukan bug implementasi — jangan diklaim sebaliknya.
+2. **`auto` bukan default karena alasan yang terbukti** (Esperanto 0,99 + 10 match palsu pada teks Indonesia, §1.3). Pengguna yang memilih `auto` secara eksplisit tetap bisa mendapat deteksi salah — label bahasa terdeteksi ditampilkan di hasil supaya kesalahan itu terlihat, bukan disembunyikan.
+3. **Aktivasi penuh BELUM diklaim.** Tier gratis 20 req/menit, 75.000 karakter/menit, 20.000 karakter/request; per-IP vs global tidak terverifikasi dari satu VM. Bila pemakaian nyata melampaui tier gratis, opsinya: (a) self-host LanguageTool — `GRAMMAR_BASE_URL` sudah disiapkan di gateway, tanpa mengubah kode; (b) tetap fallback langsung (tanpa kuota gateway, tetapi tetap kena batas tier gratis yang sama). Keputusan itu **belum diputuskan** — dicatat di sini, bukan diputuskan diam-diam.
+4. **Potong keras kalimat >20.000 karakter** bisa menghasilkan positif palsu di tepi potongan (kalimat terbelah di tengah). Dicatat sebagai batasan; total teks dibatasi 100.000 karakter (5 chunk = 5 kredit gateway per pemeriksaan — kuota yang besar untuk satu tempelan).
+5. **Mock gateway** (`"teh"` → `"the"`, `MOCK_TEH`) hanya untuk smoke test; ringkasan hasil mock berkata jujur "bukan pemeriksaan sungguhan". Mock tidak pernah dipakai sebagai bukti kualitas.
+6. **Tidak ada layar dedicated dan tidak ada koreksi otomatis** — tool menghasilkan berkas txt berisi temuan + saran (seperti kamus CORE-14); pengguna menerapkan saran sendiri. Tidak ada penerapan otomatis ke teks pengguna.
+7. **Tidak ada runtime verification di device/emulator** — widget/layar tidak ada yang baru di G2-F (tool hasil txt memakai layar hasil yang sudah ada); perilaku di device nyata baru terbukti lewat CI + pemakaian.
+
+## 7. Berkas baru / diubah (29 berkas)
+
+**Baru (6):**
+
+- `backend/ai-gateway/src/providers/grammar.ts` (266 baris)
+- `app/src/main/java/com/harimu/app/core/ai/GrammarCheckApi.kt` (144 baris)
+- `app/src/main/java/com/harimu/app/core/ai/DirectLanguageToolApi.kt` (147 baris)
+- `app/src/test/java/com/harimu/app/GrammarCheckJsonTest.kt` (230 baris)
+- `app/src/test/java/com/harimu/app/GrammarToolTest.kt` (234 baris)
+- `docs/feature-gaps/G2-F-IMPLEMENTATION.md` (laporan ini)
+
+**Diubah (23):**
+
+- Gateway: `backend/ai-gateway/src/index.ts` (rute `/v1/grammar-check`), `src/config.ts` (`GRAMMAR_BASE_URL`), `src/limits.ts` (`grammar: 1`), `test/gateway.test.ts` (+6 test).
+- Android main: `app/src/main/java/com/harimu/app/core/network/HarimuHttp.kt` (`postForm`), `app/src/main/java/com/harimu/app/core/ai/AiClient.kt` (data class + `grammarCheck()`), `app/src/main/java/com/harimu/app/core/network/ProviderFunctions.kt` (entri CORE-29), `app/src/main/java/com/harimu/app/feature/tools/AiCloudTools.kt` (`grammarTool()` + `utilityApiTools()`), `app/src/main/java/com/harimu/app/core/design/ComponentPreviews.kt` (199 tools).
+- Dokumen: `02-KATALOG-FITUR.md`, `SKILL.md`, `docs/DESIGN-SYSTEM.md`, `docs/DECISIONS.md` (butir 57).
+- Test count-lock + consent (10): `ToolRegistryTest.kt`, `SecurityConsentPolicyTest.kt`, `AudioForgeBatch1Test.kt`, `AudioForgeBatch2Test.kt`, `HomeCatalogDiscoveryTest.kt`, `MediaEngineTest.kt`, `NusantaraPhase2Test.kt`, `VideoForgeBatch1Test.kt`, `VideoForgeBatch2AndEditorTest.kt`, `VideoToolbarAndTimelineTest.kt`.
+
+**Tidak disentuh:** fase lain, Gelombang 3, `~/MEMORY.md`, `docs/LICENSES.md` (tidak ada dependensi baru), `NusantaraTest.kt` (tahun lahir, bukan count-lock).

@@ -268,6 +268,6 @@ class NusantaraPhase2Test {
             assertTrue(tool.description(isEnglish = true).isNotBlank())
         }
         assertEquals(13, ToolRegistry.byGroup(ToolGroup.NUSANTARA).size)
-        assertEquals(198, ToolRegistry.allTools.size)
+        assertEquals(199, ToolRegistry.allTools.size)
     }
 }
