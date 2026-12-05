@@ -176,3 +176,63 @@ Tidak ada test lama yang diubah/dihapus/di-`@Ignore`.
 `values/strings.xml`, `values-en/strings.xml`, `02-KATALOG-FITUR.md`, `SKILL.md`,
 `docs/DESIGN-SYSTEM.md`, `docs/DECISIONS.md`, `ComponentPreviews.kt`, + 9 berkas test
 count-lock (§2.6). Laporan ini: `docs/feature-gaps/G2-E-IMPLEMENTATION.md`.
+
+## 8. Fix #1 — fungsi lokal `groupTitle` tanpa `@Composable`
+
+**CI MERAH pada head `e4e0eefa` (unit-tests run 47508347928, android-ci run
+47508347977): TOTAL=0 FAILURES=0 — 0 test jalan; kompilasi main GAGAL; gateway
+hijau, check-secrets OK. 2 error, deterministik, identik di ketiga job
+(unit-tests, android-ci build, instrumented), bukan flake, bukan regresi —
+keduanya di `DuplicateFinderScreen.kt`, tidak ada error di berkas lain:**
+
+- `:93:9` — "Functions which invoke @Composable functions must be marked
+  with the @Composable annotation"
+- `:94:17` — "@Composable invocations can only happen from the context of a
+  @Composable function"
+
+**Akar masalah (dari kode; nomor baris = berkas sebelum fix, sama dengan log
+CI — setelah fix semuanya bergeser +5 baris):** `groupTitle` dideklarasikan sebagai fungsi
+lokal biasa di dalam `DuplicateFinderScreen` (:93) tetapi memanggil
+`stringResource(R.string.dup_group_other)` (:94) — sebuah fungsi @Composable.
+Fungsi lokal di dalam @Composable TIDAK otomatis composable; compiler
+menuntut anotasi `@Composable` sendiri pada fungsi yang memanggil @Composable.
+Satu-satunya fungsi lokal yang memanggil @Composable di berkas ini
+(`isProtected` :100 murni logika, tanpa pemanggilan composable; semua
+`stringResource` lain sudah langsung di badan @Composable atau lambda
+@Composable; `SummaryRow`/`DuplicateGroupCard` sudah beranotasi @Composable
+sebagai fungsi top-level).
+
+**Perbaikan (1 berkas, +5/−0, tanpa perubahan logika):**
+`DuplicateFinderScreen.kt` — tambah anotasi `@Composable` (+ komentar bukti
+4 baris) di atas `fun groupTitle(...)`. `groupTitle` tetap fungsi lokal,
+dipanggil sekali di :208 dari konteks composable. Tidak ada kode produksi lain
+yang disentuh; tidak ada test yang dilemahkan/dihapus/di-`@Ignore`.
+
+**Bukti kotlinc — WAJIB mencakup berkas UI yang gagal (pelajaran G2-C).**
+Bukti tersimpan persisten di `~/workspace/harimu-local-logs/kotlinc-proof-g2e-fix1/`
+(`compile.sh`, `compile-old.log`, `compile-new.log`, `old/` = berkas persis
+sebelum fix, `new/` = berkas sesudah fix, `real/` = `DuplicateFinderEngine.kt` +
+`DuplicateFinderViewModel.kt` asli, `stubs/` = 10 stub bertanda STUB untuk
+simbol proyek lain):
+
+- Compiler `kotlin-compiler-embeddable-2.2.10` + plugin Compose
+  `kotlin-compose-compiler-plugin-embeddable-2.2.10` (pasangan cocok, sesuai
+  Kotlin 2.2.10 proyek) + Compose 1.8.1 / Material3 1.3.2 / lifecycle 2.8.7
+  asli dari Gradle cache + `android.jar` 36. Launcher butuh
+  `kotlinx-coroutines-core-jvm` di `java -cp` (tanpa itu compiler mati
+  `NoClassDefFoundError: kotlinx/coroutines/CoroutineScope`).
+- **Kontrol negatif (varian `old`): exit 1, TEPAT 2 error CI** — `:93:9` dan
+  `:94:17`, pesan identik dengan log CI (beda hanya kapital huruf pertama
+  "functions" vs "Functions" di rendering Gradle vs kotlinc CLI — framing,
+  bukan isi). Tidak ada error lain: seluruh closure (stub + engine +
+  ViewModel + layar) ter-resolve.
+- **Varian `new`: exit 0, 0 error, 0 warning**, kelas ter-emit
+  (`DuplicateFinderScreenKt.class`, `ComposableSingletons$...`); `javap`
+  memastikan `DuplicateFinderScreen$groupTitle(boolean, String, Composer,
+  int)` — fungsi lokal terkompilasi sebagai @Composable yang benar.
+- **ktlint 0** pada berkas yang diubah; **check-secrets OK.**
+- Angka tetap: registry 198, @Test 844, strings 1478/1478 (fix ini tidak
+  menambah/menghapus tool, test, atau string).
+
+**Sisa risiko (jujur):** eksekusi test Robolectric/Compose tetap tidak pernah
+jalan lokal — CI adalah verdict, target TOTAL=844.

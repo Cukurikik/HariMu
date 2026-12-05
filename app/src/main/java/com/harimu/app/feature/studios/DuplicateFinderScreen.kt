@@ -90,6 +90,11 @@ fun DuplicateFinderScreen(viewModel: DuplicateFinderViewModel, isEnglish: Boolea
         SimpleDateFormat("dd MMM yyyy, HH:mm", Locale.getDefault())
     }
 
+    // Fix #1 G2-E: fungsi lokal yang memanggil @Composable (stringResource)
+    // wajib beranotasi @Composable sendiri — tanpa itu compiler menolak
+    // pemanggilan di :94 ("Functions which invoke @Composable functions
+    // must be marked with the @Composable annotation").
+    @Composable
     fun groupTitle(groupName: String?): String = when (groupName) {
         null -> stringResource(R.string.dup_group_other)
         else -> runCatching { ToolGroup.valueOf(groupName) }.getOrNull()?.let {
