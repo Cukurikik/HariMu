@@ -260,3 +260,74 @@ laporan ini (§3.3 + §8). Registry 197, @Test 819, strings 1451/1451 — semua 
 Validasi: **ktlint 0** (2 berkas diubah), **check-secrets OK**. Tidak ada test
 dilemahkan/dihapus/@Ignore; tidak ada ekspektasi test lama diubah; tidak ada kode
 produksi disentuh.
+
+## 9. Fix #2 — kartu ayat di bawah lipatan setelah pemilih mengembang (CI d7777c21 MERAH, TOTAL=819 FAILURES=1)
+
+**Verdict CI:** unit-tests run 47483864919 + android-ci run 47479275194 — kompilasi main +
+test lolos penuh (0 `e: file://`), check-secrets OK, gateway + instrumented hijau.
+818/819 lolos; tidak ada test lama gagal. **Fix #1 berhasil separuh:**
+`QuranViewModelTest.selectEditionPersistsIdAndReloadsDetailWithEdition` kini LOLOS.
+
+**Satu gagal tersisa:** `NusantaraAndUtilitiesUiTest.quranEditionPickerSelectsTranslationAndKeepsItAcrossSurahs`
+(`AssertionError` di `:654` — titik assertion yang SAMA dengan `:649` di head
+sebelumnya, cek pertama setelah klik chip Yusuf Ali; dua head berturut-turut,
+dua jarum berbeda, titik gagal sama).
+
+**Akar masalah: kartu ayat terdorong ke bawah lipatan — BUKAN reload gagal dan
+BUKAN jarum.** Bukti (semua dibaca dari kode):
+
+1. **Reload terbukti jalan** — `QuranViewModelTest` (level ViewModel, fixture dan
+   repository yang sama persis) LOLOS; bukti kotlinc fix #1 menjalankan
+   `QuranFallbackApi.surahWithEdition(18, yusufAli)` ASLI dan mengembalikan teks
+   Yusuf Ali. Jalur produksi tidak disentuh fix ini.
+2. **Jarum terbukti bukan masalah** — jarum fix #1 adalah teks verbatim dari
+   fixture (`VerseCard` menampilkannya dalam satu `Text`, `QuranScreen.kt:577-580`;
+   `hasTextContaining` mencocokkan substring per node). Dua jarum berbeda gagal
+   di titik yang sama.
+3. **Hitungan layout dari kode** (viewport test `w360dp-h640dp`, density 1.0,
+   `spacing.md = 16.dp`, top bar scaffold ±64dp → viewport LazyColumn ±576dp):
+   pemilih mengembang = 15 chip × ±32dp (±480dp, satu chip per baris — label
+   "EN • Author eng_abdullahyusufal" ±31 karakter ≈ 200dp+ di lebar konten
+   ±296dp) + baris judul + catatan + teks edisi aktif + padding ≈ ±645dp;
+   kartu kepala detail ±140dp. Posisi atas kartu ayat ≈ 16 + 140 + 16 + 645 + 16
+   ≈ **±833dp — ±257dp di bawah lipatan**. LazyColumn tanpa `beyondBounds`
+   hanya mengomposisi item di viewport, jadi node teks ayat tidak ada di tree
+   semantik dan `waitUntilNodes { hasTextContaining(...) }` tidak pernah
+   terpenuhi. Sebelum pemilih mengembang, ayat di ±323dp (terlihat — itulah
+   kenapa assertion `:640` lolos). Chip Yusuf Ali sendiri baris ke-8 pemilih
+   (±490dp, masih terlihat — itulah kenapa wait chip lolos).
+4. **Perilaku `waitUntilNodes` menguatkan ini** — ia mengembalikan node terakhir
+   tanpa throw bila predikat tak terpenuhi, jadi kegagalan tampil sebagai
+   `AssertionError` tanpa pesan di `assertTrue` berikutnya.
+
+**Perbaikan (hanya test, 1 berkas):** `NusantaraAndUtilitiesUiTest.kt`
+(test `quranEditionPickerSelectsTranslationAndKeepsItAcrossSurahs`):
+
+1. **Guard edisi aktif** — setelah klik chip, tunggu teks
+   "Active edition: EN • Author eng_abdullahyusufal"
+   (`quran_editions_active_fmt` EN + `edition.language.uppercase()` +
+   `edition.author` fixture). Teks ini muncul di pembaruan state yang SAMA
+   dengan detail baru (`selectEdition` onSuccess), jadi guard yang lolos
+   membuktikan klik chip + `selectEdition` jalan di UI — dan bila guard yang
+   gagal, CI berikutnya langsung menunjukkan klik/reload yang bermasalah,
+   bukan lipatan.
+2. **Gulir dulu, baru assert** — `scrollUntilPredicate(activity, stepPx = 200f)`
+   sampai `quran_copy_1` ada (langkah 200f — pelajaran G1-B: langkah 900f
+   melompati seksi pada density 1.0), lalu `waitUntilNodes` untuk
+   `yusufAliText`. Pola yang sama dengan test sekolah di berkas yang sama dan
+   fix #1 G1-B. Jarum dan assertion TIDAK dilemahkan (jarum penuh yang sama).
+3. **Cek buka-ulang yang sama** — pemilih masih mengembang setelah kembali
+   (`rememberSaveable`), jadi kartu ayat kembali di bawah lipatan; gulir dulu
+   dengan pola yang sama sebelum assert.
+
+**Berkas fix #2:** `NusantaraAndUtilitiesUiTest.kt` (+31/−6, hanya metode test
+ini) + laporan ini (§9). Registry 197, @Test 819, strings 1451/1451 — semua
+tetap. Tidak ada kode produksi disentuh; tidak ada test dilemahkan/dihapus/
+@Ignore. Validasi: **ktlint 0** (1 berkas diubah), **check-secrets OK**;
+tanda tangan helper yang dipakai diverifikasi dari kode
+(`scrollUntilPredicate(activity, stepPx, predicate)`, `assertNotNull`
+ter-import). **Catatan jujur:** eksekusi test Robolectric/Compose tetap tidak
+mungkin standalone (butuh hampir seluruh aplikasi; eksekusi Gradle lokal
+diketahui tidak andal) — **CI adalah verdict, target TOTAL=819**. Bila CI
+hijau, hipotesis lipatan terkonfirmasi end-to-end; bila guard edisi aktif yang
+gagal, akar masalah ada di klik/reload dan harus diselidiki ulang dari situ.

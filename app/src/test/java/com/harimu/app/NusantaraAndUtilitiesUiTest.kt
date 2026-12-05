@@ -650,15 +650,40 @@ class NusantaraAndUtilitiesUiTest {
             // Fixture test ini surah 18 ayat 1; teks Yusuf Ali yang di-seed
             // adalah "Praise be to Allah, the Cherisher and Sustainer...".
             val yusufAliText = "Praise be to Allah, the Cherisher and Sustainer of the worlds."
+            // Fix #2 G2-D: label edisi aktif membuktikan klik chip + selectEdition
+            // jalan — muncul di pembaruan state yang sama dengan detail baru.
+            val activeEditionText = "Active edition: EN • Author eng_abdullahyusufal"
+            val activeNodes = waitUntilNodes(activity) {
+                hasTextContaining(it, activeEditionText)
+            }
+            assertTrue(hasTextContaining(activeNodes, activeEditionText))
+            // Fix #2 G2-D: pemilih yang mengembang mendorong kartu ayat ke bawah
+            // lipatan — LazyColumn hanya mengomposisi item di viewport (~576dp
+            // setelah top bar; pemilih mengembang ±645dp + kartu kepala ±140dp
+            // mendorong ayat ke ~833dp), jadi teks ayat tidak ada di tree
+            // semantik. BUKAN reload gagal (jalur reload terbukti di
+            // QuranViewModelTest) dan BUKAN jarum (dua jarum gagal di titik
+            // yang sama). Gulir dulu sampai kartu ayat masuk viewport
+            // (langkah 200f — pelajaran G1-B: langkah 900f melompati seksi
+            // pada density 1.0), baru tunggu teks edisi baru.
+            val scrolledNodes = scrollUntilPredicate(activity, stepPx = 200f) {
+                findByTag(it, "quran_copy_1") != null
+            }
+            assertNotNull(findByTag(scrolledNodes, "quran_copy_1"))
             val editionNodes = waitUntilNodes(activity) { hasTextContaining(it, yusufAliText) }
             assertTrue(hasTextContaining(editionNodes, yusufAliText))
             // Kembali ke daftar lalu buka lagi: edisi pilihan tetap dipakai (G2-D).
             activity.onBackPressedDispatcher.onBackPressed()
             val returnedNodes = waitUntilNodes(activity) { findByTag(it, "quran_surah_18") != null }
             clickNode(findByTag(returnedNodes, "quran_surah_18")!!)
-            val reopenedNodes = waitUntilNodes(activity) {
-                findByTag(it, "quran_copy_1") != null && hasTextContaining(it, yusufAliText)
+            // Fix #2 G2-D: pemilih masih mengembang setelah kembali
+            // (rememberSaveable), jadi kartu ayat kembali di bawah lipatan —
+            // gulir dulu seperti di atas.
+            val reopenedScrolled = scrollUntilPredicate(activity, stepPx = 200f) {
+                findByTag(it, "quran_copy_1") != null
             }
+            assertNotNull(findByTag(reopenedScrolled, "quran_copy_1"))
+            val reopenedNodes = waitUntilNodes(activity) { hasTextContaining(it, yusufAliText) }
             assertTrue(hasTextContaining(reopenedNodes, yusufAliText))
         }
     }
