@@ -116,6 +116,16 @@ class DuplicateFinderViewModelTest {
         val (oldest, newest) = seedDuplicates()
         val vm = viewModel(protected = setOf(newest.absolutePath))
         vm.scanNow()
+        // Fix #3 G2-E: ekspektasi lama salah — berkas dilindungi TIDAK masuk
+        // seleksi default (scanNow menguranginya), jadi tidak ada yang
+        // dipilih dan deleteSelectedNow() mengembalikan null sesuai kontrak
+        // terdokumentasinya ("null bila tidak ada yang dipilih"); `!!` di
+        // sini melempar NPE di CI (:119). Perlindungan yang benar diuji
+        // dengan memaksa berkas dilindungi masuk seleksi (pola toggleFile
+        // seperti neverDeletesLastCopy): mesin harus menolaknya.
+        assertTrue(vm.state.value.selectedPaths.isEmpty())
+        assertNull(vm.deleteSelectedNow())
+        vm.toggleFile(newest.absolutePath, true)
         val deleted = vm.deleteSelectedNow()!!
         assertEquals(0, deleted.deletedCount)
         assertEquals(1, deleted.skippedProtected)

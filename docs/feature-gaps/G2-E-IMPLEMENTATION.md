@@ -236,3 +236,115 @@ simbol proyek lain):
 
 **Sisa risiko (jujur):** eksekusi test Robolectric/Compose tetap tidak pernah
 jalan lokal — CI adalah verdict, target TOTAL=844.
+
+## 9. Fix #2 — import `CompositionLocalProvider` hilang
+
+**CI MERAH pada head `d2f7694e` (fix #1): TOTAL=0 FAILURES=0 — 0 test jalan;
+kompilasi test GAGAL.** 2 error di `GapWave2ScreensTest.kt`: import
+`androidx.compose.runtime.CompositionLocalProvider` hilang saat harness
+disalin dari `GapWave1ScreensTest` (dipakai di `setTestContent`); error
+ke-2 di :176 hanyalah kaskade dari yang pertama. **Perbaikan (1 berkas,
++1/−0):** tambah 1 baris import; tanpa perubahan lain. Angka tetap:
+registry 198, @Test 844, strings 1478/1478. Pushed sebagai `06f1c1a9`.
+
+## 10. Fix #3 — NPE `!!` pada seleksi kosong + tombol hapus di bawah lipatan
+
+**CI MERAH pada head `06f1c1a9` (unit-tests run 47510211000, android-ci run
+47510211068): TOTAL=844 FAILURES=2 ERRORS=0 SKIPPED=0; kompilasi main +
+test LOLOS PENUH (0 `e: file://`), check-secrets OK, gateway +
+instrumented hijau. 842/844 lolos; TIDAK ada test lama gagal — bukan
+regresi. Keduanya test BARU G2-E, deterministik (identik di kedua run,
+bukan flake).**
+
+### 10.1 Test 1 — `deleteSelectedNow_protectedFileNotDeleted`, NPE di :119
+
+**Akar masalah (bug di TEST, bukan produksi — dibuktikan dari kode):**
+`deleteSelectedNow()` punya kontrak terdokumentasi di KDoc-nya
+(`DuplicateFinderViewModel.kt:151-153`): "Mengembalikan null bila tidak
+ada hasil pindai atau tidak ada yang dipilih" — dan kodenya
+(`:154-156`) memang `return null` bila `selectedPaths` kosong. Di test
+ini satu-satunya kandidat hapus adalah berkas yang dilindungi, dan
+`scanNow` mengeluarkan berkas dilindungi dari seleksi default
+(`:111-114`), jadi `selectedPaths` kosong → `vm.deleteSelectedNow()!!`
+(:119) melempar NPE. Test ini tidak pernah menguji perlindungan sama
+sekali: berkas selamat hanya karena tidak pernah dipilih, bukan karena
+ditolak mesin.
+
+**Perbaikan (hanya test):** test direstrukturisasi agar menguji jalur
+perlindungan yang sebenarnya — (1) assert `selectedPaths` kosong setelah
+pindai; (2) assert `deleteSelectedNow()` mengembalikan `null` sesuai
+kontrak; (3) paksa berkas dilindungi masuk seleksi via `toggleFile`
+(pola yang sama dengan `neverDeletesLastCopy` di berkas yang sama —
+simulasi job yang dimulai setelah pindai / pemanggil langsung), lalu
+assert `deletedCount == 0`, `skippedProtected == 1`, kedua berkas masih
+ada, kelompok utuh 1×2. Ekspektasi lama (`deletedCount == 0` +
+`skippedProtected == 1` dari panggilan yang mengembalikan null)
+dihapus karena TERBUKTI salah dari kode — bukan dilemahkan: jalur
+penolakan mesin kini justru diuji, sebelumnya tidak.
+
+### 10.2 Test 2 — `duplicateFinderScreen_scanMenampilkanKelompokDuplikat`, assert :116
+
+**Akar masalah (lipatan LazyColumn — pola yang sama dengan G2-D fix
+#2):** assert yang gagal di :116 adalah `dup_delete_button` — BUKAN
+`dup_group_0` (:114) dan BUKAN `dup_summary_card` (:115); keduanya
+**lolos**. Jadi pindai selesai, fase READY, kelompok tampil. Satu-satunya
+gate tombol hapus di layar (`DuplicateFinderScreen.kt:299`) adalah
+`state.selectedPaths.isNotEmpty()` — dan gate itu TERPENUHI di test ini:
+startup tidak membuat job dan tidak menulis ke outputsDir
+(`HariMuApp.kt:139,144` hanya `clearTempCache` +
+`recoverStaleRunning`), jadi provider nyata mengembalikan protected
+kosong → `selectedPaths = {newest}`. Yang tersisa hanya satu penjelasan:
+tombol adalah item TERAKHIR LazyColumn dan belum terkomposisi. Hitungan
+dari kode (viewport test w360dp-h640dp, density 1.0; `Tokens.kt:22-30`
+spacing md=16/xs=8): top bar 64dp + status bar 24dp → viewport
+±552dp; item 1 (kartu ringkasan ±268dp + header grup + tombol pindai
+ulang) ±332dp; kartu grup ±192dp → tombol hapus mulai ±556dp — di bawah
+lipatan. LazyColumn tanpa `beyondBounds` hanya mengomposisi item di
+viewport, jadi tag tidak ada di tree semantik betapa pun lama
+menunggunya (loop tunggu 150×100ms tidak bisa membantu).
+
+**Perbaikan (hanya test):** tambah helper `scrollUntilPredicate`
+(pola `NusantaraAndUtilitiesUiTest.kt:889-893`, langkah 200f —
+pelajaran G1-B) ke `GapWave2ScreensTest.kt`; setelah kelompok ditemukan
+dan kartu ringkasan di-assert, gulir sampai `dup_delete_button` muncul,
+baru assert tombol + checkbox. Assert jarum tidak dilemahkan (tag yang
+sama, tanpa substring).
+
+### 10.3 Bukti kotlinc RUNTIME — LOLOS, 16 checks PASS, exit 0
+
+Bukti tersimpan persisten di
+`~/workspace/harimu-local-logs/kotlinc-proof-g2e-fix3/` (`ProofMain.kt`,
+`compile.sh`, `run.log` 16 PASS; output script: compile exit 0, run
+exit 0). ViewModel +
+engine ASLI dikompilasi (compiler 2.2.10, tanpa plugin Compose — tidak
+ada kode Compose di jalur ini) + stub JVM polos bertanda STUB
+(`FileStorageManager` berparameter + `androidx.lifecycle.ViewModel` /
+`viewModelScope` di `Dispatchers.Default`; bukti hanya memanggil fungsi
+suspend `...Now()` langsung, tidak pernah memakai pembungkus
+`viewModelScope`):
+
+- **KONTROL NEGATIF — pola lama mereproduksi CI :119:** protected =
+  {newest}, `scanNow()`, `deleteSelectedNow()!!` → NPE tertangkap
+  (plus `selectedPaths` kosong — alasannya).
+- **Pola baru:** `selectedPaths` kosong → `deleteSelectedNow() == null`
+  → `toggleFile(newest, true)` → `deletedCount == 0`,
+  `skippedProtected == 1`, kedua berkas ada, kelompok utuh 1×2.
+- **KONTROL POSITIF:** alur hapus tanpa perlindungan (test yang sudah
+  lolos di CI) tetap lolos — 1 terhapus, tertua tersisa, kelompok habis.
+- **GATE LAYAR:** protected = ∅ (seperti provider nyata di lingkungan
+  test tanpa job) → `selectedPaths == {newest}` (tidak kosong) dan 1
+  kelompok tampil — gate `isNotEmpty()` tombol hapus terpenuhi, jadi
+  absennya tombol dari tree semantik hanya bisa karena lipatan.
+
+### 10.4 Angka + validasi
+
+Registry 198, @Test 844, strings 1478/1478 — **tetap** (fix ini hanya
+test, 2 berkas). **ktlint 0** pada 2 berkas yang diubah (`--relative`,
+`$?` langsung); **check-secrets OK.**
+
+**Sisa risiko (jujur):** bagian Compose (gulir → tombol muncul) tidak
+bisa dieksekusi di kotlinc — bukti runtime mencakup jalur ViewModel +
+gate seleksi, bukan tree semantik; **CI adalah verdict, target
+TOTAL=844**. Bila CI masih merah di assert tombol, lipatan bukan
+penyebabnya dan yang harus diselidiki ulang adalah komposisi item
+LazyColumn di harness ini.

@@ -113,6 +113,17 @@ class GapWave2ScreensTest {
                 }
                 assertNotNull("Expected dup_group_0 setelah pindai", found)
                 assertNotNull(findByTag(nodes, "dup_summary_card"))
+                // Fix #3 G2-E: tombol hapus adalah item terakhir LazyColumn —
+                // setelah kartu ringkasan (±332dp) + kartu grup (±192dp)
+                // posisinya ±556dp, di bawah lipatan viewport ±552dp (top
+                // bar 64dp + status bar 24dp), jadi LazyColumn belum
+                // mengomposisinya. BUKAN seleksi kosong: pindai selesai dan
+                // grup tampil, dan selectedPaths = {newest} (default minus
+                // protected kosong di lingkungan test). Gulir dulu
+                // (langkah 200f — pelajaran G1-B) sampai tombol muncul.
+                nodes = scrollUntilPredicate(activity, stepPx = 200f) {
+                    findByTag(it, "dup_delete_button") != null
+                }
                 assertNotNull(findByTag(nodes, "dup_delete_button"))
                 // Checkbox berkas terbaru (indeks 1) ada; yang tertua dipertahankan.
                 assertNotNull(findByTag(nodes, "dup_file_checkbox_0_1"))
@@ -235,5 +246,28 @@ class GapWave2ScreensTest {
         val action = node.config.getOrNull(SemanticsActions.OnClick)?.action
             ?: error("Semantics node ${node.config.getOrNull(SemanticsProperties.TestTag)} has no OnClick action")
         action.invoke()
+    }
+
+    // Pola NusantaraAndUtilitiesUiTest:889 — gulir LazyColumn selangkah demi
+    // selangkah sampai predikat terpenuhi (langkah 200f — pelajaran G1-B:
+    // langkah 900f melompati seksi pada density 1.0).
+    private fun scrollUntilPredicate(
+        activity: MainActivity,
+        stepPx: Float = 900f,
+        predicate: (List<SemanticsNode>) -> Boolean
+    ): List<SemanticsNode> {
+        repeat(20) {
+            flushMainUi(activity, frames = 2)
+            val nodes = collectSemanticsNodes(activity.window.decorView)
+            if (predicate(nodes)) return nodes
+            val scrollable = nodes.lastOrNull { node ->
+                node.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange) != null &&
+                    node.config.getOrNull(SemanticsActions.ScrollBy) != null
+            } ?: nodes.lastOrNull { it.config.getOrNull(SemanticsActions.ScrollBy) != null }
+                ?: return nodes
+            scrollable.config.getOrNull(SemanticsActions.ScrollBy)?.action?.invoke(0f, stepPx)
+            flushMainUi(activity, frames = 2)
+        }
+        return collectSemanticsNodes(activity.window.decorView)
     }
 }
