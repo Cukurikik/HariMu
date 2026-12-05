@@ -207,3 +207,57 @@ Tanpa dependensi baru, tanpa mengubah ID/grup/consent/logika tool. Pemakaian ber
 ### Sisa risiko (jujur)
 
 - Eksekusi test Robolectric/Compose tetap tidak pernah jalan lokal — **CI adalah verdict, target TOTAL=858 FAILURES=0**.
+
+## 9. Fix #2 — CI MERAH: 1 test gagal, count-lock CORE 28→29 terlewat
+
+**CI G2-F fix #1 MERAH (head `6fa809bd`, unit-tests run 47551146062, android-ci run 47551145978): TOTAL=858 FAILURES=1 ERRORS=0 SKIPPED=0 — 857/858 lolos. Build + instrumented + gateway sukses, check-secrets OK, 0 `e: file://` — fix #1 import `Spellcheck` TERBUKTI benar. Tepat 1 test gagal, deterministik, identik di kedua workflow — bukan flake (unit log :936):**
+
+```
+VideoForgeBatch2AndEditorTest > registryHasCore01AndAllBatch2VideoToolsAndLeavesVid07Stub FAILED
+    java.lang.AssertionError at VideoForgeBatch2AndEditorTest.kt:141
+```
+
+### Akar masalah (dengan bukti kode/baris)
+
+**Satu count-lock terlewat: agen G2-F mengubah berkas ini +1/−1 (total registry 198→199) tapi tidak memperbarui hitungan grup CORE 28→29.** Bukti:
+
+1. `VideoForgeBatch2AndEditorTest.kt:141` menegaskan `assertEquals(28, ToolRegistry.countByGroup(ToolGroup.CORE))`, sedangkan CORE kini **29** setelah G2-F menambah CORE-29. Baris 140 (`assertEquals(199, ToolRegistry.allTools.size)`) **lolos** di CI — registry-nya benar, ekspektasi test-nya yang basi.
+2. `ToolRegistryTest.kt:18` sudah mengharapkan 29 untuk CORE — dan test itu **lolos** di run CI yang sama, melawan registry yang sama: nilai runtime `countByGroup(CORE)` memang 29.
+3. CORE-29 memang terdaftar: `AiCloudTools.kt:1034` (`override val id = "CORE-29"`, `grammarTool()`) + `ProviderFunctions.kt:91`.
+4. Grep seluruh `countByGroup(ToolGroup.*)` di `app/src/test`: hanya dua kemunculan CORE (ToolRegistryTest.kt:18 sudah 29; VideoForgeBatch2AndEditorTest.kt:141 ini) — tidak ada count-lock stale lain. `:142 VIDEO=30` masih benar (G2-F tidak menambah tool VIDEO; ToolRegistryTest.kt:19 juga 30).
+
+Ini memperbaiki ekspektasi test yang salah dengan bukti kode (CORE-29 memang terdaftar) — **BUKAN melemahkan test**: tidak ada assertion yang dihapus/dilemahkan, tidak ada produksi yang diubah.
+
+### Perbaikan (1 berkas test, +1/−1, tanpa perubahan logika/produksi)
+
+`app/src/test/java/com/harimu/app/VideoForgeBatch2AndEditorTest.kt:141`:
+
+```kotlin
+assertEquals(29, ToolRegistry.countByGroup(ToolGroup.CORE))
+```
+
+### Angka (tetap — fix ini tidak menambah apa pun)
+
+| | Sebelum | Sesudah |
+|---|---|---|
+| Registry | 199 | **199** |
+| @Test | 858 | **858** (dihitung ulang dari disk) |
+| Strings ID / EN | 1478 / 1478 | **1478 / 1478** (dihitung ulang dari disk) |
+| Dependensi baru | — | **tidak ada** |
+
+### Validasi
+
+- **ktlint: 0** pada berkas yang diubah (`--relative`, `$?` langsung).
+- **check-secrets: OK.**
+- **Gradle lokal: GAGAL dengan sebab infrastruktur yang sudah dikenal (bukan kode).** Single-test `:app:testDebugUnitTest --tests "...registryHasCore01AndAllBatch2VideoToolsAndLeavesVid07Stub"` mati di `:app:processDebugNavigationResources` setelah 2m 29s — `Could not resolve androidx.glance:glance-appwidget:1.2.0`, `Could not HEAD .../com.android.application.gradle.plugin-9.1.1.jar` → `Connection reset` (GRADLE_EXIT=1). MITM proxy lokal sudah dihidupkan dulu (127.0.0.1:18080 UP); ini pola kegagalan egress Gradle lokal yang sama seperti fase-fase sebelumnya.
+- **Bukti kotlinc — test yang gagal DIEKSEKUSI langsung, dengan kontrol negatif.** Bukti persisten di `~/workspace/harimu-local-logs/kotlinc-proof-g2f-fix2/` (`compile.sh`, `compile.log`, `run-old.log`, `run-new.log`, `extract-tools.py`, `tools.json`, `fn-provider.json`, `gen-providers.py`, `gen/`, `real/`, `stubs/`, `harness/`, `libs/`):
+  - **Ekstraksi mekanis dari sumber ASLI** (`extract-tools.py`): 5 pola definisi tool (`object : Tool`, `DedicatedTool(`, `PdfVaultTool(`, `AliasTool(`, `StubTool(`) + 1 factory (`cloudImageTool`, 7 tool IMAGE IMG-13..18,20 — id dari argumen call site, grup dari badan factory). Validasi ekstraktor: **199 tool, 0 masalah parse, 0 duplikat id, 0 terbuang**; per grup **AUDIO 28 / CONVERTER 29 / CORE 29 / IMAGE 48 / NUSANTARA 13 / PDF 22 / VIDEO 30** — persis sama dengan count-lock `ToolRegistryTest.kt:18-24` yang lolos di CI. Tidak ada `isStub=true` di registry mana pun (VID-07 sudah diimplementasi Fase 11).
+  - **Kompilasi kotlinc 2.2.10, exit 0**: `ToolModels.kt` + `ToolRegistry.kt` **ASLI** + `ProvidersGenerated.kt` (dibangkitkan dari `tools.json` — id/grup/isStub/route dari sumber asli, sisanya konstanta stub) + stub `InternalMediaTestTool` (id `DEV-REMUX` verbatim, fallback tidak pernah terpicu) + stub permukaan impor ToolModels (dipinjam dari bukti fix #1) + `GrammarCheckApi.kt` asli. Kelas Compose runtime dari AAR asli (`material-icons-core/extended`, `ui`, `ui-graphics`, `runtime`, `ui-unit` 1.8.1 + `ui-util` + `ui-geometry` — `ui-unit` ditambah karena `StarKt.getStar` butuh `Dp` saat runtime).
+  - **Kontrol negatif (ekspektasi lama 28): exit 1** — `registry: total=199 CORE=29 VIDEO=30 AUDIO=28 IMAGE=48 PDF=22 CONVERTER=29 NUSANTARA=13 duplicates=[]`, lalu `AssertionError: expected:<28> but was:<29>` — pesan dan nilai identik dengan kegagalan CI di `:141`.
+  - **Varian baru (ekspektasi 29): exit 0, `SEMUA ASSERTION LOLOS`** — seluruh isi metode test yang gagal (total 199, CORE, VIDEO, CORE-01 + `dedicatedRoute=VIDEO_EDITOR`, 12 VID batch-2, VID-07) + seluruh count-lock grup lain + `duplicateIds()` kosong.
+  - Catatan jujur: yang dieksekusi adalah **logika registry + assertion test yang sama**, dengan daftar tool yang diekstrak mekanis dari sumber asli — bukan kompilasi seluruh aplikasi (closure provider penuh butuh engine Media3/Room/FFmpeg dan tidak muat di RAM VM ini). Nilai runtime yang diukur harness (CORE=29) sama persis dengan nilai yang diukur CI pada run 47551146062.
+
+### Sisa risiko (jujur)
+
+- Eksekusi test Robolectric/Compose tetap tidak pernah jalan lokal — **CI adalah verdict, target TOTAL=858 FAILURES=0**.
+
