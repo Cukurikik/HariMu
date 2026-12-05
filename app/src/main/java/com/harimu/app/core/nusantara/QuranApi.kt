@@ -36,9 +36,27 @@ interface QuranApi {
 
 class HttpQuranApi(private val cache: ApiCache? = null, private val baseUrl: String = DEFAULT_BASE_URL) : QuranApi {
 
-    override suspend fun surahs(): List<QuranSurah> = QuranJson.parseSurahs(
-        NusantaraHttp.getText(NusantaraHttp.url(baseUrl, "surah").toString(), SERVICE)
-    )
+    /**
+     * Daftar surah (G2-D): sebelumnya diunduh ulang pada setiap buka layar
+     * Qur'an — kini di-cache STATIC (30 hari) bila [cache] tersedia, sama
+     * seperti rincian surah; daftar 114 surah tidak berubah. Bila cache
+     * mati, jalur lama (unduh langsung) tetap dipakai.
+     */
+    override suspend fun surahs(): List<QuranSurah> {
+        val body = if (cache != null) {
+            cache.getOrFetch(
+                key = cache.key("NUS-10", "surah-list"),
+                functionId = "NUS-10",
+                providerId = "quran-api-id",
+                ttl = CacheTtlClass.STATIC,
+                parse = { it },
+                fetchRaw = { NusantaraHttp.getText(NusantaraHttp.url(baseUrl, "surah").toString(), SERVICE) }
+            ).value
+        } else {
+            NusantaraHttp.getText(NusantaraHttp.url(baseUrl, "surah").toString(), SERVICE)
+        }
+        return QuranJson.parseSurahs(body)
+    }
 
     /**
      * Rincian surah (C-06): respons kanonik ~349 KB diunduh ulang pada setiap

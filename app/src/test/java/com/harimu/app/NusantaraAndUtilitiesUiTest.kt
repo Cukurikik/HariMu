@@ -28,8 +28,12 @@ import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import com.harimu.app.core.area.AreaEntry
 import com.harimu.app.core.area.AreaLookupApi
 import com.harimu.app.core.area.AreaLookupRepository
+import com.harimu.app.core.data.ApiCacheDao
+import com.harimu.app.core.data.ApiCacheEntity
 import com.harimu.app.core.design.HariMuTheme
 import com.harimu.app.core.design.ThemeMode
+import com.harimu.app.core.network.ApiCache
+import com.harimu.app.core.network.CacheTtlClass
 import com.harimu.app.core.nusantara.Doa
 import com.harimu.app.core.nusantara.DoaApi
 import com.harimu.app.core.nusantara.DoaRepository
@@ -45,6 +49,7 @@ import com.harimu.app.core.nusantara.PesantrenApi
 import com.harimu.app.core.nusantara.PesantrenRegion
 import com.harimu.app.core.nusantara.PesantrenRepository
 import com.harimu.app.core.nusantara.QuranApi
+import com.harimu.app.core.nusantara.QuranFallbackApi
 import com.harimu.app.core.nusantara.QuranRepository
 import com.harimu.app.core.nusantara.QuranSurah
 import com.harimu.app.core.nusantara.QuranSurahDetail
@@ -107,6 +112,7 @@ import java.io.IOException
 import java.time.LocalTime
 import java.util.Locale
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -586,6 +592,74 @@ class NusantaraAndUtilitiesUiTest {
 
     @Test
     @Config(qualifiers = "w360dp-h640dp")
+    fun quranEditionPickerSelectsTranslationAndKeepsItAcrossSurahs() {
+        withMainActivity { activity ->
+            val container = (activity.application as HariMuApp).container
+            val dao = FakeQuranCacheDao()
+            val cache = ApiCache(dao, nowMillis = { 1_000_000L })
+            runBlocking {
+                val indexKey = cache.key("NUS-10", "editions-index")
+                assertTrue(
+                    cache.putRaw(
+                        indexKey,
+                        "NUS-10",
+                        "quran-api-jsdelivr",
+                        quranEditionsIndexJson(),
+                        CacheTtlClass.STATIC
+                    )
+                )
+                listOf(
+                    "ara-quranuthmanihaf.json" to quranEditionFile(18, 1 to "الْحَمْدُ لِلَّهِ"),
+                    "ind-indonesianislam.json" to quranEditionFile(18, 1 to "Segala puji bagi Allah."),
+                    "eng-abdelhaleem.json" to quranEditionFile(18, 1 to "Praise be to Allah."),
+                    "eng-abdullahyusufal.json" to quranEditionFile(
+                        18,
+                        1 to "Praise be to Allah, the Cherisher and Sustainer of the worlds."
+                    )
+                ).forEach { (fileName, body) ->
+                    assertTrue(
+                        cache.putRaw(
+                            cache.key("NUS-10", "edition", fileName),
+                            "NUS-10",
+                            "quran-api-jsdelivr",
+                            body,
+                            CacheTtlClass.STATIC
+                        )
+                    )
+                }
+            }
+            val repository = QuranRepository(api = FakeQuranApi(), fallbackApi = QuranFallbackApi(cache))
+            val quranOwner = FakeVmOwner()
+            seedViewModel(quranOwner, QuranViewModel(repository))
+            setTestContent(activity, isEnglish = true, vmOwner = quranOwner) {
+                QuranScreen(container = container, isEnglish = true, onBack = {})
+            }
+            val surahListNodes = waitUntilNodes(activity) { findByTag(it, "quran_surah_18") != null }
+            clickNode(findByTag(surahListNodes, "quran_surah_18")!!)
+            val verseNodes = waitUntilNodes(activity) { findByTag(it, "quran_copy_1") != null }
+            assertTrue(hasTextContaining(verseNodes, "Praise be to Allah"))
+            // Pemilih edisi (G2-D): daftar edisi dimuat dari indeks yang di-cache.
+            val toggleNodes = waitUntilNodes(activity) { findByTag(it, "quran_editions_toggle") != null }
+            clickNode(findByTag(toggleNodes, "quran_editions_toggle")!!)
+            val chipNodes = waitUntilNodes(activity) {
+                findByTag(it, "quran_edition_eng_abdullahyusufal") != null
+            }
+            clickNode(findByTag(chipNodes, "quran_edition_eng_abdullahyusufal")!!)
+            val editionNodes = waitUntilNodes(activity) { hasTextContaining(it, "Most Gracious, Most Merciful") }
+            assertTrue(hasTextContaining(editionNodes, "Most Gracious, Most Merciful"))
+            // Kembali ke daftar lalu buka lagi: edisi pilihan tetap dipakai (G2-D).
+            activity.onBackPressedDispatcher.onBackPressed()
+            val returnedNodes = waitUntilNodes(activity) { findByTag(it, "quran_surah_18") != null }
+            clickNode(findByTag(returnedNodes, "quran_surah_18")!!)
+            val reopenedNodes = waitUntilNodes(activity) {
+                findByTag(it, "quran_copy_1") != null && hasTextContaining(it, "Most Gracious, Most Merciful")
+            }
+            assertTrue(hasTextContaining(reopenedNodes, "Most Gracious, Most Merciful"))
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp")
     fun doasSchoolsSundaneseTtsAndBackupRenderStatesAndScrollableCompact() {
         withMainActivity { activity ->
             val container = (activity.application as HariMuApp).container
@@ -946,6 +1020,53 @@ class NusantaraAndUtilitiesUiTest {
                 )
             )
         )
+    }
+
+    private class FakeQuranCacheDao : ApiCacheDao {
+        val map = LinkedHashMap<String, ApiCacheEntity>()
+        override suspend fun getByKey(key: String): ApiCacheEntity? = map[key]
+        override suspend fun put(entity: ApiCacheEntity) {
+            map[entity.key] = entity
+        }
+
+        override suspend fun deleteByKey(key: String) {
+            map.remove(key)
+        }
+
+        override suspend fun deleteExpired(now: Long): Int {
+            val expired = map.values.filter { it.expiresAt <= now }
+            expired.forEach { map.remove(it.key) }
+            return expired.size
+        }
+
+        override suspend fun clearAll() {
+            map.clear()
+        }
+
+        override suspend fun count(): Int = map.size
+        override suspend fun totalBytes(): Long =
+            map.values.sumOf { it.responseJson.toByteArray(Charsets.UTF_8).size.toLong() }
+
+        override suspend fun pruneOldest(count: Int) {
+            repeat(count) { map.keys.firstOrNull()?.let { map.remove(it) } }
+        }
+    }
+
+    /** Indeks edisi sintetis (G2-D): 14 edisi kurasi dari `QuranFallbackApi`. */
+    private fun quranEditionsIndexJson(): String {
+        val curated = QuranFallbackApi.CURATED_EDITION_IDS.joinToString(",") { id ->
+            val language = if (id.startsWith("ind_")) "Indonesian" else "English"
+            val name = id.replace('_', '-')
+            """"$id":{"name":"$name","author":"Author $id","language":"$language"}"""
+        }
+        return "{$curated}"
+    }
+
+    private fun quranEditionFile(chapter: Int, vararg verses: Pair<Int, String>): String {
+        val items = verses.joinToString(",") { (number, text) ->
+            """{"chapter":$chapter,"verse":$number,"text":"$text"}"""
+        }
+        return """{"quran":[$items]}"""
     }
 
     private class FakeQuranApi : QuranApi {

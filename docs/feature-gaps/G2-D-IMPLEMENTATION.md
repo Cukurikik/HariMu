@@ -1,0 +1,211 @@
+# Fase G2-D — Al-Qur'an: terjemahan multi-bahasa + cache, perbaikan NUS-10
+
+**Tanggal:** 2026-12-05 · **Sumber:** `~/workspace/research_notes/harimu-feature-gaps/report.md` §S-4 +
+`docs/public-api-expansion/03-EXISTING-FEATURE-IMPROVEMENTS.md` F3-B-03 / F3-C-06 ·
+**Status:** implementasi selesai di disk, menunggu verifikasi parent + push + CI.
+
+## 1. Verifikasi dari kode dulu (bukan dari dokumen)
+
+S-4 ternyata **sebagian besar SUDAH ada di kode** — pola yang sama seperti 4 dari 5 item G1-B.
+Yang sudah ada (semuanya dibaca dari berkas, bukan dari dokumen):
+
+1. **Detail surah kanonik SUDAH di-cache STATIC 30 hari** —
+   `HttpQuranApi.surah(number)` (`core/nusantara/QuranApi.kt:44-68`, KDoc: "Kini di-cache
+   STATIC (30 hari)"), lewat `ApiCache.getOrFetch` kunci `cache.key("NUS-10", "surah", number)`.
+2. **Pemilih terjemahan multi-bahasa SUDAH ada** — 14 edisi kurasi dari indeks `editions.json`
+   (`QuranFallbackApi.translationEditions()` + `QuranEditionsJson.parse`, indeks di-cache
+   STATIC; `CURATED_EDITION_IDS` = 6 `ind_*` + 8 `eng_*`:
+   indonesianislam, jalaladdinalmah, kingfahdcomplex, muhammadquraish, thesabiqcompany, unknown;
+   abdelhaleem, abdullahyusufal, mohammedmarmadu, mustafakhattabg, muhammadtaqiudd, muhammadasad,
+   ahmedali, maududi). `surahWithEdition()` hanya mengganti slot bahasa yang dipilih
+   (slot lain tetap Kemenag/Abdel Haleem). Repository: `QuranRepository.translationEditions()` +
+   `surahWithEdition()` (`core/nusantara/QuranRepository.kt`). ViewModel: `loadEditions()` /
+   `selectEdition()` (`feature/nusantara/QuranViewModel.kt`). Layar: `QuranEditionPicker` dengan
+   FilterChips + test tag `quran_editions_toggle`, `quran_edition_<id>`, `quran_edition_default`
+   (`feature/nusantara/QuranScreen.kt:419,459,468`).
+3. **Rantai fallback C-06 SUDAH ada** — kanonik quran-api-id → jsDelivr → Quran Cloud →
+   firebaseio (`ProviderChain` + provider override + atribusi sumber), plus test rantai
+   (`QuranFallbackChainTest.kt`, `RepositoryCacheTest.kt` — termasuk
+   `quranSurahDetailServedFromStaticCacheWithoutNetwork` dan
+   `quranSurahWithEditionReplacesOnlyChosenLanguageSlot`).
+4. **Semuanya SUDAH di-wire** di `HariMuApp.kt:99-104`
+   (`QuranRepository(api = HttpQuranApi(apiCache), fallbackApi = QuranFallbackApi(apiCache),
+   cloudApi = HttpQuranCloudApi(apiCache), firebaseApi = HttpQuranFirebaseApi(apiCache))`).
+
+Yang benar-benar **KURANG** (pekerjaan nyata G2-D):
+
+1. **Pilihan edisi hilang saat navigasi** — `openSurah()` selalu memuat kanonik;
+   `closeSurah()` menghapus `selectedEdition`. Pengguna harus memilih ulang tiap surah.
+2. **Daftar surah kanonik `surahs()` TIDAK di-cache** — diunduh ulang pada setiap buka layar
+   Qur'an (hanya detail `surah(number)` yang di-cache). Ini persis keluhan di F3-B-03
+   ("surah 349 KB diunduh ulang tiap buka").
+3. **TIDAK ADA test** untuk `QuranEditionsJson.parse`, `QuranRepository.translationEditions()`,
+   ViewModel `loadEditions`/`selectEdition`, maupun picker UI.
+
+## 2. Yang dikerjakan
+
+### 2.1 Cache daftar surah — `core/nusantara/QuranApi.kt`
+
+`surahs()` kini read-through `ApiCache` dengan kunci `cache.key("NUS-10", "surah-list")`,
+TTL `CacheTtlClass.STATIC` (30 hari) — pola yang sama persis seperti `surah()` di berkas yang
+sama. Bila cache mati (`cache == null`), jalur lama (unduh langsung) tetap dipakai.
+KDoc mencatat perubahan ini. Tidak ada mekanisme cache baru; tidak ada dependensi baru.
+
+### 2.2 Persistensi pilihan edisi — `core/data/SettingsRepository.kt` + `feature/nusantara/QuranViewModel.kt`
+
+- `SettingsRepository`: kunci baru `QURAN_LAST_EDITION_ID` (`quran_last_edition_id`);
+  field `AppSettings.quranLastEditionId: String = ""` + pemetaan flow; getter
+  `open suspend fun quranLastEditionId()` + setter `open suspend fun setQuranLastEditionId(id)`
+  (keduanya `open` agar test bisa memakai fake in-memory — pola A9-B02, sama seperti
+  `prayerLastCity`); disertakan di `applyImported` (backup/restore ikut membawa pilihan edisi).
+- `QuranViewModel`: konstruktor mendapat `settings: SettingsRepository? = null` (opsional,
+  default null — semua situs konstruksi lama tetap kompilasi); `Factory` meneruskan
+  `container.settings`. `openSurah()` memakai `repository.surahWithEdition(number, edition)`
+  bila `selectedEdition != null`. `closeSurah()` **tidak lagi** menghapus `selectedEdition`.
+  `selectEdition()` hanya menyimpan id bila pemuatan detail berhasil (gagal → nilai tersimpan
+  tidak berubah, jadi yang tersimpan selalu cocok dengan yang tampil). `loadEditions()`
+  `onSuccess` memulihkan edisi tersimpan dari settings bila cocok dengan edisi yang dimuat;
+  id yang tidak dikenal diabaikan (tidak dihapus dari settings).
+
+Interface `Tool` TIDAK berubah. `ToolRegistry`/`ToolContract` TIDAK disentuh.
+
+## 3. Tests (13 baru)
+
+### 3.1 `app/src/test/java/com/harimu/app/QuranEditionsTest.kt` — baru, 190 baris, 6 test (Robolectric)
+
+Pola `RepositoryCacheTest` (`FakeApiCacheDao` + cache seeded + base URL `offline.invalid`):
+
+1. `parseReturnsExactlyFourteenCuratedEditionsInOrder` — indeks sintetis 14 kurasi + 1 entri
+   bahasa Prancis + 1 entri Inggris non-kurasi → hasil tepat 14, urutan = `CURATED_EDITION_IDS`.
+2. `parseSkipsUnknownLanguageMissingNameAndBlankName` — id kurasi berbahasa Prancis, nama
+   kosong, indeks kosong → hasil kosong (parser tidak mengarang edisi).
+3. `translationEditionsServedFromSeededIndexCache` — 14 edisi dari indeks yang di-seed di cache
+   (tanpa jaringan).
+4. `translationEditionsFailsHonestlyWithoutFallbackApi` — repository tanpa `fallbackApi` gagal
+   jujur (tidak mengembalikan daftar kosong diam-diam).
+5. `surahsServedFromStaticCacheWithoutNetwork` — daftar 2 surah dari cache STATIC (tanpa jaringan).
+6. `surahWithEditionViaRepositorySetsSourceProvider` — Yusuf Ali mengganti slot EN saja,
+   ID tetap Kemenag, latin `""`, `lastSourceProviderId == "quran-api-jsdelivr"`.
+
+### 3.2 `app/src/test/java/com/harimu/app/QuranViewModelTest.kt` — baru, 251 baris, 6 test (Robolectric)
+
+Pola `waitUntil` + shadow-looper dari `TriviaViewModelTest`/`PrayerTimesLastCityTest`;
+`FakeSettingsRepository` in-memory (DataStore asli hang di Robolectric — A9-B02);
+`FakeQuranApi` (surah 18 Al-Kahf, 1 ayat) + cache seeded (indeks + 4 berkas edisi,
+surah 18 ayat 1):
+
+1. `loadEditionsLoadsFourteenAndRestoresSavedEdition` — id tersimpan `eng_abdullahyusufal`
+   dipulihkan saat edisi dimuat.
+2. `loadEditionsIgnoresUnknownSavedEdition` — id tersimpan `eng_tidakada` → `selectedEdition` null.
+3. `selectEditionPersistsIdAndReloadsDetailWithEdition` — pilih Yusuf Ali → teks ayat berubah
+   + id tersimpan di settings.
+4. `selectEditionNullReturnsToDefaultAndClearsSavedId` — pilih bawaan → teks kanonik kembali
+   + id tersimpan `""`.
+5. `openSurahKeepsSelectedEditionAcrossSurahs` — tutup + buka lagi surah 18 → edisi Yusuf Ali
+   tetap dipakai (ini test langsung untuk bug navigasi §1 butir 1).
+6. `loadEditionsFailureSetsError` — tanpa `fallbackApi` → `editionsError` terisi, daftar kosong.
+
+### 3.3 `app/src/test/java/com/harimu/app/NusantaraAndUtilitiesUiTest.kt` — +1 test + helpers
+
+- `quranEditionPickerSelectsTranslationAndKeepsItAcrossSurahs` (Robolectric, `w360dp-h640dp`):
+  cache seeded (indeks + 4 berkas edisi) + `QuranRepository(FakeQuranApi(), fallbackApi =
+  QuranFallbackApi(cache))` → buka surah 18 → tap `quran_editions_toggle` → tap chip
+  `quran_edition_eng_abdullahyusufal` → assert teks "Most Gracious, Most Merciful" tampil →
+  Back → buka lagi surah 18 → assert teks Yusuf Ali masih tampil.
+- Helper lokal: `FakeQuranCacheDao` (implementasi `ApiCacheDao` in-memory),
+  `quranEditionsIndexJson()` (indeks 14 kurasi sintetis), `quranEditionFile(chapter, verses)`.
+
+## 4. Registry / @Test / strings
+
+| Metrik | Sebelum | Sesudah |
+|---|---|---|
+| Registry tool | 197 | **197 (tetap — bukan tool baru, tidak ada count-lock yang berubah)** |
+| @Test (grep `^@Test`, seluruh `app/src/test`) | 806 | **819 (+13: 6 + 6 + 1)** |
+| Strings ID unik (`name="..."`) | 1451 | **1451 (tetap — string pemilih sudah ada)** |
+| Strings EN unik (`name="..."`) | 1451 | **1451 (tetap, paritas exact)** |
+| Dependensi baru | — | **tidak ada** |
+
+## 5. Berkas yang diubah
+
+| Berkas | Perubahan |
+|---|---|
+| `app/src/main/java/com/harimu/app/core/nusantara/QuranApi.kt` | `surahs()` read-through `ApiCache` STATIC + KDoc |
+| `app/src/main/java/com/harimu/app/core/data/SettingsRepository.kt` | kunci `QURAN_LAST_EDITION_ID`, field `AppSettings.quranLastEditionId`, getter/setter `open`, `applyImported` |
+| `app/src/main/java/com/harimu/app/feature/nusantara/QuranViewModel.kt` | param `settings?`, `Factory` meneruskan `container.settings`, `openSurah` pakai edisi terpilih, `closeSurah` tidak menghapus edisi, `selectEdition` persistensi sukses-saja, `loadEditions` restore |
+| `app/src/test/java/com/harimu/app/QuranEditionsTest.kt` | **baru, 190 baris, 6 test** |
+| `app/src/test/java/com/harimu/app/QuranViewModelTest.kt` | **baru, 251 baris, 6 test** |
+| `app/src/test/java/com/harimu/app/NusantaraAndUtilitiesUiTest.kt` | +1 test UI + `FakeQuranCacheDao` + 2 helper + 6 import |
+| `docs/DECISIONS.md` | item **55** |
+| `02-KATALOG-FITUR.md` | baris NUS-10 diperbarui (cache daftar + persistensi edisi) |
+
+(Catatan: `git diff --stat` terhadap HEAD lokal yang sudah basi (`6092ac6`) menampilkan
+151 berkas karena seluruh fase sebelumnya belum pernah di-commit lokal — angka di atas
+adalah delta G2-D saja. Parent memverifikasi via API terhadap `961ace3` seperti fase-fase
+sebelumnya.)
+
+## 6. Validasi
+
+- **ktlint: 0** pada 6 berkas yang diubah (`--relative`, `$?` langsung; 14 pelanggaran gaya
+  awal — `class-signature`, `max-line-length`, `argument-list-wrapping`, `function-signature`,
+  `binary-expression-wrapping` — semuanya diperbaiki, termasuk pelajaran bahwa bentuk
+  `class QuranViewModel(...) : ViewModel()` satu baris 121 karakter harus dipecah menjadi
+  param satu baris + supertype di baris baru).
+- **check-secrets: OK** (`check-secrets: OK (tidak ada pola secret / bypass / host terlarang / cleartext)`).
+- **Bukti kompilasi kotlinc:** (lihat §6.1).
+- **Tidak ada test yang dilemahkan/dihapus/@Ignore.** Tidak ada ekspektasi test lama yang diubah.
+
+### 6.1 Bukti kompilasi kotlinc (`/tmp/kotlinc-proof-g2d/`)
+
+Kompilasi standalone dengan `kotlin-compiler-embeddable-2.2.21.jar` terhadap **3 berkas main
+yang diubah + closure dependensinya** (21 berkas repo nyata: `QuranApi.kt`,
+`QuranFallbackApi.kt`, `QuranRepository.kt`, `NusantaraHttp.kt`, `QuranCloudApi.kt`,
+`QuranFirebaseApi.kt`, `SettingsRepository.kt`, `Daos.kt`, `Entities.kt`, `ApiCache.kt`,
+`ApiError.kt`, `ProviderChain.kt`, `ProviderHealthRecorder.kt`, `HarimuHttp.kt`,
+`HarimuHttpClientFactory.kt`, `NetworkConnectivity.kt`, `NetworkPolicy.kt`, `UserAgent.kt`,
+`RedactedLoggingInterceptor.kt`, `SecretBox.kt`, `QuranViewModel.kt`) + 5 stub bukti-saja
+(`AppContainer` — hanya properti `settings`/`quran` yang dipakai Factory;
+`AiException` — konstruktor + `code` yang dipakai `ProviderChain`;
+`ThemeMode` — nama enum yang dipakai `SettingsRepository`;
+`toNusantaraMessage` — tanda tangan yang sama seperti `EarthquakeViewModel.kt:70`;
+`BuildConfig` — konstanta `DEBUG` hasil generasi Gradle).
+Classpath: `android.jar` 36 + coroutines-core 1.10.2 + serialization-json/core 1.7.3 +
+DataStore 1.1.7 (3 jar JVM diunduh dari dl.google.com + classes.jar `datastore-preferences-android`) +
+annotation-jvm 1.9.1 + lifecycle-common-jvm/java8 2.8.7 + room-common-jvm 2.7.0 +
+classes.jar `lifecycle-viewmodel-android` 2.8.7 + `room-runtime` 2.7.0 (diekstrak dari AAR —
+catatan: classes.jar hasil transformasi Gradle untuk lifecycle KOSONG, begitu pula AAR
+`lifecycle-viewmodel` yang hanya berisi marker; AAR `*-android` yang berisi kelas aslinya) +
+okhttp 4.12.0 + okio-jvm 3.9.0 + kotlin-stdlib/reflect 2.2.21.
+
+**Hasil: LOLOS — `kotlinc exit: 0`, 0 error, kelas ter-emit untuk ketiga berkas yang diubah**
+(log `kotlinc7.log`): `QuranViewModel.class` + `Factory` + lambda `selectEdition`/`loadEditions`/
+`openSurah`, `HttpQuranApi.class` + `HttpQuranApi$surahs$1` (jalur cache baru `surahs()`),
+`SettingsRepository.class` + `Keys`, `QuranTranslationEdition.class`, `QuranRepository.class`.
+Peringatan: 3 baris benign soal Kotlin home (stdlib ditemukan lewat `-cp`) + 1 deprecation
+yang sudah ada sebelumnya di `HarimuHttp.kt:192` (berkas tak disentuh G2-D).
+Perjalanan bukti (dicatat jujur, 168 → 41 → 4 → 0 error): putaran awal gagal karena
+closure tidak lengkap — entitas Room ada di `Entities.kt` (bukan `Daos.kt`),
+`QuranTranslationEdition` ada di `QuranFallbackApi.kt` (bukan `QuranApi.kt`),
+`preferencesDataStore` hanya ada di AAR `datastore-preferences-android`,
+classes.jar hasil transformasi Gradle untuk lifecycle KOSONG (22 byte) dan AAR
+`lifecycle-viewmodel` hanya marker — kelas asli ada di AAR `lifecycle-viewmodel-android`;
+codegen sempat crash `NoClassDefFoundError: org/jetbrains/annotations/NotNull` karena
+`annotations-13.0.jar` tidak ada di `gradle-9.3.1/lib/` — diganti `annotations-24.0.1.jar`,
+lalu lolos.
+
+## 7. Catatan jujur / batasan
+
+1. **Daftar edisi dibatasi 14 kurasi** dari 492 entri indeks (hanya id/en). 440+ terjemahan penuh
+   TIDAK diambil — indeks lengkap (~240 KB) tetap diunduh sekali lalu di-cache STATIC, tetapi
+   hanya 14 yang ditampilkan. Memperluas daftar = menambah ID ke `CURATED_EDITION_IDS`
+   (satu baris per edisi). Ini batasan yang diwarisi dari implementasi Fase 7B, bukan dibuat G2-D.
+2. **Satu edisi penuh (~1,4–2,0 MB) diunduh per bahasa yang dipilih** — sama seperti sebelumnya;
+   G2-D tidak mengubah perilaku ini.
+3. **Jalur fallback tanpa transliterasi latin/audio** — sudah didokumentasikan di kode sebelumnya.
+4. **Edisi tersimpan yang tidak ada di indeks yang dimuat diabaikan** (tidak dihapus dari
+   settings) — bila edisi itu muncul lagi di indeks berikutnya, ia dipulihkan lagi.
+5. **Test baru belum pernah dieksekusi di mana pun** — kompilasi test (Robolectric + Compose test)
+   membutuhkan hampir seluruh aplikasi dan tidak bisa dibuktikan standalone dengan kotlinc;
+   **CI adalah verdict** (target TOTAL=819). Yang dibuktikan lokal: kompilasi 3 berkas main
+   yang diubah (§6.1), ktlint 0, check-secrets OK.
+6. **Tidak diverifikasi:** ukuran APK; perilaku luring nyata di perangkat (cache STATIC
+   sudah terbukti polanya di `surah()` sejak Fase 7B).

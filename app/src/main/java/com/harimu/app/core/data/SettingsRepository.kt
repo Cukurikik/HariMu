@@ -36,6 +36,8 @@ data class AppSettings(
     val lastCity: String = "",
     /** Kota sholat terakhir (A5-B13, kunci `prayer_last_city`): nama kota apa adanya. */
     val prayerLastCity: String = "",
+    /** Edisi terjemahan Qur'an terakhir (G2-D, kunci `quran_last_edition_id`): kunci `editions.json`, "" bila bawaan. */
+    val quranLastEditionId: String = "",
     /** Cache klien API aktif (F-11, kunci C-12 `api_cache_enabled`). */
     val apiCacheEnabled: Boolean = true,
     /** Layar Diagnostik API ditampilkan di Pengaturan (F-11, kunci C-12 `api_diagnostics_enabled`). */
@@ -68,6 +70,7 @@ open class SettingsRepository(private val context: Context) {
         val API_FAVORITE_CITIES = stringSetPreferencesKey("api_favorite_cities")
         val API_LAST_CITY = stringPreferencesKey("api_last_city")
         val PRAYER_LAST_CITY = stringPreferencesKey("prayer_last_city")
+        val QURAN_LAST_EDITION_ID = stringPreferencesKey("quran_last_edition_id")
         val API_CACHE_ENABLED = booleanPreferencesKey("api_cache_enabled")
         val API_DIAGNOSTICS_ENABLED = booleanPreferencesKey("api_diagnostics_enabled")
     }
@@ -88,6 +91,7 @@ open class SettingsRepository(private val context: Context) {
             favoriteCities = prefs[Keys.API_FAVORITE_CITIES]?.sorted().orEmpty(),
             lastCity = prefs[Keys.API_LAST_CITY] ?: "",
             prayerLastCity = prefs[Keys.PRAYER_LAST_CITY] ?: "",
+            quranLastEditionId = prefs[Keys.QURAN_LAST_EDITION_ID] ?: "",
             apiCacheEnabled = prefs[Keys.API_CACHE_ENABLED] ?: true,
             apiDiagnosticsEnabled = prefs[Keys.API_DIAGNOSTICS_ENABLED] ?: false
         )
@@ -241,6 +245,17 @@ open class SettingsRepository(private val context: Context) {
         context.dataStore.edit { it[Keys.PRAYER_LAST_CITY] = city.trim() }
     }
 
+    /**
+     * Edisi terjemahan Qur'an terakhir (G2-D): kunci `editions.json`
+     * (mis. `eng_abdullahyusufal`), "" bila edisi bawaan. `open` agar
+     * QuranViewModelTest bisa memakai fake in-memory (pola A9-B02).
+     */
+    open suspend fun quranLastEditionId(): String = context.dataStore.data.first()[Keys.QURAN_LAST_EDITION_ID] ?: ""
+
+    open suspend fun setQuranLastEditionId(id: String) {
+        context.dataStore.edit { it[Keys.QURAN_LAST_EDITION_ID] = id.trim() }
+    }
+
     /** Cache klien API aktif (F-11, C-12): default true. */
     suspend fun apiCacheEnabled(): Boolean = context.dataStore.data.first()[Keys.API_CACHE_ENABLED] ?: true
 
@@ -291,6 +306,7 @@ open class SettingsRepository(private val context: Context) {
                 .filter { c -> c.isNotBlank() }.distinct().take(10).toSet()
             it[Keys.API_LAST_CITY] = imported.lastCity.trim()
             it[Keys.PRAYER_LAST_CITY] = imported.prayerLastCity.trim()
+            it[Keys.QURAN_LAST_EDITION_ID] = imported.quranLastEditionId.trim()
             it[Keys.API_CACHE_ENABLED] = imported.apiCacheEnabled
             it[Keys.API_DIAGNOSTICS_ENABLED] = imported.apiDiagnosticsEnabled
         }
