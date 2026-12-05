@@ -441,3 +441,109 @@ val searchResult = outcome.value
 diubah, hitungan, ktlint + check-secrets sendiri) lalu push + monitor CI
 (SHA PENUH, target TOTAL=**875**). **JANGAN edit `~/MEMORY.md`.**
 Fase lain / Gelombang 3 tidak disentuh.
+
+## 10. Fix #2 — Count-lock AUDIO stale 28→29 (CI fix #1 MERAH, TOTAL=875 FAILURES=2)
+
+CI fix #1 (`3e2feb1f`, unit-tests run 47568711427, android-ci run 47568711421)
+MERAH: `TOTAL=875 FAILURES=2 ERRORS=0 SKIPPED=0`, 0 error kompilasi —
+fix #1 sudah memperbaiki ke-27 error. Gateway SUCCESS (vitest 63/63),
+instrumented SUCCESS, check-secrets OK. Log:
+`~/workspace/harimu-local-logs/g2g-fix1-unit-Android-unit-tests-JVM-log.txt`
+(baris TOTAL 712, gagal 714 + 721).
+
+### 10.1 Kegagalan 1 — count-lock stale (deterministik, BUKAN bug produksi)
+
+`AudioForgeAndStudioTest#audioForgeHasAll28ToolsCategorizedCleanly`
+(`AudioForgeAndStudioTest.kt:62`):
+
+```
+java.lang.AssertionError: expected:<28> but was:<29>
+```
+
+Akar: AUD-29 (G2-G) menambah AUDIO 28→29, tetapi test ini **terlewat**
+dari daftar count-lock §5.3 G2-G (tidak ada di 9 berkas itu) — ekspektasinya
+masih 28. Bukti dari disk:
+
+- `grep -rhoE '"AUD-[0-9]{2}"' app/src/main` → **29 ID unik
+  AUD-01..AUD-29** (AUD-29 terdaftar `AiCloudTools.kt:1269`,
+  `override val id = "AUD-29"`).
+- Registry di disk benar 29 AUD-* tools; produksi tidak salah.
+
+Perbaikan (1 berkas test saja, **tanpa sentuh produksi**) — kelas koreksi
+yang SAMA seperti fix #2 G2-F (ekspektasi test yang salah secara faktual
+dengan bukti kode, BUKAN pelemahan test):
+
+| Baris | Sebelum | Sesudah |
+|---|---|---|
+| :60 (nama test) | `audioForgeHasAll28ToolsCategorizedCleanly` | `audioForgeHasAll29ToolsCategorizedCleanly` |
+| :62 | `assertEquals(28, audioTools.size)` | `assertEquals(29, audioTools.size)` |
+| :64 | `(1..28).map { "AUD-…" }` | `(1..29).map { "AUD-…" }` |
+| :70 | `assertEquals(28, byCategory.values.sumOf { it.size })` | `assertEquals(29, …)` |
+
+Satu-satunya "28" yang tersisa di berkas itu adalah `:354`
+`toolId = "AUD-28"` — ID tool yang sah, bukan hitungan, dibiarkan.
+Nama lama `audioForgeHasAll28…` sudah 0 hit di `app/src/test`.
+Ekspektasi lain tidak diubah.
+
+### 10.2 Kegagalan 2 — kemungkinan flake, SENGAJA TIDAK DISENTUH
+
+`DuplicateFinderViewModelTest#clearTempCacheNow_freesTempBytes`
+(`DuplicateFinderViewModelTest.kt:160`):
+
+```
+java.lang.AssertionError: expected:<2048> but was:<0>
+```
+
+Test menulis 2.048 byte ke `File(storage.tempDir, "sementara.bin")` lalu
+`clearTempCacheNow()` harus membebaskan 2.048 — hasilnya 0, seolah berkas
+sudah tidak ada saat dibersihkan. **Tidak disentuh** (test maupun produksi
+terkait), karena:
+
+- 0 hit `DuplicateFinder`/`FileStorageManager` di manifest push G2-G
+  maupun fix #1 — tidak ada kode G2-G/fix #1 yang menyentuh jalur ini.
+- Test ini **lolos** di TOTAL=858 (G2-F) dan 844 (G2-E).
+- `tempDir` = `File(context.cacheDir, "temp")` dibagikan semua kelas test
+  dalam satu JVM dan dibersihkan setUp/tearDown — vektornya interferensi
+  antar-test, bukan regresi G2-G.
+- **CI fix #2 adalah re-run penentunya:** bila lolos → flake terbukti;
+  bila gagal lagi dengan `was:<0>` → selidiki sebagai bug nyata di fix #3.
+
+### 10.3 Validasi fix #2
+
+- **ktlint: 0** pada `AudioForgeAndStudioTest.kt` (`--relative`,
+  `$?` langsung).
+- **check-secrets: OK.**
+- **@Test 875, strings 1478 / 1478** (dihitung ulang dari disk —
+  tidak berubah, fix ini hanya mengoreksi ekspektasi).
+- **Bukti kotlinc/ekstraktor mekanis** (persisten di
+  `~/workspace/harimu-local-logs/kotlinc-proof-g2g-fix2/` —
+  `Extractor.kt`, `compile.sh`, `compile-new.log`, `run-new.log`,
+  `run-old.log`, `old/` = varian test 28, `shadow-old/` = repo bayangan
+  dengan test lama + `app/src/main` asli; compiler
+  kotlin-compiler-embeddable 2.2.10 dari Gradle cache, sama seperti bukti
+  fix #1 — catatan: `kotlin-compiler-embeddable-2.2.21.jar` di
+  `gradle-9.3.1/lib/` gagal codegen pada program ini, jadi dipakai
+  2.2.10; launcher tetap butuh coroutines di `java -cp`):
+  - **Positif (test baru): kompilasi exit 0, run exit 0** —
+    `AUD-* unik di app/src/main: 29 -> [AUD-01..AUD-29]`,
+    `Ekspektasi test: range=1..29 size=29 sum=29 namaFun=29`,
+    `PASS: semua ekspektasi test == 29 AUD-* terdaftar`.
+    Ekstraktor tidak meng-hardcode 29 — angka datang dari berkas yang
+    dibaca (range + assertEquals dari test, enumerasi ID dari main).
+  - **Kontrol negatif (varian lama 28): run exit 1** —
+    `java.lang.AssertionError: audioTools.size: expected:<28> but was:<29>`
+    — **byte-identik dengan pesan CI fix #1**. Harness membedakan
+    ekspektasi benar vs stale.
+
+### 10.4 Angka (tetap — fix ini tidak menambah apa pun)
+
+| Registry | AUDIO | Unik | @Test | Strings ID / EN | Dep baru |
+|---|---|---|---|---|---|
+| 200 | 29 | 189 | **875** | **1478 / 1478** | tidak ada |
+
+**JANGAN push** — parent verifikasi (compare vs `3e2feb1f`, baca kode yang
+diubah, hitungan, ktlint + check-secrets sendiri) lalu push + monitor CI
+(SHA PENUH, target TOTAL=**875**; perhatikan hasil
+`DuplicateFinderViewModelTest#clearTempCacheNow_freesTempBytes` di re-run
+sebagai penentu flake §10.2). **JANGAN edit `~/MEMORY.md`.** Fase lain /
+Gelombang 3 tidak disentuh.

@@ -57,17 +57,17 @@ import org.robolectric.shadows.ShadowLooper
 class AudioForgeAndStudioTest {
 
     @Test
-    fun audioForgeHasAll28ToolsCategorizedCleanly() {
+    fun audioForgeHasAll29ToolsCategorizedCleanly() {
         val audioTools = ToolRegistry.byGroup(ToolGroup.AUDIO)
-        assertEquals(28, audioTools.size)
+        assertEquals(29, audioTools.size)
 
-        val expectedIds = (1..28).map { "AUD-${"%02d".format(it)}" }.toSet()
+        val expectedIds = (1..29).map { "AUD-${"%02d".format(it)}" }.toSet()
         assertEquals(expectedIds, audioTools.map { it.id }.toSet())
 
         val byCategory = AudioForgeCategory.entries.associateWith { cat ->
             audioTools.filter { categorizeAudioTool(it.id) == cat }
         }
-        assertEquals(28, byCategory.values.sumOf { it.size })
+        assertEquals(29, byCategory.values.sumOf { it.size })
         AudioForgeCategory.entries.forEach { cat ->
             assertTrue("Category $cat should not be empty", byCategory[cat].orEmpty().isNotEmpty())
         }
