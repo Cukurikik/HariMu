@@ -198,7 +198,13 @@ class QuranViewModelTest {
                 vm.state.value.detail?.verses?.firstOrNull()?.translationEn ==
                 "Praise be to Allah, the Cherisher and Sustainer of the worlds."
         }
-        assertEquals("Dengan menyebut nama Allah.", vm.state.value.detail?.verses?.firstOrNull()?.translationId)
+        // Fix #1 G2-D: ekspektasi lama ("Dengan menyebut nama Allah.") adalah teks
+        // Bismillah dari fixture surah 1 di QuranEditionsTest — salah salin.
+        // Fixture test ini surah 18 ayat 1; edisi Inggris hanya mengganti slot
+        // EN (QuranFallbackApi.surahWithEdition), slot ID tetap edisi bawaan
+        // Indonesia yang di-seed ("Segala puji bagi Allah."). Nilai aktual di
+        // log CI ("Segala puji bagi Allah.") membuktikan jalur produksi benar.
+        assertEquals("Segala puji bagi Allah.", vm.state.value.detail?.verses?.firstOrNull()?.translationId)
         assertEquals("eng_abdullahyusufal", settings.savedEditionId)
     }
 

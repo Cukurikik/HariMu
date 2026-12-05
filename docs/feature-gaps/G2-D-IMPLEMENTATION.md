@@ -110,7 +110,8 @@ surah 18 ayat 1):
 - `quranEditionPickerSelectsTranslationAndKeepsItAcrossSurahs` (Robolectric, `w360dp-h640dp`):
   cache seeded (indeks + 4 berkas edisi) + `QuranRepository(FakeQuranApi(), fallbackApi =
   QuranFallbackApi(cache))` → buka surah 18 → tap `quran_editions_toggle` → tap chip
-  `quran_edition_eng_abdullahyusufal` → assert teks "Most Gracious, Most Merciful" tampil →
+  `quran_edition_eng_abdullahyusufal` → assert teks Yusuf Ali
+  "Praise be to Allah, the Cherisher and Sustainer of the worlds." tampil →
   Back → buka lagi surah 18 → assert teks Yusuf Ali masih tampil.
 - Helper lokal: `FakeQuranCacheDao` (implementasi `ApiCacheDao` in-memory),
   `quranEditionsIndexJson()` (indeks 14 kurasi sintetis), `quranEditionFile(chapter, verses)`.
@@ -209,3 +210,53 @@ lalu lolos.
    yang diubah (§6.1), ktlint 0, check-secrets OK.
 6. **Tidak diverifikasi:** ukuran APK; perilaku luring nyata di perangkat (cache STATIC
    sudah terbukti polanya di `surah()` sejak Fase 7B).
+
+## 8. Fix #1 — koreksi 2 ekspektasi test yang salah salin (CI d39a759 MERAH, TOTAL=819 FAILURES=2)
+
+**Verdict CI:** unit-tests run 47479274033 + android-ci run 47479275194 — kompilasi main +
+test lolos penuh (0 `e: file://`), check-secrets OK, gateway + instrumented hijau. 11/13
+test baru lolos; tidak ada test lama gagal.
+
+**Akar masalah (sama untuk kedua gagal): ekspektasi test salah, bukan kode produksi.**
+Kedua test menyalin ekspektasi dari `QuranEditionsTest.surahWithEditionViaRepositorySetsSourceProvider`
+(`QuranEditionsTest.kt:158-186`) — tetapi test itu memakai fixture **surah 1** (ayat 1 =
+Bismillah: "Dengan menyebut nama Allah." / "In the name of Allah, Most Gracious, Most
+Merciful."), sementara kedua test G2-D ini memakai fixture **surah 18 ayat 1** ("Alhamdu
+lillah": ID "Segala puji bagi Allah.", EN Yusuf Ali "Praise be to Allah, the Cherisher and
+Sustainer of the worlds.").
+
+1. `QuranViewModelTest.selectEditionPersistsIdAndReloadsDetailWithEdition` (`:201`,
+   `ComparisonFailure`: expected `<[Dengan menyebut nama] Allah.>` but was `<[Segala puji
+   bagi] Allah.>`): memilih edisi Inggris hanya mengganti slot EN — slot ID tetap edisi
+   bawaan Indonesia (`QuranFallbackApi.surahWithEdition`, `:86-113`, KDoc + kode). Nilai
+   aktual di log CI ("Segala puji bagi Allah.") persis isi berkas `ind-indonesianislam.json`
+   yang di-seed fixture. Koreksi: ekspektasi → `"Segala puji bagi Allah."` — assertion ini
+   kini justru membuktikan kontrak "hanya slot bahasa yang dipilih yang diganti"
+   (slot EN sudah dibuktikan berubah oleh `waitUntil` di test yang sama).
+2. `NusantaraAndUtilitiesUiTest.quranEditionPickerSelectsTranslationAndKeepsItAcrossSurahs`
+   (`:649`, `AssertionError` tanpa pesan — `waitUntilNodes` mengembalikan node terakhir
+   tanpa throw bila predikat tak terpenuhi): jarum "Most Gracious, Most Merciful" tidak ada
+   di fixture mana pun (grep: hanya muncul di 4 baris test ini + fixture surah 1).
+   Koreksi: keempat kemunculan diganti teks Yusuf Ali fixture
+   ("Praise be to Allah, the Cherisher and Sustainer of the worlds."), diekstrak ke
+   `val yusufAliText` lokal agar baris tetap ≤120 kolom (ktlint).
+
+**Bukti eksekusi jalur produksi nyata** (`/tmp/kotlinc-proof-fix1/`, log `kotlinc3.log`):
+`kotlin-compiler-embeddable-2.2.10` + plugin serialisasi 2.2.10 (pasangan cocok — plugin
+2.2.10 + compiler 2.2.21 crash `ClassCastException` di `FirSerializationPluginClassChecker`;
+tanpa plugin, `QuranEditionDto` gagal `Serializer ... not found`) mengompilasi 21 berkas
+main G2-D + harness `Main.kt` (exit 0, 0 error) lalu menjalankan
+`QuranFallbackApi.surahWithEdition(18, yusufAli)` ASLI dengan data fixture verbatim
+(cache `ApiCache` in-memory yang di-seed):
+`translationId = <Segala puji bagi Allah.>` dan
+`translationEn = <Praise be to Allah, the Cherisher and Sustainer of the worlds.>` —
+**PASS baru**; kontrol negatif: ekspektasi lama ID cocok? false, EN cocok? false —
+**PASS negatif**. (Catatan: eksekusi test Robolectric/Compose sendiri tetap tidak mungkin
+standalone — butuh hampir seluruh aplikasi; CI adalah verdict, target TOTAL=819.)
+
+**Berkas fix #1:** `QuranViewModelTest.kt` (1 assertion + komentar bukti), 
+`NusantaraAndUtilitiesUiTest.kt` (4 jarum → `yusufAliText` lokal + komentar bukti),
+laporan ini (§3.3 + §8). Registry 197, @Test 819, strings 1451/1451 — semua tetap.
+Validasi: **ktlint 0** (2 berkas diubah), **check-secrets OK**. Tidak ada test
+dilemahkan/dihapus/@Ignore; tidak ada ekspektasi test lama diubah; tidak ada kode
+produksi disentuh.

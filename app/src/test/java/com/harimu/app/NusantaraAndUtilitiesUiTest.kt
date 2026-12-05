@@ -645,16 +645,21 @@ class NusantaraAndUtilitiesUiTest {
                 findByTag(it, "quran_edition_eng_abdullahyusufal") != null
             }
             clickNode(findByTag(chipNodes, "quran_edition_eng_abdullahyusufal")!!)
-            val editionNodes = waitUntilNodes(activity) { hasTextContaining(it, "Most Gracious, Most Merciful") }
-            assertTrue(hasTextContaining(editionNodes, "Most Gracious, Most Merciful"))
+            // Fix #1 G2-D: jarum lama ("Most Gracious, Most Merciful") adalah teks
+            // Bismillah dari fixture surah 1 di QuranEditionsTest — salah salin.
+            // Fixture test ini surah 18 ayat 1; teks Yusuf Ali yang di-seed
+            // adalah "Praise be to Allah, the Cherisher and Sustainer...".
+            val yusufAliText = "Praise be to Allah, the Cherisher and Sustainer of the worlds."
+            val editionNodes = waitUntilNodes(activity) { hasTextContaining(it, yusufAliText) }
+            assertTrue(hasTextContaining(editionNodes, yusufAliText))
             // Kembali ke daftar lalu buka lagi: edisi pilihan tetap dipakai (G2-D).
             activity.onBackPressedDispatcher.onBackPressed()
             val returnedNodes = waitUntilNodes(activity) { findByTag(it, "quran_surah_18") != null }
             clickNode(findByTag(returnedNodes, "quran_surah_18")!!)
             val reopenedNodes = waitUntilNodes(activity) {
-                findByTag(it, "quran_copy_1") != null && hasTextContaining(it, "Most Gracious, Most Merciful")
+                findByTag(it, "quran_copy_1") != null && hasTextContaining(it, yusufAliText)
             }
-            assertTrue(hasTextContaining(reopenedNodes, "Most Gracious, Most Merciful"))
+            assertTrue(hasTextContaining(reopenedNodes, yusufAliText))
         }
     }
 
