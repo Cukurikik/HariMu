@@ -103,8 +103,9 @@ class SecurityConsentPolicyTest {
         // tool: gate U-01 menampilkan host gateway + label fallback dari
         // OVERRIDE_FUNCTIONS (CORE-29: gateway-grammar / languagetool-direct).
         // G2-G: AUD-29 sama — mengirim istilah pencarian ke gateway.
+        // G2-H: CORE-30 sama — mengirim kode negara ke gateway.
         val byId = ToolRegistry.allTools.associateBy { it.id }
-        listOf("CORE-13", "CORE-14", "CORE-29", "AUD-29").forEach { id ->
+        listOf("CORE-13", "CORE-14", "CORE-29", "CORE-30", "AUD-29").forEach { id ->
             val tool = byId.getValue(id)
             assertTrue("$id mengirim data pengguna ke gateway — wajib consent", tool.requiresUploadConsent)
             assertNull(

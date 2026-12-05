@@ -106,6 +106,15 @@ val OVERRIDE_FUNCTIONS = listOf(
         )
     ),
     OverrideFunction(
+        "CORE-30",
+        "Data Negara",
+        "Country data",
+        listOf(
+            ProviderAlternative("gateway-country", "AI Gateway"),
+            ProviderAlternative("worldbank-direct", "World Bank langsung")
+        )
+    ),
+    OverrideFunction(
         "NUS-10",
         "Al-Qur'an",
         "Quran",

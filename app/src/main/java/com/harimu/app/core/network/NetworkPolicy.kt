@@ -178,7 +178,10 @@ class HostThrottle(
             "api.opentopodata.org" to HostThrottleRule(minIntervalMs = 1_000, maxPerDay = 1_000),
             "opensky-network.org" to HostThrottleRule(maxPerDay = 400),
             "api.languagetool.org" to HostThrottleRule(maxPerMinute = 20),
-            "itunes.apple.com" to HostThrottleRule(maxPerMinute = 20)
+            "itunes.apple.com" to HostThrottleRule(maxPerMinute = 20),
+            // World Bank API tidak mendokumentasikan batas laju — 60/menit
+            // adalah batas sopan sisi klien (G2-H), bukan batas provider.
+            "api.worldbank.org" to HostThrottleRule(maxPerMinute = 60)
         )
 
         /** Instance bersama untuk factory. */

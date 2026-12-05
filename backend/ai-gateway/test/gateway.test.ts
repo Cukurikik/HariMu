@@ -395,6 +395,97 @@ describe("music search", () => {
   });
 });
 
+describe("country data", () => {
+  it("returns mock Indonesia data and consumes 1 quota", async () => {
+    const token = await issueToken(installId("country"));
+    const response = await SELF.fetch(`${BASE}/v1/country-data`, {
+      method: "POST",
+      headers: { ...auth(token), "content-type": "application/json" },
+      body: JSON.stringify({ country: "ID", indicators: ["SP.POP.TOTL", "NY.GDP.PCAP.CD"] }),
+    });
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as {
+      country: { code: string; name: string; iso3: string; capital: string };
+      indicators: { code: string; values: { year: number; value: number }[] }[];
+      mock: boolean;
+      quotaRemaining: number;
+    };
+    expect(body.mock).toBe(true);
+    expect(body.country.code).toBe("ID");
+    expect(body.country.name).toBe("Indonesia");
+    expect(body.country.iso3).toBe("IDN");
+    expect(body.country.capital).toBe("Jakarta");
+    expect(body.indicators).toHaveLength(2);
+    const pop = body.indicators.find((i) => i.code === "SP.POP.TOTL");
+    expect(pop?.values.find((v) => v.year === 2025)?.value).toBe(285721236);
+    expect(pop?.values.find((v) => v.year === 2024)?.value).toBe(283487931);
+    const gdpPc = body.indicators.find((i) => i.code === "NY.GDP.PCAP.CD");
+    expect(gdpPc?.values.find((v) => v.year === 2024)?.value).toBe(4925.43);
+    expect(body.quotaRemaining).toBe(4);
+
+    const quota = await SELF.fetch(`${BASE}/v1/quota`, { headers: auth(token) });
+    const quotaBody = (await quota.json()) as { used: number };
+    expect(quotaBody.used).toBe(1);
+  });
+
+  it("returns 404 for an unknown country in mock mode", async () => {
+    const token = await issueToken(installId("country-unknown"));
+    const response = await SELF.fetch(`${BASE}/v1/country-data`, {
+      method: "POST",
+      headers: { ...auth(token), "content-type": "application/json" },
+      body: JSON.stringify({ country: "XX", indicators: ["SP.POP.TOTL"] }),
+    });
+    expect(response.status).toBe(404);
+  });
+
+  it("rejects a 3-letter country code without charging quota", async () => {
+    const token = await issueToken(installId("country-long"));
+    const response = await SELF.fetch(`${BASE}/v1/country-data`, {
+      method: "POST",
+      headers: { ...auth(token), "content-type": "application/json" },
+      body: JSON.stringify({ country: "IDD", indicators: ["SP.POP.TOTL"] }),
+    });
+    expect(response.status).toBe(400);
+
+    const quota = await SELF.fetch(`${BASE}/v1/quota`, { headers: auth(token) });
+    const quotaBody = (await quota.json()) as { used: number };
+    expect(quotaBody.used).toBe(0);
+  });
+
+  it("rejects an unsupported indicator", async () => {
+    const token = await issueToken(installId("country-indicator"));
+    const response = await SELF.fetch(`${BASE}/v1/country-data`, {
+      method: "POST",
+      headers: { ...auth(token), "content-type": "application/json" },
+      body: JSON.stringify({ country: "ID", indicators: ["XX.NOPE.00"] }),
+    });
+    expect(response.status).toBe(400);
+    const body = (await response.json()) as { message: string };
+    expect(body.message).toContain("tidak didukung");
+  });
+
+  it("defaults to all six indicators when none are given", async () => {
+    const token = await issueToken(installId("country-all"));
+    const response = await SELF.fetch(`${BASE}/v1/country-data`, {
+      method: "POST",
+      headers: { ...auth(token), "content-type": "application/json" },
+      body: JSON.stringify({ country: "ID" }),
+    });
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as { indicators: unknown[] };
+    expect(body.indicators).toHaveLength(6);
+  });
+
+  it("rejects requests without a token", async () => {
+    const response = await SELF.fetch(`${BASE}/v1/country-data`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ country: "ID" }),
+    });
+    expect(response.status).toBe(401);
+  });
+});
+
 describe("image endpoints", () => {
   it("returns a PNG and marks the response as mock", async () => {
     const token = await issueToken(installId("img"));

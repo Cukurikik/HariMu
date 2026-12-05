@@ -239,6 +239,45 @@ data class AiMusicSearchResult(
 )
 
 /**
+ * Metadata satu negara dari World Bank (G2-H): nama, kode, kawasan,
+ * tingkat pendapatan, ibu kota, koordinat — dari endpoint
+ * `/v2/country/{code}` (REST Countries TIDAK dipakai; v5 butuh kunci).
+ */
+data class AiCountryMeta(
+    val code: String,
+    val name: String,
+    val iso3: String,
+    val region: String,
+    val incomeLevel: String,
+    val capital: String,
+    val longitude: Double?,
+    val latitude: Double?
+)
+
+/** Satu observasi tahunan indikator (nilai null = tahun tanpa data). */
+data class AiCountryIndicatorValue(val year: Int, val value: Double?)
+
+/** Satu indikator WDI dengan deret tahunan (terbaru dulu). */
+data class AiCountryIndicator(
+    val code: String,
+    val name: String,
+    val unit: String,
+    val values: List<AiCountryIndicatorValue>
+)
+
+/**
+ * Hasil data negara dari gateway (`POST /v1/country-data`, G2-H) —
+ * bentuk ternormalisasi yang sama dipakai adapter langsung
+ * (`HttpDirectWorldBankApi`) agar UI tidak perlu membedakan sumber.
+ */
+data class AiCountryDataResult(
+    val country: AiCountryMeta,
+    val indicators: List<AiCountryIndicator>,
+    val mock: Boolean,
+    val quotaRemaining: Int?
+)
+
+/**
  * Klien AI Gateway (FASE 11).
  *
  * - Kunci provider tidak pernah ada di sini; klien hanya memegang token instal per perangkat.
@@ -860,6 +899,61 @@ class AiClient(
         }
     }
 
+    /**
+     * Data negara lewat gateway (`POST /v1/country-data`, G2-H).
+     * Server memvalidasi country/indicators sebelum kuota; respons memakai
+     * bentuk ternormalisasi yang sama dengan `HttpDirectWorldBankApi`
+     * (World Bank API, CC BY 4.0 — pemakaian komersial diizinkan dengan
+     * atribusi; REST Countries TIDAK dipakai, v5 butuh kunci).
+     */
+    suspend fun countryData(country: String, indicators: List<String>): AiCountryDataResult {
+        val body = buildString {
+            append("{\"country\":").append(jsonString(country))
+            append(",\"indicators\":[")
+            indicators.forEachIndexed { index, code ->
+                if (index > 0) append(",")
+                append(jsonString(code))
+            }
+            append("]}")
+        }
+        val requestBody = body.toRequestBody(JSON_MEDIA)
+        val response = authed("/v1/country-data", "POST", { requestBody })
+        return response.use {
+            val payload = readJsonObject(it, "country-data")
+            val metaObj = payload["country"] as? JsonObject
+            val meta = AiCountryMeta(
+                code = metaObj?.string("code").orEmpty(),
+                name = metaObj?.string("name").orEmpty(),
+                iso3 = metaObj?.string("iso3").orEmpty(),
+                region = metaObj?.string("region").orEmpty(),
+                incomeLevel = metaObj?.string("incomeLevel").orEmpty(),
+                capital = metaObj?.string("capital").orEmpty(),
+                longitude = metaObj?.double("longitude"),
+                latitude = metaObj?.double("latitude")
+            )
+            val parsed = payload["indicators"]?.jsonArray?.mapNotNull { element ->
+                val obj = element as? JsonObject ?: return@mapNotNull null
+                val values = obj["values"]?.jsonArray?.mapNotNull { valueElement ->
+                    val valueObj = valueElement as? JsonObject ?: return@mapNotNull null
+                    val year = valueObj.int("year") ?: return@mapNotNull null
+                    AiCountryIndicatorValue(year = year, value = valueObj.double("value"))
+                } ?: emptyList()
+                AiCountryIndicator(
+                    code = obj.string("code").orEmpty(),
+                    name = obj.string("name").orEmpty(),
+                    unit = obj.string("unit").orEmpty(),
+                    values = values
+                )
+            } ?: emptyList()
+            AiCountryDataResult(
+                country = meta,
+                indicators = parsed,
+                mock = payload.boolean("mock") ?: false,
+                quotaRemaining = payload.int("quotaRemaining")
+            )
+        }
+    }
+
     suspend fun startVideoJob(prompt: String, durationSec: Int, aspect: String): AiVideoJob {
         val body = """{"prompt":${jsonString(prompt)},"durationSec":$durationSec,"aspect":${jsonString(aspect)}}"""
             .toRequestBody(JSON_MEDIA)
@@ -1091,6 +1185,8 @@ class AiClient(
     private fun JsonObject.int(key: String): Int? = this[key]?.jsonPrimitive?.intOrNull
 
     private fun JsonObject.long(key: String): Long? = this[key]?.jsonPrimitive?.longOrNull
+
+    private fun JsonObject.double(key: String): Double? = this[key]?.jsonPrimitive?.doubleOrNull
 
     private fun JsonObject.boolean(key: String): Boolean? = this[key]?.jsonPrimitive?.booleanOrNull
 

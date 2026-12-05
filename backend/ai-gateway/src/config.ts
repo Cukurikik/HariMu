@@ -97,6 +97,7 @@ export interface Env {
   DICTIONARY_BASE_URL?: string;
   GRAMMAR_BASE_URL?: string;
   ITUNES_BASE_URL?: string;
+  WORLDBANK_BASE_URL?: string;
 
   RATE_LIMIT_PER_MIN?: string;
   DAILY_QUOTA?: string;

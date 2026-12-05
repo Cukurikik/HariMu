@@ -14,16 +14,23 @@ import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.MovieCreation
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.RemoveCircleOutline
 import androidx.compose.material.icons.filled.Spellcheck
 import androidx.compose.material.icons.filled.Star
 import com.harimu.app.core.ai.AiClient
 import com.harimu.app.core.ai.AiException
 import com.harimu.app.core.ai.AiMessage
+import com.harimu.app.core.ai.COUNTRY_DEFAULT_CODE
+import com.harimu.app.core.ai.COUNTRY_INDICATORS
+import com.harimu.app.core.ai.COUNTRY_INDICATOR_OPTIONS
+import com.harimu.app.core.ai.COUNTRY_MAX_YEARS
+import com.harimu.app.core.ai.CountryDataFormatter
 import com.harimu.app.core.ai.FrankfurterHistoryJson
 import com.harimu.app.core.ai.GRAMMAR_DEFAULT_LANGUAGE
 import com.harimu.app.core.ai.GRAMMAR_MAX_TOTAL_CHARS
 import com.harimu.app.core.ai.GRAMMAR_SUPPORTED_LANGUAGES
+import com.harimu.app.core.ai.GatewayCountryDataApi
 import com.harimu.app.core.ai.GatewayGrammarCheckApi
 import com.harimu.app.core.ai.GatewayMusicSearchApi
 import com.harimu.app.core.ai.GeocodeRepository
@@ -31,6 +38,7 @@ import com.harimu.app.core.ai.HttpCurrencyApiDirectApi
 import com.harimu.app.core.ai.HttpDirectDictionaryApi
 import com.harimu.app.core.ai.HttpDirectItunesApi
 import com.harimu.app.core.ai.HttpDirectLanguageToolApi
+import com.harimu.app.core.ai.HttpDirectWorldBankApi
 import com.harimu.app.core.ai.HttpFrankfurterDirectApi
 import com.harimu.app.core.ai.HttpFrankfurterHistoryApi
 import com.harimu.app.core.ai.HttpWiktionaryDirectApi
@@ -1041,7 +1049,8 @@ private fun dictionaryTool(): Tool = object : Tool {
 }
 
 /** Utilitas data publik yang tidak butuh kunci API di APK (lewat gateway). */
-fun utilityApiTools(): List<Tool> = listOf(exchangeRateTool(), dictionaryTool(), grammarTool(), musicSearchTool())
+fun utilityApiTools(): List<Tool> =
+    listOf(exchangeRateTool(), dictionaryTool(), grammarTool(), musicSearchTool(), countryDataTool())
 
 private fun grammarTool(): Tool = object : Tool {
     override val id = "CORE-29"
@@ -1239,6 +1248,252 @@ private fun grammarTool(): Tool = object : Tool {
                         "${result.totalMatches} masalah • $languageLabel • sisa kuota: ${result.quotaRemaining ?: 0}"
                     } else {
                         "${result.totalMatches} masalah • $languageLabel • langsung: LanguageTool"
+                    }
+                )
+            )
+        )
+    }.flowOn(Dispatchers.IO)
+}
+
+// ------------------------------------------------------- CORE-30 (G2-H)
+
+/**
+ * CORE-30 "Data Negara" (G2-H, S-10/A-15): profil negara + 6 indikator
+ * World Development Indicators (populasi, PDB, PDB per kapita, harapan
+ * hidup, populasi perkotaan, pengangguran) dari World Bank API.
+ *
+ * Provider: World Bank API (tanpa kunci) lewat rantai gateway →
+ * langsung. Data CC BY 4.0 — pemakaian komersial diizinkan dengan
+ * atribusi (K1); setiap hasil membawa "Sumber: World Bank, World
+ * Development Indicators (CC BY 4.0)". REST Countries DITOLAK — v1–v4
+ * dimatikan, v5 butuh kunci (F3-A-15); metadata negara (ibu kota,
+ * kawasan, tingkat pendapatan) diambil dari `/v2/country` Bank Dunia
+ * sendiri. Tanpa grafik gambar — deret tahunan ditampilkan sebagai
+ * tabel + grafik batang teks di keluaran txt.
+ */
+private fun countryDataTool(): Tool = object : Tool {
+    override val id = "CORE-30"
+    override val group = ToolGroup.CORE
+    override val engineLabel = "CL"
+    override val icon = Icons.Filled.Public
+    override val inputSpec = InputSpec.TextInput(
+        hintId = "Kode negara, contoh: ID",
+        hintEn = "Country code, e.g. ID",
+        sample = COUNTRY_DEFAULT_CODE
+    )
+    override val requiresNetwork = true
+    override val params = listOf(
+        ToolParam.DropdownParam(
+            "indicator",
+            "Indikator",
+            "Indicator",
+            COUNTRY_INDICATOR_OPTIONS,
+            "all"
+        )
+    )
+
+    override fun title(isEnglish: Boolean) = if (isEnglish) "Country Data" else "Data Negara"
+
+    override fun description(isEnglish: Boolean) = if (isEnglish) {
+        "Country profile and 6 World Bank indicators (population, GDP, GDP per capita, life expectancy, urban population, unemployment). Data: World Bank, World Development Indicators (CC BY 4.0). Works without a gateway (direct fallback)."
+    } else {
+        "Profil negara + 6 indikator World Bank (populasi, PDB, PDB per kapita, harapan hidup, populasi perkotaan, pengangguran). Data: World Bank, World Development Indicators (CC BY 4.0). Tetap berfungsi tanpa gateway (fallback langsung)."
+    }
+
+    override suspend fun run(ctx: ToolContext, input: ToolInput): Flow<ToolProgress> = flow {
+        val code = input.textInput.trim().uppercase(java.util.Locale.ROOT)
+        require(code.length == 2 && code.all { it in 'A'..'Z' }) {
+            if (ctx.isEnglish) {
+                "Country code must be 2 letters (ISO 3166-1 alpha-2), e.g. ID"
+            } else {
+                "Kode negara harus 2 huruf (ISO 3166-1 alpha-2), contoh: ID"
+            }
+        }
+        val indicatorParam = input.getString("indicator", "all")
+        val indicators = if (indicatorParam == "all") {
+            COUNTRY_INDICATORS.map { it.code }
+        } else {
+            listOf(indicatorParam)
+        }
+        require(indicators.all { wanted -> COUNTRY_INDICATORS.any { it.code == wanted } }) {
+            if (ctx.isEnglish) {
+                "Indicator '$indicatorParam' is not supported"
+            } else {
+                "Indikator '$indicatorParam' tidak didukung"
+            }
+        }
+        emit(ToolProgress.Running(20, if (ctx.isEnglish) "Fetching country data…" else "Mengambil data negara…"))
+        // Rantai fallback (G2-H, C-06): gateway (kontrak ternormalisasi) →
+        // World Bank langsung (skema yang sama). `NOT_CONFIGURED` dapat
+        // di-fallback — tool tetap berfungsi tanpa gateway. Override provider
+        // (F-11, C-12) dari Settings memaksa satu langkah saja. Penolakan
+        // consent gateway jatuh ke langsung (bukan cloud) — preseden CORE-13.
+        val outcome = ProviderChain.run(
+            functionId = "CORE-30",
+            steps = ProviderChain.applyOverride(
+                listOf(
+                    FallbackStep("gateway-country", "AI Gateway") {
+                        val client = ctx.aiOrFail()
+                        ensureConsent(client, ctx.isEnglish)
+                        GatewayCountryDataApi(client).fetch(code, indicators)
+                    },
+                    FallbackStep(
+                        HttpDirectWorldBankApi.PROVIDER_ID,
+                        "World Bank langsung"
+                    ) {
+                        HttpDirectWorldBankApi().fetch(code, indicators)
+                    }
+                ),
+                ctx.settings?.providerOverride("CORE-30").orEmpty()
+            ),
+            health = ctx.providerHealth,
+            allowNotConfiguredFallback = true
+        ).getOrElse { failure ->
+            // Offline menjelaskan segalanya — biarkan pesan offline yang
+            // bicara; selain itu beri pesan ramah sesuai jenis kegagalan.
+            if (ProviderChain.kindOf(failure) == ApiErrorKind.NO_NETWORK) throw failure
+            val kind = ProviderChain.kindOf(failure)
+            throw IllegalStateException(
+                when {
+                    kind == ApiErrorKind.NOT_FOUND -> if (ctx.isEnglish) {
+                        "Country '$code' was not found in the World Bank database. Check the 2-letter code."
+                    } else {
+                        "Negara '$code' tidak ditemukan di basis data World Bank. Periksa kode 2 hurufnya."
+                    }
+                    kind == ApiErrorKind.RATE_LIMITED -> if (ctx.isEnglish) {
+                        "World Bank usage limit reached. Try again in a moment."
+                    } else {
+                        "Batas pemakaian World Bank tercapai. Coba lagi sebentar lagi."
+                    }
+                    else -> if (ctx.isEnglish) {
+                        "Country data could not be fetched. Both the gateway and World Bank are unreachable — try again in a moment."
+                    } else {
+                        "Data negara tidak dapat diambil. Gateway dan World Bank sama-sama tidak terjangkau — coba lagi sebentar lagi."
+                    }
+                }
+            )
+        }
+        val result = outcome.value
+        val sourceLabel = when (outcome.providerId) {
+            "gateway-country" -> if (ctx.isEnglish) {
+                "Source: World Bank via gateway"
+            } else {
+                "Sumber: World Bank via gateway"
+            }
+            else -> if (ctx.isEnglish) {
+                "Source: direct, World Bank (api.worldbank.org)"
+            } else {
+                "Sumber: langsung, World Bank (api.worldbank.org)"
+            }
+        }
+        val outputText = buildString {
+            val meta = result.country
+            appendLine(
+                if (ctx.isEnglish) {
+                    "${meta.name} ($code) • $sourceLabel"
+                } else {
+                    "${meta.name} ($code) • $sourceLabel"
+                }
+            )
+            if (meta.capital.isNotBlank() || meta.region.isNotBlank() || meta.incomeLevel.isNotBlank()) {
+                appendLine(
+                    listOf(
+                        if (meta.capital.isNotBlank()) {
+                            if (ctx.isEnglish) "Capital: ${meta.capital}" else "Ibu kota: ${meta.capital}"
+                        } else {
+                            null
+                        },
+                        if (meta.region.isNotBlank()) {
+                            if (ctx.isEnglish) "Region: ${meta.region}" else "Kawasan: ${meta.region}"
+                        } else {
+                            null
+                        },
+                        if (meta.incomeLevel.isNotBlank()) {
+                            if (ctx.isEnglish) "Income: ${meta.incomeLevel}" else "Pendapatan: ${meta.incomeLevel}"
+                        } else {
+                            null
+                        }
+                    ).filterNotNull().joinToString(" • ")
+                )
+            }
+            result.indicators.forEach { indicator ->
+                val def = COUNTRY_INDICATORS.firstOrNull { it.code == indicator.code }
+                val label = if (ctx.isEnglish) {
+                    def?.nameEn ?: indicator.name
+                } else {
+                    def?.nameId ?: indicator.name
+                }
+                val unit = if (ctx.isEnglish) def?.unitEn.orEmpty() else def?.unitId.orEmpty()
+                appendLine()
+                appendLine("$label (${indicator.code})")
+                val latest = indicator.values.firstOrNull { it.value != null }
+                if (latest == null) {
+                    appendLine(
+                        if (ctx.isEnglish) {
+                            "  No data available for the last ${COUNTRY_MAX_YEARS} years."
+                        } else {
+                            "  Tidak ada data untuk ${COUNTRY_MAX_YEARS} tahun terakhir."
+                        }
+                    )
+                } else {
+                    appendLine(
+                        "  ${if (ctx.isEnglish) "Latest" else "Terbaru"} (${latest.year}): " +
+                            "${CountryDataFormatter.formatValue(indicator.code, latest.value!!, ctx.isEnglish)}" +
+                            if (unit.isNotBlank()) " $unit" else ""
+                    )
+                    val chart = CountryDataFormatter.barChart(indicator.values) { value ->
+                        CountryDataFormatter.formatValue(indicator.code, value, ctx.isEnglish)
+                    }
+                    if (chart.isNotEmpty()) {
+                        appendLine("  ${if (ctx.isEnglish) "Last years" else "Tahun terakhir"}:")
+                        chart.forEach { line -> appendLine("  $line") }
+                    }
+                }
+            }
+            appendLine()
+            appendLine(sourceLabel)
+            appendLine(
+                if (ctx.isEnglish) {
+                    "Source: World Bank, World Development Indicators (CC BY 4.0) — https://data.worldbank.org/summary-terms-of-use"
+                } else {
+                    "Sumber: World Bank, World Development Indicators (CC BY 4.0) — https://data.worldbank.org/summary-terms-of-use"
+                }
+            )
+            appendLine(
+                if (ctx.isEnglish) {
+                    "Note: annual data; the latest year differs per indicator."
+                } else {
+                    "Catatan: data tahunan; tahun terbaru berbeda per indikator."
+                }
+            )
+        }.trim()
+        val outputs = mutableListOf<ToolOutputFile>()
+        val dest = ctx.storage.createOutputFile("AI_COUNTRY_DATA", "txt")
+        dest.writeText(outputText)
+        outputs.add(ToolOutputFile(dest, "text/plain", dest.name))
+        val latestPop = result.indicators.firstOrNull { it.code == "SP.POP.TOTL" }
+            ?.values?.firstOrNull { it.value != null }
+        val summaryCore = if (latestPop != null) {
+            "${result.country.name} • ${result.indicators.size} indikator • " +
+                "Populasi ${CountryDataFormatter.formatValue(
+                    "SP.POP.TOTL",
+                    latestPop.value!!,
+                    ctx.isEnglish
+                )} (${latestPop.year})"
+        } else {
+            "${result.country.name} • ${result.indicators.size} indikator"
+        }
+        emit(
+            ToolProgress.Done(
+                ToolResult(
+                    outputs = outputs,
+                    textOutput = outputText,
+                    summary = if (result.mock) {
+                        "Data negara MOCK, bukan data World Bank"
+                    } else if (outcome.providerId == "gateway-country") {
+                        "$summaryCore • sisa kuota: ${result.quotaRemaining ?: 0}"
+                    } else {
+                        "$summaryCore • langsung: World Bank"
                     }
                 )
             )

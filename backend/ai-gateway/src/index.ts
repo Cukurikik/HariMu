@@ -23,6 +23,12 @@ import {
   searchMusic,
 } from "./providers/music";
 import {
+  COUNTRY_INDICATORS,
+  fetchCountryData,
+  validateCountryCode,
+  validateIndicators,
+} from "./providers/country";
+import {
   optionalFile,
   optionalString,
   readJson,
@@ -476,6 +482,29 @@ async function route(request: Request, env: Env, requestId: string): Promise<Res
         tracks: result.tracks,
         totalResults: result.totalResults,
         truncated: result.truncated,
+        mock: result.mock === true,
+        quotaRemaining: Math.max(0, quota.limit - quota.used),
+      },
+      200,
+      requestId,
+    );
+  }
+
+  // G2-H (S-10, A-15): data negara via World Bank API (tanpa kunci,
+  // CC BY 4.0 — pemakaian komersial diizinkan dengan atribusi; REST
+  // Countries DITOLAK karena v5 butuh kunci). Validasi dilakukan SEBELUM
+  // kuota — 400/404 tidak memotong kuota (pola yang sama dengan
+  // music-search G2-G).
+  if (path === "/v1/country-data" && method === "POST") {
+    const body = await readJson<{ country?: string; indicators?: string[] }>(request, 131072);
+    const country = validateCountryCode(body.country ?? "");
+    const indicators = validateIndicators(body.indicators);
+    const quota = await enforceQuota(env, auth.installId, QUOTA_COST.country);
+    const result = await fetchCountryData(env, country, indicators);
+    return jsonResponse(
+      {
+        country: result.country,
+        indicators: result.indicators,
         mock: result.mock === true,
         quotaRemaining: Math.max(0, quota.limit - quota.used),
       },

@@ -99,6 +99,7 @@ export const QUOTA_COST = {
   dictionary: 1,
   grammar: 1,
   music: 1,
+  country: 1,
   imageAnalyze: 1,
   imageGenerate: 2,
   imageEdit: 2,
