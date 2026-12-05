@@ -87,6 +87,16 @@ class HomeDashboardViewModelTest {
         override fun observeLatestForTool(toolId: String): Flow<JobEntity?> =
             flowOf(flow.value.firstOrNull { it.toolId == toolId })
         override suspend fun getPendingOrRunning(): List<JobEntity> = emptyList()
+        override suspend fun getLatestFinishedOnce(): JobEntity? {
+            // Cerminkan query asli di Daos.kt: job selesai terbaru menurut completedAt.
+            val finished = flow.value.filter { job ->
+                job.status == ToolJobWorker.STATUS_SUCCEEDED ||
+                    job.status == ToolJobWorker.STATUS_FAILED ||
+                    job.status == ToolJobWorker.STATUS_CANCELLED ||
+                    job.status == ToolJobWorker.STATUS_INTERRUPTED
+            }
+            return finished.maxByOrNull { it.completedAt }
+        }
         override suspend fun getById(jobId: String): JobEntity? = null
         override suspend fun upsert(entity: JobEntity) {}
         override suspend fun updateProgress(
