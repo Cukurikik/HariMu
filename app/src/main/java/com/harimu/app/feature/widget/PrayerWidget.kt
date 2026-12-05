@@ -9,14 +9,15 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
-import androidx.glance.LocalContext
 import androidx.glance.LocalSize
 import androidx.glance.action.actionParametersOf
+import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.action.actionStartActivity
+import androidx.glance.appwidget.provideContent
 import androidx.glance.background
 import androidx.glance.currentState
 import androidx.glance.layout.Alignment
@@ -61,22 +62,22 @@ class PrayerWidget : GlanceAppWidget() {
 
     override val stateDefinition: GlanceStateDefinition<*> = PreferencesGlanceStateDefinition
 
-    @Composable
-    override fun Content() {
-        val context = LocalContext.current
-        val size = LocalSize.current
-        val state = currentState<androidx.datastore.preferences.core.Preferences>()
-            .readWidgetMap(
-                listOf(
-                    WidgetKeys.PRAYER_SLOT,
-                    WidgetKeys.PRAYER_EPOCH,
-                    WidgetKeys.PRAYER_TOMORROW,
-                    WidgetKeys.PRAYER_CITY,
-                    WidgetKeys.PRAYER_UPDATED_AT
+    override suspend fun provideGlance(context: Context, id: GlanceId) {
+        provideContent {
+            val size = LocalSize.current
+            val state = currentState<androidx.datastore.preferences.core.Preferences>()
+                .readWidgetMap(
+                    listOf(
+                        WidgetKeys.PRAYER_SLOT,
+                        WidgetKeys.PRAYER_EPOCH,
+                        WidgetKeys.PRAYER_TOMORROW,
+                        WidgetKeys.PRAYER_CITY,
+                        WidgetKeys.PRAYER_UPDATED_AT
+                    )
                 )
-            )
-            .toPrayerWidgetState(context.resources.configuration.locales[0].language == "en")
-        PrayerContent(context, state, size)
+                .toPrayerWidgetState(context.resources.configuration.locales[0].language == "en")
+            PrayerContent(context, state, size)
+        }
     }
 
     @Composable

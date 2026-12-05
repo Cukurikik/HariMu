@@ -9,15 +9,16 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
-import androidx.glance.LinearProgressIndicator
-import androidx.glance.LocalContext
 import androidx.glance.LocalSize
 import androidx.glance.action.actionParametersOf
+import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
+import androidx.glance.appwidget.LinearProgressIndicator
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.action.actionStartActivity
+import androidx.glance.appwidget.provideContent
 import androidx.glance.background
 import androidx.glance.currentState
 import androidx.glance.layout.Alignment
@@ -59,25 +60,25 @@ class JobsWidget : GlanceAppWidget() {
 
     override val stateDefinition: GlanceStateDefinition<*> = PreferencesGlanceStateDefinition
 
-    @Composable
-    override fun Content() {
-        val context = LocalContext.current
-        val size = LocalSize.current
-        val state = currentState<androidx.datastore.preferences.core.Preferences>()
-            .readWidgetMap(
-                listOf(
-                    WidgetKeys.JOBS_ACTIVE_COUNT,
-                    WidgetKeys.JOBS_ACTIVE_TITLE,
-                    WidgetKeys.JOBS_ACTIVE_PROGRESS,
-                    WidgetKeys.JOBS_ACTIVE_STATUS,
-                    WidgetKeys.JOBS_LAST_TITLE,
-                    WidgetKeys.JOBS_LAST_STATUS,
-                    WidgetKeys.JOBS_FAVORITES,
-                    WidgetKeys.JOBS_UPDATED_AT
+    override suspend fun provideGlance(context: Context, id: GlanceId) {
+        provideContent {
+            val size = LocalSize.current
+            val state = currentState<androidx.datastore.preferences.core.Preferences>()
+                .readWidgetMap(
+                    listOf(
+                        WidgetKeys.JOBS_ACTIVE_COUNT,
+                        WidgetKeys.JOBS_ACTIVE_TITLE,
+                        WidgetKeys.JOBS_ACTIVE_PROGRESS,
+                        WidgetKeys.JOBS_ACTIVE_STATUS,
+                        WidgetKeys.JOBS_LAST_TITLE,
+                        WidgetKeys.JOBS_LAST_STATUS,
+                        WidgetKeys.JOBS_FAVORITES,
+                        WidgetKeys.JOBS_UPDATED_AT
+                    )
                 )
-            )
-            .toJobsWidgetState(context.resources.configuration.locales[0].language == "en")
-        JobsContent(context, state, size)
+                .toJobsWidgetState(context.resources.configuration.locales[0].language == "en")
+            JobsContent(context, state, size)
+        }
     }
 
     @Composable
@@ -115,7 +116,8 @@ class JobsWidget : GlanceAppWidget() {
                     LinearProgressIndicator(
                         progress = (state.activeProgress / 100f).coerceIn(0f, 1f),
                         modifier = GlanceModifier.fillMaxWidth(),
-                        color = widgetAccent
+                        color = widgetAccent,
+                        backgroundColor = widgetSecondary
                     )
                     Spacer(modifier = GlanceModifier.height(2.dp))
                     Text(text = "${state.activeProgress}%", style = widgetSmallStyle)
