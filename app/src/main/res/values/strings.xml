@@ -1542,4 +1542,31 @@
     <string name="uc_result_label">Hasil</string>
     <string name="uc_invalid_number">Masukkan angka yang valid.</string>
 
+    <string name="dup_title">Pencari Duplikat</string>
+    <string name="dup_subtitle">Pindai hasil tool dan rekaman, temukan berkas yang isinya sama persis, lalu hapus salinannya dengan aman.</string>
+    <string name="dup_scan">Pindai Duplikat</string>
+    <string name="dup_scanning">Memindai…</string>
+    <string name="dup_cancel">Batal</string>
+    <string name="dup_rescan">Pindai Ulang</string>
+    <string name="dup_scanned_fmt">%1$d berkas dipindai • %2$s</string>
+    <string name="dup_storage_summary">Ringkasan Penyimpanan</string>
+    <string name="dup_total_files">Total berkas</string>
+    <string name="dup_total_size">Total ukuran</string>
+    <string name="dup_free_space">Ruang kosong</string>
+    <string name="dup_temp_cache">Cache sementara</string>
+    <string name="dup_clear_temp">Bersihkan Cache</string>
+    <string name="dup_temp_cleared_fmt">Cache dibersihkan: %1$s dibebaskan.</string>
+    <string name="dup_no_duplicates">Tidak ada duplikat ditemukan.</string>
+    <string name="dup_groups_found_fmt">%1$d kelompok duplikat • %2$s bisa dibebaskan</string>
+    <string name="dup_keep_oldest">Dipertahankan (tertua)</string>
+    <string name="dup_protected">Dilindungi — dipakai job aktif</string>
+    <string name="dup_delete_selected">Hapus yang Dipilih</string>
+    <string name="dup_confirm_title">Hapus berkas duplikat?</string>
+    <string name="dup_confirm_message_fmt">%1$d berkas (%2$s) akan dihapus permanen. Berkas yang dipertahankan tidak disentuh.</string>
+    <string name="dup_confirm_delete">Hapus</string>
+    <string name="dup_deleted_fmt">%1$d berkas dihapus, %2$s dibebaskan.</string>
+    <string name="dup_skipped_protected_fmt">%1$d berkas dilindungi dilewati.</string>
+    <string name="dup_delete_failed_fmt">%1$d berkas gagal dihapus.</string>
+    <string name="dup_group_other">Lainnya</string>
+    <string name="dup_scan_failed_fmt">Pemindaian gagal: %1$s</string>
 </resources>

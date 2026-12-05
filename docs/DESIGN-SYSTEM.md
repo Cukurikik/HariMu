@@ -10,7 +10,7 @@
 
 ## 1. Filosofi Desain: *Studio Precision — Precision Pocket Workshop*
 
-HariMu mengelola **197 alat** di **7 `ToolGroup`** (`CORE`, `VIDEO`, `AUDIO`, `IMAGE`, `PDF`, `CONVERTER`, `NUSANTARA`) serta belasan Studio interaktif (*Pro Video Editor*, *Audio Studio Pro*, *Image Matrix*, *PDF Studio*, *Universal Converter*, *Recorder*, *Key Vault*, *Nusantara Hub*). Skala sebesar ini akan terasa seperti gudang berantakan jika memakai UI generik.
+HariMu mengelola **198 alat** di **7 `ToolGroup`** (`CORE`, `VIDEO`, `AUDIO`, `IMAGE`, `PDF`, `CONVERTER`, `NUSANTARA`) serta belasan Studio interaktif (*Pro Video Editor*, *Audio Studio Pro*, *Image Matrix*, *PDF Studio*, *Universal Converter*, *Recorder*, *Key Vault*, *Nusantara Hub*). Skala sebesar ini akan terasa seperti gudang berantakan jika memakai UI generik.
 
 Identitas visual HariMu adalah **Precision Pocket Workshop**: gabungan ketenangan instrumen studio profesional (presisi garis, angka monospasi sejajar, permukaan matte bertingkat) dengan kecepatan utilitas Android modern.
 
@@ -18,7 +18,7 @@ Identitas visual HariMu adalah **Precision Pocket Workshop**: gabungan ketenanga
 1. **Calibrated Craft Over Decorative Noise:** Setiap garis border, sudut, warna aksen, dan angka harus membawa informasi atau *affordance* nyata—bukan hiasan.
 2. **Surface Tonal Hierarchy Over Shadows:** Kedalaman UI dibentuk oleh tangga warna `surfaceContainerLowest` → `surfaceContainerHighest` + border `1.dp` (`HariMuElevationTokens.card = 0.dp`), bukan drop shadow tebal atau *glassmorphism*.
 3. **Typography Splits Intent From Telemetry:** `PlusJakartaSans` untuk niat & keterbacaan manusia; `JetBrainsMono` (`fontFeatureSettings = "tnum"`) untuk telemetri teknis (ID tool, durasi, bitrate, resolusi, ukuran byte, progres `%`) agar angka tidak bergetar saat diperbarui.
-4. **Frictionless Tool Invocation:** Menemukan dan menjalankan salah satu dari 197 alat harus terasa maksimal **2–3 tap** (Cari/Pintas → Pilih Input/Parameter → Eksekusi + Rantai Aksi Lanjutan).
+4. **Frictionless Tool Invocation:** Menemukan dan menjalankan salah satu dari 198 alat harus terasa maksimal **2–3 tap** (Cari/Pintas → Pilih Input/Parameter → Eksekusi + Rantai Aksi Lanjutan).
 5. **60/120fps Budget First:** Desain yang memaksa main-thread I/O, overdraw blur, atau rekomposisi seluruh layar saat playhead/slider bergerak dianggap **cacat desain**.
 
 ---
@@ -153,7 +153,7 @@ Seluruh screen fitur wajib mengambil token melalui `HariMuThemeTokens.*`:
 
 ---
 
-## 7. Arsitektur Navigasi & Tata Kelola Pemanggilan Alat (197 Tools)
+## 7. Arsitektur Navigasi & Tata Kelola Pemanggilan Alat (198 Tools)
 
 Kelemahan aplikasi multi-tool besar adalah pengguna tersesat di antara "Katalog Daftar Panjang" vs "Studio Khusus". HariMu menyelesaikannya dengan **3 Lapisan Navigasi & Pemanggilan Alat yang Jelas**:
 
@@ -167,7 +167,7 @@ Urutan vertikal `HomeScreen` harus ketat menjaga *scannability* dan *above-the-f
 1. **Sapaan + Tanggal (`HomeDiscoveryHeader`):** Sapaan menurut jam (`Selamat pagi/siang/sore/malam`) + tanggal `EEEE, d MMM yyyy` (ID/EN) + tombol Buka Katalog. Jumlah tool/grup tidak lagi di header — total tampil di "Lihat semua" kartu grup.
 2. **Unified Instant Search (`HariMuSearchBar`):**
    - Menyatukan pengalaman pencarian dengan `CatalogScreen`.
-   - Saat `searchQuery` kosong: tampilkan tombol/chip pintas ke **Semua 197 Alat (`CatalogRoute`)** dan shortcut studio populer agar pengguna tidak bingung mana pintu ke seluruh katalog.
+   - Saat `searchQuery` kosong: tampilkan tombol/chip pintas ke **Semua 198 Alat (`CatalogRoute`)** dan shortcut studio populer agar pengguna tidak bingung mana pintu ke seluruh katalog.
    - Saat `searchQuery` terisi: tampilkan hasil instan per `ToolRowCard` dengan pencocokan **ID (`VID-01`), judul ID/EN, nama engine (`FFmpeg`, `Media3`, `PdfBox`), dan sinonim intent**; sertakan tombol *"Filter lanjut di Katalog"* saat hasil `> 8`.
 3. **Strip Status Sistem (`SystemStatusStrip`, Fase 1):** Gateway (LIVE / Belum diatur / Tidak terjangkau) + Penyimpanan (cache sementara) + Tema. Satu panggilan `AiClient.quota()` yang berhasil membuktikan gateway LIVE; gagal = tidak terjangkau, bukan angka palsu.
 4. **Chip Job Berjalan (`RunningJobsChip`):** Hanya dirender ketika `activeJobCount > 0 || attentionJobCount > 0`. SATU baris status ("N job berjalan" / "N job perlu perhatian") yang menaut ke Jobs (`HistoryRoute`) — progress per job **TIDAK** ditampilkan di Home (wilayah Fase 3 / Ruang Job).
@@ -342,7 +342,7 @@ Setiap layar atau komponen baru maupun hasil refaktor **WAJIB** lulus audit perf
 
 ## 11. Peta Eksekusi & Prioritas Upgrade untuk Agent Berikutnya
 
-Untuk membawa seluruh frontend HariMu ke standar spesifikasi di atas secara bertahap dan aman (tanpa regresi pada 197 tool), ikuti urutan prioritas berikut:
+Untuk membawa seluruh frontend HariMu ke standar spesifikasi di atas secara bertahap dan aman (tanpa regresi pada 198 tool), ikuti urutan prioritas berikut:
 
 1. **Fase A — Polish Kontras, Token & Performa `core/design` + `HomeScreen` + `HistoryScreen`:**
    - ✅ SELESAI (Fase 14): Migrasi `GroupGridCard` (`HomeScreen.kt:460,543,697`) dan `ResultItemRow` (`ToolResultComponents.kt:798-799`) ke `HariMuThemeTokens.semantic.contrastSafeAccent(accent)` — terverifikasi di kode.
@@ -351,7 +351,7 @@ Untuk membawa seluruh frontend HariMu ke standar spesifikasi di atas secara bert
    - Terapkan `.heightIn(min = 48.dp)` pada `FilterChip` di `HistoryScreen.kt` dan `.sizeIn(minWidth = 48.dp, minHeight = 48.dp)` pada `ResultItemRow` action buttons.
 2. **Fase B — Penyatuan Shell, Search & Discovery:**
    - ✅ SELESAI (terverifikasi Fase 14): Judul & aksi kontekstual pada `HariMuTopBar` untuk 5 tab `TopLevelDestination` (`MainActivity.kt:335-342`).
-   - Tambahkan shortcut jelas dari `HomeScreen` ke *"Semua 197 Alat"* (`CatalogRoute()`) dan filter engine di hasil pencarian Home.
+   - Tambahkan shortcut jelas dari `HomeScreen` ke *"Semua 198 Alat"* (`CatalogRoute()`) dan filter engine di hasil pencarian Home.
    - Refactor `HomeScreen` agar memakai `HariMuSearchBar` (tetap mempertahankan `testTag("home_search_input")`).
 3. **Fase C — Hardening Performa & Lokalitas Studio + Settings:**
    - ✅ SELESAI (terverifikasi Fase 14): Scan disk `SettingsScreen.kt` sudah di `refreshStorageAndModels()` pada `Dispatchers.IO` (`:135-142`), bukan `remember` sinkron.

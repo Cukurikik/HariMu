@@ -1527,4 +1527,32 @@
     <string name="uc_swap_description">Swap units</string>
     <string name="uc_result_label">Result</string>
     <string name="uc_invalid_number">Enter a valid number.</string>
+
+    <string name="dup_title">Duplicate Finder</string>
+    <string name="dup_subtitle">Scan tool outputs and recordings, find files with byte-identical content, then delete the copies safely.</string>
+    <string name="dup_scan">Scan for Duplicates</string>
+    <string name="dup_scanning">Scanning…</string>
+    <string name="dup_cancel">Cancel</string>
+    <string name="dup_rescan">Rescan</string>
+    <string name="dup_scanned_fmt">%1$d files scanned • %2$s</string>
+    <string name="dup_storage_summary">Storage Summary</string>
+    <string name="dup_total_files">Total files</string>
+    <string name="dup_total_size">Total size</string>
+    <string name="dup_free_space">Free space</string>
+    <string name="dup_temp_cache">Temporary cache</string>
+    <string name="dup_clear_temp">Clear Cache</string>
+    <string name="dup_temp_cleared_fmt">Cache cleared: %1$s freed.</string>
+    <string name="dup_no_duplicates">No duplicates found.</string>
+    <string name="dup_groups_found_fmt">%1$d duplicate groups • %2$s reclaimable</string>
+    <string name="dup_keep_oldest">Kept (oldest)</string>
+    <string name="dup_protected">Protected — used by an active job</string>
+    <string name="dup_delete_selected">Delete Selected</string>
+    <string name="dup_confirm_title">Delete duplicate files?</string>
+    <string name="dup_confirm_message_fmt">%1$d files (%2$s) will be permanently deleted. Kept files are untouched.</string>
+    <string name="dup_confirm_delete">Delete</string>
+    <string name="dup_deleted_fmt">%1$d files deleted, %2$s freed.</string>
+    <string name="dup_skipped_protected_fmt">%1$d protected files skipped.</string>
+    <string name="dup_delete_failed_fmt">%1$d files could not be deleted.</string>
+    <string name="dup_group_other">Other</string>
+    <string name="dup_scan_failed_fmt">Scan failed: %1$s</string>
 </resources>

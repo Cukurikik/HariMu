@@ -108,6 +108,7 @@ enum class DedicatedScreenRoute {
     QR_SCANNER,
     PASSWORD_GENERATOR,
     UNIT_CONVERTER,
+    DUPLICATE_FINDER,
     SETTINGS
 }
 
