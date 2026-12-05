@@ -137,7 +137,7 @@ class VideoForgeBatch2AndEditorTest {
 
     @Test
     fun registryHasCore01AndAllBatch2VideoToolsAndLeavesVid07Stub() {
-        assertEquals(199, ToolRegistry.allTools.size)
+        assertEquals(200, ToolRegistry.allTools.size)
         assertEquals(29, ToolRegistry.countByGroup(ToolGroup.CORE))
         assertEquals(30, ToolRegistry.countByGroup(ToolGroup.VIDEO))
 

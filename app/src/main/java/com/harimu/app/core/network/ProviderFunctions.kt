@@ -97,6 +97,15 @@ val OVERRIDE_FUNCTIONS = listOf(
         )
     ),
     OverrideFunction(
+        "AUD-29",
+        "Cari Metadata Musik",
+        "Music metadata search",
+        listOf(
+            ProviderAlternative("gateway-music", "AI Gateway"),
+            ProviderAlternative("itunes-direct", "iTunes langsung")
+        )
+    ),
+    OverrideFunction(
         "NUS-10",
         "Al-Qur'an",
         "Quran",

@@ -203,6 +203,42 @@ data class AiGrammarResult(
 )
 
 /**
+ * Satu lagu dari katalog iTunes (G2-G): hanya metadata TEKS — tanpa
+ * artwork/preview (ketentuan Apple: konten promosi hanya untuk mempromosikan
+ * konten toko, tidak boleh diunduh/disematkan — lihat
+ * `backend/ai-gateway/src/providers/music.ts`).
+ */
+data class AiMusicTrack(
+    val trackName: String,
+    val artistName: String,
+    val collectionName: String,
+    val genre: String,
+    val releaseYear: Int?,
+    val trackNumber: Int?,
+    val trackCount: Int?,
+    val discNumber: Int?,
+    val discCount: Int?,
+    val durationMs: Long?,
+    val trackId: Long?,
+    val collectionId: Long?
+)
+
+/**
+ * Hasil pencarian metadata musik dari gateway (`POST /v1/music-search`,
+ * G2-G) — bentuk ternormalisasi yang sama dipakai adapter langsung
+ * (`HttpDirectItunesApi`) agar UI tidak perlu membedakan sumber.
+ */
+data class AiMusicSearchResult(
+    val term: String,
+    val country: String,
+    val tracks: List<AiMusicTrack>,
+    val totalResults: Int,
+    val truncated: Boolean,
+    val mock: Boolean,
+    val quotaRemaining: Int?
+)
+
+/**
  * Klien AI Gateway (FASE 11).
  *
  * - Kunci provider tidak pernah ada di sini; klien hanya memegang token instal per perangkat.
@@ -771,6 +807,52 @@ class AiClient(
                     )
                 } ?: emptyList(),
                 totalMatches = payload.int("totalMatches") ?: 0,
+                truncated = payload.boolean("truncated") ?: false,
+                mock = payload.boolean("mock") ?: false,
+                quotaRemaining = payload.int("quotaRemaining")
+            )
+        }
+    }
+
+    /**
+     * Cari metadata musik lewat gateway (`POST /v1/music-search`, G2-G).
+     * Server memvalidasi term/country/limit sebelum kuota; respons memakai
+     * bentuk ternormalisasi yang sama dengan `HttpDirectItunesApi`
+     * (hanya metadata teks — tanpa artwork/preview, ketentuan Apple).
+     */
+    suspend fun musicSearch(term: String, country: String = "US", limit: Int = 5): AiMusicSearchResult {
+        val body = buildString {
+            append("{\"term\":").append(jsonString(term))
+            append(",\"country\":").append(jsonString(country))
+            append(",\"limit\":").append(limit)
+            append("}")
+        }
+        val requestBody = body.toRequestBody(JSON_MEDIA)
+        val response = authed("/v1/music-search", "POST", { requestBody })
+        return response.use {
+            val payload = readJsonObject(it, "music-search")
+            val tracks = payload["tracks"]?.jsonArray?.mapNotNull { element ->
+                val obj = element as? JsonObject ?: return@mapNotNull null
+                AiMusicTrack(
+                    trackName = obj.string("trackName").orEmpty(),
+                    artistName = obj.string("artistName").orEmpty(),
+                    collectionName = obj.string("collectionName").orEmpty(),
+                    genre = obj.string("genre").orEmpty(),
+                    releaseYear = obj.int("releaseYear"),
+                    trackNumber = obj.int("trackNumber"),
+                    trackCount = obj.int("trackCount"),
+                    discNumber = obj.int("discNumber"),
+                    discCount = obj.int("discCount"),
+                    durationMs = obj.long("durationMs"),
+                    trackId = obj.long("trackId"),
+                    collectionId = obj.long("collectionId")
+                )
+            } ?: emptyList()
+            AiMusicSearchResult(
+                term = payload.string("term").orEmpty(),
+                country = payload.string("country").orEmpty(),
+                tracks = tracks,
+                totalResults = payload.int("totalResults") ?: tracks.size,
                 truncated = payload.boolean("truncated") ?: false,
                 mock = payload.boolean("mock") ?: false,
                 quotaRemaining = payload.int("quotaRemaining")

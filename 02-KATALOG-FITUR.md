@@ -109,6 +109,7 @@
 | AUD-26 | Audio Fade | FF | P6 | 🟢 | ✅ |
 | AUD-27 | Speech to Text | ML/CL | P11 | 🟡 | ✅ (cloud Whisper-compatible, butuh gateway) |
 | AUD-28 | Audio Visualizer (video gelombang) | FF/Canvas | P7 | 🟡 | ✅ |
+| AUD-29 | Cari Metadata Musik | CL | G2-G | 🟢 | ✅ (iTunes Search API via gateway → langsung; hanya metadata teks, tanpa artwork/preview; MusicBrainz DITOLAK — non-komersial) |
 
 ## 4. Image Forge & Image Matrix
 
@@ -261,7 +262,7 @@ Status sweep seluruh 102 entri katalog ada di `docs/PUBLIC_API_STATUS.md`.
 | PDF Vault | 22 | P12, G2-B |
 | Universal Converter | 29 | P13, G1-A |
 | Nusantara | 13 | P18, P19, 7B |
-| **Total entri** | **199** (188 implementasi unik; 11 alias: 10 `AliasTool` CNV-01/02/04/05/07/08/09/11/12/15 + IMG-46 alias VID-22) | |
+| **Total entri** | **200** (189 implementasi unik; 11 alias: 10 `AliasTool` CNV-01/02/04/05/07/08/09/11/12/15 + IMG-46 alias VID-22) | |
 
 ## Item yang butuh keputusan Andikaa sebelum dikerjakan
 

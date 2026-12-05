@@ -177,7 +177,8 @@ class HostThrottle(
             "api.openfoodfacts.org" to HostThrottleRule(maxPerMinute = 10),
             "api.opentopodata.org" to HostThrottleRule(minIntervalMs = 1_000, maxPerDay = 1_000),
             "opensky-network.org" to HostThrottleRule(maxPerDay = 400),
-            "api.languagetool.org" to HostThrottleRule(maxPerMinute = 20)
+            "api.languagetool.org" to HostThrottleRule(maxPerMinute = 20),
+            "itunes.apple.com" to HostThrottleRule(maxPerMinute = 20)
         )
 
         /** Instance bersama untuk factory. */

@@ -413,7 +413,7 @@ class MediaEngineTest {
 
     @Test
     fun internalRemuxToolIsResolvableWithoutBreaking163CatalogCount() {
-        assertEquals(199, ToolRegistry.allTools.size)
+        assertEquals(200, ToolRegistry.allTools.size)
         val internal = ToolRegistry.findById(InternalMediaTestTool.ID)
         assertNotNull(internal)
         assertFalse(internal!!.isStub)

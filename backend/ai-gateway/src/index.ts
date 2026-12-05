@@ -16,6 +16,13 @@ import {
   SUPPORTED_GRAMMAR_LANGUAGES,
 } from "./providers/grammar";
 import {
+  MUSIC_DEFAULT_LIMIT,
+  MUSIC_MAX_LIMIT,
+  MUSIC_MAX_TERM_CHARS,
+  MUSIC_SUPPORTED_COUNTRIES,
+  searchMusic,
+} from "./providers/music";
+import {
   optionalFile,
   optionalString,
   readJson,
@@ -436,6 +443,38 @@ async function route(request: Request, env: Env, requestId: string): Promise<Res
         detectedLanguage: result.detectedLanguage,
         matches: result.matches,
         totalMatches: result.totalMatches,
+        truncated: result.truncated,
+        mock: result.mock === true,
+        quotaRemaining: Math.max(0, quota.limit - quota.used),
+      },
+      200,
+      requestId,
+    );
+  }
+
+  // G2-G (S-9, A-10): cari metadata musik via iTunes Search API (tanpa
+  // kunci). Validasi dilakukan SEBELUM kuota — 400 tidak memotong kuota
+  // (pola yang sama dengan grammar-check G2-F). MusicBrainz DITOLAK
+  // (Web Service-nya gratis hanya non-komersial; K1 = komersial).
+  if (path === "/v1/music-search" && method === "POST") {
+    const body = await readJson<{ term?: string; country?: string; limit?: number }>(request, 131072);
+    const term = requireString(body.term, "term", MUSIC_MAX_TERM_CHARS);
+    const country = (body.country ?? "US").trim().toUpperCase() || "US";
+    if (!(MUSIC_SUPPORTED_COUNTRIES as readonly string[]).includes(country)) {
+      throw new ApiError(400, "bad_request", `Toko iTunes '${country}' tidak didukung`);
+    }
+    const limit = body.limit ?? MUSIC_DEFAULT_LIMIT;
+    if (!Number.isInteger(limit) || limit < 1 || limit > MUSIC_MAX_LIMIT) {
+      throw new ApiError(400, "bad_request", `limit harus 1..${MUSIC_MAX_LIMIT}`);
+    }
+    const quota = await enforceQuota(env, auth.installId, QUOTA_COST.music);
+    const result = await searchMusic(env, term, country, limit);
+    return jsonResponse(
+      {
+        term: result.term,
+        country: result.country,
+        tracks: result.tracks,
+        totalResults: result.totalResults,
         truncated: result.truncated,
         mock: result.mock === true,
         quotaRemaining: Math.max(0, quota.limit - quota.used),

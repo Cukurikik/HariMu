@@ -1,16 +1,16 @@
 ---
 name: harimu-android-dev
-description: Skill untuk agent yang membangun aplikasi Android multiguna "HariMu" (Kotlin + Jetpack Compose) berisi 199 tool video, audio, gambar, PDF, konverter, AI, perekam, dan utilitas — plus 2 widget layar utama Glance (Sholat Berikutnya + Job Berjalan, permukaan baru, bukan tool). Gunakan setiap kali tugas menyentuh arsitektur, tool baru, engine media, AI gateway, penyimpanan, UI, pengujian, atau rilis HariMu.
+description: Skill untuk agent yang membangun aplikasi Android multiguna "HariMu" (Kotlin + Jetpack Compose) berisi 200 tool video, audio, gambar, PDF, konverter, AI, perekam, dan utilitas — plus 2 widget layar utama Glance (Sholat Berikutnya + Job Berjalan, permukaan baru, bukan tool). Gunakan setiap kali tugas menyentuh arsitektur, tool baru, engine media, AI gateway, penyimpanan, UI, pengujian, atau rilis HariMu.
 ---
 
 # SKILL: HariMu — Aplikasi Android Multiguna
 
 ## 1. Tujuan produk
-HariMu adalah "pisau lipat digital" untuk kebutuhan sehari-hari: edit video, audio, gambar, PDF, konversi file, perekam, dan utilitas keamanan, dalam satu aplikasi Android. Semua tool dikelompokkan menjadi 7 grup (199 entri di katalog):
+HariMu adalah "pisau lipat digital" untuk kebutuhan sehari-hari: edit video, audio, gambar, PDF, konversi file, perekam, dan utilitas keamanan, dalam satu aplikasi Android. Semua tool dikelompokkan menjadi 7 grup (200 entri di katalog):
 
 1. **Core** (29 tool) — Pro Video Editor, Prompt Video Gen, TTS, Analyze Images, Screen Recorder, Voice Recorder, Key Vault, Workspace Backup (.omni), Settings & Cloud Connections, AI Chat, AI Translate, AI Weather, Konversi Mata Uang, Kamus, Jadwal Sholat, Cari Kode Pos & Wilayah, Wikipedia, Kuis Trivia, Matahari Terbit/Terbenam, Info Produk Pangan, Inspirasi Harian, Sepak Bola Jerman (OpenLigaDB), Formula 1 (Jolpica), Radio Internet (Radio Browser), QR Code Generator & Scanner (ZXing), Password Generator (SecureRandom), Lirik Lagu (azharimm + Lyrics.ovh), Pencari Duplikat (SHA-256), Cek Tata Bahasa (LanguageTool)
 2. **Video Forge** (30 tool)
-3. **Audio Forge & Studio** (28 tool)
+3. **Audio Forge & Studio** (29 tool)
 4. **Image Forge & Matrix** (48 tool)
 5. **PDF Vault** (22 tool)
 6. **Universal Converter** (29 tool)

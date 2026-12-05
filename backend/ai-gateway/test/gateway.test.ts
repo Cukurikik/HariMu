@@ -287,6 +287,114 @@ describe("grammar check", () => {
   });
 });
 
+describe("music search", () => {
+  it("returns a mock track and consumes 1 quota", async () => {
+    const token = await issueToken(installId("music"));
+    const response = await SELF.fetch(`${BASE}/v1/music-search`, {
+      method: "POST",
+      headers: { ...auth(token), "content-type": "application/json" },
+      body: JSON.stringify({ term: "Coldplay Yellow", country: "US", limit: 5 }),
+    });
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as {
+      term: string;
+      country: string;
+      tracks: {
+        trackName: string;
+        artistName: string;
+        collectionName: string;
+        genre: string;
+        releaseYear: number;
+        trackNumber: number;
+        trackCount: number;
+        durationMs: number;
+      }[];
+      totalResults: number;
+      truncated: boolean;
+      mock: boolean;
+      quotaRemaining: number;
+    };
+    expect(body.mock).toBe(true);
+    expect(body.term).toBe("Coldplay Yellow");
+    expect(body.country).toBe("US");
+    expect(body.totalResults).toBe(1);
+    expect(body.tracks).toHaveLength(1);
+    expect(body.tracks[0].trackName).toBe("Yellow");
+    expect(body.tracks[0].artistName).toBe("Coldplay");
+    expect(body.tracks[0].collectionName).toBe("Parachutes");
+    expect(body.tracks[0].genre).toBe("Alternative");
+    expect(body.tracks[0].releaseYear).toBe(2000);
+    expect(body.tracks[0].trackNumber).toBe(5);
+    expect(body.tracks[0].trackCount).toBe(10);
+    expect(body.tracks[0].durationMs).toBe(269208);
+    expect(body.truncated).toBe(false);
+    expect(body.quotaRemaining).toBe(4);
+
+    const quota = await SELF.fetch(`${BASE}/v1/quota`, { headers: auth(token) });
+    const quotaBody = (await quota.json()) as { used: number };
+    expect(quotaBody.used).toBe(1);
+  });
+
+  it("returns no mock tracks for an unknown term", async () => {
+    const token = await issueToken(installId("music-none"));
+    const response = await SELF.fetch(`${BASE}/v1/music-search`, {
+      method: "POST",
+      headers: { ...auth(token), "content-type": "application/json" },
+      body: JSON.stringify({ term: "zzqqxx unknown song", country: "US" }),
+    });
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as { tracks: unknown[]; mock: boolean; totalResults: number };
+    expect(body.mock).toBe(true);
+    expect(body.tracks).toEqual([]);
+    expect(body.totalResults).toBe(0);
+  });
+
+  it("rejects an empty term", async () => {
+    const token = await issueToken(installId("music-empty"));
+    const response = await SELF.fetch(`${BASE}/v1/music-search`, {
+      method: "POST",
+      headers: { ...auth(token), "content-type": "application/json" },
+      body: JSON.stringify({ term: "   ", country: "US" }),
+    });
+    expect(response.status).toBe(400);
+  });
+
+  it("rejects a term over 200 characters without charging quota", async () => {
+    const token = await issueToken(installId("music-long"));
+    const response = await SELF.fetch(`${BASE}/v1/music-search`, {
+      method: "POST",
+      headers: { ...auth(token), "content-type": "application/json" },
+      body: JSON.stringify({ term: "x".repeat(201), country: "US" }),
+    });
+    expect(response.status).toBe(400);
+
+    const quota = await SELF.fetch(`${BASE}/v1/quota`, { headers: auth(token) });
+    const quotaBody = (await quota.json()) as { used: number };
+    expect(quotaBody.used).toBe(0);
+  });
+
+  it("rejects an unsupported country", async () => {
+    const token = await issueToken(installId("music-country"));
+    const response = await SELF.fetch(`${BASE}/v1/music-search`, {
+      method: "POST",
+      headers: { ...auth(token), "content-type": "application/json" },
+      body: JSON.stringify({ term: "Yellow", country: "XX" }),
+    });
+    expect(response.status).toBe(400);
+    const body = (await response.json()) as { message: string };
+    expect(body.message).toContain("tidak didukung");
+  });
+
+  it("rejects requests without a token", async () => {
+    const response = await SELF.fetch(`${BASE}/v1/music-search`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ term: "Yellow", country: "US" }),
+    });
+    expect(response.status).toBe(401);
+  });
+});
+
 describe("image endpoints", () => {
   it("returns a PNG and marks the response as mock", async () => {
     const token = await issueToken(installId("img"));

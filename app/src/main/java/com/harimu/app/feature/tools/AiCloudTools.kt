@@ -12,6 +12,7 @@ import androidx.compose.material.icons.filled.ImageSearch
 import androidx.compose.material.icons.filled.Landscape
 import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.MovieCreation
+import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.RemoveCircleOutline
 import androidx.compose.material.icons.filled.Spellcheck
@@ -19,21 +20,33 @@ import androidx.compose.material.icons.filled.Star
 import com.harimu.app.core.ai.AiClient
 import com.harimu.app.core.ai.AiException
 import com.harimu.app.core.ai.AiMessage
+import com.harimu.app.core.ai.AiMusicSearchResult
 import com.harimu.app.core.ai.FrankfurterHistoryJson
 import com.harimu.app.core.ai.GRAMMAR_DEFAULT_LANGUAGE
 import com.harimu.app.core.ai.GRAMMAR_MAX_TOTAL_CHARS
 import com.harimu.app.core.ai.GRAMMAR_SUPPORTED_LANGUAGES
 import com.harimu.app.core.ai.GatewayGrammarCheckApi
+import com.harimu.app.core.ai.GatewayMusicSearchApi
 import com.harimu.app.core.ai.GeocodeRepository
 import com.harimu.app.core.ai.HttpCurrencyApiDirectApi
 import com.harimu.app.core.ai.HttpDirectDictionaryApi
+import com.harimu.app.core.ai.HttpDirectItunesApi
 import com.harimu.app.core.ai.HttpDirectLanguageToolApi
 import com.harimu.app.core.ai.HttpFrankfurterDirectApi
 import com.harimu.app.core.ai.HttpFrankfurterHistoryApi
 import com.harimu.app.core.ai.HttpWiktionaryDirectApi
+import com.harimu.app.core.ai.MUSIC_DEFAULT_COUNTRY
+import com.harimu.app.core.ai.MUSIC_MAX_RESULTS
+import com.harimu.app.core.ai.MUSIC_SUPPORTED_COUNTRIES
+import com.harimu.app.core.ai.MusicMatchScorer
 import com.harimu.app.core.ai.RateHistoryPoint
 import com.harimu.app.core.ai.rateHistoryWindow
 import com.harimu.app.core.engines.ImageIO
+import com.harimu.app.core.media.AudioToolMath
+import com.harimu.app.core.media.Id3Metadata
+import com.harimu.app.core.media.Id3TagHelper
+import com.harimu.app.core.media.MediaJob
+import com.harimu.app.core.media.MediaUriUtils
 import com.harimu.app.core.network.ApiErrorKind
 import com.harimu.app.core.network.CacheOutcome
 import com.harimu.app.core.network.CacheTtlClass
@@ -53,6 +66,7 @@ import com.harimu.app.core.toolapi.ToolResult
 import java.io.File
 import java.time.LocalDate
 import java.util.Locale
+import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -1028,7 +1042,7 @@ private fun dictionaryTool(): Tool = object : Tool {
 }
 
 /** Utilitas data publik yang tidak butuh kunci API di APK (lewat gateway). */
-fun utilityApiTools(): List<Tool> = listOf(exchangeRateTool(), dictionaryTool(), grammarTool())
+fun utilityApiTools(): List<Tool> = listOf(exchangeRateTool(), dictionaryTool(), grammarTool(), musicSearchTool())
 
 private fun grammarTool(): Tool = object : Tool {
     override val id = "CORE-29"
@@ -1232,6 +1246,315 @@ private fun grammarTool(): Tool = object : Tool {
         )
     }.flowOn(Dispatchers.IO)
 }
+
+// ------------------------------------------------------- AUD-29 (G2-G)
+
+/**
+ * AUD-29 "Cari Metadata Musik" (G2-G, S-9/A-10): cari lagu di katalog
+ * iTunes lalu isi tag ID3 berkas audio secara otomatis.
+ *
+ * Provider: iTunes Search API (tanpa kunci) lewat rantai gateway →
+ * langsung. MusicBrainz DITOLAK — Web Service-nya gratis hanya
+ * non-komersial, sementara K1 (owner, 2026-12-01) memutuskan HariMu
+ * komersial. Hanya metadata TEKS yang dipakai — sampul album & pratinjau
+ * TIDAK dipakai (ketentuan Apple: konten promosi hanya untuk mempromosikan
+ * konten toko). Tanpa sidik jari audio (hanya pencarian teks
+ * artis/judul/album atau tag ID3 yang sudah ada di berkas).
+ *
+ * Penulisan tag memakai ulang jalur AUD-18: mp3 ditulis langsung
+ * (ID3v2.3, sampul lama dipertahankan), format lain via FFmpeg copy +
+ * `Id3TagHelper.buildFfmpegMetadataArgs`. Berkas asli TIDAK PERNAH
+ * diubah — keluaran selalu salinan baru.
+ */
+private fun musicSearchTool(): Tool = object : Tool {
+    override val id = "AUD-29"
+    override val group = ToolGroup.AUDIO
+    override val engineLabel = "CL"
+    override val icon = Icons.Filled.MusicNote
+    override val inputSpec = InputSpec.SingleAudio
+    override val requiresNetwork = true
+    override val params = listOf(
+        ToolParam.TextParam(
+            "artist",
+            "Artis",
+            "Artist",
+            "",
+            "Nama artis (boleh kosong bila judul terisi)",
+            "Artist name (optional if the title is filled)"
+        ),
+        ToolParam.TextParam(
+            "title",
+            "Judul",
+            "Title",
+            "",
+            "Judul lagu",
+            "Song title"
+        ),
+        ToolParam.TextParam(
+            "album",
+            "Album",
+            "Album",
+            "",
+            "Nama album (opsional, mempersempit pencarian)",
+            "Album name (optional, narrows the search)"
+        ),
+        ToolParam.DropdownParam(
+            "country",
+            "Toko iTunes",
+            "iTunes Store",
+            MUSIC_SUPPORTED_COUNTRIES,
+            MUSIC_DEFAULT_COUNTRY
+        )
+    )
+
+    override fun title(isEnglish: Boolean) = if (isEnglish) "Music Metadata Search" else "Cari Metadata Musik"
+
+    override fun description(isEnglish: Boolean) = if (isEnglish) {
+        "Find a song in the iTunes catalog and fill the audio file's ID3 tags automatically. " +
+            "Text metadata only — no album art or previews (Apple terms)."
+    } else {
+        "Cari lagu di katalog iTunes lalu isi tag ID3 berkas audio secara otomatis. " +
+            "Hanya metadata teks — tanpa sampul album atau pratinjau (ketentuan Apple)."
+    }
+
+    override suspend fun run(ctx: ToolContext, input: ToolInput): Flow<ToolProgress> = flow {
+        val client = ctx.aiOrFail()
+        ensureConsent(client, ctx.isEnglish)
+        val validation = AudioToolMath.validateAudioInputs(ctx.appContext, ctx.storage, input.uris, 1, ctx.isEnglish)
+        if (!validation.valid) {
+            emit(ToolProgress.Failed(validation.errorMessage ?: "Invalid audio"))
+            return@flow
+        }
+        val audioUri = input.uris.first()
+        emit(ToolProgress.Running(10, "Membaca tag yang sudah ada…"))
+
+        val jobDir = ctx.storage.createJobTempDir("aud_music_${UUID.randomUUID()}")
+        val localIn = try {
+            MediaUriUtils.copyUriToSafeTemp(
+                context = ctx.appContext,
+                storage = ctx.storage,
+                uri = audioUri,
+                jobDir = jobDir,
+                index = 0,
+                fallbackExt = "mp3"
+            )
+        } catch (e: Exception) {
+            MediaUriUtils.cleanupQuietly(jobDir)
+            throw e
+        }
+        val srcExt = MediaUriUtils.resolveExtension(ctx.appContext, audioUri, "mp3")
+            .lowercase(Locale.ROOT)
+        val existing = Id3TagHelper.readTags(localIn)
+        val durationMs = audioDurationMs(ctx.appContext, audioUri)
+
+        val artist = input.getString("artist", "").trim().ifBlank { existing.artist.trim() }
+        val title = input.getString("title", "").trim().ifBlank { existing.title.trim() }
+        val album = input.getString("album", "").trim().ifBlank { existing.album.trim() }
+        if (title.isBlank() && artist.isBlank()) {
+            MediaUriUtils.cleanupQuietly(jobDir)
+            error(
+                if (ctx.isEnglish) {
+                    "Fill in the artist or title (or use a file that already has ID3 tags) — " +
+                        "there is nothing to search for."
+                } else {
+                    "Isi artis atau judul (atau pakai berkas yang sudah punya tag ID3) — " +
+                        "tidak ada yang bisa dicari."
+                }
+            )
+        }
+        val country = input.getString("country", MUSIC_DEFAULT_COUNTRY).trim()
+            .uppercase(Locale.ROOT)
+            .takeIf { it in MUSIC_SUPPORTED_COUNTRIES } ?: MUSIC_DEFAULT_COUNTRY
+        val term = listOf(artist, title, album).filter { it.isNotBlank() }.joinToString(" ")
+
+        emit(ToolProgress.Running(25, "Mencari \"$term\" di katalog iTunes…"))
+        val chain = ProviderChain<AiMusicSearchResult>(
+            functionId = "AUD-29",
+            settings = ctx.settings,
+            steps = listOf(
+                FallbackStep(
+                    providerId = "gateway-music",
+                    label = "AI Gateway",
+                    timeoutMs = 30_000,
+                    run = { GatewayMusicSearchApi(client).search(term, country, MUSIC_MAX_RESULTS) }
+                ),
+                FallbackStep(
+                    providerId = "itunes-direct",
+                    label = "iTunes langsung",
+                    timeoutMs = 30_000,
+                    run = { HttpDirectItunesApi().search(term, country, MUSIC_MAX_RESULTS) },
+                    onHttpError = { e ->
+                        e is AiException && (e.code == "rate_limited" || e.code == "http_429" || e.code == "http_403")
+                    }
+                )
+            )
+        )
+        val outcome = chain.run(ctx, allowNotConfiguredFallback = true)
+        val searchResult = outcome.result
+        val best = MusicMatchScorer.pickBest(searchResult.tracks, title, artist, durationMs)
+        if (best == null) {
+            MediaUriUtils.cleanupQuietly(jobDir)
+            val sourceLabel = if (outcome.providerId == "gateway-music") "gateway" else "iTunes langsung"
+            error(
+                if (ctx.isEnglish) {
+                    "No match found in the iTunes catalog for \"$term\" (source: $sourceLabel, " +
+                        "${searchResult.tracks.size} candidate(s) checked). " +
+                        "Try a different spelling or another store."
+                } else {
+                    "Tidak ditemukan kecocokan di katalog iTunes untuk \"$term\" (sumber: $sourceLabel, " +
+                        "${searchResult.tracks.size} kandidat diperiksa). " +
+                        "Coba ejaan lain atau toko lain."
+                }
+            )
+        }
+        val score = MusicMatchScorer.scoreTrack(best, title, artist, durationMs)
+        emit(ToolProgress.Running(60, "Menulis tag: ${best.trackName} — ${best.artistName}…"))
+
+        val metadata = Id3Metadata(
+            title = best.trackName,
+            artist = best.artistName,
+            album = best.collectionName,
+            year = best.releaseYear?.toString().orEmpty(),
+            genre = best.genre,
+            coverBytes = existing.coverBytes,
+            coverMime = existing.coverMime
+        )
+        val outSpec = when (srcExt) {
+            "mp3" -> AudioToolMath.FORMAT_SPECS.getValue("MP3")
+            "flac" -> AudioToolMath.FORMAT_SPECS.getValue("FLAC")
+            "ogg", "oga" -> AudioToolMath.FORMAT_SPECS.getValue("OGG")
+            "m4a", "aac" -> AudioToolMath.FORMAT_SPECS.getValue("M4A (AAC)")
+            "wav" -> AudioToolMath.FORMAT_SPECS.getValue("WAV")
+            else -> AudioToolMath.FORMAT_SPECS.getValue("MP3")
+        }
+        val outputFile = MediaUriUtils.createOutputFile(ctx.storage, "AUD_MUSIC_META", outSpec.extension)
+        try {
+            if (srcExt == "mp3") {
+                withContext(Dispatchers.Default) {
+                    Id3TagHelper.writeId3v23Mp3(localIn, outputFile, metadata)
+                }
+            } else {
+                val mediaJob = MediaJob()
+                val args = buildList {
+                    add("-y")
+                    add("-i")
+                    add(localIn.absolutePath)
+                    add("-map")
+                    add("0:a")
+                    add("-c:a")
+                    add("copy")
+                    val cover = existing.coverBytes
+                    val supportsAttachedPic = outSpec.id == "M4A (AAC)" || outSpec.id == "FLAC"
+                    if (cover != null && cover.isNotEmpty() && supportsAttachedPic) {
+                        val coverFile = File(jobDir, "cover.jpg")
+                        coverFile.writeBytes(cover)
+                        add("-i")
+                        add(coverFile.absolutePath)
+                        add("-map")
+                        add("1:0")
+                        add("-c:v")
+                        add("copy")
+                        add("-disposition:v")
+                        add("attached_pic")
+                    }
+                    addAll(Id3TagHelper.buildFfmpegMetadataArgs(metadata))
+                    add(outputFile.absolutePath)
+                }
+                val res = mediaJob.runStep(args, isEnglish = ctx.isEnglish)
+                if (res.isFailure || !outputFile.exists() || outputFile.length() == 0L) {
+                    error("FFmpeg gagal menulis tag metadata")
+                }
+            }
+        } catch (e: Exception) {
+            runCatching { outputFile.delete() }
+            MediaUriUtils.cleanupQuietly(jobDir)
+            throw e
+        }
+        MediaUriUtils.cleanupQuietly(jobDir)
+
+        val sourceLabel = if (outcome.providerId == "gateway-music") {
+            "iTunes via gateway"
+        } else if (ctx.isEnglish) {
+            "iTunes direct"
+        } else {
+            "iTunes langsung"
+        }
+        val yearText = best.releaseYear?.toString().orEmpty()
+        val summaryText = buildString {
+            appendLine(
+                if (ctx.isEnglish) {
+                    "Music metadata — ${best.trackName} — ${best.artistName}"
+                } else {
+                    "Metadata musik — ${best.trackName} — ${best.artistName}"
+                }
+            )
+            appendLine("Album: ${best.collectionName}")
+            if (yearText.isNotBlank()) {
+                appendLine(if (ctx.isEnglish) "Year: $yearText" else "Tahun: $yearText")
+            }
+            if (best.genre.isNotBlank()) {
+                appendLine(if (ctx.isEnglish) "Genre: ${best.genre}" else "Genre: ${best.genre}")
+            }
+            if (best.trackNumber != null) {
+                val total = best.trackCount?.let { "/$it" }.orEmpty()
+                appendLine(
+                    if (ctx.isEnglish) "Track: ${best.trackNumber}$total" else "Trek: ${best.trackNumber}$total"
+                )
+            }
+            appendLine(
+                if (ctx.isEnglish) {
+                    "Match score: ${"%.0f".format(score * 100)}% (minimum 60%)"
+                } else {
+                    "Skor kecocokan: ${"%.0f".format(score * 100)}% (minimum 60%)"
+                }
+            )
+            appendLine(if (ctx.isEnglish) "Source: $sourceLabel" else "Sumber: $sourceLabel")
+            if (searchResult.mock) {
+                appendLine(
+                    if (ctx.isEnglish) "MOCK result (gateway mock mode)" else "Hasil MOCK (mode mock gateway)"
+                )
+            }
+            appendLine(
+                if (ctx.isEnglish) {
+                    "Note: text metadata only. Album art and previews are not used — " +
+                        "Apple terms allow promotional content only to promote store content."
+                } else {
+                    "Catatan: hanya metadata teks. Sampul album & pratinjau TIDAK dipakai — " +
+                        "ketentuan Apple hanya mengizinkan konten promosi untuk mempromosikan konten toko."
+                }
+            )
+        }.trimEnd()
+        val summaryFile = ctx.storage.createOutputFile("AUD_MUSIC_META", "txt")
+        summaryFile.writeText(summaryText)
+        val outputs = listOf(
+            ToolOutputFile(outputFile, outSpec.mimeType, outputFile.name),
+            ToolOutputFile(summaryFile, "text/plain", summaryFile.name)
+        )
+        emit(
+            ToolProgress.Done(
+                ToolResult(
+                    outputs = outputs,
+                    textOutput = summaryText,
+                    summary = "${best.trackName} — ${best.artistName} • ${best.collectionName}" +
+                        (if (yearText.isNotBlank()) " ($yearText)" else "") +
+                        " • ${if (ctx.isEnglish) "source" else "sumber"}: $sourceLabel"
+                )
+            )
+        )
+    }.flowOn(Dispatchers.IO)
+}
+
+/** Durasi audio (ms) via MediaMetadataRetriever — best-effort, null bila gagal (supaya test Robolectric lolos). */
+private fun audioDurationMs(context: android.content.Context, uri: android.net.Uri): Long? = runCatching {
+    val mmr = android.media.MediaMetadataRetriever()
+    try {
+        mmr.setDataSource(context, uri)
+        mmr.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)
+            ?.toLongOrNull()?.takeIf { it > 0 }
+    } finally {
+        mmr.release()
+    }
+}.getOrNull()
 
 // ------------------------------------------------------- IMG-13..18, 20
 
