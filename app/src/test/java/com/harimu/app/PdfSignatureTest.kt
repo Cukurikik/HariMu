@@ -6,6 +6,9 @@ import com.harimu.app.core.pdf.PdfSignatureEngine
 import com.harimu.app.core.security.SecretBox
 import com.harimu.app.core.security.VaultCryptoEngine
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
+import com.tom_roush.pdfbox.cos.COSName
+import com.tom_roush.pdfbox.cos.COSObjectKey
+import com.tom_roush.pdfbox.cos.COSStream
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.PDPage
 import com.tom_roush.pdfbox.pdmodel.PDPageContentStream
@@ -152,11 +155,17 @@ class PdfSignatureTest {
         createSamplePdf(source, "ZULU-TAMPER-7 isi asli")
         val (signed, _) = signSample(source, "kunci-tamper", "RSA", 2048)
         val raw = signed.readBytes()
-        val marker = "ZULU-TAMPER-7".toByteArray(Charsets.US_ASCII)
-        val at = raw.indexOfSubsequence(marker)
-        assertTrue("Penanda isi harus ditemukan di berkas", at >= 0)
+        // Isi stream konten terkompresi (FlateDecode), jadi teks literal TIDAK
+        // pernah muncul di byte mentah berkas — pencarian marker "ZULU-TAMPER-7"
+        // selalu gagal sebelum verifikasi sempat dipanggil (CI fix #4). Sebagai
+        // gantinya, balik satu byte di tengah data stream konten halaman pertama:
+        // byte itu berada di dalam ByteRange yang ditandatangani (dicek di
+        // findSignedContentDataOffset) dan membaliknya tidak merusak parsing PDF
+        // karena loader tidak mendekode stream saat load.
+        val at = findSignedContentDataOffset(signed, raw)
+        assertTrue("Byte isi yang ditandatangani harus ditemukan di berkas", at >= 0)
         val tampered = raw.copyOf()
-        tampered[at] = 'X'.code.toByte()
+        tampered[at] = (tampered[at].toInt() xor 0x01).toByte()
         val tamperedFile = File(app.cacheDir, "tamper_changed.pdf")
         tamperedFile.writeBytes(tampered)
 
@@ -243,9 +252,54 @@ class PdfSignatureTest {
         }
     }
 
-    private fun ByteArray.indexOfSubsequence(needle: ByteArray): Int {
+    /**
+     * Cari offset satu byte di tengah data stream konten halaman pertama pada
+     * berkas PDF yang sudah ditandatangani. Offset dicari lewat nomor objek
+     * stream + tabel xref (offset berkas objek yang persis), lalu kata kunci
+     * "stream" + EOL; byte yang dikembalikan berada di tengah data FlateDecode
+     * — dijamin di dalam ByteRange yang ditandatangani (dicek eksplisit
+     * terhadap [PDSignature.getByteRange]). Mengembalikan -1 bila ada langkah
+     * yang gagal, supaya test gagal dengan jelas di assertion, bukan diam-diam
+     * menguji bukan apa-apa.
+     */
+    private fun findSignedContentDataOffset(signed: File, raw: ByteArray): Int {
+        val (byteRange, objectOffset, streamLength) = PDDocument.load(signed).use { doc ->
+            val byteRange = doc.signatureDictionaries.firstOrNull()?.byteRange ?: return -1
+            val contentsRef = doc.getPage(0).cosObject.getCOSObject(COSName.CONTENTS) ?: return -1
+            val offset = doc.document.xrefTable[COSObjectKey(contentsRef.objectNumber, 0)] ?: return -1
+            val length = (contentsRef.getObject() as? COSStream)?.length ?: -1L
+            Triple(byteRange, offset, length)
+        }
+        val keyword = "stream".toByteArray(Charsets.US_ASCII)
+        var keywordAt = raw.indexOfSubsequence(keyword, objectOffset.toInt())
+        // Kata kunci "stream" harus langsung diikuti EOL (CRLF/LF/CR) — bila
+        // tidak, itu kemunculan palsu di dalam data; cari kemunculan berikutnya.
+        while (keywordAt >= 0) {
+            val after = keywordAt + keyword.size
+            val eolLength = when {
+                after + 1 < raw.size && raw[after] == '\r'.code.toByte() && raw[after + 1] == '\n'.code.toByte() -> 2
+                after < raw.size && (raw[after] == '\n'.code.toByte() || raw[after] == '\r'.code.toByte()) -> 1
+                else -> 0
+            }
+            if (eolLength > 0) {
+                val dataStart = after + eolLength
+                val at = if (streamLength > 16) dataStart + (streamLength / 2).toInt() else dataStart + 8
+                if (at >= raw.size) return -1
+                // Penjaga: byte yang dibalik harus berada di dalam ByteRange
+                // yang ditandatangani.
+                val inFirst = byteRange.size >= 2 && at >= byteRange[0] && at < byteRange[1]
+                val inSecond = byteRange.size >= 4 && at >= byteRange[2] && at < byteRange[2] + byteRange[3]
+                return if (inFirst || inSecond) at else -1
+            }
+            keywordAt = raw.indexOfSubsequence(keyword, keywordAt + 1)
+        }
+        return -1
+    }
+
+    private fun ByteArray.indexOfSubsequence(needle: ByteArray, fromIndex: Int = 0): Int {
         if (needle.isEmpty() || size < needle.size) return -1
-        outer@ for (i in 0..size - needle.size) {
+        val start = fromIndex.coerceIn(0, size)
+        outer@ for (i in start..size - needle.size) {
             for (j in needle.indices) {
                 if (this[i + j] != needle[j]) continue@outer
             }
