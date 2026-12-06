@@ -354,3 +354,30 @@ Urutan import `MainActivity` (`FinanceScreen` sebelum
 `FinanceRepository`/`FinanceScreen`/test migrasi, dan pemisah `;` di
 lambda satu-baris layar — semua diformat ulang, 0 pelanggaran pada
 re-check.
+
+## 10. Perbaikan pasca-CI #1 (test-only, 6 Des 2026 ~23:2x WIB)
+
+**Verdict CI implementasi (`009af4de`): RED.** Unit Tests run
+47669146267: `TOTAL=1011 FAILURES=2`; android-ci run 47669146308:
+`1011 tests completed, 1 failed`. Gateway 69/69, instrumented OK,
+ktlint OK, check-secrets OK, debug APK OK; lint + release APK tidak
+jalan (job berhenti di test gagal).
+
+**Kegagalan 1 — deterministik, di dalam delta G3-A (gagal identik di
+kedua workflow):** `FinanceTest > deleteCategory_withTransactionsThrows`.
+Test (`FinanceTest.kt:301`) menangkap `IllegalStateException`, tetapi
+produksi (`FinanceRepository.kt:103`) memakai `require(...)` yang
+melempar `IllegalArgumentException` — `catch` tidak menangkapnya.
+`require()` adalah idiom Kotlin untuk pelanggaran prekondisi, dan
+ekspektasi test terbukti salah secara faktual. **Perbaikan: test
+menangkap `IllegalArgumentException`** (pesan AssertionError ikut
+dikoreksi). Ini BUKAN melemahkan test — perilaku yang diuji (blokir
+hapus kategori yang masih dipakai transaksi, pesan "masih dipakai",
+kategori tetap ada) tetap diuji penuh (preseden G2-I fix #2/#3,
+G2-J fix #1).
+
+**Kegagalan 2 — flake, di luar delta:** `DuplicateFinderViewModelTest
+> clearTempCacheNow_freesTempBytes` gagal di Unit Tests tetapi lolos di
+android-ci pada head identik; sudah terbukti flaky sejak G2-J fix #1
+attempt #1. Tidak diperbaiki — akan dibuktikan lolos pada run
+berikutnya.

@@ -297,8 +297,8 @@ class FinanceTest {
         repository.addTransaction(FinanceType.EXPENSE, 10_000, "IDR", food, "Jajan", at(5))
         try {
             repository.deleteCategory(food)
-            throw AssertionError("seharusnya melempar IllegalStateException")
-        } catch (expected: IllegalStateException) {
+            throw AssertionError("seharusnya melempar IllegalArgumentException")
+        } catch (expected: IllegalArgumentException) {
             assertTrue(expected.message!!.contains("masih dipakai"))
         }
         assertTrue(repository.observeCategories().first().any { it.id == food })
