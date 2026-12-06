@@ -6,6 +6,10 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import com.harimu.app.core.notes.NoteEntity
+import com.harimu.app.core.notes.NotesDao
+import com.harimu.app.core.notes.TodoEntity
+import com.harimu.app.core.notes.TodosDao
 
 @Database(
     entities = [
@@ -16,9 +20,11 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         VideoProjectEntity::class,
         AudioProjectEntity::class,
         ApiCacheEntity::class,
-        ProviderHealthEntity::class
+        ProviderHealthEntity::class,
+        NoteEntity::class,
+        TodoEntity::class
     ],
-    version = 6,
+    version = 7,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -30,6 +36,8 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun audioProjectDao(): AudioProjectDao
     abstract fun apiCacheDao(): ApiCacheDao
     abstract fun providerHealthDao(): ProviderHealthDao
+    abstract fun notesDao(): NotesDao
+    abstract fun todosDao(): TodosDao
 
     companion object {
         val MIGRATION_4_5 = object : Migration(4, 5) {
@@ -93,12 +101,62 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * Migrasi 6→7 (G2-I, S-2): aditif saja — dua tabel baru (`notes`,
+         * `todos`) + tiga indeks, tanpa perubahan pada 8 tabel existing, jadi
+         * risiko kehilangan data nol.
+         *
+         * SQL di sini sama persis dengan skema yang dihasilkan Room dari
+         * [NoteEntity] / [TodoEntity] (dibuktikan uji migrasi + `7.json`):
+         * Room tidak menghasilkan klausa DEFAULT dari nilai default Kotlin,
+         * jadi kolom dibuat tanpa DEFAULT; indeks bernama
+         * `index_<tabel>_<kolom>_<kolom>` sesuai konvensi Room.
+         */
+        val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `notes` (" +
+                        "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`title` TEXT NOT NULL, " +
+                        "`body` TEXT NOT NULL, " +
+                        "`pinned` INTEGER NOT NULL, " +
+                        "`createdAt` INTEGER NOT NULL, " +
+                        "`updatedAt` INTEGER NOT NULL)"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_notes_pinned_updatedAt` " +
+                        "ON `notes` (`pinned`, `updatedAt`)"
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `todos` (" +
+                        "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`title` TEXT NOT NULL, " +
+                        "`detail` TEXT NOT NULL, " +
+                        "`dueAt` INTEGER, " +
+                        "`remind` INTEGER NOT NULL, " +
+                        "`done` INTEGER NOT NULL, " +
+                        "`priority` INTEGER NOT NULL, " +
+                        "`createdAt` INTEGER NOT NULL, " +
+                        "`updatedAt` INTEGER NOT NULL, " +
+                        "`completedAt` INTEGER)"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_todos_done_dueAt` " +
+                        "ON `todos` (`done`, `dueAt`)"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_todos_createdAt` " +
+                        "ON `todos` (`createdAt`)"
+                )
+            }
+        }
+
         fun create(context: Context): AppDatabase = Room.databaseBuilder(
             context.applicationContext,
             AppDatabase::class.java,
             "harimu.db"
         )
-            .addMigrations(MIGRATION_4_5, MIGRATION_5_6)
+            .addMigrations(MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
             // Hanya downgrade yang boleh destruktif. Upgrade versi skema WAJIB punya
             // Migration eksplisit (lihat docs/DECISIONS.md §18) supaya riwayat, favorit,
             // kunci vault, dan proyek tidak pernah terhapus diam-diam.

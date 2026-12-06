@@ -19,6 +19,8 @@ import com.harimu.app.core.jobs.JobManager
 import com.harimu.app.core.network.ApiCache
 import com.harimu.app.core.network.HarimuHttp
 import com.harimu.app.core.network.ProviderHealthRecorder
+import com.harimu.app.core.notes.NotesRepository
+import com.harimu.app.core.notes.WorkManagerNotesReminderScheduler
 import com.harimu.app.core.nusantara.DoaRepository
 import com.harimu.app.core.nusantara.EarthquakeRepository
 import com.harimu.app.core.nusantara.FootballRepository
@@ -55,6 +57,11 @@ class AppContainer(app: Application) {
     val modelManager = ModelManager(app)
     val settings = SettingsRepository(app)
     val workspace = WorkspaceRepository(database, settings, storage)
+
+    /** Catatan & Todo lokal (G2-I, S-2) — Room v7 + WorkManager untuk pengingat. */
+    val notes: NotesRepository by lazy {
+        NotesRepository(database, WorkManagerNotesReminderScheduler(app))
+    }
     val cloudStore = CloudCredentialStore(app)
     val cloudUploader = CloudUploader()
     val uploadQueue = UploadQueue(app, cloudUploader)

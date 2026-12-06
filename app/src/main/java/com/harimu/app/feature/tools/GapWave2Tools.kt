@@ -2,6 +2,7 @@ package com.harimu.app.feature.tools
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Description
 import com.harimu.app.core.toolapi.DedicatedScreenRoute
 import com.harimu.app.core.toolapi.Tool
 import com.harimu.app.core.toolapi.ToolGroup
@@ -16,6 +17,17 @@ import com.harimu.app.core.toolapi.ToolGroup
  * (Fase 11, S-6): pemindaian hanya membaca berkas di perangkat dan tidak
  * mengirim data pengguna ke mana pun; penghapusan hanya terjadi setelah
  * pengguna mengonfirmasi di layar (tidak pernah otomatis).
+ *
+ * Gelombang 2-I laporan kesenjangan fitur (docs/feature-gaps/G2-I-IMPLEMENTATION.md):
+ * Catatan & Todo Lokal (S-2) — grup BARU "Produktivitas" (keputusan owner
+ * 2026-12-06, menjawab F3-G-01).
+ *
+ * - PRD-01 Catatan & Todo (Room v7 lokal + pengingat WorkManager, tanpa
+ *   akun, tanpa jaringan, tanpa ekspor pihak ketiga)
+ *
+ * DedicatedTool + layar khusus. `requiresUploadConsent = false`
+ * (Fase 11, S-6): semua data tinggal di perangkat; pengingat adalah
+ * notifikasi lokal WorkManager, bukan pengiriman data ke mana pun.
  */
 fun gapWave2Tools(): List<Tool> = listOf(
     DedicatedTool(
@@ -30,6 +42,20 @@ fun gapWave2Tools(): List<Tool> = listOf(
             "dan hapus salinannya dengan aman — lengkap dengan ringkasan penyimpanan per grup.",
         descEn = "Scan tool outputs with streaming SHA-256, find files with byte-identical " +
             "content, and delete the copies safely — with a per-group storage summary.",
+        requiresUploadConsent = false
+    ),
+    DedicatedTool(
+        id = "PRD-01",
+        group = ToolGroup.PRODUKTIVITAS,
+        engineLabel = "NAT",
+        icon = Icons.Filled.Description,
+        dedicatedRoute = DedicatedScreenRoute.NOTES_TODOS,
+        titleId = "Catatan & Todo",
+        titleEn = "Notes & To-Dos",
+        descId = "Catatan dan daftar tugas yang tersimpan lokal di perangkat, lengkap " +
+            "dengan pengingat — tanpa akun, tanpa jaringan.",
+        descEn = "Notes and to-do lists stored locally on the device, with reminders — " +
+            "no account, no network.",
         requiresUploadConsent = false
     )
 )

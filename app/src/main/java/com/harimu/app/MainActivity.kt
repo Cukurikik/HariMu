@@ -87,6 +87,7 @@ import com.harimu.app.feature.studios.ImageForgeScreen
 import com.harimu.app.feature.studios.ImageMatrixScreen
 import com.harimu.app.feature.studios.ImageOperationStackScreen
 import com.harimu.app.feature.studios.KeyVaultScreen
+import com.harimu.app.feature.studios.NotesTodosScreen
 import com.harimu.app.feature.studios.PasswordGeneratorScreen
 import com.harimu.app.feature.studios.PdfStudioScreen
 import com.harimu.app.feature.studios.PdfVaultScreen
@@ -199,6 +200,8 @@ import kotlinx.serialization.Serializable
 @Serializable data object UnitConverterRoute
 
 @Serializable data object DuplicateFinderRoute
+
+@Serializable data object NotesTodosRoute
 
 @Serializable data object OpenSourceLicensesRoute
 
@@ -361,6 +364,7 @@ private fun HariMuRoot(
             DedicatedScreenRoute.PASSWORD_GENERATOR -> navController.navigate(PasswordGeneratorRoute)
             DedicatedScreenRoute.UNIT_CONVERTER -> navController.navigate(UnitConverterRoute)
             DedicatedScreenRoute.DUPLICATE_FINDER -> navController.navigate(DuplicateFinderRoute)
+            DedicatedScreenRoute.NOTES_TODOS -> navController.navigate(NotesTodosRoute)
             DedicatedScreenRoute.SETTINGS -> navController.navigateToTopLevel(TopLevelDestination.SETTINGS)
         }
     }
@@ -703,6 +707,9 @@ private fun HariMuRoot(
                 }
                 composable<DuplicateFinderRoute> {
                     DuplicateFinderScreen(container, settings.isEnglish) { navController.popBackStack() }
+                }
+                composable<NotesTodosRoute> {
+                    NotesTodosScreen(container, settings.isEnglish) { navController.popBackStack() }
                 }
                 composable<BmkgWeatherRoute> { entry ->
                     val args = entry.toRoute<BmkgWeatherRoute>()

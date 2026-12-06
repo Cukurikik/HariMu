@@ -1,0 +1,385 @@
+# G2-I — Catatan & Todo Lokal (S-2): PRD-01 "Catatan & Todo" — GRUP BARU "Produktivitas"
+
+> Item **sisa Gelombang 2** setelah G2-H (Gelombang 2 kini lengkap: G1-A, G1-B,
+> G2-A…G2-I). Implementasi selesai di disk 2026-12-06 ~10:30 WIB.
+> **BELUM push** — koordinator memverifikasi + push. **BELUM ada verdict CI.**
+
+## 1. Ringkasan
+
+| | Sebelum | Sesudah |
+|---|---|---|
+| Registry | 201 tool | **202 tool** |
+| Grup | 7 | **8** (PRODUKTIVITAS baru, 1 tool) |
+| Implementasi unik | 190 | **191** |
+| @Test unit | 892 | **923** (+31) |
+| strings ID / EN | 1478 / 1478 | **1507 / 1507** (+29, paritas persis) |
+| Gateway vitest | 69 | **69** (tidak berubah — tanpa rute gateway) |
+| Dependensi baru | — | **0** (Room + WorkManager sudah ada) |
+
+Tool baru **PRD-01 "Catatan & Todo"**: catatan + daftar tugas yang tersimpan
+**100% lokal** (Room v7) dengan pengingat WorkManager — tanpa akun, tanpa
+kunci, tanpa jaringan wajib. Satu tool dengan layar dua tab (Catatan / Todo),
+bukan dua tool: sematkan catatan, prioritas 0–2, tenggat + pengingat, hapus
+hanya lewat dialog konfirmasi.
+
+Keputusan owner yang membuka fase ini (2026-12-06 10:15 WIB): **BUAT GRUP
+BARU (Produktivitas / Belajar / Keuangan)** — menjawab pertanyaan F3-G-01
+yang tertunda sejak 5 Des dan **MENGESAMPINGKAN catatan Fase 4 yang melarang
+grup baru**. Flashcard (Belajar) dan Keuangan Pribadi (Keuangan) adalah fase
+TERPISAH sesudah ini — tidak dikerjakan di sini.
+
+## 2. Scope laporan vs brief — perbedaan yang dicatat
+
+Laporan gap §S-2 (baris 112-115) meminta: bangun **lokal dulu** (Room +
+WorkManager untuk pengingat; tanpa akun, tanpa kunci); **JANGAN jadikan
+sekadar "Todoist client"** (integrasi Todoist/Habitica hanya ekspor/opsional
+bila owner meminta); usaha sedang (entitas Room + UI daftar + pengingat +
+widget — widget Glance sudah ada dari G2-C).
+
+Yang dibangun persis itu, dengan tiga perbedaan yang dicatat:
+
+1. **Satu tool, bukan dua.** PRD-01 adalah satu `DedicatedTool` dengan layar
+   dua tab, bukan tool "Catatan" + tool "Todo" terpisah. Alasannya: satu
+   mesin data (Room v7), satu alur pengingat, satu titik masuk katalog —
+   konsisten dengan pola satu-tool-satu-layar (CORE-28) dan menjaga registry
+   tetap +1.
+2. **Widget catatan TIDAK dikerjakan.** Widget Glance (G2-C) ada, tetapi
+   widget catatan menambah permukaan (RemoteViews + sinkronisasi data +
+   test) dengan risiko regresi yang tidak sebanding di fase ini. Dicatat
+   sebagai tindak lanjut di §7, bukan dipaksakan.
+3. **Integrasi Todoist/Habitica TIDAK dibangun.** Sesuai brief ("hanya
+   ekspor/opsional bila owner meminta") — tidak ada kode integrasi, tidak
+   ada kunci, tidak ada akun. Skill pendukung di laporan (todoist-automation,
+   mcp-todoist, habitica-automation) hanya wrapper layanan pihak ketiga dan
+   tidak dibaca penuh / tidak dijadikan dasar implementasi.
+
+## 3. GATE LISENSI — lokal, tanpa provider
+
+Tidak ada gate lisensi yang perlu diputuskan: **tidak ada provider, tidak
+ada API pihak ketiga, tidak ada library baru**. Semua yang dipakai sudah ada
+di katalog dan sudah terverifikasi lisensinya di fase-fase sebelumnya:
+
+- Room 2.7.0 (Apache-2.0) + WorkManager 2.10.0 (Apache-2.0) — sudah
+  dideklarasi di `gradle/libs.versions.toml`, sudah dipakai sejak Fase 7.
+- Ikon `Icons.Filled.Description` (material-icons-extended 1.7.8) — dipakai
+  8× di repo; `Icons.Filled.EventNote` sempat dipakai di draf pertama
+  tetapi **diganti** karena keberadaannya di AAR tidak dapat diverifikasi
+  dari disk (hanya `.pom`/`.module` di cache Gradle lokal, AAR tidak
+  terunduh di `gradle-home`; pencarian latar menemukannya belakangan di
+  `material-icons-extended-android`, tetapi penggantian ke `Description`
+  sudah dilakukan dan terbukti — tidak di-revert tanpa alasan).
+
+## 4. Sudah ada vs benar-benar baru (bukti kode)
+
+**S-2 BENAR-BENAR baru — tidak ada yang sudah jadi.** Grep
+`notes|todo|catatan` di `app/src/main` sebelum implementasi hanya menemukan
+istilah generik (todo di komentar, "notes" di dok) — tanpa entitas, tanpa
+DAO, tanpa layar, tanpa pengingat:
+
+- `ToolGroup` hanya punya 7 entri (`CORE`, `VIDEO`, `AUDIO`, `IMAGE`, `PDF`,
+  `CONVERTER`, `NUSANTARA`) — `ToolModels.kt:23`.
+- `AppDatabase` v6 dengan 8 entitas; tidak ada tabel `notes`/`todos`.
+- `NetworkPolicy.kt` tidak punya aturan apa pun untuk catatan/todo (tidak
+  ada jaringan yang dipakai).
+- Pola yang **dipakai ulang** (bukan dibangun baru): `DedicatedTool`
+  (G2-E CORE-28), `UtilityScreenScaffold` + `UtilitySectionCard`
+  (`DuplicateFinderScreen.kt`), pola notifikasi `ToolJobWorker.CHANNEL_ID`,
+  pola test migrasi `Phase13RoomMigrationTest.kt`, pola `WorkManager`
+  (`UploadWorker` / `ToolJobWorker`).
+
+## 5. Yang dikerjakan
+
+### 5.1 Data lokal — Room v7 (`core/notes/` + `core/data/AppDatabase.kt`)
+
+- `NotesData.kt` (109 baris): `NoteEntity` (id, title, body, pinned,
+  createdAt, updatedAt; indeks `index_notes_pinned_updatedAt`) +
+  `TodoEntity` (id, title, detail, dueAt nullable, remind, done, priority
+  0–2, createdAt, updatedAt, completedAt nullable; indeks
+  `index_todos_done_dueAt`, `index_todos_createdAt`) + `NotesDao` /
+  `TodosDao` (observe Flow terurut, getById, insert, update, deleteById,
+  count; `TodosDao.countUndone` untuk pemakaian mendatang).
+- `AppDatabase.kt`: version 6→7, 8→10 entitas, `MIGRATION_6_7` aditif
+  (2 tabel + 3 indeks, tanpa perubahan 8 tabel lama), `addMigrations`
+  ditambah `MIGRATION_6_7`. SQL migrasi sama persis dengan skema Room
+  (dibuktikan §6.2 — Room tidak menghasilkan klausa DEFAULT dari default
+  Kotlin; `detail: String` non-null → `TEXT NOT NULL`).
+- `NotesRepository.kt` (159 baris): repository + interface
+  `NotesReminderScheduler` (agar test memakai fake pencatat, tanpa
+  WorkManager sungguhan) + `WorkManagerNotesReminderScheduler` (satu
+  `OneTimeWorkRequest` unik `notes-reminder-<id>`, `ExistingWorkPolicy.REPLACE`)
+  + fungsi murni `reminderDelayMillis`. **Aturan pengingat ditegakkan di
+  repository, bukan di layar** (`syncReminder`): jadwal hanya bila belum
+  selesai + `remind` true + `dueAt` terisi + `dueAt` di masa depan; selesai /
+  hapus / matikan pengingat / tenggat lewat → batalkan work unik. Judul
+  kosong → `IllegalArgumentException` ("Judul tidak boleh kosong").
+- `NotesReminderWorker.kt` (94 baris): `CoroutineWorker` idempotent —
+  sebelum notifikasi, baris todo dibaca ulang dari Room; diam (sukses tanpa
+  notifikasi) bila todo selesai / dihapus / pengingat mati / tenggat berubah.
+  Channel `harimu_notes` (`IMPORTANCE_DEFAULT`), ID notifikasi
+  `40_000 + todoId`, tap notifikasi membuka aplikasi
+  (`getLaunchIntentForPackage`). Fungsi murni `shouldNotify(todo, now)` di
+  companion (diuji tanpa WorkManager).
+
+### 5.2 UI (`feature/studios/NotesTodosScreen.kt` 592 baris + `NotesTodosViewModel.kt` 127 baris)
+
+- ViewModel: Flow Room via `stateIn(WhileSubscribed(5_000))`;
+  `suspend fun …Now()` untuk test (pola `DuplicateFinderViewModel`) +
+  pembungkus `viewModelScope` untuk layar (error → `UiState.errorMessage`).
+- Layar: `TabRow` Catatan/Todo; tombol tambah **lebar-penuh di atas daftar**
+  (bukan FAB — FAB di dalam `content` scaffold menumpuk konten; diganti
+  saat implementasi, §9.2); `LazyColumn` + `UtilitySectionCard`; dialog
+  tambah/ubah catatan dan todo; `DatePickerDialog` + `TimePicker` untuk
+  tenggat; `Switch` pengingat (nonaktif bila tanpa tenggat); `FilterChip`
+  prioritas (Rendah/Normal/Tinggi); dialog konfirmasi hapus; label tenggat
+  + "Terlambat"/"Overdue" merah; state kosong jujur.
+  Izin `POST_NOTIFICATIONS` (API 33+) diminta just-in-time lewat
+  `rememberLauncherForActivityResult` tepat saat pengingat dinyalakan; bila
+  ditolak, todo tetap tersimpan dan layar menampilkan
+  `notes_notification_needed` dengan jujur.
+- Navigasi: `NotesTodosRoute` serializable + pemetaan
+  `DedicatedScreenRoute.NOTES_TODOS` + composable
+  `NotesTodosScreen(container, settings.isEnglish) { popBackStack() }`
+  (`MainActivity.kt`). Grup tampil otomatis di Home/Katalog/Favorit via
+  `ToolGroup.entries`; `when (group)` di `MainActivity:459` punya `else` →
+  grup baru jatuh ke `CatalogRoute(group.name)` tanpa studio khusus.
+
+### 5.3 Count-lock (201→202, 7→8 grup)
+
+| Berkas | Perubahan |
+|---|---|
+| `ToolRegistryTest.kt` | nama test + assert 201→202, `PRODUKTIVITAS` = 1, `expectedIds` + `"PRD-01"` |
+| `VideoForgeBatch2AndEditorTest.kt:140`, `NusantaraPhase2Test.kt:271`, `AudioForgeBatch1Test.kt:90`, `AudioForgeBatch2Test.kt:90`, `MediaEngineTest.kt:416`, `VideoForgeBatch1Test.kt:193` | `assertEquals(201, …)` → 202 |
+| `HomeCatalogDiscoveryTest.kt` | 201→202 (2 assert), `sections.size` 7→8, komentar + teks "201"→"202" (teks dihitung dinamis dari `allTools.size`) |
+| `VideoToolbarAndTimelineTest.kt:100` | komentar "(201 tool)"→"(202 tool)" |
+| `ComponentPreviews.kt:117` | subtitle preview "201 tools"→"202 tools" |
+| `SecurityConsentPolicyTest.kt` | `"PRD-01"` masuk daftar opt-out (lokal, tanpa data keluar) |
+| `ConverterAndRegistryTest.kt` | nama test `registryContainsAllSixGroups`→`registryContainsAllGroups` (iterasi `ToolGroup.entries` sudah dinamis) |
+
+### 5.4 Dokumen
+
+- `02-KATALOG-FITUR.md`: §8 Produktivitas baru + baris PRD-01 + Ringkasan
+  beban (Produktivitas 1, Total **202** — 191 unik; 11 alias).
+- `SKILL.md`: frontmatter 201→202, §1 (8 grup, 202 entri, Produktivitas 1).
+- `docs/DESIGN-SYSTEM.md`: 6 situs 201→202, 7→8 `ToolGroup`.
+- `docs/DECISIONS.md`: butir **60**.
+- Laporan ini: `docs/feature-gaps/G2-I-IMPLEMENTATION.md`.
+
+## 6. Validasi
+
+### 6.1 Test baru (31)
+
+| Berkas | @Test | Isi |
+|---|---|---|
+| `NotesTodosTest.kt` | 28 | CRUD repository (catatan + todo, judul kosong, urutan semat, toggle selesai/hapus), aturan pengingat (jadwal/batal/reschedule/tenggat-lewat), `reminderDelayMillis`, `shouldNotify` (5 kasus via `NotesReminderWorker.shouldNotify`), `doWork` worker nyata (DB file `harimu.db` + `TestListenableWorkerBuilder` + `ShadowNotificationManager`: due → 1 notifikasi berisi judul; selesai → 0; hilang → 0), ViewModel `…Now()`, registrasi PRD-01 (grup, rute, tanpa consent, unik) |
+| `NotesRoomMigrationTest.kt` | 3 | migrasi 6→7 (indeks baru + data legacy `history` utuh + DAO baru bisa dipakai), `7.json` cocok (versi 7, 10 entitas, field + indeks notes/todos), fresh v7 in-memory |
+| **Total** | **31** | @Test 892 → **923** (dihitung dari disk: `grep -rho '@Test' app/src/test --include='*.kt' \| wc -l`) |
+
+Strings: ID **1507** / EN **1507** — paritas persis (hitung atribut
+`name="..."` unik, bukan `grep -c "<string "`). 29 kunci baru:
+`group_productivity` + 28 `notes_*`.
+
+### 6.2 Bukti `7.json` + verifikasi API silang (bukan sekadar klaim)
+
+- **Kompilasi Gradle lokal GAGAL 2×** (infra, bukan kode — §6.3), jadi
+  `7.json` ditulis tangan dari `6.json` + definisi entitas, lalu
+  **diverifikasi script Python terhadap sumber Kotlin** (tidak disimpan
+  persisten — dijalankan inline, hasilnya di bawah):
+  - 5 pernyataan SQL `MIGRATION_6_7` == `createSql` + indeks di `7.json`
+    (setelah perbaikan §9.1);
+  - field `notes` (6 kolom) + `todos` (10 kolom) == deklarasi
+    `NoteEntity`/`TodoEntity` (nama, affinity, nullability);
+  - indeks == anotasi `@Entity(indices = …)`.
+  - `identityHash` di `7.json` adalah **placeholder deterministik**
+    (SHA-1 atas serialisasi database tanpa hash/setupQueries — 4 hipotesis
+    replikasi algoritma Room 2.7.0 diuji pada `6.json`, tidak ada yang
+    cocok dengan hash asli `1a87acb5…`, jadi hash Room tidak dapat
+    direproduksi dari luar). Annotation processor Room **menimpa file ini**
+    saat kompilasi CI; test migrasi tidak mengasert hash; validasi runtime
+    Room memakai hash dari kode yang digenerate, bukan dari file ini.
+    Dicatat jujur di sini agar koordinator tahu file ini akan berubah di
+    kompilasi CI pertama.
+- **Verifikasi API silang** (script Python, semua pemanggilan
+  `repository.*` / `vm.*` / `NotesReminderWorker.*` / `scheduler.*` /
+  `*Dao().*` di kedua file test dicocokkan dengan metode yang ada di
+  sumber + semua `R.string.notes_*`/`group_*` dicocokkan dengan
+  `strings.xml`): **OK** setelah perbaikan §9.3. Verifikasi ini juga
+  memakai sumber nyata: `getAllNotifications()` di
+  `shadows-framework-4.16.1.jar` (`javap`) mengembalikan
+  `List<Notification>` langsung — bukan wrapper — sehingga
+  `.notification.extras` diperbaiki menjadi `.extras`.
+
+### 6.3 Kompilasi lokal — GAGAL infra (bukan kode)
+
+Dua percobaan `gradle :app:compileDebugKotlin --no-daemon` (toolchain
+JDK 21 + Gradle 9.3.1 + proxy MITM 127.0.0.1:18080 yang di-restart dulu,
+log `~/workspace/harimu-local-logs/g2i-compile.log` /
+`g2i-compile2.log`) sama-sama `BUILD FAILED` dalam 54 dtk / 43 dtk di
+`:app:processDebugNavigationResources`:
+
+```
+Could not resolve androidx.glance:glance-appwidget:1.2.0.
+  > Could not download com.android.application.gradle.plugin-9.1.1.jar
+    > Could not get resource 'https://dl.google.com/.../com.android.application.gradle.plugin-9.1.1.jar'
+      > Could not HEAD '...'
+        > Got socket exception during request. It might be caused by SSL misconfiguration
+          > Connection reset
+```
+
+Kegagalan terjadi **sebelum kompilasi Kotlin dimulai** (resolusi
+dependensi) — pola yang sama dengan kegagalan Gradle lokal di fase-fase
+sebelumnya. **CI adalah verdict** (koordinator push + pantau). ktlint
+parses semua berkas yang diubah (0 error) — itu membuktikan sintaks,
+bukan tipe; risiko tipe residual dicatat di §7.
+
+## 7. Batas & risiko — jujur
+
+- **Tanpa verifikasi runtime di device/emulator.** Tidak ada `/dev/kvm`,
+  Gradle lokal mati (lihat §6.3). Layar, pengingat, dan notifikasi belum
+  pernah dilihat/didengar di perangkat nyata.
+- **Pengingat WorkManager BUKAN exact.** `OneTimeWorkRequest` dengan
+  `setInitialDelay` bisa ditunda Doze / battery optimization. Sengaja
+  tidak memakai exact alarm (`setExactAndAllowWhileIdle` butuh
+  `SCHEDULE_EXACT_ALARM` + UX izin tambahan) — sesuai skill
+  `android-background-work` (exact alarm hanya untuk pengingat
+  user-facing; trade-off ini dicatat, bukan disembunyikan). Bila owner
+  butuh tepat-waktu, itu keputusan terpisah.
+- **Notifikasi butuh izin API 33+.** Bila pengguna menolak, pengingat
+  tetap tersimpan tetapi tidak muncul — layar mengatakannya, tetapi
+  pengguna yang menolak izin tidak akan pernah tahu pengingatnya diam.
+- **Tanpa widget.** Tindak lanjut (lihat §2.2).
+- **Tanpa sinkronisasi/ekspor.** Data hanya di `harimu.db` perangkat;
+  ganti perangkat = hilang (kecuali Workspace Backup, yang tidak
+  mencakup tabel notes/todos — backup tidak diperluas di fase ini).
+- **Tanpa cache hash / tanpa dedup antar pindai** — tidak relevan di sini
+  (bukan pencari duplikat); disebut agar tidak dikira tertinggal.
+- **Urutan catatan** memakai `updatedAt` (ms) — dua operasi dalam
+  milidetik yang sama bisa seri; test memaksa urutan deterministik dengan
+  menyentuh satu catatan sesudah pin (§9.3).
+- **`7.json` akan berubah di CI** (identityHash placeholder, §6.2) —
+  perubahan itu diharapkan dan bukan regresi.
+- **Risiko tipe residual:** kompilasi penuh belum pernah jalan lokal
+  (§6.3). Yang sudah diverifikasi: sintaks (ktlint), semua nama
+  metode/properti/kunci strings (verifikasi silang §6.2), SQL migrasi
+  (verifikasi §6.2), dan pola API yang sama dengan kode yang sudah hijau
+  di CI (DedicatedTool, scaffold, WorkManager, Room). Sisa risiko adalah
+  kesalahan tipe yang hanya compiler yang menangkap (mis. overload
+  Compose yang ambigu) — CI yang akan memastikannya.
+
+## 8. Berkas diubah
+
+Baru (8):
+
+| Berkas | Baris |
+|---|---|
+| `app/src/main/java/com/harimu/app/core/notes/NotesData.kt` | 109 |
+| `app/src/main/java/com/harimu/app/core/notes/NotesRepository.kt` | 159 |
+| `app/src/main/java/com/harimu/app/core/notes/NotesReminderWorker.kt` | 94 |
+| `app/src/main/java/com/harimu/app/feature/studios/NotesTodosViewModel.kt` | 127 |
+| `app/src/main/java/com/harimu/app/feature/studios/NotesTodosScreen.kt` | 592 |
+| `app/src/test/java/com/harimu/app/NotesTodosTest.kt` | 428 |
+| `app/src/test/java/com/harimu/app/NotesRoomMigrationTest.kt` | 217 |
+| `app/schemas/com.harimu.app.core.data.AppDatabase/7.json` | 759 |
+| `docs/feature-gaps/G2-I-IMPLEMENTATION.md` | (laporan ini) |
+
+Diubah (main + test + dokumen):
+
+| Berkas | Perubahan |
+|---|---|
+| `app/src/main/java/com/harimu/app/core/toolapi/ToolModels.kt` | entri enum `PRODUKTIVITAS` + rute `NOTES_TODOS` |
+| `app/src/main/java/com/harimu/app/core/data/AppDatabase.kt` | version 6→7, entitas + DAO baru, `MIGRATION_6_7` |
+| `app/src/main/java/com/harimu/app/HariMuApp.kt` | `container.notes` (lazy) + 2 import |
+| `app/src/main/java/com/harimu/app/feature/tools/GapWave2Tools.kt` | entri PRD-01 + header dokumen G2-I |
+| `app/src/main/java/com/harimu/app/MainActivity.kt` | import + `NotesTodosRoute` + pemetaan rute + composable |
+| `app/src/main/java/com/harimu/app/core/design/ComponentPreviews.kt` | "201 tools"→"202 tools" |
+| `app/src/main/res/values/strings.xml` | `group_productivity` + 28 kunci `notes_*` |
+| `app/src/main/res/values-en/strings.xml` | sama, EN |
+| `app/src/test/java/com/harimu/app/ToolRegistryTest.kt` | count-lock 201→202 + `expectedIds` PRD-01 |
+| `app/src/test/java/com/harimu/app/VideoForgeBatch2AndEditorTest.kt` | count-lock |
+| `app/src/test/java/com/harimu/app/NusantaraPhase2Test.kt` | count-lock |
+| `app/src/test/java/com/harimu/app/AudioForgeBatch1Test.kt` | count-lock |
+| `app/src/test/java/com/harimu/app/AudioForgeBatch2Test.kt` | count-lock |
+| `app/src/test/java/com/harimu/app/MediaEngineTest.kt` | count-lock |
+| `app/src/test/java/com/harimu/app/VideoForgeBatch1Test.kt` | count-lock |
+| `app/src/test/java/com/harimu/app/HomeCatalogDiscoveryTest.kt` | count-lock + sections 7→8 |
+| `app/src/test/java/com/harimu/app/VideoToolbarAndTimelineTest.kt` | komentar count |
+| `app/src/test/java/com/harimu/app/SecurityConsentPolicyTest.kt` | PRD-01 di daftar opt-out |
+| `app/src/test/java/com/harimu/app/ConverterAndRegistryTest.kt` | nama test (iterasi grup sudah dinamis) |
+| `02-KATALOG-FITUR.md` | §8 Produktivitas + PRD-01 + total 201→202 |
+| `SKILL.md` | frontmatter + §1 (8 grup, 202 entri) |
+| `docs/DESIGN-SYSTEM.md` | 6 situs 201→202, 7→8 ToolGroup |
+| `docs/DECISIONS.md` | butir 60 |
+
+**Tidak disentuh:** Gelombang 3 (HELD), Flashcard + Keuangan Pribadi
+(fase terpisah), `~/MEMORY.md`, CI (koordinator yang push + pantau),
+gateway (`backend/ai-gateway/` — tanpa rute baru, vitest tetap 69).
+
+## 9. Perbaikan saat implementasi (pra-push, tanpa CI)
+
+### 9.1 Verifikasi `7.json` menangkap mismatch `detail` NOT NULL
+
+Script verifikasi §6.2 membandingkan SQL `MIGRATION_6_7` dengan
+`createSql` di `7.json`: migrasi menulis `` `detail` TEXT NOT NULL ``
+sedangkan draf pertama `7.json` menulis `` `detail` TEXT `` (nullable).
+Pemeriksaan sumber membuktikan **migrasi yang benar**: `TodoEntity.detail`
+dideklarasi `val detail: String = ""` (non-null). Yang salah adalah
+`7.json` — diperbaiki (field `notNull: true` + `createSql` NOT NULL),
+lalu hash placeholder dihitung ulang. Tanpa verifikasi ini, validasi
+skema Room pasca-migrasi di CI akan gagal (`Migration didn't properly
+handle…`). Pelajaran yang dicatat: verifikasi skema harus membandingkan
+tiga sumber (migrasi, entitas, JSON) — bukan dua.
+
+### 9.2 FAB diganti tombol tambah lebar-penuh
+
+Draf pertama layar memakai `FloatingActionButton` di dalam lambda
+`content` scaffold — FAB menumpuk konten daftar (scaffold ini tidak
+punya slot FAB). Diganti tombol tambah lebar-penuh di atas daftar
+(`notes_add_button`), label mengikuti tab aktif. Sekalian dibersihkan:
+import `kotlinx.coroutines.flow.first` yang tak terpakai, `!!` di
+`onSave` (diganti `val current = editingNote`), parameter `isEnglish`
+yang tak terpakai di kedua dialog, dan label tenggat kosong (kini hanya
+dirender bila `dueAt != null`).
+
+### 9.3 Verifikasi API silang menemukan 11 kesalahan panggil di test
+
+Test ditulis dari ingatan atas API repository/worker — verifikasi silang
+§6.2 terhadap sumber asli menemukan dan memperbaiki semuanya **sebelum**
+selesai (tanpa CI):
+
+1. `repository.notes()` / `repository.todos()` tidak ada — ditambah helper
+   `suspend fun notes()/todos()` di repository (`observe…().first()`).
+2. `repository.updateNote(id, …)` / `updateTodo(id, …)` tidak ada —
+   repository memakai bentuk entitas (`updateNote(note)`,
+   `updateTodo(todo)`); test diubah memakai `copy(…)`.
+3. `repository.setNotePinned(…)` tidak ada — nama sebenarnya
+   `toggleNotePin(…)`; test diubah.
+4. `RecordingScheduler.schedule` 2-param tidak meng-override interface
+   3-param (`nowMillis` default) — fake dilengkapi param ketiga.
+5. `shouldNotify(done, remind, dueAt, storedDueAt)` tidak ada — fungsi
+   sebenarnya `NotesReminderWorker.shouldNotify(todo, now)`; 5 test
+   ditulis ulang dengan `TodoEntity` + kasus "tenggat di masa depan →
+   false" menggantikan "tenggat berubah".
+6. `NotesReminderWorker.KEY_DUE_AT` tidak ada — worker hanya membaca
+   `KEY_TODO_ID` lalu baris DB; 3 pemakaian dihapus dari test.
+7. `vm.toggleTodoDoneNow` tidak ada — nama sebenarnya
+   `setTodoDoneNow`; test diubah.
+8. `prd01.dedicatedScreen` tidak ada — properti sebenarnya
+   `dedicatedRoute` (bukti: `GapWave2ScreensTest:56`); test diubah.
+9. `posted.first().notification.extras` tidak ada —
+   `getAllNotifications()` mengembalikan `List<Notification>` langsung
+   (dibuktikan `javap` pada `shadows-framework-4.16.1.jar`); diubah
+   menjadi `.extras`.
+10. `notesDao().getAll()` / `todosDao().getAll()` tidak ada di DAO —
+    migration test diubah memakai `count()`.
+11. `detail = null` di 2 konstruksi `TodoEntity` test — `detail`
+    non-null (`String = ""`); diubah menjadi `""`. (Juga semua pemanggilan
+    `addTodo(…, null, …)` — detail null → `""`.)
+
+### 9.4 ktlint — 34 pelanggaran di kode baru, diperbaiki sebelum selesai
+
+Lint pertama pada 25 berkas: exit 1 (12 function-signature,
+8 class-signature, 7 argument-list-wrapping, 3 statement-wrapping,
+2 max-line-length, 1 unused-import, 1 spacing-between-declarations).
+`ktlint --format` memperbaiki semuanya kecuali 1 baris panjang
+(SQL INSERT legacy di `NotesRoomMigrationTest.kt:85`) yang dipecah manual.
+Lint ulang setelah perbaikan §9.3: **exit 0** pada semua berkas yang
+diubah. `bash scripts/check-secrets.sh`: **OK**.

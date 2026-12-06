@@ -252,6 +252,14 @@ Status sweep seluruh 102 entri katalog ada di `docs/PUBLIC_API_STATUS.md`.
 
 ---
 
+## 8. Produktivitas
+
+| ID | Tool | Engine | Fase | Risiko | Status | Catatan |
+|---|---|---|---|---|---|---|
+| PRD-01 | Catatan & Todo | NAT | G2-I | 🟢 | ✅ | Room v7 (tabel `notes` + `todos`) + WorkManager untuk pengingat; 100% lokal, tanpa akun/kunci/jaringan; layar dua tab (Catatan/Todo), prioritas, tenggat + pengingat, sematkan catatan. Batas: tanpa widget, tanpa sinkronisasi/ekspor; pengingat WorkManager bukan exact (Doze bisa menunda); notifikasi butuh izin API 33+ (lihat `docs/feature-gaps/G2-I-IMPLEMENTATION.md`) |
+
+---
+
 ## Ringkasan beban
 
 | Grup | Jumlah tool | Fase |
@@ -263,7 +271,8 @@ Status sweep seluruh 102 entri katalog ada di `docs/PUBLIC_API_STATUS.md`.
 | PDF Vault | 22 | P12, G2-B |
 | Universal Converter | 29 | P13, G1-A |
 | Nusantara | 13 | P18, P19, 7B |
-| **Total entri** | **201** (190 implementasi unik; 11 alias: 10 `AliasTool` CNV-01/02/04/05/07/08/09/11/12/15 + IMG-46 alias VID-22) | |
+| Produktivitas | 1 | G2-I |
+| **Total entri** | **202** (191 implementasi unik; 11 alias: 10 `AliasTool` CNV-01/02/04/05/07/08/09/11/12/15 + IMG-46 alias VID-22) | |
 
 ## Item yang butuh keputusan Andikaa sebelum dikerjakan
 

@@ -75,6 +75,21 @@ enum class ToolGroup(
         titleEn = "Nusantara",
         subtitleId = "Gempa, cuaca BMKG, wilayah, Al-Qur'an, doa & data publik Indonesia",
         subtitleEn = "Quakes, BMKG weather, regions, Qur'an, prayers & public data"
+    ),
+
+    /**
+     * Grup baru G2-I (keputusan owner 2026-12-06, menjawab F3-G-01):
+     * "Produktivitas" menampung Catatan & Todo Lokal (PRD-01); "Belajar"
+     * (Flashcard) dan "Keuangan" (Keuangan Pribadi) adalah fase terpisah
+     * sesudah ini. Menambah entri enum sudah cukup untuk tampil di Home,
+     * Katalog, dan Favorit — semuanya memakai `ToolGroup.entries`.
+     */
+    PRODUKTIVITAS(
+        titleRes = R.string.group_productivity,
+        titleId = "Produktivitas",
+        titleEn = "Productivity",
+        subtitleId = "Catatan & daftar tugas lokal dengan pengingat",
+        subtitleEn = "Local notes & to-do lists with reminders"
     );
 
     fun subtitle(isEnglish: Boolean): String = if (isEnglish) subtitleEn else subtitleId
@@ -109,6 +124,7 @@ enum class DedicatedScreenRoute {
     PASSWORD_GENERATOR,
     UNIT_CONVERTER,
     DUPLICATE_FINDER,
+    NOTES_TODOS,
     SETTINGS
 }
 

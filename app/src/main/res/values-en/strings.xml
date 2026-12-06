@@ -39,6 +39,7 @@
     <string name="group_pdf">PDF Vault</string>
     <string name="group_converter">Universal Converter</string>
     <string name="group_nusantara">Nusantara</string>
+    <string name="group_productivity">Productivity</string>
 
     <!-- Nusantara Map (Phase 8) -->
     <string name="nusantara_map_title">Nusantara Map</string>
@@ -1555,4 +1556,34 @@
     <string name="dup_delete_failed_fmt">%1$d files could not be deleted.</string>
     <string name="dup_group_other">Other</string>
     <string name="dup_scan_failed_fmt">Scan failed: %1$s</string>
+
+    <!-- Notes & To-Dos (G2-I, PRD-01) -->
+    <string name="notes_screen_title">Notes &amp; To-Dos</string>
+    <string name="notes_screen_subtitle">Stored locally on the device</string>
+    <string name="notes_tab_notes">Notes</string>
+    <string name="notes_tab_todos">To-Dos</string>
+    <string name="notes_empty_notes">No notes yet. Tap the add button to write the first one.</string>
+    <string name="notes_empty_todos">No tasks yet. Tap the add button to create the first one.</string>
+    <string name="notes_add_note">Add Note</string>
+    <string name="notes_add_todo">Add To-Do</string>
+    <string name="notes_edit_note">Edit</string>
+    <string name="notes_edit_todo">Edit</string>
+    <string name="notes_title_hint">Title</string>
+    <string name="notes_body_hint">Note body</string>
+    <string name="notes_detail_hint">Details (optional)</string>
+    <string name="notes_due_label">Pick a due date</string>
+    <string name="notes_no_due">No due date</string>
+    <string name="notes_remind_label">Remind me</string>
+    <string name="notes_priority_label">Priority</string>
+    <string name="notes_priority_low">Low</string>
+    <string name="notes_priority_normal">Normal</string>
+    <string name="notes_priority_high">High</string>
+    <string name="notes_delete">Delete</string>
+    <string name="notes_delete_message">Delete \"%1$s\"? This cannot be undone.</string>
+    <string name="notes_cancel">Cancel</string>
+    <string name="notes_save">Save</string>
+    <string name="notes_notification_needed">Notification permission was denied — the reminder is still saved but will not appear. Enable notification permission in device settings if you want to be reminded.</string>
+    <string name="notes_reminder_channel_name">To-Do Reminders</string>
+    <string name="notes_reminder_channel_desc">Task reminder notifications from Notes &amp; To-Dos.</string>
+    <string name="notes_reminder_text">Reminder: %1$s</string>
 </resources>

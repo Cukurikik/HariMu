@@ -12,7 +12,7 @@ import org.junit.Test
 class ConverterAndRegistryTest {
 
     @Test
-    fun registryContainsAllSixGroups() {
+    fun registryContainsAllGroups() {
         val tools = ToolRegistry.allTools
         assertTrue(tools.size >= 50)
         ToolGroup.entries.forEach { group ->

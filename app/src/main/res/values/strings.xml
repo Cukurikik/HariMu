@@ -38,6 +38,7 @@
     <string name="group_pdf">PDF Vault</string>
     <string name="group_converter">Universal Converter</string>
     <string name="group_nusantara">Nusantara</string>
+    <string name="group_productivity">Produktivitas</string>
     <string name="theme_system">Sistem</string>
     <string name="theme_light">Terang</string>
     <string name="theme_dark">Gelap</string>
@@ -1569,4 +1570,34 @@
     <string name="dup_delete_failed_fmt">%1$d berkas gagal dihapus.</string>
     <string name="dup_group_other">Lainnya</string>
     <string name="dup_scan_failed_fmt">Pemindaian gagal: %1$s</string>
+
+    <!-- Catatan & Todo (G2-I, PRD-01) -->
+    <string name="notes_screen_title">Catatan &amp; Todo</string>
+    <string name="notes_screen_subtitle">Tersimpan lokal di perangkat</string>
+    <string name="notes_tab_notes">Catatan</string>
+    <string name="notes_tab_todos">Todo</string>
+    <string name="notes_empty_notes">Belum ada catatan. Ketuk tombol tambah untuk menulis yang pertama.</string>
+    <string name="notes_empty_todos">Belum ada tugas. Ketuk tombol tambah untuk membuat yang pertama.</string>
+    <string name="notes_add_note">Tambah Catatan</string>
+    <string name="notes_add_todo">Tambah Todo</string>
+    <string name="notes_edit_note">Ubah</string>
+    <string name="notes_edit_todo">Ubah</string>
+    <string name="notes_title_hint">Judul</string>
+    <string name="notes_body_hint">Isi catatan</string>
+    <string name="notes_detail_hint">Keterangan (opsional)</string>
+    <string name="notes_due_label">Pilih tenggat</string>
+    <string name="notes_no_due">Tanpa tenggat</string>
+    <string name="notes_remind_label">Ingatkan saya</string>
+    <string name="notes_priority_label">Prioritas</string>
+    <string name="notes_priority_low">Rendah</string>
+    <string name="notes_priority_normal">Normal</string>
+    <string name="notes_priority_high">Tinggi</string>
+    <string name="notes_delete">Hapus</string>
+    <string name="notes_delete_message">Hapus \"%1$s\"? Tindakan ini tidak bisa dibatalkan.</string>
+    <string name="notes_cancel">Batal</string>
+    <string name="notes_save">Simpan</string>
+    <string name="notes_notification_needed">Izin notifikasi ditolak — pengingat tetap tersimpan tetapi tidak akan muncul. Nyalakan izin notifikasi di pengaturan perangkat bila ingin diingatkan.</string>
+    <string name="notes_reminder_channel_name">Pengingat Todo</string>
+    <string name="notes_reminder_channel_desc">Notifikasi pengingat tugas dari Catatan &amp; Todo.</string>
+    <string name="notes_reminder_text">Pengingat: %1$s</string>
 </resources>
