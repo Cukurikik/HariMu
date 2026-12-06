@@ -152,7 +152,7 @@ class JobCenterAndMigrationTest {
         legacyHelper.writableDatabase.close()
 
         val migratedDb = Room.databaseBuilder(app, AppDatabase::class.java, dbName)
-            .addMigrations(AppDatabase.MIGRATION_4_5, AppDatabase.MIGRATION_5_6)
+            .addMigrations(AppDatabase.MIGRATION_4_5, AppDatabase.MIGRATION_5_6, AppDatabase.MIGRATION_6_7)
             .build()
         try {
             val histories = migratedDb.historyDao().getAllOnce()

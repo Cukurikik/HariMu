@@ -493,3 +493,86 @@ diubah; `bash scripts/check-secrets.sh` OK; @Test 924 (tidak berubah);
 strings ID/EN 1507/1507 (tidak berubah — fix ini tidak menambah string).
 Kompilasi lokal tidak dicoba (infra Gradle lokal rusak, preseden §6.3) —
 **CI adalah verdict**.
+
+## 12. Fix #3 — CI merah deterministik: rantai migrasi test berhenti di v6 (3 test) + ekspektasi cancel salah (1 test)
+
+**Konteks CI (parent, dari log):** Unit Tests run 47638133059 FAILURE —
+log `:817` TOTAL=924 FAILURES=4 ERRORS=0 SKIPPED=0; android-ci run
+47638133098 FAILURE — log `:893` "924 tests completed, 4 failed". Set
+gagal IDENTIK di kedua workflow — deterministik, bukan flake, jangan
+re-run. **Fix ini TEST-ONLY (4 titik). Tidak ada indikasi perbaikan kode
+produksi.**
+
+**Penyebab 1–3 — rantai migrasi test tidak lengkap sampai v7:** log Unit
+`:819/:833/:840`: `IllegalStateException: A migration from 4 to 7 was
+required but not found` (JobCenterAndMigrationTest) dan `from 5 to 7`
+(Phase13 + Phase7). Ketiga test membangun AppDatabase dengan rantai
+migrasi parsial yang berhenti di v6 — sejak G2-I menaikkan DB ke v7, Room
+menuntut jalur penuh sampai 7. Migrasi produksinya lengkap dan benar
+(`AppDatabase.kt:159` sudah `.addMigrations(MIGRATION_4_5,
+MIGRATION_5_6, MIGRATION_6_7)`); yang kurang hanya daftar di test.
+Sweep `grep addMigrations` di seluruh `app/src/test`: tepat 4 situs —
+ketiga ini + `NotesRoomMigrationTest.kt:117` yang sudah memakai
+`MIGRATION_6_7` (dan lolos). Tidak ada rantai parsial lain.
+
+**Perbaikan 1–3:**
+- `JobCenterAndMigrationTest.kt:155`:
+  `.addMigrations(MIGRATION_4_5, MIGRATION_5_6)` →
+  `.addMigrations(MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)`.
+- `Phase13RoomMigrationTest.kt:99`:
+  `.addMigrations(MIGRATION_5_6)` →
+  `.addMigrations(MIGRATION_5_6, MIGRATION_6_7)`.
+- `Phase7RoomMigrationTest.kt:68`:
+  `.addMigrations(MIGRATION_5_6)` →
+  `.addMigrations(MIGRATION_5_6, MIGRATION_6_7)`.
+
+**Kecocokan asersi setelah rantai lengkap (diperiksa, bukan diasumsikan):**
+`MIGRATION_6_7` (`AppDatabase.kt:115-`) hanya menambah tabel `notes` +
+`todos` beserta indeksnya sendiri (`index_notes_pinned_updatedAt`,
+indeks `todos` di `NotesData.kt:20,42-43`) — tidak menyentuh tabel atau
+indeks lain. JobCenter: asersi hanya baris history/job + upsert job baru
+— tidak ada asersi daftar tabel/versi. Phase13
+`migration5To6CreatesDeclaredIndices`: `indexNames` dipanggil per tabel
+(`api_cache`, `provider_health`) — indeks notes/todos tidak masuk
+hitungan. Phase7: preservasi baris legacy + DAO apiCache/providerHealth
+— tidak tersentuh. Tidak ada asersi yang perlu dikoreksi; nama test
+(`migration5To6…`) dibiarkan apa adanya (perubahan nama = churn tanpa
+nilai; rantai kini 5→7, nama tetap menandai asal migrasi yang diuji).
+
+**Penyebab 4 — ekspektasi test bertentangan dengan aturan produksi yang
+terdokumentasi:** `NotesTodosTest.kt:207`
+(`todo_addWithPastDueAndRemind_doesNotSchedule`, log Unit `:826/:830`):
+test mengasert `assertTrue(scheduler.cancelled.isEmpty())` — SALAH
+secara faktual. Bukti produksi: `NotesRepository.kt:141-149`
+`syncReminder` — bila syarat pengingat tidak terpenuhi (termasuk `dueAt`
+sudah lewat) jalurnya `else { scheduler.cancel(todoId) }`, dan `addTodo`
+memanggil `syncReminder(id)` di `:114`. Dokumen kelas `:51-55`
+menegaskan: "tenggat lewat membatalkan work unik terkait — tidak pernah
+ada pengingat basi." Cancel memang dipanggil (ke work yang belum ada —
+no-op yang terlihat di fake scheduler). Baris 206
+(`scheduled.isEmpty()` LOLOS) sudah benar — tidak ada penjadwalan untuk
+todo yang sudah lewat tenggat.
+
+**Perbaikan 4:** `NotesTodosTest.kt:203-211` — tangkap `id` yang
+dikembalikan `addTodo`, ganti `assertTrue(scheduler.cancelled.isEmpty())`
+menjadi `assertEquals(listOf(id), scheduler.cancelled)` + komentar yang
+merujuk `syncReminder` cabang else. Bentuk asersi ini identik dengan tiga
+test saudara yang sudah benar (`todo_toggleDone…` `:176`,
+`todo_deleteCancelsReminder` `:189`, `todo_updateToNoReminder_cancels`
+`:222`). Ini preseden "koreksi ekspektasi test yang terbukti salah secara
+faktual dengan bukti kode" — BUKAN pelemahan (aturan CI-fix HariMu).
+Tidak ada asersi yang dihapus tanpa pengganti; tidak ada test yang
+dilemahkan / dihapus / di-@Ignore.
+
+**Penutupan risiko 7.json (terverifikasi parent dari log fix #2):**
+`NotesRoomMigrationTest` (migrasi 6→7) LOLOS di kedua workflow fix #2 —
+0 baris FAILED; 0 penyebutan identityHash/schema-mismatch di kedua log.
+`identityHash` placeholder di `7.json` TIDAK menimbulkan kegagalan apa
+pun — risiko §6.2/§7 **TERTUTUP**. Fix #3 tidak menyentuh `7.json`,
+entitas, repository, ViewModel, atau migrasi produksi.
+
+**Validasi fix (fix agent, dari disk):** ktlint exit 0 pada 4 berkas yang
+diubah; `bash scripts/check-secrets.sh` OK; @Test 924 (tidak berubah);
+strings ID/EN 1507/1507 (tidak berubah — fix ini tidak menambah string).
+Kompilasi lokal tidak dicoba (infra Gradle lokal rusak, preseden §6.3) —
+**CI adalah verdict**.

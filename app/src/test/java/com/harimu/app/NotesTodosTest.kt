@@ -202,9 +202,11 @@ class NotesTodosTest {
     @Test
     fun todo_addWithPastDueAndRemind_doesNotSchedule() = runBlocking {
         val due = System.currentTimeMillis() - 60_000L
-        repository.addTodo("Terlambat", "", due, true, 1)
+        val id = repository.addTodo("Terlambat", "", due, true, 1)
         assertTrue(scheduler.scheduled.isEmpty())
-        assertTrue(scheduler.cancelled.isEmpty())
+        // Tenggat lewat membatalkan work unik terkait (NotesRepository.syncReminder
+        // cabang else -> scheduler.cancel): cancel DITERBITKAN, bukan tidak ada.
+        assertEquals(listOf(id), scheduler.cancelled)
     }
 
     @Test
