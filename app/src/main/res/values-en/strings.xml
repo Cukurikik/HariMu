@@ -40,6 +40,7 @@
     <string name="group_converter">Universal Converter</string>
     <string name="group_nusantara">Nusantara</string>
     <string name="group_productivity">Productivity</string>
+    <string name="group_belajar">Learning</string>
 
     <!-- Nusantara Map (Phase 8) -->
     <string name="nusantara_map_title">Nusantara Map</string>
@@ -1586,4 +1587,49 @@
     <string name="notes_reminder_channel_name">To-Do Reminders</string>
     <string name="notes_reminder_channel_desc">Task reminder notifications from Notes &amp; To-Dos.</string>
     <string name="notes_reminder_text">Reminder: %1$s</string>
+
+    <!-- Flashcards (BEL-01, G2-J, S-6) -->
+    <string name="flashcards_screen_title">Flashcards</string>
+    <string name="flashcards_screen_subtitle">Decks &amp; spaced repetition (SM-2), stored locally</string>
+    <string name="flashcards_empty_decks">No decks yet. Tap the add button to create your first deck.</string>
+    <string name="flashcards_add_deck">Add Deck</string>
+    <string name="flashcards_deck_name">Deck name</string>
+    <string name="flashcards_deck_description">Description</string>
+    <string name="flashcards_deck_name_hint">E.g. Spanish</string>
+    <string name="flashcards_deck_description_hint">E.g. Basic vocabulary for travel</string>
+    <string name="flashcards_cards_count">%1$d cards</string>
+    <string name="flashcards_due_count">%1$d due</string>
+    <string name="flashcards_study">Start studying</string>
+    <string name="flashcards_study_empty">No cards are due.</string>
+    <string name="flashcards_study_progress">%1$d / %2$d</string>
+    <string name="flashcards_reveal">Show answer</string>
+    <string name="flashcards_grade_again">Again</string>
+    <string name="flashcards_grade_hard">Hard</string>
+    <string name="flashcards_grade_good">Good</string>
+    <string name="flashcards_grade_easy">Easy</string>
+    <string name="flashcards_session_done">Session complete</string>
+    <string name="flashcards_session_done_detail">%1$d of %2$d answered correctly</string>
+    <string name="flashcards_back_to_decks">Back to decks</string>
+    <string name="flashcards_add_card">Add card</string>
+    <string name="flashcards_edit_card">Edit card</string>
+    <string name="flashcards_edit_deck">Edit deck</string>
+    <string name="flashcards_delete_deck">Delete deck</string>
+    <string name="flashcards_card_front">Front</string>
+    <string name="flashcards_card_back">Back</string>
+    <string name="flashcards_card_cloze">Cloze (optional)</string>
+    <string name="flashcards_card_cloze_hint">Example: The capital of France is {{c1::Paris}}. Leave empty for a regular card.</string>
+    <string name="flashcards_delete_deck_title">Delete deck?</string>
+    <string name="flashcards_delete_deck_message">The deck and all its cards will be deleted. This cannot be undone.</string>
+    <string name="flashcards_delete_card_title">Delete card?</string>
+    <string name="flashcards_delete_card_message">This card will be deleted. This cannot be undone.</string>
+    <string name="flashcards_import">Import CSV</string>
+    <string name="flashcards_import_title">Import Anki CSV</string>
+    <string name="flashcards_import_paste_hint">Paste Anki CSV here (Front;Back or Text;Extra)…</string>
+    <string name="flashcards_import_pick_file">Choose CSV file</string>
+    <string name="flashcards_import_result">%1$d added, %2$d duplicates skipped, %3$d rows skipped</string>
+    <string name="flashcards_export">Export CSV</string>
+    <string name="flashcards_export_empty">This deck has no cards to export yet.</string>
+    <string name="flashcards_export_share_title">Share Anki CSV</string>
+    <string name="flashcards_cloze_label">Cloze</string>
+    <string name="flashcards_save">Save</string>
 </resources>

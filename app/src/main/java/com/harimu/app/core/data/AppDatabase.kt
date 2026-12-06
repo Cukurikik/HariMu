@@ -6,6 +6,10 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import com.harimu.app.core.flashcards.FlashcardDeckEntity
+import com.harimu.app.core.flashcards.FlashcardDecksDao
+import com.harimu.app.core.flashcards.FlashcardEntity
+import com.harimu.app.core.flashcards.FlashcardsDao
 import com.harimu.app.core.notes.NoteEntity
 import com.harimu.app.core.notes.NotesDao
 import com.harimu.app.core.notes.TodoEntity
@@ -22,9 +26,11 @@ import com.harimu.app.core.notes.TodosDao
         ApiCacheEntity::class,
         ProviderHealthEntity::class,
         NoteEntity::class,
-        TodoEntity::class
+        TodoEntity::class,
+        FlashcardDeckEntity::class,
+        FlashcardEntity::class
     ],
-    version = 7,
+    version = 8,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -38,6 +44,8 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun providerHealthDao(): ProviderHealthDao
     abstract fun notesDao(): NotesDao
     abstract fun todosDao(): TodosDao
+    abstract fun flashcardDecksDao(): FlashcardDecksDao
+    abstract fun flashcardsDao(): FlashcardsDao
 
     companion object {
         val MIGRATION_4_5 = object : Migration(4, 5) {
@@ -151,12 +159,64 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * Migrasi 7→8 (G2-J, S-6): aditif saja — dua tabel baru
+         * (`flashcard_decks`, `flashcards`) + tiga indeks, tanpa perubahan
+         * pada 10 tabel existing, jadi risiko kehilangan data nol.
+         *
+         * SQL di sini sama persis dengan skema yang dihasilkan Room dari
+         * [FlashcardDeckEntity] / [FlashcardEntity] (dibuktikan uji migrasi
+         * + `8.json`): Room tidak menghasilkan klausa DEFAULT dari nilai
+         * default Kotlin, jadi kolom dibuat tanpa DEFAULT; `easeFactor`
+         * REAL (Double Kotlin); indeks bernama
+         * `index_<tabel>_<kolom>_<kolom>` sesuai konvensi Room.
+         */
+        val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `flashcard_decks` (" +
+                        "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`name` TEXT NOT NULL, " +
+                        "`description` TEXT NOT NULL, " +
+                        "`createdAt` INTEGER NOT NULL, " +
+                        "`updatedAt` INTEGER NOT NULL)"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_flashcard_decks_updatedAt` " +
+                        "ON `flashcard_decks` (`updatedAt`)"
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `flashcards` (" +
+                        "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`deckId` INTEGER NOT NULL, " +
+                        "`front` TEXT NOT NULL, " +
+                        "`back` TEXT NOT NULL, " +
+                        "`cloze` TEXT, " +
+                        "`easeFactor` REAL NOT NULL, " +
+                        "`intervalDays` INTEGER NOT NULL, " +
+                        "`repetitions` INTEGER NOT NULL, " +
+                        "`dueAt` INTEGER NOT NULL, " +
+                        "`lastReviewedAt` INTEGER, " +
+                        "`createdAt` INTEGER NOT NULL, " +
+                        "`updatedAt` INTEGER NOT NULL)"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_flashcards_deckId_dueAt` " +
+                        "ON `flashcards` (`deckId`, `dueAt`)"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_flashcards_dueAt` " +
+                        "ON `flashcards` (`dueAt`)"
+                )
+            }
+        }
+
         fun create(context: Context): AppDatabase = Room.databaseBuilder(
             context.applicationContext,
             AppDatabase::class.java,
             "harimu.db"
         )
-            .addMigrations(MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
+            .addMigrations(MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
             // Hanya downgrade yang boleh destruktif. Upgrade versi skema WAJIB punya
             // Migration eksplisit (lihat docs/DECISIONS.md §18) supaya riwayat, favorit,
             // kunci vault, dan proyek tidak pernah terhapus diam-diam.

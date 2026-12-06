@@ -260,6 +260,14 @@ Status sweep seluruh 102 entri katalog ada di `docs/PUBLIC_API_STATUS.md`.
 
 ---
 
+## 9. Belajar
+
+| ID | Tool | Engine | Fase | Risiko | Status | Catatan |
+|---|---|---|---|---|---|---|
+| BEL-01 | Flashcard | NAT | G2-J | 🟢 | ✅ | Room v8 (tabel `flashcard_decks` + `flashcards`) + algoritma SM-2 + impor/ekspor CSV Anki (Q&A Basic + cloze); 100% lokal, tanpa akun/kunci/jaringan; deck + sesi belajar (kartu jatuh tempo, yang tersulit dulu). Batas: tanpa tutor AI (fase kedua); tanpa tautan OCR/kamus; tanpa widget; tanpa sinkronisasi (lihat `docs/feature-gaps/G2-J-IMPLEMENTATION.md`) |
+
+---
+
 ## Ringkasan beban
 
 | Grup | Jumlah tool | Fase |
@@ -272,7 +280,8 @@ Status sweep seluruh 102 entri katalog ada di `docs/PUBLIC_API_STATUS.md`.
 | Universal Converter | 29 | P13, G1-A |
 | Nusantara | 13 | P18, P19, 7B |
 | Produktivitas | 1 | G2-I |
-| **Total entri** | **202** (191 implementasi unik; 11 alias: 10 `AliasTool` CNV-01/02/04/05/07/08/09/11/12/15 + IMG-46 alias VID-22) | |
+| Belajar | 1 | G2-J |
+| **Total entri** | **203** (192 implementasi unik; 11 alias: 10 `AliasTool` CNV-01/02/04/05/07/08/09/11/12/15 + IMG-46 alias VID-22) | |
 
 ## Item yang butuh keputusan Andikaa sebelum dikerjakan
 

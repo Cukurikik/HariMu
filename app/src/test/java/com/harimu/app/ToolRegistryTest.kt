@@ -12,10 +12,10 @@ import org.junit.Test
 class ToolRegistryTest {
 
     @Test
-    fun registryContainsAll202CatalogEntriesAcrossEightGroups() {
+    fun registryContainsAll203CatalogEntriesAcrossNineGroups() {
         val all = ToolRegistry.allTools
-        assertEquals("Catalog must register all 202 tools", 202, all.size)
-        assertEquals("All tool IDs must be unique", 202, all.map { it.id }.toSet().size)
+        assertEquals("Catalog must register all 203 tools", 203, all.size)
+        assertEquals("All tool IDs must be unique", 203, all.map { it.id }.toSet().size)
 
         assertEquals(30, ToolRegistry.countByGroup(ToolGroup.CORE))
         assertEquals(30, ToolRegistry.countByGroup(ToolGroup.VIDEO))
@@ -25,6 +25,7 @@ class ToolRegistryTest {
         assertEquals(29, ToolRegistry.countByGroup(ToolGroup.CONVERTER))
         assertEquals(13, ToolRegistry.countByGroup(ToolGroup.NUSANTARA))
         assertEquals(1, ToolRegistry.countByGroup(ToolGroup.PRODUKTIVITAS))
+        assertEquals(1, ToolRegistry.countByGroup(ToolGroup.BELAJAR))
     }
 
     @Test
@@ -74,8 +75,9 @@ class ToolRegistryTest {
             (1..29).forEach { add("CNV-%02d".format(it)) }
             (1..13).forEach { add("NUS-%02d".format(it)) }
             add("PRD-01")
+            add("BEL-01")
         }
-        assertEquals(202, expectedIds.size)
+        assertEquals(203, expectedIds.size)
         expectedIds.forEach { id ->
             val tool = ToolRegistry.findById(id)
             assertNotNull("Missing tool $id in ToolRegistry", tool)

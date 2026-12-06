@@ -90,6 +90,19 @@ enum class ToolGroup(
         titleEn = "Productivity",
         subtitleId = "Catatan & daftar tugas lokal dengan pengingat",
         subtitleEn = "Local notes & to-do lists with reminders"
+    ),
+
+    /**
+     * Grup baru G2-J (keputusan owner yang sama, 2026-12-06): "Belajar"
+     * menampung Flashcard (BEL-01, SM-2 + impor/ekspor Anki CSV, lokal).
+     * "Keuangan" (Keuangan Pribadi) adalah fase terpisah sesudah ini.
+     */
+    BELAJAR(
+        titleRes = R.string.group_belajar,
+        titleId = "Belajar",
+        titleEn = "Learning",
+        subtitleId = "Deck flashcard & pengulangan berjeda (SM-2)",
+        subtitleEn = "Flashcard decks & spaced repetition (SM-2)"
     );
 
     fun subtitle(isEnglish: Boolean): String = if (isEnglish) subtitleEn else subtitleId
@@ -125,6 +138,7 @@ enum class DedicatedScreenRoute {
     UNIT_CONVERTER,
     DUPLICATE_FINDER,
     NOTES_TODOS,
+    FLASHCARDS,
     SETTINGS
 }
 

@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.Public
+import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.Videocam
@@ -69,6 +70,7 @@ fun ToolGroup.accentColor(): Color = when (this) {
     ToolGroup.CONVERTER -> HariMuColors.GroupConverter
     ToolGroup.NUSANTARA -> HariMuColors.GroupNusantara
     ToolGroup.PRODUKTIVITAS -> HariMuColors.GroupProduktivitas
+    ToolGroup.BELAJAR -> HariMuColors.GroupBelajar
 }
 
 fun ToolGroup.icon(): ImageVector = when (this) {
@@ -80,6 +82,7 @@ fun ToolGroup.icon(): ImageVector = when (this) {
     ToolGroup.CONVERTER -> Icons.Filled.SwapHoriz
     ToolGroup.NUSANTARA -> Icons.Filled.Public
     ToolGroup.PRODUKTIVITAS -> Icons.Filled.EditNote
+    ToolGroup.BELAJAR -> Icons.Filled.School
 }
 
 enum class StatusTone {

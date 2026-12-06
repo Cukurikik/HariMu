@@ -228,6 +228,15 @@ object HariMuColors {
      */
     val GroupProduktivitas = Color(0xFFF59E0B)
 
+    /**
+     * Grup Belajar (G2-J): Biru `#3B82F6` — berbeda dari kedelapan aksen
+     * grup lain (Vermilion, Rose, Violet, Cyan, Red, Emerald, Orange,
+     * Amber). Cyan Grup Image (`#06B6D4`) lebih kehijauan dan Violet Grup
+     * Audio (`#8B5CF6`) lebih keungu, sehingga Biru tetap mudah dibedakan
+     * di grid 9 kartu grup.
+     */
+    val GroupBelajar = Color(0xFF3B82F6)
+
     // Aksen per area — UI/UX Redesign Fase 1 (docs/uiux-redesign/01-FOUNDATION.md).
     // Nilai disalin dari riset v3/v4/v5/v8. Aksen yang sama di kedua tema disimpan
     // sekali; yang berbeda disimpan sebagai pasangan Light/Dark. Selalu render

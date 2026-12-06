@@ -15,6 +15,7 @@ import com.harimu.app.core.data.SettingsRepository
 import com.harimu.app.core.data.WorkspaceRepository
 import com.harimu.app.core.files.FileStorageManager
 import com.harimu.app.core.files.ModelManager
+import com.harimu.app.core.flashcards.FlashcardsRepository
 import com.harimu.app.core.jobs.JobManager
 import com.harimu.app.core.network.ApiCache
 import com.harimu.app.core.network.HarimuHttp
@@ -61,6 +62,11 @@ class AppContainer(app: Application) {
     /** Catatan & Todo lokal (G2-I, S-2) — Room v7 + WorkManager untuk pengingat. */
     val notes: NotesRepository by lazy {
         NotesRepository(database, WorkManagerNotesReminderScheduler(app))
+    }
+
+    /** Flashcard lokal (G2-J, S-6) — Room v8 + SM-2, tanpa jaringan. */
+    val flashcards: FlashcardsRepository by lazy {
+        FlashcardsRepository(database)
     }
     val cloudStore = CloudCredentialStore(app)
     val cloudUploader = CloudUploader()

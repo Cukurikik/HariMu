@@ -39,6 +39,7 @@
     <string name="group_converter">Universal Converter</string>
     <string name="group_nusantara">Nusantara</string>
     <string name="group_productivity">Produktivitas</string>
+    <string name="group_belajar">Belajar</string>
     <string name="theme_system">Sistem</string>
     <string name="theme_light">Terang</string>
     <string name="theme_dark">Gelap</string>
@@ -1600,4 +1601,49 @@
     <string name="notes_reminder_channel_name">Pengingat Todo</string>
     <string name="notes_reminder_channel_desc">Notifikasi pengingat tugas dari Catatan &amp; Todo.</string>
     <string name="notes_reminder_text">Pengingat: %1$s</string>
+
+    <!-- Flashcard (BEL-01, G2-J, S-6) -->
+    <string name="flashcards_screen_title">Flashcard</string>
+    <string name="flashcards_screen_subtitle">Deck &amp; pengulangan berjeda (SM-2), tersimpan lokal</string>
+    <string name="flashcards_empty_decks">Belum ada deck. Ketuk tombol tambah untuk membuat deck pertama.</string>
+    <string name="flashcards_add_deck">Tambah Deck</string>
+    <string name="flashcards_deck_name">Nama deck</string>
+    <string name="flashcards_deck_description">Deskripsi</string>
+    <string name="flashcards_deck_name_hint">Mis. Bahasa Spanyol</string>
+    <string name="flashcards_deck_description_hint">Mis. Kosakata dasar untuk perjalanan</string>
+    <string name="flashcards_cards_count">%1$d kartu</string>
+    <string name="flashcards_due_count">%1$d jatuh tempo</string>
+    <string name="flashcards_study">Mulai belajar</string>
+    <string name="flashcards_study_empty">Tidak ada kartu yang jatuh tempo.</string>
+    <string name="flashcards_study_progress">%1$d / %2$d</string>
+    <string name="flashcards_reveal">Lihat jawaban</string>
+    <string name="flashcards_grade_again">Lagi</string>
+    <string name="flashcards_grade_hard">Sulit</string>
+    <string name="flashcards_grade_good">Bagus</string>
+    <string name="flashcards_grade_easy">Mudah</string>
+    <string name="flashcards_session_done">Sesi selesai</string>
+    <string name="flashcards_session_done_detail">%1$d dari %2$d dijawab benar</string>
+    <string name="flashcards_back_to_decks">Kembali ke deck</string>
+    <string name="flashcards_add_card">Tambah kartu</string>
+    <string name="flashcards_edit_card">Ubah kartu</string>
+    <string name="flashcards_edit_deck">Ubah deck</string>
+    <string name="flashcards_delete_deck">Hapus deck</string>
+    <string name="flashcards_card_front">Depan</string>
+    <string name="flashcards_card_back">Belakang</string>
+    <string name="flashcards_card_cloze">Cloze (opsional)</string>
+    <string name="flashcards_card_cloze_hint">Contoh: Ibu kota Prancis adalah {{c1::Paris}}. Kosongkan untuk kartu biasa.</string>
+    <string name="flashcards_delete_deck_title">Hapus deck?</string>
+    <string name="flashcards_delete_deck_message">Deck dan semua kartunya akan dihapus. Tindakan ini tidak bisa dibatalkan.</string>
+    <string name="flashcards_delete_card_title">Hapus kartu?</string>
+    <string name="flashcards_delete_card_message">Kartu ini akan dihapus. Tindakan ini tidak bisa dibatalkan.</string>
+    <string name="flashcards_import">Impor CSV</string>
+    <string name="flashcards_import_title">Impor CSV Anki</string>
+    <string name="flashcards_import_paste_hint">Tempel CSV Anki di sini (Front;Back atau Text;Extra)…</string>
+    <string name="flashcards_import_pick_file">Pilih berkas CSV</string>
+    <string name="flashcards_import_result">%1$d ditambahkan, %2$d duplikat dilewati, %3$d baris dilewati</string>
+    <string name="flashcards_export">Ekspor CSV</string>
+    <string name="flashcards_export_empty">Deck ini belum punya kartu untuk diekspor.</string>
+    <string name="flashcards_export_share_title">Bagikan CSV Anki</string>
+    <string name="flashcards_cloze_label">Cloze</string>
+    <string name="flashcards_save">Simpan</string>
 </resources>

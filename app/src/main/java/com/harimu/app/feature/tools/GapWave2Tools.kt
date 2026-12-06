@@ -3,6 +3,7 @@ package com.harimu.app.feature.tools
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.Style
 import com.harimu.app.core.toolapi.DedicatedScreenRoute
 import com.harimu.app.core.toolapi.Tool
 import com.harimu.app.core.toolapi.ToolGroup
@@ -28,6 +29,18 @@ import com.harimu.app.core.toolapi.ToolGroup
  * DedicatedTool + layar khusus. `requiresUploadConsent = false`
  * (Fase 11, S-6): semua data tinggal di perangkat; pengingat adalah
  * notifikasi lokal WorkManager, bukan pengiriman data ke mana pun.
+ *
+ * Gelombang 2-J laporan kesenjangan fitur (docs/feature-gaps/G2-J-IMPLEMENTATION.md):
+ * Flashcard + Belajar Bahasa (S-6) — grup BARU "Belajar" (keputusan owner
+ * 2026-12-06, menjawab F3-G-01).
+ *
+ * - BEL-01 Flashcard (Room v8 lokal + algoritma SM-2 + impor/ekspor CSV
+ *   Anki, tanpa akun, tanpa jaringan, tanpa tutor AI — tutor adalah fase
+ *   kedua dan TIDAK dibangun di sini)
+ *
+ * DedicatedTool + layar khusus. `requiresUploadConsent = false`
+ * (Fase 11, S-6): semua data tinggal di perangkat; impor/ekspor CSV hanya
+ * membaca/menulis berkas yang dipilih pengguna, bukan pengiriman data.
  */
 fun gapWave2Tools(): List<Tool> = listOf(
     DedicatedTool(
@@ -56,6 +69,20 @@ fun gapWave2Tools(): List<Tool> = listOf(
             "dengan pengingat — tanpa akun, tanpa jaringan.",
         descEn = "Notes and to-do lists stored locally on the device, with reminders — " +
             "no account, no network.",
+        requiresUploadConsent = false
+    ),
+    DedicatedTool(
+        id = "BEL-01",
+        group = ToolGroup.BELAJAR,
+        engineLabel = "NAT",
+        icon = Icons.Filled.Style,
+        dedicatedRoute = DedicatedScreenRoute.FLASHCARDS,
+        titleId = "Flashcard",
+        titleEn = "Flashcards",
+        descId = "Deck flashcard dengan pengulangan berjeda (SM-2) dan impor/ekspor " +
+            "CSV Anki — tersimpan lokal, tanpa akun, tanpa jaringan.",
+        descEn = "Flashcard decks with spaced repetition (SM-2) and Anki CSV " +
+            "import/export — stored locally, no account, no network.",
         requiresUploadConsent = false
     )
 )
