@@ -14,6 +14,7 @@ import com.harimu.app.core.map.MapLayer
 import com.harimu.app.core.map.MapRepository
 import com.harimu.app.core.map.RadarFrames
 import com.harimu.app.core.network.HarimuHttpException
+import com.harimu.app.core.network.userMessage
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job

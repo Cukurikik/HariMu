@@ -152,14 +152,16 @@ fun MapScreen(container: AppContainer, isEnglish: Boolean, onBack: () -> Unit, i
             }
 
             item(key = "layer-toggle") {
+                val radarLabel = stringResource(R.string.map_layer_radar)
+                val flightsLabel = stringResource(R.string.map_layer_flights)
                 UtilityQuickChips(
                     items = MapLayer.entries,
                     selectedKey = state.layer.name,
                     keyOf = { it.name },
                     labelOf = {
                         when (it) {
-                            MapLayer.RADAR -> stringResource(R.string.map_layer_radar)
-                            MapLayer.FLIGHTS -> stringResource(R.string.map_layer_flights)
+                            MapLayer.RADAR -> radarLabel
+                            MapLayer.FLIGHTS -> flightsLabel
                         }
                     },
                     tag = "map_layer_chips",

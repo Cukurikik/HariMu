@@ -47,6 +47,7 @@ import com.harimu.app.core.data.AppSettings
 import com.harimu.app.core.design.HariMuTheme
 import com.harimu.app.core.design.HariMuTopBar
 import com.harimu.app.core.jobs.ToolJobWorker
+import com.harimu.app.core.map.MapLayer
 import com.harimu.app.core.network.fallbackDestinationLabels
 import com.harimu.app.core.toolapi.DedicatedScreenRoute
 import com.harimu.app.core.toolapi.Tool
@@ -62,7 +63,6 @@ import com.harimu.app.feature.favorites.FavoritesScreen
 import com.harimu.app.feature.history.HistoryScreen
 import com.harimu.app.feature.home.HomeScreen
 import com.harimu.app.feature.home.HomeViewModel
-import com.harimu.app.feature.map.MapLayer
 import com.harimu.app.feature.map.MapScreen
 import com.harimu.app.feature.nusantara.DoasScreen
 import com.harimu.app.feature.nusantara.EarthquakeScreen

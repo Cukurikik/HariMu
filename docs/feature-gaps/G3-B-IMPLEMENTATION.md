@@ -465,3 +465,79 @@ Tidak di-commit (sengaja): `local.properties` (gitignored — berisi
   kehilangan file: semua file remote ada di disk sebagai untracked.
   Setelah reset campuran, diff sejati vs `7cfefbe7` adalah persis
   file-file G3-B di §8 (+ 4 entri pra-ada yang tidak di-commit).
+
+## 10. Perbaikan #1 — CI merah, compile error deterministik (2026-12-07)
+
+CI merah pada commit G3-B `b8cb5f7`: Unit Tests run `47705211812`
+FAILURE + android-ci run `47705211866` FAILURE — keduanya
+`:app:compileDebugKotlin FAILED`, TOTAL=0 (tidak ada test yang jalan).
+Gateway vitest 75/75 LOLOS. 10 error kompilasi identik di 3 job gagal
+(bukan test failure, bukan flake; re-run tidak membantu). Log CI di
+`~/workspace/harimu-local-logs/g3b-job-*.txt`,
+verdict di `~/workspace/harimu-local-logs/g3b-verdict.json`.
+
+### Penyebab (3 kelompok, semua produksi — tanpa perubahan test)
+
+| # | Berkas:baris | Error CI | Akar masalah | Perbaikan |
+|---|---|---|---|---|
+| A | `MainActivity.kt:65` (+ 6 pemakaian: 381, 382, 738×2, 739×2) | 7× `unresolved reference 'MapLayer'` | Import salah: `com.harimu.app.feature.map.MapLayer` — simbol itu tidak ada. `MapLayer` didefinisikan di `core/map/MapData.kt:22`; `MapScreen.kt:53` dan `MapViewModel.kt:13` sudah mengimpor dari `com.harimu.app.core.map` dengan benar. | Import diubah ke `com.harimu.app.core.map.MapLayer` (pindah ke blok import core, urutan ktlint). |
+| B | `MapScreen.kt:161-162` | 2× `@Composable invocations can only happen from the context of a @Composable function` | `stringResource(...)` dipanggil di dalam `labelOf = { ... }` yang diteruskan ke `UtilityQuickChips` — parameter `labelOf` bertipe `(T) -> String` BIASA, bukan `@Composable` (`UtilityComponents.kt:344-356`). | Kedua string di-resolve di scope `@Composable` sebelum diteruskan (`val radarLabel` / `val flightsLabel` di atas `UtilityQuickChips`, `labelOf` memakai val itu). Signature `UtilityQuickChips` TIDAK diubah (komponen bersama, banyak pemakai). |
+| C | `MapViewModel.kt:164` | 1× `unresolved reference 'userMessage'` | `userMessage` untuk `HarimuHttpException` adalah top-level extension function di `core/network/ApiError.kt:61`; `MapViewModel` hanya mengimpor kelasnya. (`AiException.userMessage` di baris 165 adalah member function — tidak error.) | Tambah `import com.harimu.app.core.network.userMessage`. |
+
+Diff perbaikan #1 vs `b8cb5f7`: 3 file, +6/−3.
+
+### Bukti kotlinc (harness `~/workspace/harimu-local-logs/kotlinc-proof-g3b-fix1/`)
+
+Pelajaran dari implementor G3-B: bukti kotlinc-nya hanya mengompilasi
+closure `MapApi`+`MapRepository` (18 file + 2 stub) — `MainActivity.kt`,
+`MapScreen.kt`, `MapViewModel.kt` TIDAK termasuk, persis 3 file yang
+error di CI. Bukti perbaikan #1 mengompilasi **pohon penuh main
+(332 file, setara `:app:compileDebugKotlin`)** + 26 stub (R,
+BuildConfig, MapLibre, Glance, ZXing, CameraX) = 358 file, kotlinc
+2.2.10 embeddable + plugin Compose/serialization 2.2.10, JDK 21,
+classpath `cp-clean.txt` (375 entri):
+
+- **Negative control (bentuk LAMA, 3 file versi `b8cb5f7`): exit 1,
+  PERSIS 10 error CI** — 7× `MapLayer` (`MainActivity.kt:65, 381,
+  382, 738×2, 739×2`), 2× `@Composable invocations`
+  (`MapScreen.kt:161, 162`), 1× `userMessage`
+  (`MapViewModel.kt:164`). Log: `compile-old.log`.
+- **Bentuk BARU: exit 0, 0 error, 3.635 class file dihasilkan**
+  (`out-new/`). Log: `compile-new.log`.
+- Dua jebakan harness yang ditemukan & diperbaiki selama pembuktian
+  (bukan bug aplikasi): (1) closure parsial 252 file TIDAK cukup —
+  `closure.py` lama hanya memetakan import ke file yang namanya sama
+  dengan simbol (gagal untuk `HariMuTopBar`/`HariMuNavigationDefaults`
+  yang dideklarasi di `DesignChrome.kt` dsb.), sehingga kompilasi
+  closure menghasilkan 1.917 error palsu; (2) classpath kotor —
+  `intellij-core-32.1.1.jar` (artefak tooling AGP, tanpa
+  `Implementation-Version`) membayangi `kotlinx.serialization.KSerializer`
+  sehingga plugin serialization error `PROVIDED_RUNTIME_TOO_LOW`
+  ("core version 2.2.10, plugin unknown") — dibersihkan di
+  `clean_cp.py` (1.784 → 375 entri; sertest minimal exit 0 setelahnya);
+  (3) stub `Expression.get` harus ditulis di Java, bukan Kotlin —
+  Kotlin tidak bisa mengimpor member companion object lewat
+  `import ...Expression.get` (terbukti V1/V2 lolos, V3 gagal di
+  `/tmp/gettest`), sedangkan MapLibre asli adalah library Java dengan
+  static method; (4) ekstensi `GlanceModifier` (`height`/`padding`/
+  `fillMax*`) harus di paket `androidx.glance.layout` dan `background`
+  di `androidx.glance` (sesuai import pemakai), plus stub
+  `GlanceAppWidgetManager` yang tertinggal.
+
+### Bukti lain (semua di commit ini)
+
+- ktlint 0 pada 3 file yang diubah (`ktlint-cli.jar`, exit 0).
+- `@Test` tetap **1033** (hitung ulang dari disk, tanpa perubahan test).
+- strings tetap **1616/1616** (ID/EN, diff kosong).
+- `scripts/check-secrets.sh`: OK (tidak ada pola secret / bypass /
+  host terlarang / cleartext).
+- Tidak ada perubahan dependensi/versi, tidak ada secret di commit.
+
+### Status
+
+Commit LOKAL saja di branch `g3-b` (belum push — push lewat rute
+parent `github push-files` + manifest, setelah bandingkan pakai git).
+Masih butuh CI hijau di commit ini sebagai verifikasi akhir
+(`:app:compileDebugKotlin` + unit test); langkah workflow
+`CARTO_API_KEY` tetap di tangan parent (push-files tidak bisa menyentuh
+`.github/workflows/*`).
