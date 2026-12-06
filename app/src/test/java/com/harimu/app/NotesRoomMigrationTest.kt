@@ -136,7 +136,7 @@ class NotesRoomMigrationTest {
             assertEquals(1, migratedDb.notesDao().count())
             migratedDb.todosDao().insert(
                 TodoEntity(
-                    title = "Migrasi todo", detail = null, dueAt = null, remind = false,
+                    title = "Migrasi todo", detail = "", dueAt = null, remind = false,
                     done = false, priority = 1, createdAt = 1000L, updatedAt = 1000L, completedAt = null
                 )
             )

@@ -451,3 +451,45 @@ diubah; `bash scripts/check-secrets.sh` OK; @Test 924; strings ID/EN
 1507/1507 (tidak berubah — fix ini tidak menambah string). Kompilasi
 lokal tidak dicoba (infra Gradle lokal rusak, preseden §6.3) — **CI
 adalah verdict**.
+
+## 11. Fix #2 — CI merah: `detail = null` di `NotesRoomMigrationTest.kt:139`
+
+**Gejala (verifikasi parent dari log CI, BUKAN flake):** Unit Tests run
+47636696766 FAILURE + android-ci run 47636696677 FAILURE. TOTAL=0
+FAILURES=0 di keduanya — 0 test jalan karena `:app:compileDebugUnitTestKotlin`
+FAILED. Satu-satunya error (identik di kedua log):
+`e: NotesRoomMigrationTest.kt:139:54 Null cannot be a value of a non-null type 'String'.`
+Berkas gagal adalah berkas G2-I asli, TIDAK disentuh fix #1. Delta fix #1
+sendiri kompilasi bersih; main code kompilasi bersih (compileDebugKotlin
+sukses, debug APK terbangun, instrumented success, gateway success).
+
+**Penyebab:** `TodoEntity(title = "Migrasi todo", detail = null, ...)` —
+`detail` non-null (`String = ""`, `NotesData.kt:49`), sementara penulis
+test menganalogikan dengan `dueAt`/`completedAt` yang memang nullable
+(`Long?`). **Koreksi atas klaim §9.3 butir 11:** laporan G2-I mengklaim
+"`detail = null` di 2 konstruksi `TodoEntity` test — diubah menjadi `""`"
+— ternyata konstruksi di migration test ini MASIH lolos dengan
+`detail = null`. Hanya konstruksi di `NotesTodosTest` yang benar-benar
+sudah diperbaiki. §9.3 butir 11 TIDAK akurat untuk berkas ini.
+
+**Keputusan parent (sudah diputuskan, tidak dibuka lagi):** perbaiki
+TEST-nya, jangan ubah entitas. Kontrak produksi SELURUHNYA non-null "":
+`NotesRepository.kt:96`, `NotesTodosViewModel.kt:66` dan `:106`
+(`detail: String = ""`). Menjadikan `detail` nullable akan melawan
+kontrak ini dan memaksa ubahan 7.json + migrasi — TIDAK DIBENARKAN.
+
+**Perbaikan:** `NotesRoomMigrationTest.kt:139` `detail = null` →
+`detail = ""` (1 baris). **Sweep kedua berkas test G2-I** (`grep '= null'`
++ cocokkan tipe parameter di `NotesData.kt`): `dueAt = null`
+(`NotesRoomMigrationTest.kt:139`, `NotesTodosTest.kt:292`) dan
+`completedAt = null` (`NotesRoomMigrationTest.kt:140`,
+`NotesTodosTest.kt:318`) semuanya LEGAL (`Long?`). Tidak ada
+pemanggilan null-ke-non-null lain. Entitas, repository, ViewModel,
+migrasi, dan 7.json TIDAK disentuh. Tidak ada test yang dilemahkan /
+dihapus / di-@Ignore.
+
+**Validasi fix (fix agent, dari disk):** ktlint exit 0 pada berkas yang
+diubah; `bash scripts/check-secrets.sh` OK; @Test 924 (tidak berubah);
+strings ID/EN 1507/1507 (tidak berubah — fix ini tidak menambah string).
+Kompilasi lokal tidak dicoba (infra Gradle lokal rusak, preseden §6.3) —
+**CI adalah verdict**.
