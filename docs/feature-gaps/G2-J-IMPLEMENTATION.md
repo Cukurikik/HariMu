@@ -415,3 +415,112 @@ badan data class, `["updatedAt"]` di anotasi `@Entity`). Diperbaiki
 dengan penghitung kedalaman kurung; hasil akhir `ALL 8.json CHECKS
 PASSED`. Pelajaran yang dicatat: verifikasi skema harus mem-parse
 struktur, bukan regex dangkal.
+
+## 10. Fix #1 — CI MERAH TOTAL=961 FAILURES=2 (test-only, 2 titik)
+
+### 10.1 Verdict CI (bukti log)
+
+- Unit Tests run 47648082407 FAILURE — log
+  `g2j-unit-Android-unit-tests-(JVM)-log.txt:2911`
+  `TOTAL=961 FAILURES=2 ERRORS=0 SKIPPED=0`; BUILD FAILED 24m 34s
+  (:2874).
+- android-ci run 47648082389 FAILURE — job build: ktlint ✓,
+  check-secrets ✓, debug APK BUILD SUCCESSFUL 3m 25s, lalu Run unit
+  tests FAILURE; log build :1736 `961 tests completed, 2 failed`; :1750
+  BUILD FAILED 26m 58s. Instrumented success, gateway vitest 69/69.
+- Kumpulan kegagalan IDENTIK di kedua run → deterministik, bukan flake.
+- Risiko `8.json` identityHash: **TERTUTUP** — 0 penyebutan di kedua
+  log; migrasi v7→v8 lolos (kegagalan bukan migrasi).
+
+### 10.2 Kegagalan 1 — `FlashcardsTest.kt:168` (test salah, produksi benar)
+
+- Bukti: log unit :530 `FlashcardsTest >
+  csv_clozeHeaderProducesClozeCards FAILED`; laporan HTML
+  `ComparisonFailure: expected:<...Prancis adalah Paris[.]> but
+  was:<...Prancis adalah Paris[]>`.
+- Input test :165 adalah `Ibu kota Prancis adalah {{c1::Paris}}`
+  (TANPA titik di akhir); `stripClozeMarkup`
+  (`FlashcardsSm2.kt:69-71`) hanya mengganti markup cloze dengan
+  jawabannya — tidak menambah tanda baca — jadi hasil benar `…Paris`
+  tanpa titik. Asersi :166 (size 1) dan :167 (field cloze) LOLOS.
+- Perbaikan: hapus `.` dari string ekspektasi di :168; input dibiarkan
+  apa adanya; **kode produksi tidak diubah**. Konsisten dengan test
+  tetangga `cloze_detectsMarkupAndStripsIt` (input BERTITIK →
+  titik dipertahankan).
+
+### 10.3 Kegagalan 2 — `HariMuUiAndNavigationTest.kt:416` (helper scroll rapuh, bukan bug produksi)
+
+- Bukti: log unit :2604 `HariMuUiAndNavigationTest >
+  groupEntryKeepsRouteParameterAndBackReturnsHome FAILED`;
+  `AssertionError: Expected group_card_IMAGE on Home` di :416. Test ini
+  LOLOS di head 63b7dbdb (G2-I TOTAL=924/0); test sibling :153 yang
+  memakai tag yang sama terhadap komposisi `HomeScreen` mandiri LOLOS
+  di run ini.
+- Fakta terverifikasi dari kode (bukan asumsi):
+  - Berkas test + `HomeScreen.kt` IDENTIK dengan head G2-I (keduanya
+    tidak ada di delta G2-J); satu-satunya perubahan produksi yang
+    memengaruhi geometri Home adalah grup ke-9 → baris grid ke-5
+    (BELAJAR), menambah tinggi konten total ~satu baris (~140dp
+    termasuk `spacing.md`).
+  - Tepat SATU scrollable vertikal di seluruh pohon Home: LazyColumn
+    utama (`HomeScreen.kt:288`). `home_new_list` adalah LazyRow
+    horizontal; tidak ada `verticalScroll`/LazyColumn bersarang di
+    home/shell. Jadi seleksi `lastOrNull` di helper BUKAN penyebabnya.
+  - Home di MainActivity memakai top bar shell (`HariMuTopBar`, M3
+    TopAppBar ~64dp; HOME `providesOwnTopBar=false`) + bottom
+    NavigationBar (80dp) → viewport ≈ 640−64−80 ≈ 496px pada
+    density 1.0 (default Robolectric).
+  - `scrollUntilTag` menggulir 900px per iterasi: jendela
+    ter-composed yang berurutan menyisakan pita buta ~404px yang
+    tidak pernah ter-composed. Jendela antara (offset 0, 900, 1800, …)
+    IDENTIK di kedua head; hanya jendela scroll-maksimum terakhir
+    (terjepit di H−V) yang berbeda — bergeser ke bawah ~satu baris di
+    G2-J.
+  - Deduksi: `group_card_IMAGE` (baris ke-2 grid, posisi tetap) di
+    G2-I hanya terjangkau lewat jendela terjepit terakhir itu; di G2-J
+    jendela itu bergeser ke bawah melewati kartu → helper menghabiskan
+    25 iterasi di scroll maksimum dan mengembalikan null.
+  - Bukan bug produksi: pengguna nyata menggulir kontinu dan bisa
+    mencapai kartu; cacatnya ada pada ketahanan helper test. Test
+    sibling lolos karena `HomeScreen` mandiri (`setTestContent`) tanpa
+    chrome shell → viewport 640px dan penjepitan berbeda.
+  - Catatan jujur: tinggi piksel persis (V≈496px, baris≈140dp, posisi
+    IMAGE) dihitung dari kode/token, BUKAN diukur lewat eksekusi
+    (Gradle lokal mati; CI adalah verdict). Rantai deduksi
+    (jendela antara identik + hanya jendela terjepit yang berbeda +
+    satu-satunya perubahan tinggi adalah +1 baris) berlaku di atas
+    fakta-fakta yang terverifikasi di atas.
+- Perbaikan (test-only, `HariMuUiAndNavigationTest.kt:548-575`):
+  langkah scroll 900f→**300f** (di bawah viewport, sehingga jendela
+  yang berurutan selalu bertumpang-tindih dan tidak ada posisi kartu
+  yang bisa lolos ke pita buta) dan anggaran `repeat(25)`→**60**
+  (menutup tinggi konten penuh pada langkah sekecil ini; loop berhenti
+  dini begitu tag ditemukan, jadi test yang lolos tidak membayar
+  anggaran penuh). Logika seleksi scrollable tidak diubah (terverifikasi
+  benar). Loop gulir-ke-atas di test yang sama (10× −900f menuju
+  `home_search_input` di puncak konten) tidak diubah: ia terjepit di
+  offset 0, di mana puncak selalu terlihat penuh.
+- Asersi :416 TIDAK dilemahkan/dihapus — makna test (kartu grup harus
+  bisa dicapai lewat scroll, lalu membuka katalog dengan parameter
+  grup) dipertahankan penuh.
+
+### 10.4 Validasi fix #1
+
+- ktlint exit 0 pada 2 berkas yang diubah
+  (`FlashcardsTest.kt`, `HariMuUiAndNavigationTest.kt`);
+  `bash scripts/check-secrets.sh`: OK.
+- @Test tetap **961**, strings tetap **1551/1551** (fix test-only,
+  tidak ada test ditambah/dihapus).
+- Kompilasi Gradle lokal TIDAK dicoba (infra mati — preseden G2-I).
+  **CI adalah verdict.**
+
+### 10.5 Risiko sisa
+
+- Bila CI masih gagal pada test scroll, estimasi geometri (V≈496px)
+  perlu diukur — mis. test diagnostik yang mencetak
+  `listState.layoutInfo` — tetapi langkah 300f berada di bawah viewport
+  terkecil yang masuk akal di berkas ini (~496px), sehingga kelas
+  pita-buta tertutup apa pun nilai V persisnya.
+- Anggaran 60 iterasi × 300f = 18.000px ≫ tinggi konten (beberapa ribu
+  px), jadi penjepitan maksimum pasti tercapai bila tag tidak ditemukan
+  lebih dulu.

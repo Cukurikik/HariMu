@@ -545,8 +545,21 @@ class HariMuUiAndNavigationTest {
         return collectSemanticsNodes(activity.window.decorView)
     }
 
+    // Langkah scroll HARUS lebih kecil dari tinggi viewport (G2-J fix #1).
+    // Dulu 900f dengan viewport ~496px (w360dp-h640dp dikurangi top bar +
+    // bottom nav): jendela ter-composed yang berurutan menyisakan pita buta
+    // ~404px yang tidak pernah ter-composed. `group_card_IMAGE` (baris ke-2
+    // grid grup) di G2-I hanya terjangkau lewat jendela scroll-maksimum
+    // terakhir; G2-J menambah baris grid ke-5 (BELAJAR) sehingga tinggi
+    // konten naik ~satu baris dan jendela maksimum itu bergeser ke bawah
+    // melewati kartu IMAGE — helper kehabisan 25 iterasi di scroll
+    // maksimum dan mengembalikan null (log unit :2604, :416). Dengan langkah
+    // 300f, jendela yang berurutan selalu bertumpang-tindih sehingga tidak
+    // ada posisi kartu yang bisa lolos; anggaran 60 iterasi menutup tinggi
+    // konten penuh pada langkah sekecil ini. Loop berhenti dini begitu tag
+    // ditemukan, jadi test yang lolos tidak membayar anggaran penuh.
     private fun scrollUntilTag(activity: MainActivity, tag: String): SemanticsNode? {
-        repeat(25) {
+        repeat(60) {
             flushMainUi(activity, frames = 2)
             val nodes = collectSemanticsNodes(activity.window.decorView)
             findByTag(nodes, tag)?.let { return it }
@@ -555,7 +568,7 @@ class HariMuUiAndNavigationTest {
                     node.config.getOrNull(SemanticsActions.ScrollBy) != null
             } ?: nodes.lastOrNull { it.config.getOrNull(SemanticsActions.ScrollBy) != null }
                 ?: return null
-            scrollable.config.getOrNull(SemanticsActions.ScrollBy)?.action?.invoke(0f, 900f)
+            scrollable.config.getOrNull(SemanticsActions.ScrollBy)?.action?.invoke(0f, 300f)
             flushMainUi(activity, frames = 2)
         }
         return findByTag(collectSemanticsNodes(activity.window.decorView), tag)

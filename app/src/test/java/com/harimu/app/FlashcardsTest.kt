@@ -165,7 +165,7 @@ class FlashcardsTest {
         val parsed = parseAnkiCsv("Text;Extra\n\"Ibu kota Prancis adalah {{c1::Paris}}\";\"\"\n")
         assertEquals(1, parsed.cards.size)
         assertEquals("Ibu kota Prancis adalah {{c1::Paris}}", parsed.cards[0].cloze)
-        assertEquals("Ibu kota Prancis adalah Paris.", stripClozeMarkup(parsed.cards[0].front))
+        assertEquals("Ibu kota Prancis adalah Paris", stripClozeMarkup(parsed.cards[0].front))
     }
 
     @Test
