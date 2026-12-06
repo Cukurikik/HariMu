@@ -268,6 +268,14 @@ Status sweep seluruh 102 entri katalog ada di `docs/PUBLIC_API_STATUS.md`.
 
 ---
 
+## 10. Keuangan
+
+| ID | Tool | Engine | Fase | Risiko | Status | Catatan |
+|---|---|---|---|---|---|---|
+| KEU-01 | Keuangan Pribadi | NAT | G3-A | 🟢 | ✅ | Room v9 (tabel `finance_categories` + `finance_transactions`) + anggaran per kategori dengan peringatan 75%/90% + pelacak pengeluaran + ekspor CSV bulanan; 100% lokal, tanpa akun/kunci/jaringan; 10 kategori default, nominal minor units + kode mata uang (default IDR). Batas: tanpa impor struk OCR (fase kedua, PDF-15); tanpa impor CSV; tanpa multi-mata uang di layar (skema siap); tanpa tujuan tabungan; tanpa widget; tanpa sinkronisasi (lihat `docs/feature-gaps/G3-A-IMPLEMENTATION.md`) |
+
+---
+
 ## Ringkasan beban
 
 | Grup | Jumlah tool | Fase |
@@ -281,7 +289,8 @@ Status sweep seluruh 102 entri katalog ada di `docs/PUBLIC_API_STATUS.md`.
 | Nusantara | 13 | P18, P19, 7B |
 | Produktivitas | 1 | G2-I |
 | Belajar | 1 | G2-J |
-| **Total entri** | **203** (192 implementasi unik; 11 alias: 10 `AliasTool` CNV-01/02/04/05/07/08/09/11/12/15 + IMG-46 alias VID-22) | |
+| Keuangan | 1 | G3-A |
+| **Total entri** | **204** (193 implementasi unik; 11 alias: 10 `AliasTool` CNV-01/02/04/05/07/08/09/11/12/15 + IMG-46 alias VID-22) | |
 
 ## Item yang butuh keputusan Andikaa sebelum dikerjakan
 

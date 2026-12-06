@@ -6,6 +6,10 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import com.harimu.app.core.finance.FinanceCategoryDao
+import com.harimu.app.core.finance.FinanceCategoryEntity
+import com.harimu.app.core.finance.FinanceTransactionDao
+import com.harimu.app.core.finance.FinanceTransactionEntity
 import com.harimu.app.core.flashcards.FlashcardDeckEntity
 import com.harimu.app.core.flashcards.FlashcardDecksDao
 import com.harimu.app.core.flashcards.FlashcardEntity
@@ -28,9 +32,11 @@ import com.harimu.app.core.notes.TodosDao
         NoteEntity::class,
         TodoEntity::class,
         FlashcardDeckEntity::class,
-        FlashcardEntity::class
+        FlashcardEntity::class,
+        FinanceCategoryEntity::class,
+        FinanceTransactionEntity::class
     ],
-    version = 8,
+    version = 9,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -46,6 +52,8 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun todosDao(): TodosDao
     abstract fun flashcardDecksDao(): FlashcardDecksDao
     abstract fun flashcardsDao(): FlashcardsDao
+    abstract fun financeCategoryDao(): FinanceCategoryDao
+    abstract fun financeTransactionDao(): FinanceTransactionDao
 
     companion object {
         val MIGRATION_4_5 = object : Migration(4, 5) {
@@ -211,12 +219,61 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * Migrasi 8→9 (G3-A, S-7): aditif saja — dua tabel baru
+         * (`finance_categories`, `finance_transactions`) + tiga indeks, tanpa
+         * perubahan pada 12 tabel existing, jadi risiko kehilangan data nol.
+         *
+         * SQL di sini sama persis dengan skema yang dihasilkan Room dari
+         * [FinanceCategoryEntity] / [FinanceTransactionEntity] (dibuktikan uji
+         * migrasi + `9.json`): Room tidak menghasilkan klausa DEFAULT dari
+         * nilai default Kotlin, jadi kolom dibuat tanpa DEFAULT; indeks
+         * bernama `index_<tabel>_<kolom>_<kolom>` sesuai konvensi Room;
+         * indeks unik nama kategori memakai `CREATE UNIQUE INDEX`.
+         */
+        val MIGRATION_8_9 = object : Migration(8, 9) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `finance_categories` (" +
+                        "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`name` TEXT NOT NULL, " +
+                        "`budgetLimitMinor` INTEGER NOT NULL, " +
+                        "`createdAt` INTEGER NOT NULL, " +
+                        "`updatedAt` INTEGER NOT NULL)"
+                )
+                db.execSQL(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS `index_finance_categories_name` " +
+                        "ON `finance_categories` (`name`)"
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `finance_transactions` (" +
+                        "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`type` TEXT NOT NULL, " +
+                        "`amountMinor` INTEGER NOT NULL, " +
+                        "`currency` TEXT NOT NULL, " +
+                        "`categoryId` INTEGER NOT NULL, " +
+                        "`description` TEXT NOT NULL, " +
+                        "`occurredAt` INTEGER NOT NULL, " +
+                        "`createdAt` INTEGER NOT NULL, " +
+                        "`updatedAt` INTEGER NOT NULL)"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_finance_transactions_categoryId_occurredAt` " +
+                        "ON `finance_transactions` (`categoryId`, `occurredAt`)"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_finance_transactions_occurredAt` " +
+                        "ON `finance_transactions` (`occurredAt`)"
+                )
+            }
+        }
+
         fun create(context: Context): AppDatabase = Room.databaseBuilder(
             context.applicationContext,
             AppDatabase::class.java,
             "harimu.db"
         )
-            .addMigrations(MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
+            .addMigrations(MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
             // Hanya downgrade yang boleh destruktif. Upgrade versi skema WAJIB punya
             // Migration eksplisit (lihat docs/DECISIONS.md §18) supaya riwayat, favorit,
             // kunci vault, dan proyek tidak pernah terhapus diam-diam.

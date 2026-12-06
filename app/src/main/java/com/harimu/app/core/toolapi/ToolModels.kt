@@ -103,6 +103,22 @@ enum class ToolGroup(
         titleEn = "Learning",
         subtitleId = "Deck flashcard & pengulangan berjeda (SM-2)",
         subtitleEn = "Flashcard decks & spaced repetition (SM-2)"
+    ),
+
+    /**
+     * Grup baru G3-A (keputusan owner yang sama, 2026-12-06, F3-G-01):
+     * "Keuangan" menampung Keuangan Pribadi (KEU-01, anggaran + pelacak
+     * pengeluaran, 100% lokal Room). Warna aksen Lime `#84CC16`
+     * (lihat `HariMuColors.GroupKeuangan`): hijau "uang/tumbuh" yang
+     * terbedakan dari kesembilan aksen lain — Amber Produktivitas
+     * (`#F59E0B`) maupun Emerald Converter (`#10B981`).
+     */
+    KEUANGAN(
+        titleRes = R.string.group_keuangan,
+        titleId = "Keuangan",
+        titleEn = "Finance",
+        subtitleId = "Anggaran & pelacak pengeluaran, 100% lokal",
+        subtitleEn = "Budgets & expense tracking, 100% on-device"
     );
 
     fun subtitle(isEnglish: Boolean): String = if (isEnglish) subtitleEn else subtitleId
@@ -139,6 +155,7 @@ enum class DedicatedScreenRoute {
     DUPLICATE_FINDER,
     NOTES_TODOS,
     FLASHCARDS,
+    FINANCE,
     SETTINGS
 }
 

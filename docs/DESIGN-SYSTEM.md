@@ -47,7 +47,7 @@ Agent berikutnya **DILARANG** menghasilkan pola berikut pada layar mana pun:
 - **5–10% Polaritas Aksen Fungsional:**
   - **Primary Focal — Studio Vermilion (`ElectricOrange #FF6B2C` Dark/AMOLED, `ElectricOrangeDark #C8430C` Light):** Khusus CTA eksekusi primer (*Jalankan Tool*, *Ekspor*, *Rekam*), indikator navigasi aktif, dan *playhead* aktif.
   - **Secondary Success Anchor (`TealEmerald #00BFA5` Dark/AMOLED, `TealEmeraldDark #007A6A` Light):** Aksi simpan/ekspor selesai, validasi sukses, status selesai.
-  - **9 Group Accents (`HariMuColors.Group*`):** Hanya dipakai pada `ToolIdBadge`, ikon tile `44.dp`, dan aksen halus header grup—**jangan** membanjiri seluruh kartu dengan warna grup.
+  - **10 Group Accents (`HariMuColors.Group*`):** Hanya dipakai pada `ToolIdBadge`, ikon tile `44.dp`, dan aksen halus header grup—**jangan** membanjiri seluruh kartu dengan warna grup.
 
 ### 3.2 Empat Mode Tema & Tangga Surface Container
 
@@ -176,7 +176,7 @@ Urutan vertikal `HomeScreen` harus ketat menjaga *scannability* dan *above-the-f
 7. **Aktivitas Terbaru (`RecentActivityList`):** 5 riwayat terakhir dari `HistoryDao` — ikon grup + judul tool + ringkasan mono (jam · nama berkas · ukuran) + aksi Buka + Bagikan (Bagikan hanya bila berkas keluaran masih ada di disk, dicek di ViewModel, bukan di komposisi).
 8. **Baru (`HomeNewToolsSection`):** `LazyRow` horizontal dengan kartu `196.dp`, menampilkan `ToolIdBadge` + judul 1 baris + deskripsi 2 baris. Tap langsung melompat ke tool terkait.
 9. **Onboarding Gateway (`GatewayOnboardingCard`, G-05):** Hanya bila gateway belum diatur.
-10. **9 Domain Cards (`GroupGridCard`):**
+10. **10 Domain Cards (`GroupGridCard`):**
    - Konsisten menampilkan: `iconTile` (`40–44.dp`, sudut `12.dp`) + badge jumlah tool (`ToolRegistry.countByGroup`) + judul grup + subjudul + chevron.
    - Bedakan secara visual/aksesibilitas apakah kartu membuka **Dedicated Workbench Hub** (`AUDIO` → `AudioForge`, `PDF` → `PdfVault`, `CONVERTER` → `UniversalConverter`, `NUSANTARA` → `NusantaraHub`) atau **Domain Catalog + Studio Shortcuts** (`CORE`, `VIDEO` → dengan pintas langsung ke `VideoForge` & `VideoEditor`, `IMAGE` → dengan pintas langsung ke `ImageForge` & `ImageMatrix`).
 
@@ -342,7 +342,7 @@ Setiap layar atau komponen baru maupun hasil refaktor **WAJIB** lulus audit perf
 
 ## 11. Peta Eksekusi & Prioritas Upgrade untuk Agent Berikutnya
 
-Untuk membawa seluruh frontend HariMu ke standar spesifikasi di atas secara bertahap dan aman (tanpa regresi pada 203 tool), ikuti urutan prioritas berikut:
+Untuk membawa seluruh frontend HariMu ke standar spesifikasi di atas secara bertahap dan aman (tanpa regresi pada 204 tool), ikuti urutan prioritas berikut:
 
 1. **Fase A — Polish Kontras, Token & Performa `core/design` + `HomeScreen` + `HistoryScreen`:**
    - ✅ SELESAI (Fase 14): Migrasi `GroupGridCard` (`HomeScreen.kt:460,543,697`) dan `ResultItemRow` (`ToolResultComponents.kt:798-799`) ke `HariMuThemeTokens.semantic.contrastSafeAccent(accent)` — terverifikasi di kode.

@@ -10,6 +10,7 @@ import com.harimu.app.feature.tools.coreTools
 import com.harimu.app.feature.tools.discoveryTools
 import com.harimu.app.feature.tools.gapWave1Tools
 import com.harimu.app.feature.tools.gapWave2Tools
+import com.harimu.app.feature.tools.gapWave3Tools
 import com.harimu.app.feature.tools.imageTools
 import com.harimu.app.feature.tools.nusantaraTools
 import com.harimu.app.feature.tools.pdfVaultTools
@@ -30,7 +31,8 @@ object ToolRegistry {
             converterTools() + converterSuiteTools() +
             nusantaraTools() +
             gapWave1Tools() +
-            gapWave2Tools()
+            gapWave2Tools() +
+            gapWave3Tools()
     }
 
     /**

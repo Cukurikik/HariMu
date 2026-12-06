@@ -15,6 +15,7 @@ import com.harimu.app.core.data.SettingsRepository
 import com.harimu.app.core.data.WorkspaceRepository
 import com.harimu.app.core.files.FileStorageManager
 import com.harimu.app.core.files.ModelManager
+import com.harimu.app.core.finance.FinanceRepository
 import com.harimu.app.core.flashcards.FlashcardsRepository
 import com.harimu.app.core.jobs.JobManager
 import com.harimu.app.core.network.ApiCache
@@ -67,6 +68,11 @@ class AppContainer(app: Application) {
     /** Flashcard lokal (G2-J, S-6) — Room v8 + SM-2, tanpa jaringan. */
     val flashcards: FlashcardsRepository by lazy {
         FlashcardsRepository(database)
+    }
+
+    /** Keuangan Pribadi lokal (G3-A, S-7) — Room v9 + anggaran, tanpa jaringan. */
+    val finance: FinanceRepository by lazy {
+        FinanceRepository(database)
     }
     val cloudStore = CloudCredentialStore(app)
     val cloudUploader = CloudUploader()

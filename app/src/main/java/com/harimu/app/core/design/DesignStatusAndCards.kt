@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.AudioFile
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.CheckCircle
@@ -71,6 +72,7 @@ fun ToolGroup.accentColor(): Color = when (this) {
     ToolGroup.NUSANTARA -> HariMuColors.GroupNusantara
     ToolGroup.PRODUKTIVITAS -> HariMuColors.GroupProduktivitas
     ToolGroup.BELAJAR -> HariMuColors.GroupBelajar
+    ToolGroup.KEUANGAN -> HariMuColors.GroupKeuangan
 }
 
 fun ToolGroup.icon(): ImageVector = when (this) {
@@ -83,6 +85,7 @@ fun ToolGroup.icon(): ImageVector = when (this) {
     ToolGroup.NUSANTARA -> Icons.Filled.Public
     ToolGroup.PRODUKTIVITAS -> Icons.Filled.EditNote
     ToolGroup.BELAJAR -> Icons.Filled.School
+    ToolGroup.KEUANGAN -> Icons.Filled.AccountBalance
 }
 
 enum class StatusTone {

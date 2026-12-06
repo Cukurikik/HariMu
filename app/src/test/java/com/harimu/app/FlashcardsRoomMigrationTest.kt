@@ -153,7 +153,7 @@ class FlashcardsRoomMigrationTest {
         val dbName = "migration_7_8_flashcards_test.db"
         buildLegacyV7(app, dbName)
         val migratedDb = Room.databaseBuilder(app, AppDatabase::class.java, dbName)
-            .addMigrations(AppDatabase.MIGRATION_7_8)
+            .addMigrations(AppDatabase.MIGRATION_7_8, AppDatabase.MIGRATION_8_9)
             .build()
         try {
             assertEquals(

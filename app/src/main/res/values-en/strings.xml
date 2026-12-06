@@ -41,6 +41,7 @@
     <string name="group_nusantara">Nusantara</string>
     <string name="group_productivity">Productivity</string>
     <string name="group_belajar">Learning</string>
+    <string name="group_keuangan">Finance</string>
 
     <!-- Nusantara Map (Phase 8) -->
     <string name="nusantara_map_title">Nusantara Map</string>
@@ -1632,4 +1633,46 @@
     <string name="flashcards_export_share_title">Share Anki CSV</string>
     <string name="flashcards_cloze_label">Cloze</string>
     <string name="flashcards_save">Save</string>
+
+    <!-- Personal Finance (KEU-01, G3-A, S-7) -->
+    <string name="finance_screen_title">Personal Finance</string>
+    <string name="finance_screen_subtitle">Budgets &amp; expense tracking, fully on-device</string>
+    <string name="finance_tab_summary">Summary</string>
+    <string name="finance_tab_transactions">Transactions</string>
+    <string name="finance_tab_budget">Budget</string>
+    <string name="finance_income">Income</string>
+    <string name="finance_expense">Expense</string>
+    <string name="finance_net">Net</string>
+    <string name="finance_add_transaction">Add transaction</string>
+    <string name="finance_add_category">Add category</string>
+    <string name="finance_edit_transaction">Edit transaction</string>
+    <string name="finance_edit_category">Edit category</string>
+    <string name="finance_delete_transaction">Delete transaction</string>
+    <string name="finance_delete_category">Delete category</string>
+    <string name="finance_delete_transaction_confirm">Delete this transaction?</string>
+    <string name="finance_delete_category_confirm">Delete this category? Transactions using it must be deleted first.</string>
+    <string name="finance_amount">Amount (Rp)</string>
+    <string name="finance_description">Description</string>
+    <string name="finance_category">Category</string>
+    <string name="finance_budget">Monthly budget (Rp)</string>
+    <string name="finance_category_name">Category name</string>
+    <string name="finance_no_budget">No budget</string>
+    <string name="finance_status_safe">On track</string>
+    <string name="finance_status_warning">Warning</string>
+    <string name="finance_status_critical">Critical</string>
+    <string name="finance_status_over">Over budget</string>
+    <string name="finance_status_no_budget">No budget</string>
+    <string name="finance_daily_remaining">Daily remaining %1$s</string>
+    <string name="finance_projected">Projected month-end %1$s</string>
+    <string name="finance_spent_of">Spent %1$s of %2$s</string>
+    <string name="finance_no_transactions">No transactions this month yet.</string>
+    <string name="finance_no_categories">No categories yet.</string>
+    <string name="finance_export_csv">Export CSV</string>
+    <string name="finance_export_share_title">Share finance CSV</string>
+    <string name="finance_export_empty">No transactions to export this month.</string>
+    <string name="finance_save">Save</string>
+    <string name="finance_cancel">Cancel</string>
+    <string name="finance_delete">Delete</string>
+    <string name="finance_prev_month">Previous month</string>
+    <string name="finance_next_month">Next month</string>
 </resources>

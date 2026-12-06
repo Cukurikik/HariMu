@@ -1,12 +1,12 @@
 ---
 name: harimu-android-dev
-description: Skill untuk agent yang membangun aplikasi Android multiguna "HariMu" (Kotlin + Jetpack Compose) berisi 203 tool video, audio, gambar, PDF, konverter, AI, perekam, dan utilitas — plus 2 widget layar utama Glance (Sholat Berikutnya + Job Berjalan, permukaan baru, bukan tool). Gunakan setiap kali tugas menyentuh arsitektur, tool baru, engine media, AI gateway, penyimpanan, UI, pengujian, atau rilis HariMu.
+description: Skill untuk agent yang membangun aplikasi Android multiguna "HariMu" (Kotlin + Jetpack Compose) berisi 204 tool video, audio, gambar, PDF, konverter, AI, perekam, dan utilitas — plus 2 widget layar utama Glance (Sholat Berikutnya + Job Berjalan, permukaan baru, bukan tool). Gunakan setiap kali tugas menyentuh arsitektur, tool baru, engine media, AI gateway, penyimpanan, UI, pengujian, atau rilis HariMu.
 ---
 
 # SKILL: HariMu — Aplikasi Android Multiguna
 
 ## 1. Tujuan produk
-HariMu adalah "pisau lipat digital" untuk kebutuhan sehari-hari: edit video, audio, gambar, PDF, konversi file, perekam, dan utilitas keamanan, dalam satu aplikasi Android. Semua tool dikelompokkan menjadi 9 grup (203 entri di katalog):
+HariMu adalah "pisau lipat digital" untuk kebutuhan sehari-hari: edit video, audio, gambar, PDF, konversi file, perekam, dan utilitas keamanan, dalam satu aplikasi Android. Semua tool dikelompokkan menjadi 10 grup (204 entri di katalog):
 
 1. **Core** (30 tool) — Pro Video Editor, Prompt Video Gen, TTS, Analyze Images, Screen Recorder, Voice Recorder, Key Vault, Workspace Backup (.omni), Settings & Cloud Connections, AI Chat, AI Translate, AI Weather, Konversi Mata Uang, Kamus, Jadwal Sholat, Cari Kode Pos & Wilayah, Wikipedia, Kuis Trivia, Matahari Terbit/Terbenam, Info Produk Pangan, Inspirasi Harian, Sepak Bola Jerman (OpenLigaDB), Formula 1 (Jolpica), Radio Internet (Radio Browser), QR Code Generator & Scanner (ZXing), Password Generator (SecureRandom), Lirik Lagu (azharimm + Lyrics.ovh), Pencari Duplikat (SHA-256), Cek Tata Bahasa (LanguageTool), Data Negara (World Bank)
 2. **Video Forge** (30 tool)
@@ -17,6 +17,7 @@ HariMu adalah "pisau lipat digital" untuk kebutuhan sehari-hari: edit video, aud
 7. **Nusantara** (13 tool) — data publik Indonesia, termasuk Gempa Global (USGS)
 8. **Produktivitas** (1 tool) — Catatan & Todo (Room + WorkManager, lokal)
 9. **Belajar** (1 tool) — Flashcard (Room + SM-2 + CSV Anki, lokal)
+10. **Keuangan** (1 tool) — Keuangan Pribadi (Room + anggaran 75%/90% + ekspor CSV, lokal)
 
 Daftar lengkap + engine + fase ada di `02-KATALOG-FITUR.md` — katalog adalah sumber kebenaran untuk jumlah tool dan grup; bila katalog berubah, sinkronkan §1 ini. Arsitektur ada di `01-ARSITEKTUR.md`. Urutan kerja mengikuti kolom **Fase** di katalog (P0–P19); tidak ada dokumen `03-PROMPT-BERTAHAP.md` terpisah.
 

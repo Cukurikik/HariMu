@@ -237,6 +237,17 @@ object HariMuColors {
      */
     val GroupBelajar = Color(0xFF3B82F6)
 
+    /**
+     * Grup Keuangan (G3-A): Lime `#84CC16` — hijau "uang/tumbuh" yang
+     * berbeda dari kesembilan aksen grup lain (Vermilion, Rose, Violet,
+     * Cyan, Red, Emerald, Orange, Amber, Biru). Hijau murni `#22C55E`
+     * sempat dipertimbangkan tapi ditolak: terlalu dekat dengan Emerald
+     * Grup Converter (`#10B981`, hue 160° vs 145°). Lime (hue ~84°)
+     * berjarak 46° dari Amber (`#F59E0B`, hue 38°) dan 76° dari Emerald,
+     * sehingga tetap mudah dibedakan di grid 10 kartu grup.
+     */
+    val GroupKeuangan = Color(0xFF84CC16)
+
     // Aksen per area — UI/UX Redesign Fase 1 (docs/uiux-redesign/01-FOUNDATION.md).
     // Nilai disalin dari riset v3/v4/v5/v8. Aksen yang sama di kedua tema disimpan
     // sekali; yang berbeda disimpan sebagai pasangan Light/Dark. Selalu render

@@ -40,6 +40,7 @@
     <string name="group_nusantara">Nusantara</string>
     <string name="group_productivity">Produktivitas</string>
     <string name="group_belajar">Belajar</string>
+    <string name="group_keuangan">Keuangan</string>
     <string name="theme_system">Sistem</string>
     <string name="theme_light">Terang</string>
     <string name="theme_dark">Gelap</string>
@@ -1646,4 +1647,46 @@
     <string name="flashcards_export_share_title">Bagikan CSV Anki</string>
     <string name="flashcards_cloze_label">Cloze</string>
     <string name="flashcards_save">Simpan</string>
+
+    <!-- Keuangan Pribadi (KEU-01, G3-A, S-7) -->
+    <string name="finance_screen_title">Keuangan Pribadi</string>
+    <string name="finance_screen_subtitle">Anggaran &amp; pelacak pengeluaran, sepenuhnya lokal</string>
+    <string name="finance_tab_summary">Ringkasan</string>
+    <string name="finance_tab_transactions">Transaksi</string>
+    <string name="finance_tab_budget">Anggaran</string>
+    <string name="finance_income">Pemasukan</string>
+    <string name="finance_expense">Pengeluaran</string>
+    <string name="finance_net">Selisih</string>
+    <string name="finance_add_transaction">Tambah transaksi</string>
+    <string name="finance_add_category">Tambah kategori</string>
+    <string name="finance_edit_transaction">Ubah transaksi</string>
+    <string name="finance_edit_category">Ubah kategori</string>
+    <string name="finance_delete_transaction">Hapus transaksi</string>
+    <string name="finance_delete_category">Hapus kategori</string>
+    <string name="finance_delete_transaction_confirm">Hapus transaksi ini?</string>
+    <string name="finance_delete_category_confirm">Hapus kategori ini? Transaksi yang memakai kategori ini harus dihapus dulu.</string>
+    <string name="finance_amount">Nominal (Rp)</string>
+    <string name="finance_description">Deskripsi</string>
+    <string name="finance_category">Kategori</string>
+    <string name="finance_budget">Anggaran bulanan (Rp)</string>
+    <string name="finance_category_name">Nama kategori</string>
+    <string name="finance_no_budget">Tanpa anggaran</string>
+    <string name="finance_status_safe">Aman</string>
+    <string name="finance_status_warning">Peringatan</string>
+    <string name="finance_status_critical">Kritis</string>
+    <string name="finance_status_over">Lewat anggaran</string>
+    <string name="finance_status_no_budget">Tanpa anggaran</string>
+    <string name="finance_daily_remaining">Sisa harian %1$s</string>
+    <string name="finance_projected">Proyeksi akhir bulan %1$s</string>
+    <string name="finance_spent_of">Terpakai %1$s dari %2$s</string>
+    <string name="finance_no_transactions">Belum ada transaksi bulan ini.</string>
+    <string name="finance_no_categories">Belum ada kategori.</string>
+    <string name="finance_export_csv">Ekspor CSV</string>
+    <string name="finance_export_share_title">Bagikan CSV keuangan</string>
+    <string name="finance_export_empty">Tidak ada transaksi untuk diekspor bulan ini.</string>
+    <string name="finance_save">Simpan</string>
+    <string name="finance_cancel">Batal</string>
+    <string name="finance_delete">Hapus</string>
+    <string name="finance_prev_month">Bulan sebelumnya</string>
+    <string name="finance_next_month">Bulan berikutnya</string>
 </resources>

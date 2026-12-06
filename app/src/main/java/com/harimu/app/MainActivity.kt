@@ -83,6 +83,7 @@ import com.harimu.app.feature.studios.AudioStudioScreen
 import com.harimu.app.feature.studios.BackupScreen
 import com.harimu.app.feature.studios.DuplicateFinderScreen
 import com.harimu.app.feature.studios.EqualizerScreen
+import com.harimu.app.feature.studios.FinanceScreen
 import com.harimu.app.feature.studios.FlashcardsScreen
 import com.harimu.app.feature.studios.ImageForgeScreen
 import com.harimu.app.feature.studios.ImageMatrixScreen
@@ -205,6 +206,8 @@ import kotlinx.serialization.Serializable
 @Serializable data object NotesTodosRoute
 
 @Serializable data object FlashcardsRoute
+
+@Serializable data object FinanceRoute
 
 @Serializable data object OpenSourceLicensesRoute
 
@@ -369,6 +372,7 @@ private fun HariMuRoot(
             DedicatedScreenRoute.DUPLICATE_FINDER -> navController.navigate(DuplicateFinderRoute)
             DedicatedScreenRoute.NOTES_TODOS -> navController.navigate(NotesTodosRoute)
             DedicatedScreenRoute.FLASHCARDS -> navController.navigate(FlashcardsRoute)
+            DedicatedScreenRoute.FINANCE -> navController.navigate(FinanceRoute)
             DedicatedScreenRoute.SETTINGS -> navController.navigateToTopLevel(TopLevelDestination.SETTINGS)
         }
     }
@@ -717,6 +721,9 @@ private fun HariMuRoot(
                 }
                 composable<FlashcardsRoute> {
                     FlashcardsScreen(container, settings.isEnglish) { navController.popBackStack() }
+                }
+                composable<FinanceRoute> {
+                    FinanceScreen(container, settings.isEnglish) { navController.popBackStack() }
                 }
                 composable<BmkgWeatherRoute> { entry ->
                     val args = entry.toRoute<BmkgWeatherRoute>()

@@ -87,7 +87,7 @@ class AudioForgeBatch1Test {
 
     @Test
     fun registryActivatesAll15Batch1AudioToolsAndKeepsP7P8P11Stubs() {
-        assertEquals(203, ToolRegistry.allTools.size)
+        assertEquals(204, ToolRegistry.allTools.size)
         assertEquals(29, ToolRegistry.byGroup(ToolGroup.AUDIO).size)
 
         val batch1Ids = listOf(
