@@ -208,10 +208,10 @@ class FinanceRepository(private val db: AppDatabase) {
         val body = buildString {
             append("Tanggal;Jenis;Jumlah (minor);Mata Uang;Kategori;Deskripsi\n")
             rows.forEach { row ->
-                val date = LocalDate.ofInstant(
-                    java.time.Instant.ofEpochMilli(row.occurredAt),
-                    zone
-                ).format(dateFormat)
+                val date = java.time.Instant.ofEpochMilli(row.occurredAt)
+                    .atZone(zone)
+                    .toLocalDate()
+                    .format(dateFormat)
                 val typeLabel = if (row.type == FinanceType.EXPENSE.code) "Pengeluaran" else "Pemasukan"
                 val category = categoryNames[row.categoryId]?.name ?: ""
                 append(csvCell(date))

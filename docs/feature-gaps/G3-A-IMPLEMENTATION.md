@@ -381,3 +381,28 @@ G2-J fix #1).
 android-ci pada head identik; sudah terbukti flaky sejak G2-J fix #1
 attempt #1. Tidak diperbaiki — akan dibuktikan lolos pada run
 berikutnya.
+
+## 11. Perbaikan pasca-CI #2 (produksi, 1 baris, 7 Des 2026 ~00:2x WIB)
+
+**Verdict CI fix #1 (`3bc38367`): Unit Tests SUCCESS —
+`TOTAL=1011 FAILURES=0`, `BUILD SUCCESSFUL in 28m 40s`; fix #1
+lolos penuh (target `deleteCategory_withTransactionsThrows` 0 gagal),
+flake DuplicateFinder lolos di kedua workflow. android-ci FAILURE —
+bukan test: `testDebugUnitTest` BUILD SUCCESSFUL 26m 44s, 0 test
+gagal; `lintDebug` FAILED — `Lint found 1 error, 377 warnings and
+12 hints`.** Satu-satunya error (log CI baris 794/802/855):
+`FinanceRepository.kt:211: Error: Call requires API level 34, or core
+library desugaring (current min is 26): java.time.LocalDate#ofInstant
+[NewApi]`.
+
+**Akar:** `exportCsv` memakai `LocalDate.ofInstant(Instant, ZoneId)`
+— API 34, minSdk 26, tanpa desugaring. Lint gagal deterministik di
+setiap run sampai diperbaiki; re-run tidak membantu. **Perbaikan:
+`Instant.ofEpochMilli(row.occurredAt).atZone(zone).toLocalDate()`**
+— `Instant.atZone` dan `ZonedDateTime.toLocalDate` keduanya API 26;
+preseden repo `WidgetState.kt:116` memakai
+`LocalDateTime.ofInstant`. Desugaring TIDAK diaktifkan (perubahan
+dependensi, di luar scope fix). Import `LocalDate` tetap dipakai
+(`LocalDate.now` di `monthRange`, ekstensi `yearMonth`), jadi tidak
+ada import menganggur. Perilaku identik: tanggal yang sama di zona
+yang sama.
