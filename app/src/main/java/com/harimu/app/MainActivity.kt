@@ -62,6 +62,8 @@ import com.harimu.app.feature.favorites.FavoritesScreen
 import com.harimu.app.feature.history.HistoryScreen
 import com.harimu.app.feature.home.HomeScreen
 import com.harimu.app.feature.home.HomeViewModel
+import com.harimu.app.feature.map.MapLayer
+import com.harimu.app.feature.map.MapScreen
 import com.harimu.app.feature.nusantara.DoasScreen
 import com.harimu.app.feature.nusantara.EarthquakeScreen
 import com.harimu.app.feature.nusantara.FootballScreen
@@ -208,6 +210,9 @@ import kotlinx.serialization.Serializable
 @Serializable data object FlashcardsRoute
 
 @Serializable data object FinanceRoute
+
+// G3-B: satu layar peta bersama; initialLayer "RADAR" / "FLIGHTS" (null = default Radar).
+@Serializable data class MapRoute(val initialLayer: String? = null)
 
 @Serializable data object OpenSourceLicensesRoute
 
@@ -373,6 +378,8 @@ private fun HariMuRoot(
             DedicatedScreenRoute.NOTES_TODOS -> navController.navigate(NotesTodosRoute)
             DedicatedScreenRoute.FLASHCARDS -> navController.navigate(FlashcardsRoute)
             DedicatedScreenRoute.FINANCE -> navController.navigate(FinanceRoute)
+            DedicatedScreenRoute.MAP_RADAR -> navController.navigate(MapRoute(MapLayer.RADAR.name))
+            DedicatedScreenRoute.MAP_FLIGHTS -> navController.navigate(MapRoute(MapLayer.FLIGHTS.name))
             DedicatedScreenRoute.SETTINGS -> navController.navigateToTopLevel(TopLevelDestination.SETTINGS)
         }
     }
@@ -724,6 +731,20 @@ private fun HariMuRoot(
                 }
                 composable<FinanceRoute> {
                     FinanceScreen(container, settings.isEnglish) { navController.popBackStack() }
+                }
+                composable<MapRoute> { entry ->
+                    val args = entry.toRoute<MapRoute>()
+                    val initialLayer = when (args.initialLayer) {
+                        MapLayer.FLIGHTS.name -> MapLayer.FLIGHTS
+                        MapLayer.RADAR.name -> MapLayer.RADAR
+                        else -> null
+                    }
+                    MapScreen(
+                        container = container,
+                        isEnglish = settings.isEnglish,
+                        initialLayer = initialLayer,
+                        onBack = { navController.popBackStack() }
+                    )
                 }
                 composable<BmkgWeatherRoute> { entry ->
                     val args = entry.toRoute<BmkgWeatherRoute>()

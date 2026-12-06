@@ -28,6 +28,8 @@ import {
   validateCountryCode,
   validateIndicators,
 } from "./providers/country";
+import { fetchRadarFrames } from "./providers/radar";
+import { fetchFlightStates, validateBbox } from "./providers/flights";
 import {
   optionalFile,
   optionalString,
@@ -505,6 +507,49 @@ async function route(request: Request, env: Env, requestId: string): Promise<Res
       {
         country: result.country,
         indicators: result.indicators,
+        mock: result.mock === true,
+        quotaRemaining: Math.max(0, quota.limit - quota.used),
+      },
+      200,
+      requestId,
+    );
+  }
+
+  // G3-B (LP-08, A-13): frame radar RainViewer (tanpa kunci; gratis
+  // personal/komunitas kecil, atribusi wajib — lihat providers/radar.ts).
+  // Tanpa parameter; kuota 1; mock mode mengembalikan frame mock.
+  if (path === "/v1/radar-frames" && method === "POST") {
+    const quota = await enforceQuota(env, auth.installId, QUOTA_COST.radar);
+    const result = await fetchRadarFrames(env);
+    return jsonResponse(
+      {
+        host: result.host,
+        generated: result.generated,
+        past: result.past,
+        nowcast: result.nowcast,
+        mock: result.mock === true,
+        quotaRemaining: Math.max(0, quota.limit - quota.used),
+      },
+      200,
+      requestId,
+    );
+  }
+
+  // G3-B (LP-09, A-12): state pesawat OpenSky dalam bbox (SELALU pakai
+  // bbox — tanpa itu respons global + 4 kredit; lihat providers/flights.ts).
+  // Validasi dilakukan SEBELUM kuota — 400 tidak memotong kuota (pola G2-H).
+  if (path === "/v1/flight-states" && method === "POST") {
+    const body = await readJson<{ lamin?: number; lomin?: number; lamax?: number; lomax?: number }>(
+      request,
+      131072,
+    );
+    const bbox = validateBbox(body);
+    const quota = await enforceQuota(env, auth.installId, QUOTA_COST.flights);
+    const result = await fetchFlightStates(env, bbox);
+    return jsonResponse(
+      {
+        states: result.states,
+        serverTime: result.serverTime,
         mock: result.mock === true,
         quotaRemaining: Math.max(0, quota.limit - quota.used),
       },

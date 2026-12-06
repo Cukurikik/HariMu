@@ -486,6 +486,113 @@ describe("country data", () => {
   });
 });
 
+describe("radar frames", () => {
+  it("returns mock frames and consumes 1 quota", async () => {
+    const token = await issueToken(installId("radar"));
+    const response = await SELF.fetch(`${BASE}/v1/radar-frames`, {
+      method: "POST",
+      headers: { ...auth(token), "content-type": "application/json" },
+      body: JSON.stringify({}),
+    });
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as {
+      host: string;
+      generated: number;
+      past: { path: string; time: number }[];
+      nowcast: unknown[];
+      mock: boolean;
+      quotaRemaining: number;
+    };
+    expect(body.mock).toBe(true);
+    expect(body.host).toBe("https://tilecache.rainviewer.com");
+    expect(body.generated).toBe(1796589322);
+    expect(body.past).toHaveLength(3);
+    expect(body.past[2]?.path).toBe("/v2/radar/1796589000");
+    expect(body.past[2]?.time).toBe(1796589000);
+    expect(body.nowcast).toHaveLength(0);
+    expect(body.quotaRemaining).toBe(4);
+
+    const quota = await SELF.fetch(`${BASE}/v1/quota`, { headers: auth(token) });
+    const quotaBody = (await quota.json()) as { used: number };
+    expect(quotaBody.used).toBe(1);
+  });
+
+  it("rejects requests without a token", async () => {
+    const response = await SELF.fetch(`${BASE}/v1/radar-frames`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({}),
+    });
+    expect(response.status).toBe(401);
+  });
+});
+
+describe("flight states", () => {
+  it("returns mock states and consumes 1 quota", async () => {
+    const token = await issueToken(installId("flights"));
+    const response = await SELF.fetch(`${BASE}/v1/flight-states`, {
+      method: "POST",
+      headers: { ...auth(token), "content-type": "application/json" },
+      body: JSON.stringify({ lamin: -11, lomin: 95, lamax: 6, lomax: 141 }),
+    });
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as {
+      states: { icao24: string; callsign: string; longitude: number; latitude: number }[];
+      serverTime: number;
+      mock: boolean;
+      quotaRemaining: number;
+    };
+    expect(body.mock).toBe(true);
+    expect(body.states).toHaveLength(3);
+    expect(body.states[0]?.callsign).toBe("TGW584");
+    expect(body.states[0]?.longitude).toBe(106.65);
+    expect(body.states[0]?.latitude).toBe(-6.12);
+    expect(body.serverTime).toBe(1796589322);
+    expect(body.quotaRemaining).toBe(4);
+
+    const quota = await SELF.fetch(`${BASE}/v1/quota`, { headers: auth(token) });
+    const quotaBody = (await quota.json()) as { used: number };
+    expect(quotaBody.used).toBe(1);
+  });
+
+  it("rejects an inverted bbox without charging quota", async () => {
+    const token = await issueToken(installId("flights-bad-bbox"));
+    const response = await SELF.fetch(`${BASE}/v1/flight-states`, {
+      method: "POST",
+      headers: { ...auth(token), "content-type": "application/json" },
+      body: JSON.stringify({ lamin: 6, lomin: 95, lamax: -11, lomax: 141 }),
+    });
+    expect(response.status).toBe(400);
+
+    const quota = await SELF.fetch(`${BASE}/v1/quota`, { headers: auth(token) });
+    const quotaBody = (await quota.json()) as { used: number };
+    expect(quotaBody.used).toBe(0);
+  });
+
+  it("rejects a bbox outside valid ranges without charging quota", async () => {
+    const token = await issueToken(installId("flights-bad-lat"));
+    const response = await SELF.fetch(`${BASE}/v1/flight-states`, {
+      method: "POST",
+      headers: { ...auth(token), "content-type": "application/json" },
+      body: JSON.stringify({ lamin: -100, lomin: 95, lamax: 6, lomax: 141 }),
+    });
+    expect(response.status).toBe(400);
+
+    const quota = await SELF.fetch(`${BASE}/v1/quota`, { headers: auth(token) });
+    const quotaBody = (await quota.json()) as { used: number };
+    expect(quotaBody.used).toBe(0);
+  });
+
+  it("rejects requests without a token", async () => {
+    const response = await SELF.fetch(`${BASE}/v1/flight-states`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ lamin: -11, lomin: 95, lamax: 6, lomax: 141 }),
+    });
+    expect(response.status).toBe(401);
+  });
+});
+
 describe("image endpoints", () => {
   it("returns a PNG and marks the response as mock", async () => {
     const token = await issueToken(installId("img"));

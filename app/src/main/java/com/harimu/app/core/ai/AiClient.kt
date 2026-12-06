@@ -277,6 +277,50 @@ data class AiCountryDataResult(
     val quotaRemaining: Int?
 )
 
+/** Satu frame radar RainViewer dari gateway (G3-B) — cermin RadarFrame (core.map). */
+data class AiRadarFrame(val path: String, val time: Long)
+
+/**
+ * Hasil radar dari gateway (`POST /v1/radar-frames`, G3-B) — bentuk
+ * ternormalisasi yang sama dengan `HttpDirectRainViewerApi`.
+ */
+data class AiRadarFramesResult(
+    val host: String,
+    val generated: Long,
+    val past: List<AiRadarFrame>,
+    val nowcast: List<AiRadarFrame>,
+    val mock: Boolean,
+    val quotaRemaining: Int?
+)
+
+/** Satu state pesawat dari gateway (G3-B) — cermin FlightState (core.map). */
+data class AiFlightState(
+    val icao24: String,
+    val callsign: String,
+    val originCountry: String,
+    val longitude: Double,
+    val latitude: Double,
+    val baroAltitude: Double?,
+    val onGround: Boolean,
+    val velocity: Double?,
+    val trueTrack: Double?,
+    val verticalRate: Double?,
+    val geoAltitude: Double?,
+    val squawk: String
+)
+
+/**
+ * Hasil penerbangan dari gateway (`POST /v1/flight-states`, G3-B) —
+ * bentuk ternormalisasi yang sama dengan `HttpDirectOpenSkyApi`
+ * (array posisi OpenSky sudah dipetakan ke objek bernama di server).
+ */
+data class AiFlightStatesResult(
+    val states: List<AiFlightState>,
+    val serverTime: Long,
+    val mock: Boolean,
+    val quotaRemaining: Int?
+)
+
 /**
  * Klien AI Gateway (FASE 11).
  *
@@ -954,6 +998,75 @@ class AiClient(
         }
     }
 
+    /**
+     * Frame radar lewat gateway (`POST /v1/radar-frames`, G3-B; tanpa
+     * parameter — server mengambil daftar frame RainViewer terbaru).
+     * Server memvalidasi lalu mengambil upstream sebelum kuota; respons
+     * memakai bentuk ternormalisasi yang sama dengan
+     * `HttpDirectRainViewerApi`.
+     */
+    suspend fun radarFrames(): AiRadarFramesResult {
+        val response = authed("/v1/radar-frames", "POST", { "{}".toRequestBody(JSON_MEDIA) })
+        return response.use {
+            val payload = readJsonObject(it, "radar-frames")
+            AiRadarFramesResult(
+                host = payload.string("host").orEmpty(),
+                generated = payload.long("generated") ?: 0L,
+                past = parseAiRadarFrames(payload, "past"),
+                nowcast = parseAiRadarFrames(payload, "nowcast"),
+                mock = payload.boolean("mock") ?: false,
+                quotaRemaining = payload.int("quotaRemaining")
+            )
+        }
+    }
+
+    /**
+     * State pesawat lewat gateway (`POST /v1/flight-states`, G3-B).
+     * Server memvalidasi bbox SEBELUM kuota (400 tidak memotong kuota);
+     * respons memakai bentuk ternormalisasi yang sama dengan
+     * `HttpDirectOpenSkyApi` (server sudah memetakan array posisi OpenSky
+     * ke objek bernama + membuang state tanpa koordinat).
+     */
+    suspend fun flightStates(lamin: Double, lomin: Double, lamax: Double, lomax: Double): AiFlightStatesResult {
+        val body = buildString {
+            append("{\"lamin\":").append(lamin)
+            append(",\"lomin\":").append(lomin)
+            append(",\"lamax\":").append(lamax)
+            append(",\"lomax\":").append(lomax)
+            append("}")
+        }
+        val requestBody = body.toRequestBody(JSON_MEDIA)
+        val response = authed("/v1/flight-states", "POST", { requestBody })
+        return response.use {
+            val payload = readJsonObject(it, "flight-states")
+            val states = payload["states"]?.jsonArray?.mapNotNull { element ->
+                val obj = element as? JsonObject ?: return@mapNotNull null
+                val longitude = obj.double("longitude") ?: return@mapNotNull null
+                val latitude = obj.double("latitude") ?: return@mapNotNull null
+                AiFlightState(
+                    icao24 = obj.string("icao24").orEmpty(),
+                    callsign = obj.string("callsign").orEmpty(),
+                    originCountry = obj.string("originCountry").orEmpty(),
+                    longitude = longitude,
+                    latitude = latitude,
+                    baroAltitude = obj.double("baroAltitude"),
+                    onGround = obj.boolean("onGround") ?: false,
+                    velocity = obj.double("velocity"),
+                    trueTrack = obj.double("trueTrack"),
+                    verticalRate = obj.double("verticalRate"),
+                    geoAltitude = obj.double("geoAltitude"),
+                    squawk = obj.string("squawk").orEmpty()
+                )
+            } ?: emptyList()
+            AiFlightStatesResult(
+                states = states,
+                serverTime = payload.long("serverTime") ?: 0L,
+                mock = payload.boolean("mock") ?: false,
+                quotaRemaining = payload.int("quotaRemaining")
+            )
+        }
+    }
+
     suspend fun startVideoJob(prompt: String, durationSec: Int, aspect: String): AiVideoJob {
         val body = """{"prompt":${jsonString(prompt)},"durationSec":$durationSec,"aspect":${jsonString(aspect)}}"""
             .toRequestBody(JSON_MEDIA)
@@ -1181,6 +1294,14 @@ class AiClient(
     }
 
     private fun JsonObject.string(key: String): String? = this[key]?.jsonPrimitive?.contentOrNull
+
+    /** Daftar frame radar dari satu kunci (`past`/`nowcast`) — G3-B. */
+    private fun parseAiRadarFrames(payload: JsonObject, key: String): List<AiRadarFrame> =
+        payload[key]?.jsonArray?.mapNotNull { element ->
+            val obj = element as? JsonObject ?: return@mapNotNull null
+            val path = obj.string("path") ?: return@mapNotNull null
+            AiRadarFrame(path = path, time = obj.long("time") ?: 0L)
+        } ?: emptyList()
 
     private fun JsonObject.int(key: String): Int? = this[key]?.jsonPrimitive?.intOrNull
 

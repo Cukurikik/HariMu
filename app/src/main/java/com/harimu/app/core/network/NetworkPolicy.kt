@@ -177,6 +177,10 @@ class HostThrottle(
             "api.openfoodfacts.org" to HostThrottleRule(maxPerMinute = 10),
             "api.opentopodata.org" to HostThrottleRule(minIntervalMs = 1_000, maxPerDay = 1_000),
             "opensky-network.org" to HostThrottleRule(maxPerDay = 400),
+            // RainViewer TIDAK mendokumentasikan batas laju — interval 1 detik
+            // adalah batas sopan sisi klien (G3-B); frame di-cache 10 menit
+            // di repository sehingga panggilan jarang terjadi.
+            "api.rainviewer.com" to HostThrottleRule(minIntervalMs = 1_000),
             "api.languagetool.org" to HostThrottleRule(maxPerMinute = 20),
             "itunes.apple.com" to HostThrottleRule(maxPerMinute = 20),
             // World Bank API tidak mendokumentasikan batas laju — 60/menit

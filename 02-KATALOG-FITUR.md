@@ -42,6 +42,8 @@
 | CORE-28 | Pencari Duplikat | NAT | G2-E | 🟢 | ✅ | SHA-256 streaming on-device; pindai outputs + recordings, kelompokkan berkas ber-hash sama, hapus salinan hanya setelah konfirmasi (default: semua kecuali yang tertua); berkas job aktif/antrean unggah dilindungi; ringkasan ukuran per grup tool + cache temp. Batas: tidak memindai cache temp untuk duplikat (hanya dilaporkan ukurannya); tidak menyentuh MediaStore/SAF |
 | CORE-29 | Cek Tata Bahasa | CL | G2-F | 🟡 | ✅ | LanguageTool via AI Gateway (`POST /v1/grammar-check`, kuota 1/chunk) + fallback langsung `api.languagetool.org/v2/check` (tanpa kunci); 13 bahasa (default `en-US` eksplisit, `auto` tersedia); teks dipecah per 20.000 karakter (maks total 100.000); hasil txt + saran per aturan. Batas: Bahasa Indonesia TIDAK didukung provider (400 live); `auto` pada teks Indonesia salah deteksi Esperanto; tier gratis 20 req/menit, 75.000 karakter/menit — aktivasi penuh butuh verifikasi batas/self-host (lihat `docs/feature-gaps/G2-F-IMPLEMENTATION.md`) |
 | CORE-30 | Data Negara | CL | G2-H | 🟢 | ✅ | World Bank API via AI Gateway (`POST /v1/country-data`, kuota 1/permintaan) + fallback langsung `api.worldbank.org/v2` (tanpa kunci); profil negara (ibu kota, kawasan, tingkat pendapatan) + 6 indikator WDI (populasi, PDB, PDB per kapita, harapan hidup, populasi perkotaan, pengangguran); deret 5 tahun + grafik batang teks; hasil txt + atribusi CC BY 4.0. Batas: tanpa sidik jari/sumber lain — hanya World Bank (REST Countries DITOLAK, v5 butuh kunci); data tahunan, tahun terbaru berbeda per indikator; provider tidak mendokumentasikan batas laju (batas sopan klien 60/menit) (lihat `docs/feature-gaps/G2-H-IMPLEMENTATION.md`) |
+| CORE-31 | Radar Cuaca | CL | G3-B | 🟢 | ✅ | RainViewer via AI Gateway (`POST /v1/radar-frames`, kuota 1/permintaan) + fallback langsung `api.rainviewer.com/public/weather-maps.json` (tanpa kunci); overlay raster tile frame 10 menitan (slider/step) di atas peta MapLibre + style vector CARTO Voyager; atribusi "Weather data by RainViewer" wajib. Batas: tanpa prakiraan nowcast di layar (data ada, belum ditampilkan); gratis personal/komunitas kecil, BUKAN komersial bervolume tinggi, tanpa SLA (lihat `docs/feature-gaps/G3-B-IMPLEMENTATION.md`) |
+| CORE-32 | Data Penerbangan | REST | G3-B | 🟢 | ✅ | OpenSky langsung (`GET /states/all` + bbox Indonesia, anonim 400 kredit/hari, 4 kredit/panggilan) + fallback gateway (`POST /v1/flight-states`, kuota 1/permintaan); marker callsign + daftar pesawat (ketinggian, kecepatan) di atas peta MapLibre + style vector CARTO Voyager; atribusi OpenSky Network. Batas: tanpa detail pesawat per ketukan; tanpa riwayat/lintasan; syarat OpenSky riset/non-komersial — pemakaian komersial butuh perjanjian tertulis (risiko tercatat, DECISIONS 63) (lihat `docs/feature-gaps/G3-B-IMPLEMENTATION.md`) |
 
 ## 2. Video Forge
 
@@ -280,9 +282,9 @@ Status sweep seluruh 102 entri katalog ada di `docs/PUBLIC_API_STATUS.md`.
 
 | Grup | Jumlah tool | Fase |
 |---|---|---|
-| Core | 28 | P2, P5, P11, P14, P15, P16, P17, 7B, 7C, G1-A, G2-A, G2-E |
+| Core | 32 | P2, P5, P11, P14, P15, P16, P17, 7B, 7C, G1-A, G2-A, G2-E, G2-F, G2-H, G3-B |
 | Video Forge | 30 | P4, P5, P11 |
-| Audio Forge/Studio | 28 | P6, P7, P8, P11 |
+| Audio Forge/Studio | 29 | P6, P7, P8, P11, G2-G |
 | Image Forge/Matrix | 48 | P9, P10, P11, G1-B |
 | PDF Vault | 22 | P12, G2-B |
 | Universal Converter | 29 | P13, G1-A |
@@ -290,7 +292,7 @@ Status sweep seluruh 102 entri katalog ada di `docs/PUBLIC_API_STATUS.md`.
 | Produktivitas | 1 | G2-I |
 | Belajar | 1 | G2-J |
 | Keuangan | 1 | G3-A |
-| **Total entri** | **204** (193 implementasi unik; 11 alias: 10 `AliasTool` CNV-01/02/04/05/07/08/09/11/12/15 + IMG-46 alias VID-22) | |
+| **Total entri** | **206** (195 implementasi unik; 11 alias: 10 `AliasTool` CNV-01/02/04/05/07/08/09/11/12/15 + IMG-46 alias VID-22) | |
 
 ## Item yang butuh keputusan Andikaa sebelum dikerjakan
 

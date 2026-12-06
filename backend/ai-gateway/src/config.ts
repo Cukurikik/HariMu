@@ -98,6 +98,8 @@ export interface Env {
   GRAMMAR_BASE_URL?: string;
   ITUNES_BASE_URL?: string;
   WORLDBANK_BASE_URL?: string;
+  RAINVIEWER_BASE_URL?: string;
+  OPENSKY_BASE_URL?: string;
 
   RATE_LIMIT_PER_MIN?: string;
   DAILY_QUOTA?: string;

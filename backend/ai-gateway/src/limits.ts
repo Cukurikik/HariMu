@@ -88,7 +88,8 @@ export async function quotaStatus(env: Env, installId: string): Promise<QuotaSna
 }
 
 /** Kuota harian berbobot: TTS=1, chat=1, terjemah=1, analisa=1, gambar=2, STT=2, cuaca=1, video=5.
- * Geocode/kurs/kamus=1 (respons kecil dan di-cache, tapi tetap dihitung agar rate limit bermakna). */
+ * Geocode/kurs/kamus=1 (respons kecil dan di-cache, tapi tetap dihitung agar rate limit bermakna).
+ * Radar/penerbangan=1 (G3-B: respons kecil, di-cache klien 10 menit / tidak di-cache). */
 export const QUOTA_COST = {
   tts: 1,
   chat: 1,
@@ -100,6 +101,8 @@ export const QUOTA_COST = {
   grammar: 1,
   music: 1,
   country: 1,
+  radar: 1,
+  flights: 1,
   imageAnalyze: 1,
   imageGenerate: 2,
   imageEdit: 2,

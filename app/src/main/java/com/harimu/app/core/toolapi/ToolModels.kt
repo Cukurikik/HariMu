@@ -156,6 +156,12 @@ enum class DedicatedScreenRoute {
     NOTES_TODOS,
     FLASHCARDS,
     FINANCE,
+
+    // G3-B: dua tool berbagi satu layar peta — rute dibedakan supaya
+    // ketukan "Radar Cuaca" membuka layer Radar dan "Penerbangan"
+    // membuka layer Penerbangan.
+    MAP_RADAR,
+    MAP_FLIGHTS,
     SETTINGS
 }
 

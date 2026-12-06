@@ -1689,4 +1689,29 @@
     <string name="finance_delete">Hapus</string>
     <string name="finance_prev_month">Bulan sebelumnya</string>
     <string name="finance_next_month">Bulan berikutnya</string>
+    <!-- G3-B: Peta Interaktif + Radar Cuaca + Data Penerbangan -->
+    <string name="map_title">Peta Interaktif</string>
+    <string name="map_intro">Peta Indonesia dengan radar hujan dan pesawat live — ganti layer, geser frame radar, dan lihat daftar pesawat di bawah peta.</string>
+    <string name="map_badge">MapLibre + CARTO</string>
+    <string name="map_layer_label">Layer peta</string>
+    <string name="map_layer_radar">Radar</string>
+    <string name="map_layer_flights">Penerbangan</string>
+    <string name="map_frame_label">Frame %1$d dari %2$d</string>
+    <string name="map_frame_prev">‹</string>
+    <string name="map_frame_next">›</string>
+    <string name="map_no_radar">Belum ada frame radar</string>
+    <string name="map_no_radar_hint">Tarik untuk memuat ulang, atau periksa koneksi.</string>
+    <string name="map_no_flights">Tidak ada pesawat di wilayah ini</string>
+    <string name="map_no_flights_hint">Coba lagi beberapa saat lagi — data diperbarui tiap 10 detik.</string>
+    <string name="map_flights_count">%1$d pesawat</string>
+    <string name="map_flight_detail">Ketinggian %1$s m · Kecepatan %2$s km/jam</string>
+    <string name="map_on_ground">Di darat</string>
+    <string name="map_airborne">Mengudara</string>
+    <string name="map_carto_key_missing">Kunci CARTO belum diatur — peta dasar menampilkan notice CARTO. Atur CARTO_API_KEY di local.properties (lihat laporan G3-B).</string>
+    <string name="map_style_failed">Gagal memuat gaya peta: %1$s</string>
+    <string name="map_consent_title">Izin unggah cloud diperlukan</string>
+    <string name="map_consent_body">Layer ini memakai AI Gateway sebagai salah satu jalur. Izinkan unggah untuk memakai gateway, atau muat langsung dari provider.</string>
+    <string name="map_consent_allow">Izinkan unggah</string>
+    <string name="map_consent_direct">Muat langsung saja</string>
+    <string name="map_provider_prefix">Sumber: %1$s</string>
 </resources>

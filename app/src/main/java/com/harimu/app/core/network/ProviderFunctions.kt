@@ -115,6 +115,24 @@ val OVERRIDE_FUNCTIONS = listOf(
         )
     ),
     OverrideFunction(
+        "CORE-31",
+        "Radar Cuaca",
+        "Weather radar",
+        listOf(
+            ProviderAlternative("gateway-radar", "AI Gateway"),
+            ProviderAlternative("rainviewer-direct", "RainViewer langsung")
+        )
+    ),
+    OverrideFunction(
+        "CORE-32",
+        "Data Penerbangan",
+        "Flight data",
+        listOf(
+            ProviderAlternative("opensky-direct", "OpenSky langsung"),
+            ProviderAlternative("gateway-flights", "AI Gateway")
+        )
+    ),
+    OverrideFunction(
         "NUS-10",
         "Al-Qur'an",
         "Quran",

@@ -1675,4 +1675,29 @@
     <string name="finance_delete">Delete</string>
     <string name="finance_prev_month">Previous month</string>
     <string name="finance_next_month">Next month</string>
+    <!-- G3-B: Interactive Map + Weather Radar + Flight Data -->
+    <string name="map_title">Interactive Map</string>
+    <string name="map_intro">Map of Indonesia with rain radar and live aircraft — switch layers, scrub radar frames, and see the aircraft list below the map.</string>
+    <string name="map_badge">MapLibre + CARTO</string>
+    <string name="map_layer_label">Map layer</string>
+    <string name="map_layer_radar">Radar</string>
+    <string name="map_layer_flights">Flights</string>
+    <string name="map_frame_label">Frame %1$d of %2$d</string>
+    <string name="map_frame_prev">‹</string>
+    <string name="map_frame_next">›</string>
+    <string name="map_no_radar">No radar frames yet</string>
+    <string name="map_no_radar_hint">Pull to refresh, or check your connection.</string>
+    <string name="map_no_flights">No aircraft in this area</string>
+    <string name="map_no_flights_hint">Try again in a moment — data refreshes every 10 seconds.</string>
+    <string name="map_flights_count">%1$d aircraft</string>
+    <string name="map_flight_detail">Altitude %1$s m · Speed %2$s km/h</string>
+    <string name="map_on_ground">On ground</string>
+    <string name="map_airborne">Airborne</string>
+    <string name="map_carto_key_missing">CARTO key is not set — the basemap shows the CARTO notice. Set CARTO_API_KEY in local.properties (see the G3-B report).</string>
+    <string name="map_style_failed">Failed to load the map style: %1$s</string>
+    <string name="map_consent_title">Cloud upload permission needed</string>
+    <string name="map_consent_body">This layer uses the AI Gateway as one of its routes. Allow upload to use the gateway, or load directly from the provider.</string>
+    <string name="map_consent_allow">Allow upload</string>
+    <string name="map_consent_direct">Load directly</string>
+    <string name="map_provider_prefix">Source: %1$s</string>
 </resources>

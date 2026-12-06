@@ -14,6 +14,22 @@ dependencyLocking {
     lockAllConfigurations()
 }
 
+// G3-B: kunci basemap CARTO (gratis, per-customer) dibaca dari
+// local.properties (gitignored) — JANGAN hardcode nilainya di sini.
+// Bila kunci tidak ada, BuildConfig.CARTO_API_KEY = "" dan peta
+// menampilkan notice CARTO (perilaku terdokumentasi, bukan bug).
+// CI: injeksikan dari GitHub secret CARTO_API_KEY ke local.properties
+// saat build (langkah workflow terpisah — push-files tidak menyentuh
+// .github/workflows/*). Cara mendapatkan kunci: minta gratis via
+// https://carto.com/basemaps/apikey/ (email, tanpa akun/kartu).
+val cartoApiKey: String = run {
+    val props = Properties()
+    val propsFile = rootProject.file("local.properties")
+    if (propsFile.exists()) propsFile.inputStream().use { props.load(it) }
+    (props.getProperty("CARTO_API_KEY") ?: "").trim()
+        .replace("\\", "\\\\").replace("\"", "\\\"")
+}
+
 android {
     namespace = "com.harimu.app"
     compileSdk = 36
@@ -24,6 +40,9 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "1.0.0"
+
+        // G3-B: kunci CARTO diteruskan ke BuildConfig (bukan ke source).
+        buildConfigField("String", "CARTO_API_KEY", "\"$cartoApiKey\"")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -178,6 +197,8 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.okhttp)
+    // G3-B: peta interaktif (MapLibre Native Android, OpenGL ES, BSD-2-Clause).
+    implementation(libs.maplibre.android.sdk.opengl)
     implementation(libs.androidx.paging.compose)
     implementation(libs.pdfbox.android)
     implementation(libs.bouncycastle.bcprov)
