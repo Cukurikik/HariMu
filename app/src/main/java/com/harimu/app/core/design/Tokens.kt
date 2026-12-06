@@ -218,6 +218,16 @@ object HariMuColors {
     val GroupConverter = Color(0xFF10B981)
     val GroupNusantara = Color(0xFFF97316)
 
+    /**
+     * Grup Produktivitas (G2-I fix #1): Amber `#F59E0B` — berbeda dari ketujuh
+     * aksen grup lain (Vermilion, Rose, Violet, Cyan, Red, Emerald, Orange).
+     * TealEmerald `#00BFA5` sempat dipertimbangkan (warna identitas kedua) tapi
+     * ditolak: terjepit di antara Cyan Grup Image (`#06B6D4`) dan Emerald Grup
+     * Converter (`#10B981`) sehingga sulit dibedakan di grid 8 kartu grup.
+     * Amber yang sama sudah dipakai di `TimelineClipPalette` (di bawah).
+     */
+    val GroupProduktivitas = Color(0xFFF59E0B)
+
     // Aksen per area — UI/UX Redesign Fase 1 (docs/uiux-redesign/01-FOUNDATION.md).
     // Nilai disalin dari riset v3/v4/v5/v8. Aksen yang sama di kedua tema disimpan
     // sekali; yang berbeda disimpan sebagai pasangan Light/Dark. Selalu render

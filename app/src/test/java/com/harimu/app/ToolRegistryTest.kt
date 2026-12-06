@@ -1,5 +1,7 @@
 package com.harimu.app
 
+import com.harimu.app.core.design.accentColor
+import com.harimu.app.core.design.icon
 import com.harimu.app.core.toolapi.ToolGroup
 import com.harimu.app.core.toolapi.ToolRegistry
 import org.junit.Assert.assertEquals
@@ -23,6 +25,31 @@ class ToolRegistryTest {
         assertEquals(29, ToolRegistry.countByGroup(ToolGroup.CONVERTER))
         assertEquals(13, ToolRegistry.countByGroup(ToolGroup.NUSANTARA))
         assertEquals(1, ToolRegistry.countByGroup(ToolGroup.PRODUKTIVITAS))
+    }
+
+    @Test
+    fun everyGroupHasDistinctAccentColorAndIcon() {
+        // Regresi G2-I fix #1: menambah ToolGroup.PRODUKTIVITAS mematahkan
+        // kompilasi karena `accentColor()` dan `icon()` di
+        // DesignStatusAndCards.kt adalah `when` exhaustive tanpa cabang baru.
+        // Tes ini juga menjaga agar perbaikan berikutnya tidak "menambal"
+        // dengan `else` yang mengembalikan warna/ikon grup lain.
+        val colors = ToolGroup.entries.map { it.accentColor() }
+        assertEquals(
+            "Setiap grup harus punya aksen berbeda",
+            ToolGroup.entries.size,
+            colors.toSet().size
+        )
+        val icons = ToolGroup.entries.map { it.icon() }
+        assertEquals(
+            "Setiap grup harus punya ikon berbeda",
+            ToolGroup.entries.size,
+            icons.toSet().size
+        )
+        ToolGroup.entries.forEach {
+            assertNotNull(it.accentColor())
+            assertNotNull(it.icon())
+        }
     }
 
     @Test

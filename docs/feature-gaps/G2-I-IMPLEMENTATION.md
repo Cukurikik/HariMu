@@ -383,3 +383,71 @@ Lint pertama pada 25 berkas: exit 1 (12 function-signature,
 (SQL INSERT legacy di `NotesRoomMigrationTest.kt:85`) yang dipecah manual.
 Lint ulang setelah perbaikan §9.3: **exit 0** pada semua berkas yang
 diubah. `bash scripts/check-secrets.sh`: **OK**.
+
+## 10. Fix #1 — CI merah: `when` exhaustive di `DesignStatusAndCards.kt`
+
+**Verdict CI (parent, dari log):** Unit Tests run 47635712523 FAILURE +
+android-ci run 47635712607 FAILURE — keduanya gagal cepat di kompilasi
+(~6 menit, 0 test jalan). Gateway SUCCESS, check-secrets OK. BUKAN flake.
+
+**Log:** `g2i-job-146038269502.log:283` dan `:287` (log CI build `:342/:344`,
+instrumented `:643/:644`):
+
+```text
+e: DesignStatusAndCards.kt:62:38 'when' expression must be exhaustive. Add the 'PRODUKTIVITAS' branch or an 'else' branch.
+e: DesignStatusAndCards.kt:72:37 'when' expression must be exhaustive. Add the 'PRODUKTIVITAS' branch or an 'else' branch.
+```
+
+**Akar:** `app/src/main/java/com/harimu/app/core/design/DesignStatusAndCards.kt`
+punya dua `when (this)` atas `ToolGroup` — `accentColor()` (:62) dan
+`icon()` (:72) — hanya 7 grup lama, tanpa `else`, tanpa `PRODUKTIVITAS`.
+Menambah nilai enum `ToolGroup.PRODUKTIVITAS` (G2-I) mematahkan
+exhaustiveness. File ini TIDAK ada di manifest push G2-I — implementor
+tidak menyentuhnya; klaimnya soal "`when (group)` punya `else`" merujuk
+ke `when` lain (`MainActivity.kt:459`, sudah punya `else` — aman).
+
+**Perbaikan (fix agent):**
+
+1. `Tokens.kt:213-228` — token baru `HariMuColors.GroupProduktivitas =
+   Color(0xFFF59E0B)` (Amber). Berbeda dari ketujuh aksen grup lain
+   (Vermilion `#FF6B2C`, Rose `#F43F5E`, Violet `#8B5CF6`, Cyan `#06B6D4`,
+   Red `#EF4444`, Emerald `#10B981`, Orange `#F97316`). TealEmerald
+   `#00BFA5` sempat dipertimbangkan (warna identitas kedua) tapi ditolak:
+   terjepit di antara Cyan Grup Image dan Emerald Grup Converter sehingga
+   sulit dibedakan di grid 8 kartu grup. Amber yang sama sudah dipakai di
+   `TimelineClipPalette`. Bukan hardcode di luar token.
+2. `DesignStatusAndCards.kt:62` — cabang `ToolGroup.PRODUKTIVITAS ->
+   HariMuColors.GroupProduktivitas` di `accentColor()`.
+3. `DesignStatusAndCards.kt:72` — cabang `ToolGroup.PRODUKTIVITAS ->
+   Icons.Filled.EditNote` di `icon()`. Ikon terbukti ada DUA cara:
+   dipakai `PdfStudioScreen.kt:1447` (lolos kompilasi CI di head
+   sebelumnya) DAN `EditNoteKt.class` ada di
+   `material-icons-extended-release.aar` 1.7.8 (dicek `unzip -l`
+   langsung dari Gradle cache). `EventNote` TIDAK dipakai — sama seperti
+   G2-I, keberadaannya di AAR tidak terverifikasi.
+4. `ToolRegistryTest.kt` — test baru `everyGroupHasDistinctAccentColorAndIcon`:
+   semua `ToolGroup.entries` dipetakan ke `accentColor()` + `icon()`;
+   menegaskan warna dan ikon tiap grup BERBEDA (menjaga agar perbaikan
+   berikutnya tidak menambal dengan `else` yang mengembalikan warna/ikon
+   grup lain) + `assertNotNull` per grup. `@Test` 923 → **924**.
+
+**Sweep `when` exhaustive lain atas `ToolGroup` (seluruh repo, `main` +
+`test`):** TIDAK ADA yang pecah selain dua di atas.
+- `MainActivity.kt:459` `when (group)` — punya `else` → CatalogRoute. Aman.
+- `CloudModels.kt:23` `when (this)` — atas `CloudProvider`, bukan ToolGroup.
+- `DuplicateFinderScreen.kt:98` `when (groupName)` — atas String.
+- `HomeScreen.kt:452` memakai `ToolGroup.entries.chunked(columns)` —
+  PRODUKTIVITAS tampil otomatis.
+- `ToolWorkspaceSections.kt` / `CatalogScreen.kt` — `when` atas
+  readiness/spec/tool.id, bukan ToolGroup.
+- Tidak ada `when` atas ToolGroup di `app/src/test`.
+
+**Dokumen:** `docs/DESIGN-SYSTEM.md` — "7 Group Accents" → "8 Group
+Accents" (:50), "7 Domain Cards" → "8 Domain Cards" (:179). Keduanya
+kadaluwarsa sejak G2-I menambah grup ke-8.
+
+**Validasi fix (fix agent, dari disk):** ktlint exit 0 pada berkas yang
+diubah; `bash scripts/check-secrets.sh` OK; @Test 924; strings ID/EN
+1507/1507 (tidak berubah — fix ini tidak menambah string). Kompilasi
+lokal tidak dicoba (infra Gradle lokal rusak, preseden §6.3) — **CI
+adalah verdict**.
