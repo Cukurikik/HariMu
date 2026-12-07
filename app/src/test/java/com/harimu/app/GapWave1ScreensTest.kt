@@ -1,7 +1,6 @@
 package com.harimu.app
 
 import android.Manifest
-import android.content.Context
 import android.content.ContextWrapper
 import android.content.res.Configuration
 import android.content.res.Resources
@@ -28,7 +27,6 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.Density
 import androidx.lifecycle.LifecycleOwner
-import androidx.test.core.app.ApplicationProvider
 import com.google.common.util.concurrent.ListenableFuture
 import com.harimu.app.core.design.HariMuTheme
 import com.harimu.app.core.design.ThemeMode
@@ -189,8 +187,7 @@ class GapWave1ScreensTest {
             ): Unit = throw IllegalStateException("Kamera dipakai aplikasi lain")
         }
         withMainActivity { activity ->
-            val appContext = ApplicationProvider.getApplicationContext<Context>()
-            shadowOf(appContext.packageManager).grantPermissions(Manifest.permission.CAMERA)
+            shadowOf(activity.application).grantPermissions(Manifest.permission.CAMERA)
             val container = (activity.application as HariMuApp).container
             setTestContent(activity, isEnglish = false) {
                 QrScannerScreen(container, isEnglish = false, cameraBinder = failingBinder) {}
