@@ -81,6 +81,7 @@ jobs:
           echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/harimu-release.keystore"
           echo "HARIMU_KEYSTORE_FILE=$RUNNER_TEMP/harimu-release.keystore" >> "$GITHUB_ENV"
           echo "HARIMU_SIGNED=true" >> "$GITHUB_ENV"
+
       - name: Build release APK (R8, signed when secrets are set)
         env:
           HARIMU_KEYSTORE_PASSWORD: ${{ secrets.HARIMU_KEYSTORE_PASSWORD }}
