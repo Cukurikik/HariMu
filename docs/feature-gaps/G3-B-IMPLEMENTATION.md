@@ -467,7 +467,6 @@ Tidak di-commit (sengaja): `local.properties` (gitignored — berisi
   file-file G3-B di §8 (+ 4 entri pra-ada yang tidak di-commit).
 
 ## 10. Perbaikan #1 — CI merah, compile error deterministik (2026-12-07)
-
 CI merah pada commit G3-B `b8cb5f7`: Unit Tests run `47705211812`
 FAILURE + android-ci run `47705211866` FAILURE — keduanya
 `:app:compileDebugKotlin FAILED`, TOTAL=0 (tidak ada test yang jalan).
@@ -541,3 +540,99 @@ Masih butuh CI hijau di commit ini sebagai verifikasi akhir
 (`:app:compileDebugKotlin` + unit test); langkah workflow
 `CARTO_API_KEY` tetap di tangan parent (push-files tidak bisa menyentuh
 `.github/workflows/*`).
+
+## 11. Perbaikan #2 — CI fix #1 merah, 2 kegagalan test deterministik (2026-12-07)
+
+CI merah pada fix #1 `a18048ae`: Unit Tests run `47714716872`
+FAILURE + android-ci run `47714716892` FAILURE — kompilasi LOLOS,
+`TOTAL=1033 FAILURES=2 ERRORS=0 SKIPPED=0`. Gateway vitest 75/75 LOLOS;
+job Instrumented tests SUCCESS. 2 kegagalan identik di kedua job gagal
+(bukan flake; re-run tidak membantu). Log CI di
+`~/workspace/harimu-local-logs/g3b-fix1-job-*.txt`,
+verdict di `~/workspace/harimu-local-logs/g3b-fix1-verdict.json`.
+
+### F1 — Bug produksi (delta G3-B): `MapDataTest > parseOpenSkyStatesDropsShortVectors`
+
+- Log: `java.lang.IllegalArgumentException at MapDataTest.kt:100`.
+- Test (BENAR, tidak diubah): input
+  `{"time":1,"states":[["abc123","TEST1"],null]}` — ekspektasi
+  `result.states.isEmpty()` ("vektor pendek + null harus dibuang",
+  `MapDataTest.kt:99-104`).
+- Kontrak produksi `core/map/MapApi.kt:197-199`: "State tanpa
+  bujur/lintang DIBUANG (tidak bisa digambar di peta) — bukan error:
+  provider memang mengembalikan null untuk posisi yang belum
+  diketahui."
+- Akar masalah: `MapApi.kt:224` `val arr = element.jsonArray` —
+  properti `jsonArray` kotlinx.serialization MELEMPAR
+  `IllegalArgumentException` bila elemen adalah `JsonNull`. Elemen
+  `null` melempar DULUAN, sebelum cek ukuran di baris 225
+  (`if (arr.size < STATE_FIELD_COUNT) return null`).
+- Perbaikan (1 baris produksi, tanpa perubahan test):
+  `val arr = (element as? JsonArray) ?: return null`
+  (`JsonArray` sudah diimpor di baris 9).
+
+### F2 — Ekspektasi test salah: `VideoForgeBatch2AndEditorTest > registryHasCore01AndAllBatch2VideoToolsAndLeavesVid07Stub`
+
+- Log: `java.lang.AssertionError at VideoForgeBatch2AndEditorTest.kt:141`.
+- Baris 141: `assertEquals(30, ToolRegistry.countByGroup(ToolGroup.CORE))`
+  — G3-B menambah CORE-31 + CORE-32 (`GapWave3Tools.kt:60-75`);
+  hitungan dari disk: **32** definisi `group = ToolGroup.CORE`.
+  Baris 140 (`assertEquals(206, allTools.size)`) LOLOS di CI — hanya
+  hitungan grup CORE yang tidak ikut diupdate. Test lain
+  (`ToolRegistryTest.kt:20`) sudah menegaskan 32 untuk CORE.
+- Perbaikan (test-only, 1 baris): 30 → 32 di baris 141. Ini koreksi
+  ekspektasi yang salah secara faktual, BUKAN pelemahan — preseden G2.
+
+Diff perbaikan #2 vs `de59d99e`: 3 file (2 kode + laporan ini).
+
+### Bukti kotlinc + eksekusi (harness `~/workspace/harimu-local-logs/kotlinc-proof-g3b-fix2/`)
+
+Pelajaran dari fix #1: bukti kompilasi saja TIDAK cukup untuk runtime
+failure — bukti ini MENGEKSEKUSI jalur produksi yang sebenarnya
+(`DirectOpenSkyJson.parseStates`) lewat runner `RunParseStates.kt`
+(4 kasus: A = input persis test CI, B = vektor 17 elemen valid,
+C = vektor tanpa lon/lat, D = JSON rusak). Pohon penuh main (332 file)
++ 26 stub + runner = 359 file, kotlinc 2.2.10 + plugin
+Compose/serialization 2.2.10, JDK 21, classpath `cp-clean.txt`
+(pakai ulang harness fix #1):
+
+- **Kompilasi OLD (MapApi.kt versi `de59d99e`, bug masih ada): exit 0,
+  0 error, 3.636 class** — sesuai harapan (bug ini runtime, bukan
+  kompilasi). Log: `compile-old.log`.
+- **Kompilasi NEW: exit 0, 0 error, 3.636 class.** Log:
+  `compile-new.log`.
+- **Eksekusi OLD (negative control): exit 1 — `CASE A THREW
+  IllegalArgumentException: Element class
+  kotlinx.serialization.json.JsonNull is not a JsonArray`** — reproduksi
+  PERSIS kegagalan CI. Kasus B/C/D lolos di kode lama. Log:
+  `run-old.log`.
+- **Eksekusi NEW: exit 0 — ALL CASES PASS**: A = states kosong
+  (0 state, vektor pendek + null dibuang), B = 1 state valid lolos
+  (callsign di-trim), C = state tanpa lon/lat dibuang (0 state),
+  D = JSON rusak melempar `HarimuHttpException`. Log: `run-new.log`.
+- `MapDataTest` sendiri tidak dijalankan lewat harness ini: kelasnya
+  `@RunWith(RobolectricTestRunner::class)` (butuh runtime Robolectric
+  penuh); runner di atas mengeksekusi fungsi produksi yang sama
+  (`parseStates` → `parseState`) dengan input yang sama persis dengan
+  test CI — CI-lah yang menjalankan `MapDataTest` penuh sebagai
+  verifikasi akhir.
+
+### Bukti lain (semua di commit ini)
+
+- ktlint 0 pada 2 file yang diubah (`ktlint-cli.jar`, exit 0).
+- `@Test` tetap **1033** (hitung ulang dari disk, tanpa test baru).
+- strings tetap **1616/1616** (ID/EN, diff kosong).
+- `scripts/check-secrets.sh`: OK (tidak ada pola secret / bypass /
+  host terlarang / cleartext).
+- Tidak ada perubahan dependensi/versi, tidak ada secret di commit.
+- Perubahan mode `scripts/check-secrets.sh` (100644→100755, pra-ada)
+  sengaja TIDAK ikut commit — sama seperti fix #1.
+
+### Status
+
+Commit LOKAL saja di branch `g3-b` (belum push — push lewat rute
+parent `github push-files` + manifest, setelah bandingkan pakai git).
+Masih butuh CI hijau di commit ini sebagai verifikasi akhir
+(`:app:compileDebugKotlin` + unit test 1033/0 + lint + release APK);
+langkah workflow `CARTO_API_KEY` tetap di tangan parent (push-files
+tidak bisa menyentuh `.github/workflows/*`).

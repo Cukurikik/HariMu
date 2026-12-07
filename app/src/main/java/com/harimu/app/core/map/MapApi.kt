@@ -221,7 +221,8 @@ object DirectOpenSkyJson {
     }
 
     private fun parseState(element: JsonElement): FlightState? {
-        val arr = element.jsonArray
+        // Elemen null (JsonNull) bukan array — dibuang, bukan error (kontrak di atas).
+        val arr = (element as? JsonArray) ?: return null
         if (arr.size < STATE_FIELD_COUNT) return null
         val longitude = arr[5].jsonPrimitive.doubleOrNull ?: return null
         val latitude = arr[6].jsonPrimitive.doubleOrNull ?: return null

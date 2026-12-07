@@ -138,7 +138,7 @@ class VideoForgeBatch2AndEditorTest {
     @Test
     fun registryHasCore01AndAllBatch2VideoToolsAndLeavesVid07Stub() {
         assertEquals(206, ToolRegistry.allTools.size)
-        assertEquals(30, ToolRegistry.countByGroup(ToolGroup.CORE))
+        assertEquals(32, ToolRegistry.countByGroup(ToolGroup.CORE))
         assertEquals(30, ToolRegistry.countByGroup(ToolGroup.VIDEO))
 
         val core01 = ToolRegistry.findById("CORE-01")
