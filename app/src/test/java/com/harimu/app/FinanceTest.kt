@@ -27,6 +27,8 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneId
 import java.util.Locale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -539,6 +541,43 @@ class FinanceTest {
         val viewModel = FinanceViewModel(repository, utc)
         viewModel.ensureDefaultsNow()
         assertEquals(10, repository.observeCategories().first().size)
+    }
+
+    /**
+     * Regresi balapan seed (android-ci #196 attempt 1+2, 7 Des 2026):
+     * `FinanceViewModel.init` men-seed kategori default di `Dispatchers.IO`
+     * sementara `ensureDefaultsNow()` dipanggil dari thread test — bila
+     * `ensureDefaultCategories()` hanya cek `count() == 0` lalu sisipkan
+     * satu-satu tanpa transaksi, pemanggil yang melihat hitungan parsial
+     * (mis. 3 dari 10) melewatkan seed-nya sendiri lalu mengamati daftar
+     * parsial itu (`expected:<10> but was:<3>`, 0,054 detik, 1033 test
+     * 1 failed). Tiap pemanggil serentak harus melihat tepat 10.
+     */
+    @Test
+    fun ensureDefaults_concurrentSeedingStaysExactlyTen() = runBlocking {
+        repeat(10) { round ->
+            val freshDb = Room.inMemoryDatabaseBuilder(
+                ApplicationProvider.getApplicationContext<Context>(),
+                AppDatabase::class.java
+            ).allowMainThreadQueries().build()
+            val freshRepository = FinanceRepository(freshDb)
+            try {
+                val viewModelDeferred = async(Dispatchers.IO) {
+                    FinanceViewModel(freshRepository, utc)
+                }
+                val results = (1..10).map {
+                    async(Dispatchers.IO) { freshRepository.ensureDefaultCategories() }
+                }.awaitAll()
+                viewModelDeferred.await()
+                assertTrue(
+                    "ronde $round: semua pemanggil harus melihat 10 kategori, dapat ${results.map { it.size }}",
+                    results.all { it.size == 10 }
+                )
+                assertEquals(10, freshRepository.observeCategories().first().size)
+            } finally {
+                freshDb.close()
+            }
+        }
     }
 
     // ---- Registrasi tool ----

@@ -52,14 +52,23 @@ class FinanceRepository(private val db: AppDatabase) {
 
     /**
      * Seed 10 kategori default sekali — hanya bila tabel masih kosong.
-     * `insertIgnore` membuat seed aman bila dua pemanggil (mis. init
-     * ViewModel + test) berlomba: nama yang sudah ada diabaikan.
+     * Cek + sisip dibungkus SATU transaksi ([withTransaction]) supaya aman
+     * terhadap balapan: tanpa transaksi, dua pemanggil serentak (mis. init
+     * ViewModel di IO + `ensureDefaultsNow()` dari test) bisa melihat
+     * `count()` parsial lalu melewatkan seed-nya sendiri dan mengamati
+     * daftar yang belum lengkap (android-ci #196: expected:<10> but
+     * was:<3>). Transaksi Room diserialisasi pada satu executor, jadi
+     * pemanggil pertama menyisipkan ke-10 nama sekaligus; pemanggil lain
+     * melihat `count() == 10` lalu melewatkan sisipan. `insertIgnore` +
+     * indeks unik nama tetap jadi pertahanan kedua.
      */
     suspend fun ensureDefaultCategories(): List<FinanceCategoryEntity> {
-        if (categories.count() == 0) {
-            val now = System.currentTimeMillis()
-            defaultCategories().forEach { name ->
-                categories.insertIgnore(FinanceCategoryEntity(name = name, createdAt = now, updatedAt = now))
+        db.withTransaction {
+            if (categories.count() == 0) {
+                val now = System.currentTimeMillis()
+                defaultCategories().forEach { name ->
+                    categories.insertIgnore(FinanceCategoryEntity(name = name, createdAt = now, updatedAt = now))
+                }
             }
         }
         // Daftar sekali baca (first() — Flow Room memancarkan nilai kini lalu
