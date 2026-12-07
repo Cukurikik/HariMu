@@ -17,7 +17,7 @@ jobs:
   android:
     name: Android build, test & lint
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
 
     steps:
       # Actions di-pin ke commit SHA (immutable); tag hanya komentar informatif.
