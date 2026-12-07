@@ -71,6 +71,13 @@ jobs:
 
       - name: Build release APK (R8, unsigned unless secrets are set)
         run: gradle assembleRelease
+      - name: Upload release APK
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: release-apk
+          path: app/build/outputs/apk/release/*.apk
+          if-no-files-found: warn
 
       - name: Upload reports
         if: always()
