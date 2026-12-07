@@ -1,19 +1,21 @@
 package com.harimu.app.feature.catalog
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -22,6 +24,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Sort
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.MovieCreation
@@ -36,7 +39,6 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -49,8 +51,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -59,6 +63,7 @@ import com.harimu.app.core.design.EmptyState
 import com.harimu.app.core.design.GroupHeader
 import com.harimu.app.core.design.HariMuNavigationDefaults
 import com.harimu.app.core.design.HariMuSearchBar
+import com.harimu.app.core.design.HariMuSecondaryButton
 import com.harimu.app.core.design.HariMuTextAction
 import com.harimu.app.core.design.HariMuThemeTokens
 import com.harimu.app.core.design.MonoTextStyle
@@ -136,7 +141,12 @@ fun CatalogScreen(
         sortOrderName = CatalogSortOrder.DEFAULT.name
     }
 
+    // Arah desain ke-9 (11-CATALOG §3.1): insets eksplisit mengikuti konvensi 11 layar
+    // studio lain. Tanpa perubahan visual: shell sudah mengonsumsi insets lewat
+    // .padding(innerPadding).consumeWindowInsets(innerPadding), jadi Scaffold dalam
+    // melihat safeDrawing = 0 baik dengan default maupun eksplisit.
     Scaffold(
+        contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
             TopAppBar(
                 colors = HariMuNavigationDefaults.topBarColors(),
@@ -195,6 +205,13 @@ fun CatalogScreen(
                             onClick = { selectedGroupName = null },
                             label = { Text(stringResource(R.string.catalog_all_count, ToolRegistry.allTools.size)) },
                             shape = HariMuThemeTokens.shapes.chip,
+                            // Arah desain ke-9 (11-CATALOG §3.4): "Semua" tidak punya aksen
+                            // grup, jadi status terpilihnya memakai fokal Vermilion yang sama
+                            // dengan chip kapabilitas/urutkan (bukan abu-abu M3 default).
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                            ),
                             modifier = Modifier
                                 .heightIn(min = 48.dp)
                                 .testTag("filter_all")
@@ -238,6 +255,12 @@ fun CatalogScreen(
                             onClick = { capabilityName = cap.name },
                             label = { Text(stringResource(cap.labelRes)) },
                             shape = HariMuThemeTokens.shapes.chip,
+                            // Arah desain ke-9 (11-CATALOG §3.4): chip kapabilitas terpilih
+                            // memakai fokal Vermilion (primaryContainer), bukan abu-abu M3.
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                            ),
                             modifier = Modifier
                                 .heightIn(min = 48.dp)
                                 .testTag(cap.testTag)
@@ -263,6 +286,11 @@ fun CatalogScreen(
                             },
                             label = { Text(stringResource(sortOrder.labelRes)) },
                             shape = HariMuThemeTokens.shapes.chip,
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimaryContainer
+                            ),
                             modifier = Modifier
                                 .heightIn(min = 48.dp)
                                 .testTag("catalog_sort_toggle")
@@ -283,7 +311,9 @@ fun CatalogScreen(
                             filtered.size,
                             ToolRegistry.allTools.size
                         ),
-                        style = MaterialTheme.typography.labelMedium,
+                        // Arah desain ke-9 (11-CATALOG §3.3): angka hasil adalah telemetri,
+                        // jadi memakai JetBrainsMono (prinsip §1 DESIGN-SYSTEM butir 3).
+                        style = MonoTextStyle.copy(fontWeight = FontWeight.Bold),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.testTag("catalog_result_count")
                     )
@@ -356,6 +386,7 @@ fun CatalogScreen(
                                 CatalogSectionHeader(
                                     group = section.group,
                                     count = section.tools.size,
+                                    isEnglish = isEnglish,
                                     onSelectGroup = { selectedGroupName = section.group.name }
                                 )
                             }
@@ -388,49 +419,75 @@ fun CatalogScreen(
 }
 
 @Composable
-private fun CatalogSectionHeader(group: ToolGroup, count: Int, onSelectGroup: () -> Unit) {
+private fun CatalogSectionHeader(group: ToolGroup, count: Int, isEnglish: Boolean, onSelectGroup: () -> Unit) {
     val accent = group.accentColor()
     val safeAccent = HariMuThemeTokens.semantic.contrastSafeAccent(accent)
     val spacing = HariMuThemeTokens.spacing
+    val icons = HariMuThemeTokens.icons
 
+    // Arah desain ke-9 (11-CATALOG §3.2): baris seksi mengikuti bahasa kartu grup v8
+    // (GroupGridCard/GroupHeader) — seluruh baris bisa diklik (min 48 dp), bukan hanya
+    // teks "Aksi" yang sempit. Lencana jumlah kini memakai tool_count_label seperti
+    // GroupHeader; chevron menggantikan teks "Aksi".
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = spacing.xs)
+            .heightIn(min = HariMuThemeTokens.controls.minTouchTarget)
+            .clip(HariMuThemeTokens.shapes.card)
+            .clickable(role = Role.Button, onClick = onSelectGroup)
+            .padding(top = spacing.xs, bottom = spacing.xxs)
             .testTag("catalog_section_${group.name}"),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(spacing.xs)
+        horizontalArrangement = Arrangement.spacedBy(spacing.sm)
     ) {
-        Icon(
-            imageVector = group.icon(),
-            contentDescription = null,
-            tint = safeAccent,
-            modifier = Modifier.size(HariMuThemeTokens.icons.md)
-        )
-        Text(
-            text = stringResource(group.titleRes),
-            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f)
-        )
+        Box(
+            modifier = Modifier
+                .size(icons.tile)
+                .clip(HariMuThemeTokens.shapes.iconTile)
+                .background(accent.copy(alpha = 0.14f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = group.icon(),
+                contentDescription = null,
+                tint = safeAccent,
+                modifier = Modifier.size(icons.lg)
+            )
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = stringResource(group.titleRes),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = group.subtitle(isEnglish),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
         Surface(
             shape = HariMuThemeTokens.shapes.badge,
             color = accent.copy(alpha = 0.12f),
             border = BorderStroke(HariMuThemeTokens.borders.hairline, accent.copy(alpha = 0.34f))
         ) {
             Text(
-                text = count.toString(),
+                text = stringResource(R.string.tool_count_label, count),
                 style = MonoTextStyle.copy(fontWeight = FontWeight.Bold),
                 color = safeAccent,
-                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                maxLines = 1,
+                modifier = Modifier.padding(horizontal = spacing.xs, vertical = spacing.xxs)
             )
         }
-        HariMuTextAction(
-            text = stringResource(R.string.catalog_filter_group_action),
-            onClick = onSelectGroup,
-            color = safeAccent
+        Icon(
+            imageVector = Icons.Filled.ChevronRight,
+            contentDescription = stringResource(R.string.cd_open_group),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(icons.sm)
         )
     }
 }
@@ -447,30 +504,24 @@ private fun CatalogStudioLaunchers(
     onOpenUniversalConverter: (() -> Unit)?
 ) {
     if (group == ToolGroup.VIDEO && onOpenVideoForge != null) {
-        OutlinedButton(
+        HariMuSecondaryButton(
+            text = stringResource(R.string.video_forge_title),
             onClick = onOpenVideoForge,
+            icon = Icons.Filled.MovieCreation,
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 48.dp)
                 .testTag("catalog_open_video_forge_btn")
-        ) {
-            Icon(Icons.Filled.MovieCreation, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(stringResource(R.string.video_forge_title))
-        }
+        )
     }
     if (group == ToolGroup.AUDIO && onOpenAudioForge != null) {
-        OutlinedButton(
+        HariMuSecondaryButton(
+            text = stringResource(R.string.audio_forge_title),
             onClick = onOpenAudioForge,
+            icon = Icons.Filled.GraphicEq,
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 48.dp)
                 .testTag("catalog_open_audio_forge_btn")
-        ) {
-            Icon(Icons.Filled.GraphicEq, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(stringResource(R.string.audio_forge_title))
-        }
+        )
     }
     if (group == ToolGroup.IMAGE && (onOpenImageForge != null || onOpenImageMatrix != null)) {
         Row(
@@ -478,38 +529,24 @@ private fun CatalogStudioLaunchers(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             if (onOpenImageForge != null) {
-                OutlinedButton(
+                HariMuSecondaryButton(
+                    text = stringResource(R.string.image_forge_title),
                     onClick = onOpenImageForge,
+                    icon = Icons.Filled.PhotoLibrary,
                     modifier = Modifier
                         .weight(1f)
-                        .heightIn(min = 48.dp)
                         .testTag("catalog_open_image_forge_btn")
-                ) {
-                    Icon(Icons.Filled.PhotoLibrary, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        text = stringResource(R.string.image_forge_title),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
+                )
             }
             if (onOpenImageMatrix != null) {
-                OutlinedButton(
+                HariMuSecondaryButton(
+                    text = stringResource(R.string.image_matrix_title),
                     onClick = onOpenImageMatrix,
+                    icon = Icons.Filled.Layers,
                     modifier = Modifier
                         .weight(1f)
-                        .heightIn(min = 48.dp)
                         .testTag("catalog_open_image_matrix_btn")
-                ) {
-                    Icon(Icons.Filled.Layers, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        text = stringResource(R.string.image_matrix_title),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
+                )
             }
         }
     }
@@ -519,56 +556,35 @@ private fun CatalogStudioLaunchers(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             if (onOpenPdfVault != null) {
-                OutlinedButton(
+                HariMuSecondaryButton(
+                    text = stringResource(R.string.pdf_vault_title),
                     onClick = onOpenPdfVault,
+                    icon = Icons.Filled.ViewAgenda,
                     modifier = Modifier
                         .weight(1f)
-                        .heightIn(min = 48.dp)
                         .testTag("catalog_open_pdf_vault_btn")
-                ) {
-                    Icon(Icons.Filled.ViewAgenda, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        text = stringResource(R.string.pdf_vault_title),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
+                )
             }
             if (onOpenPdfStudio != null) {
-                OutlinedButton(
+                HariMuSecondaryButton(
+                    text = stringResource(R.string.pdf_vault_open_studio),
                     onClick = onOpenPdfStudio,
+                    icon = Icons.Filled.PictureAsPdf,
                     modifier = Modifier
                         .weight(1f)
-                        .heightIn(min = 48.dp)
                         .testTag("catalog_open_pdf_studio_btn")
-                ) {
-                    Icon(Icons.Filled.PictureAsPdf, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        text = stringResource(R.string.pdf_vault_open_studio),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
+                )
             }
         }
     }
     if (group == ToolGroup.CONVERTER && onOpenUniversalConverter != null) {
-        OutlinedButton(
+        HariMuSecondaryButton(
+            text = stringResource(R.string.converter_catalog_open_studio),
             onClick = onOpenUniversalConverter,
+            icon = Icons.Filled.SwapHoriz,
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 48.dp)
                 .testTag("catalog_open_converter_btn")
-        ) {
-            Icon(Icons.Filled.SwapHoriz, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(
-                text = stringResource(R.string.converter_catalog_open_studio),
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
+        )
     }
 }

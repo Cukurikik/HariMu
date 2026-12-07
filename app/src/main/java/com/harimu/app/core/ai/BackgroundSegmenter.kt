@@ -57,11 +57,14 @@ data class BackgroundRemovalResult(
 ) {
     fun engineSummary(isEnglish: Boolean): String = when {
         fallbackFromFull -> {
+            // Pesan eksplisit: hasil yang diterima pengguna adalah mode
+            // Dasar, BUKAN Penuh — termasuk alasan singkat kegagalan ML Kit.
+            // Jangan pernah menulis seolah hasil fallback ini "Penuh".
             val reason = fallbackReason?.takeIf { it.isNotBlank() }?.let { " ($it)" }.orEmpty()
             if (isEnglish) {
-                "Fallback to Basic (flood fill) after ML Kit failed$reason"
+                "Result: Basic mode (flood fill), not Full — ML Kit failed$reason"
             } else {
-                "Fallback otomatis ke Dasar (flood fill) karena ML Kit gagal$reason"
+                "Hasil: mode Dasar (flood fill), bukan Penuh — ML Kit gagal$reason"
             }
         }
         isEnglish -> engineUsed.labelEn

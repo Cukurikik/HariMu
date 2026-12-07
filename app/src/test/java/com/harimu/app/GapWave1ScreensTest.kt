@@ -1,5 +1,7 @@
 package com.harimu.app
 
+import android.Manifest
+import android.content.Context
 import android.content.ContextWrapper
 import android.content.res.Configuration
 import android.content.res.Resources
@@ -8,6 +10,9 @@ import android.view.ViewGroup
 import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.activity.compose.setContent
+import androidx.camera.core.ImageAnalysis
+import androidx.camera.core.Preview
+import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
@@ -22,11 +27,15 @@ import androidx.compose.ui.semantics.getAllSemanticsNodes
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.Density
+import androidx.lifecycle.LifecycleOwner
+import androidx.test.core.app.ApplicationProvider
+import com.google.common.util.concurrent.ListenableFuture
 import com.harimu.app.core.design.HariMuTheme
 import com.harimu.app.core.design.ThemeMode
 import com.harimu.app.core.toolapi.DedicatedScreenRoute
 import com.harimu.app.core.toolapi.ToolRegistry
 import com.harimu.app.feature.studios.PasswordGeneratorScreen
+import com.harimu.app.feature.studios.QrCameraBinder
 import com.harimu.app.feature.studios.QrScannerScreen
 import com.harimu.app.feature.studios.UnitConverterScreen
 import java.util.Locale
@@ -39,6 +48,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowLooper
@@ -164,6 +174,46 @@ class GapWave1ScreensTest {
             flushMainUi(activity)
             val nodes = collectSemanticsNodes(activity.window.decorView)
             assertNotNull(findByTag(nodes, "qr_pick_gallery_button"))
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp")
+    fun qrScannerScreen_tabPindai_kameraGagal_menampilkanPesanError() {
+        val failingBinder = object : QrCameraBinder {
+            override suspend fun bind(
+                providerFuture: ListenableFuture<ProcessCameraProvider>,
+                lifecycleOwner: LifecycleOwner,
+                preview: Preview,
+                analysis: ImageAnalysis
+            ): Unit = throw IllegalStateException("Kamera dipakai aplikasi lain")
+        }
+        withMainActivity { activity ->
+            val appContext = ApplicationProvider.getApplicationContext<Context>()
+            shadowOf(appContext.packageManager).grantPermissions(Manifest.permission.CAMERA)
+            val container = (activity.application as HariMuApp).container
+            setTestContent(activity, isEnglish = false) {
+                QrScannerScreen(container, isEnglish = false, cameraBinder = failingBinder) {}
+            }
+            val tab = findByTag(collectSemanticsNodes(activity.window.decorView), "qr_tab_scan")
+            assertNotNull("Expected qr_tab_scan", tab)
+            clickNode(tab!!)
+            flushMainUi(activity)
+            val start = scrollUntilTag(activity, "qr_start_camera_button")
+            assertNotNull("Expected qr_start_camera_button", start)
+            clickNode(start!!)
+            flushMainUi(activity)
+            flushMainUi(activity)
+            val nodes = collectSemanticsNodes(activity.window.decorView)
+            assertNotNull(
+                "Expected qr_camera_error saat bind kamera gagal",
+                findByTag(nodes, "qr_camera_error")
+            )
+            val texts = collectAllText(nodes)
+            assertTrue(
+                "Pesan error kamera harus terbaca pengguna",
+                texts.any { it.contains("Kamera tidak dapat dibuka") }
+            )
         }
     }
 

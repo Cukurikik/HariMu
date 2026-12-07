@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.util.Log
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -61,6 +62,8 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.LifecycleOwner
+import com.google.common.util.concurrent.ListenableFuture
 import com.harimu.app.AppContainer
 import com.harimu.app.R
 import com.harimu.app.core.design.HariMuStatusBanner
@@ -89,9 +92,52 @@ import kotlinx.coroutines.withContext
  * ([QrBitmaps.decodeQrBitmap]). Semua on-device; hasil pindaian tidak
  * disimpan tanpa izin. QR Wi-Fi menampilkan peringatan: kata sandi
  * Wi-Fi ikut terbagi dalam kode QR.
+ *
+ * Kegagalan kamera (provider gagal diambil / bind gagal — kamera tidak
+ * ada, dipakai aplikasi lain, init CameraX gagal) TIDAK ditelan:
+ * [QrScanPane] menampilkannya sebagai banner error dan mematikan
+ * kamera agar pengguna bisa mencoba lagi.
  */
+
+/**
+ * Seam injeksi untuk binding kamera QR: produksi memakai CameraX
+ * ([DefaultQrCameraBinder]), test memakai palsu yang mengembalikan
+ * kegagalan deterministik tanpa menyentuh hardware.
+ */
+interface QrCameraBinder {
+    suspend fun bind(
+        providerFuture: ListenableFuture<ProcessCameraProvider>,
+        lifecycleOwner: LifecycleOwner,
+        preview: Preview,
+        analysis: ImageAnalysis
+    )
+}
+
+object DefaultQrCameraBinder : QrCameraBinder {
+    override suspend fun bind(
+        providerFuture: ListenableFuture<ProcessCameraProvider>,
+        lifecycleOwner: LifecycleOwner,
+        preview: Preview,
+        analysis: ImageAnalysis
+    ) {
+        val provider = withContext(Dispatchers.IO) { providerFuture.get() }
+        provider.unbindAll()
+        provider.bindToLifecycle(
+            lifecycleOwner,
+            CameraSelector.DEFAULT_BACK_CAMERA,
+            preview,
+            analysis
+        )
+    }
+}
+
 @Composable
-fun QrScannerScreen(container: AppContainer, isEnglish: Boolean, onBack: () -> Unit) {
+fun QrScannerScreen(
+    container: AppContainer,
+    isEnglish: Boolean,
+    cameraBinder: QrCameraBinder = DefaultQrCameraBinder,
+    onBack: () -> Unit
+) {
     var tab by remember { mutableStateOf(QrTab.CREATE) }
     val spacing = HariMuThemeTokens.spacing
     UtilityScreenScaffold(
@@ -122,7 +168,7 @@ fun QrScannerScreen(container: AppContainer, isEnglish: Boolean, onBack: () -> U
             }
             when (tab) {
                 QrTab.CREATE -> QrCreatePane(container)
-                QrTab.SCAN -> QrScanPane()
+                QrTab.SCAN -> QrScanPane(cameraBinder)
             }
         }
     }
@@ -392,7 +438,7 @@ private fun wifiSecurityLabel(security: QrCodeEngine.WifiSecurity): String {
 }
 
 @Composable
-private fun QrScanPane() {
+private fun QrScanPane(cameraBinder: QrCameraBinder = DefaultQrCameraBinder) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val spacing = HariMuThemeTokens.spacing
@@ -406,6 +452,9 @@ private fun QrScanPane() {
     var previewView by remember { mutableStateOf<PreviewView?>(null) }
     var scannedText by remember { mutableStateOf<String?>(null) }
     var scanError by remember { mutableStateOf<String?>(null) }
+    // Pesan error kamera (provider/bind gagal) — ditampilkan sebagai banner,
+    // bukan ditelan diam-diam; kamera dimatikan agar pengguna bisa coba lagi.
+    var cameraError by remember { mutableStateOf<String?>(null) }
 
     val cameraProviderFuture = remember { ProcessCameraProvider.getInstance(context) }
     val analysisExecutor = remember { Executors.newSingleThreadExecutor() }
@@ -433,37 +482,37 @@ private fun QrScanPane() {
     }
 
     // Bind kamera saat pratinjau siap + kamera aktif; lepas saat keluar.
+    // Kegagalan provider/bind (kamera tidak ada, dipakai aplikasi lain,
+    // init CameraX gagal) ditampilkan ke pengguna — layar tidak boleh diam.
     LaunchedEffect(previewView, cameraActive) {
         val pv = previewView ?: return@LaunchedEffect
         if (!cameraActive) return@LaunchedEffect
-        val provider = withContext(Dispatchers.IO) { cameraProviderFuture.get() }
-        val preview = Preview.Builder().build().also {
-            it.setSurfaceProvider(pv.surfaceProvider)
-        }
-        val analysis = ImageAnalysis.Builder()
-            .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
-            .build()
-        analysis.setAnalyzer(analysisExecutor) { proxy ->
-            if (scannedText == null) {
-                val bytes = yuvPlaneBytes(proxy)
-                val decoded = QrCodeEngine.decodeQrYuv(bytes, proxy.width, proxy.height)
-                if (decoded != null) {
-                    ContextCompat.getMainExecutor(context).execute {
-                        scannedText = decoded
-                        cameraActive = false
+        cameraError = null
+        runCatching {
+            val preview = Preview.Builder().build().also {
+                it.setSurfaceProvider(pv.surfaceProvider)
+            }
+            val analysis = ImageAnalysis.Builder()
+                .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                .build()
+            analysis.setAnalyzer(analysisExecutor) { proxy ->
+                if (scannedText == null) {
+                    val bytes = yuvPlaneBytes(proxy)
+                    val decoded = QrCodeEngine.decodeQrYuv(bytes, proxy.width, proxy.height)
+                    if (decoded != null) {
+                        ContextCompat.getMainExecutor(context).execute {
+                            scannedText = decoded
+                            cameraActive = false
+                        }
                     }
                 }
+                proxy.close()
             }
-            proxy.close()
-        }
-        runCatching {
-            provider.unbindAll()
-            provider.bindToLifecycle(
-                lifecycleOwner,
-                CameraSelector.DEFAULT_BACK_CAMERA,
-                preview,
-                analysis
-            )
+            cameraBinder.bind(cameraProviderFuture, lifecycleOwner, preview, analysis)
+        }.onFailure { error ->
+            Log.w("QrScannerScreen", "Kamera gagal dibuka", error)
+            cameraActive = false
+            cameraError = context.getString(R.string.qr_camera_error)
         }
     }
     DisposableEffect(Unit) {
@@ -482,6 +531,15 @@ private fun QrScanPane() {
         verticalArrangement = Arrangement.spacedBy(spacing.md)
     ) {
         item { Spacer(Modifier.height(spacing.xs)) }
+        cameraError?.let {
+            item {
+                HariMuStatusBanner(
+                    message = it,
+                    tone = StatusTone.ERROR,
+                    modifier = Modifier.testTag("qr_camera_error")
+                )
+            }
+        }
         if (scannedText == null) {
             item {
                 UtilitySectionCard {

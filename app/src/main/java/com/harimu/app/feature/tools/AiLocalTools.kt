@@ -186,13 +186,17 @@ private fun localBackgroundRemoverTool(): Tool = object : Tool {
         ImageIO.encode(outcome.bitmap, dest, "PNG", 100)
         val size = "${outcome.bitmap.width}×${outcome.bitmap.height}"
         outcome.bitmap.recycle()
+        val engineLine = "Engine: ${outcome.engineSummary(ctx.isEnglish)}"
+        val sizeLine = "$size • latar ${if (bg.isBlank()) "transparan" else bg} • " +
+            ctx.storage.formatBytes(dest.length())
         emit(
             ToolProgress.Done(
                 ToolResult(
                     outputs = listOf(ToolOutputFile(dest, "image/png", dest.name)),
-                    summary = "$size • latar ${if (bg.isBlank()) "transparan" else bg} • " +
-                        "${ctx.storage.formatBytes(dest.length())}\n" +
-                        "Engine: ${outcome.engineSummary(ctx.isEnglish)}"
+                    // Saat fallback, baris engine (yang menyatakan hasil
+                    // adalah mode Dasar, bukan Penuh) dibaca pertama —
+                    // bukan terkubur di akhir ringkasan.
+                    summary = if (outcome.fallbackFromFull) "$engineLine\n$sizeLine" else "$sizeLine\n$engineLine"
                 )
             )
         )

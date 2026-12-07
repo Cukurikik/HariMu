@@ -844,7 +844,6 @@
     <string name="catalog_filter_cap_model">Model</string>
     <string name="catalog_filter_cap_on_device">On-Device</string>
     <string name="catalog_filter_cap_online">Online</string>
-    <string name="catalog_filter_group_action">Aksi</string>
     <string name="catalog_reset_filters">Atur Ulang Filter</string>
     <string name="catalog_results_summary">%1$d / %2$d tool</string>
     <string name="catalog_sort_az">A-Z</string>
@@ -1043,7 +1042,7 @@
     <string name="image_matrix_msg_export_saving">Menyimpan…</string>
     <string name="image_matrix_msg_export_summary">Ringkasan Ekspor</string>
     <string name="image_matrix_msg_max_images">Maksimal gambar tercapai.</string>
-    <string name="image_matrix_msg_remove_bg_done">Hapus latar belakang selesai.</string>
+    <string name="image_matrix_msg_remove_bg_done">Hapus latar belakang selesai. %1$s</string>
     <string name="image_matrix_msg_remove_bg_failed">Gagal menghapus latar belakang.</string>
     <string name="image_matrix_msg_text_empty">Teks kosong.</string>
     <string name="image_matrix_new_text_label">Teks Baru</string>
@@ -1493,6 +1492,7 @@
     <string name="qr_saved_toast">Tersimpan: %1$s</string>
     <string name="qr_save_failed_toast">Gagal menyimpan PNG.</string>
     <string name="qr_scan_hint">Arahkan kamera ke kode QR, atau pilih gambar dari galeri.</string>
+    <string name="qr_camera_error">Kamera tidak dapat dibuka. Pastikan perangkat punya kamera dan tidak sedang dipakai aplikasi lain, lalu coba lagi.</string>
     <string name="qr_start_camera_button">Aktifkan Kamera</string>
     <string name="qr_pick_gallery">Pilih dari Galeri</string>
     <string name="qr_no_qr_found">Tidak ada kode QR yang terbaca dari gambar ini.</string>

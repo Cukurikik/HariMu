@@ -583,7 +583,7 @@
     <string name="image_matrix_msg_export_saving">Saving…</string>
     <string name="image_matrix_msg_export_summary">Export Summary</string>
     <string name="image_matrix_msg_max_images">Maximum image limit reached.</string>
-    <string name="image_matrix_msg_remove_bg_done">Background removed.</string>
+    <string name="image_matrix_msg_remove_bg_done">Background removed. %1$s</string>
     <string name="image_matrix_msg_remove_bg_failed">Failed to remove background.</string>
     <string name="image_matrix_msg_text_empty">Text cannot be empty.</string>
     <string name="image_matrix_new_text_label">New Text</string>
@@ -861,7 +861,6 @@
     <string name="catalog_filter_cap_model">Model</string>
     <string name="catalog_filter_cap_on_device">On-Device</string>
     <string name="catalog_filter_cap_online">Online</string>
-    <string name="catalog_filter_group_action">Action</string>
     <string name="catalog_reset_filters">Reset Filters</string>
     <string name="catalog_results_summary">%1$d / %2$d tools</string>
     <string name="catalog_sort_az">A-Z</string>
@@ -1479,6 +1478,7 @@
     <string name="qr_saved_toast">Saved: %1$s</string>
     <string name="qr_save_failed_toast">Failed to save the PNG.</string>
     <string name="qr_scan_hint">Point the camera at a QR code, or pick an image from the gallery.</string>
+    <string name="qr_camera_error">Camera could not be opened. Make sure the device has a camera and no other app is using it, then try again.</string>
     <string name="qr_start_camera_button">Enable Camera</string>
     <string name="qr_pick_gallery">Pick from Gallery</string>
     <string name="qr_no_qr_found">No QR code could be read from this image.</string>

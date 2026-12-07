@@ -620,6 +620,9 @@ private fun batchTool(): Tool = object : Tool {
         var success = 0
         var failed = 0
         var skipped = 0
+        // Jumlah file Hapus Latar yang jatuh ke mode Dasar karena ML Kit
+        // gagal — dilaporkan di ringkasan akhir, bukan hanya di CSV.
+        var fallbackCount = 0
 
         ZipOutputStream(FileOutputStream(dest)).use { zip ->
             input.uris.forEachIndexed { index, uri ->
@@ -695,6 +698,7 @@ private fun batchTool(): Tool = object : Tool {
                                             source = bitmap,
                                             request = BackgroundRemovalRequest(mode = mode)
                                         )
+                                        if (outcome.fallbackFromFull) fallbackCount++
                                         bgDetail = outcome.engineSummary(ctx.isEnglish)
                                         outcome.bitmap
                                     }
@@ -732,13 +736,22 @@ private fun batchTool(): Tool = object : Tool {
         }
 
         val text = report.toString()
+        val fallbackNote = if (fallbackCount > 0) {
+            if (ctx.isEnglish) {
+                " • $fallbackCount file(s) used Basic mode (fallback from Full — see laporan_batch.csv)"
+            } else {
+                " • $fallbackCount file memakai mode Dasar (fallback dari Penuh — lihat laporan_batch.csv)"
+            }
+        } else {
+            ""
+        }
         emit(
             ToolProgress.Done(
                 ToolResult(
                     outputs = listOf(ToolOutputFile(dest, "application/zip", dest.name)),
                     textOutput = text,
                     summary = "Batch $operation: $success sukses, $failed gagal, $skipped ditunda " +
-                        "dari ${input.uris.size} file (${ctx.storage.formatBytes(dest.length())})"
+                        "dari ${input.uris.size} file (${ctx.storage.formatBytes(dest.length())})$fallbackNote"
                 )
             )
         )

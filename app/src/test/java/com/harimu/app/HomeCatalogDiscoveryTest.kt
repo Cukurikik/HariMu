@@ -346,6 +346,40 @@ class HomeCatalogDiscoveryTest {
 
     @Test
     @Config(qualifiers = "w360dp-h640dp")
+    fun catalogSectionHeaderClickSelectsGroup() {
+        // Arah desain ke-9 (11-CATALOG §3.2 + §6): seluruh baris header seksi bisa
+        // diklik (bukan hanya teks "Aksi") dan lencana jumlah memakai tool_count_label.
+        withMainActivity { activity ->
+            setTestContent(activity, isEnglish = true) {
+                CatalogScreen(
+                    initialGroup = null,
+                    isEnglish = true,
+                    favoriteIds = emptySet(),
+                    onOpenTool = {},
+                    onToggleFavorite = {}
+                )
+            }
+
+            val initialNodes = collectSemanticsNodes(activity.window.decorView)
+            assertNotNull(findByTag(initialNodes, "catalog_section_CORE"))
+            // Lencana jumlah CORE memakai tool_count_label: "32 tools" (EN).
+            assertTrue(
+                collectAllText(initialNodes).any { it.contains("32 tools") }
+            )
+
+            // Ketuk baris header seksi (di mana saja) memilih grup CORE.
+            clickNode(findByTag(initialNodes, "catalog_section_CORE")!!)
+            val groupNodes = waitUntilNodes(activity) { nodes ->
+                findByTag(nodes, "catalog_section_CORE") == null &&
+                    findByTag(nodes, "catalog_clear_filters_inline") != null
+            }
+            assertNull(findByTag(groupNodes, "catalog_section_CORE"))
+            assertNotNull(findByTag(groupNodes, "catalog_clear_filters_inline"))
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp")
     fun homeEmptySearchClearsAndDiscoveryNavigationWorks() {
         withMainActivity { activity ->
             val container = (activity.application as HariMuApp).container

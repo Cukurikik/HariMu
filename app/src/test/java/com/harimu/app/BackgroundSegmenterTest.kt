@@ -2,6 +2,7 @@ package com.harimu.app
 
 import android.app.Application
 import android.content.Context
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Color
 import androidx.test.core.app.ApplicationProvider
@@ -12,6 +13,7 @@ import com.harimu.app.core.ai.BasicFloodFillSegmenter
 import com.harimu.app.core.ai.ResilientBackgroundSegmenter
 import com.harimu.app.core.ai.SegmentationEngineUsed
 import com.harimu.app.core.ai.SegmentationMode
+import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -144,6 +146,76 @@ class BackgroundSegmenterTest {
         assertEquals(255, Color.alpha(outcome.bitmap.getPixel(12, 12)))
         outcome.bitmap.recycle()
         src.recycle()
+    }
+
+    @Test
+    fun engineSummaryFallbackMenyebutBukanPenuhDanAlasan() = runBlocking {
+        val failingFull = object : BackgroundSegmenter {
+            override val engineKind = SegmentationEngineUsed.MLKIT_SUBJECT
+            override suspend fun segment(context: Context, source: Bitmap, request: BackgroundRemovalRequest): Bitmap =
+                throw IllegalStateException("Play Services tidak tersedia")
+        }
+
+        val src = sampleScene()
+        val outcome = ResilientBackgroundSegmenter(failingFull, BasicFloodFillSegmenter).removeBackground(
+            context = context,
+            source = src,
+            request = BackgroundRemovalRequest(mode = SegmentationMode.FULL)
+        )
+        val summaryId = outcome.engineSummary(false)
+        assertTrue("Ringkasan ID harus menyebut mode Dasar", summaryId.contains("Dasar"))
+        assertTrue("Ringkasan ID harus menegaskan bukan Penuh", summaryId.contains("bukan Penuh"))
+        assertTrue("Ringkasan ID harus membawa alasan", summaryId.contains("Play Services"))
+        val summaryEn = outcome.engineSummary(true)
+        assertTrue("Ringkasan EN harus menyebut Basic", summaryEn.contains("Basic"))
+        assertTrue("Ringkasan EN harus menegaskan not Full", summaryEn.contains("not Full"))
+        outcome.bitmap.recycle()
+        src.recycle()
+    }
+
+    @Test
+    fun engineSummaryTanpaFallbackMenyebutEngineDipakai() = runBlocking {
+        val fakeFull = object : BackgroundSegmenter {
+            override val engineKind = SegmentationEngineUsed.MLKIT_SUBJECT
+            override suspend fun segment(context: Context, source: Bitmap, request: BackgroundRemovalRequest): Bitmap =
+                Bitmap.createBitmap(source.width, source.height, Bitmap.Config.ARGB_8888)
+        }
+
+        val src = sampleScene()
+        val outcome = ResilientBackgroundSegmenter(fakeFull, BasicFloodFillSegmenter).removeBackground(
+            context = context,
+            source = src,
+            request = BackgroundRemovalRequest(mode = SegmentationMode.FULL)
+        )
+        assertEquals("Penuh (ML Kit Subject Segmentation)", outcome.engineSummary(false))
+        assertEquals("Full (ML Kit Subject Segmentation)", outcome.engineSummary(true))
+        outcome.bitmap.recycle()
+        src.recycle()
+    }
+
+    @Test
+    fun imageMatrixDoneMessageMenyertakanRingkasanEngine() {
+        // Regresi: string image_matrix_msg_remove_bg_done dulu tanpa %1$s,
+        // sehingga ImageMatrixViewModel mengirim engineSummary tapi pesannya
+        // hilang — pengguna hanya melihat "Hapus latar belakang selesai."
+        val idContext = context.createConfigurationContext(
+            Configuration(context.resources.configuration).apply { setLocale(Locale.forLanguageTag("id")) }
+        )
+        val idMessage = idContext.getString(R.string.image_matrix_msg_remove_bg_done, "Penuh (ML Kit)")
+        assertTrue("Pesan ID harus menyertakan ringkasan engine", idMessage.contains("Penuh (ML Kit)"))
+        assertTrue(
+            "Pesan ID harus ter-resolve ke locale id",
+            idMessage.startsWith("Hapus latar belakang selesai.")
+        )
+        val enContext = context.createConfigurationContext(
+            Configuration(context.resources.configuration).apply { setLocale(Locale.ENGLISH) }
+        )
+        val enMessage = enContext.getString(R.string.image_matrix_msg_remove_bg_done, "Full (ML Kit)")
+        assertTrue("Pesan EN harus menyertakan ringkasan engine", enMessage.contains("Full (ML Kit)"))
+        assertTrue(
+            "Pesan EN harus ter-resolve ke locale en",
+            enMessage.startsWith("Background removed.")
+        )
     }
 
     @Test(expected = CancellationException::class)
