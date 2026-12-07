@@ -69,8 +69,49 @@ jobs:
       - name: Run Android Lint
         run: gradle lintDebug
 
-      - name: Build release APK (R8, unsigned unless secrets are set)
+      # Signing rilis (DECISIONS.md butir 64): keystore rilis di-decode dari
+      # secret HARIMU_KEYSTORE_BASE64; bila secret belum ada, langkah ini
+      # di-skip dan release tetap ter-build unsigned (perilaku lama).
+      - name: Prepare release keystore
+        if: ${{ secrets.HARIMU_KEYSTORE_BASE64 != '' }}
+        env:
+          KEYSTORE_BASE64: ${{ secrets.HARIMU_KEYSTORE_BASE64 }}
+        run: |
+          set -euo pipefail
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/harimu-release.keystore"
+          echo "HARIMU_KEYSTORE_FILE=$RUNNER_TEMP/harimu-release.keystore" >> "$GITHUB_ENV"
+          echo "HARIMU_SIGNED=true" >> "$GITHUB_ENV"
+
+      - name: Build release APK (R8, signed when secrets are set)
+        env:
+          HARIMU_KEYSTORE_PASSWORD: ${{ secrets.HARIMU_KEYSTORE_PASSWORD }}
+          HARIMU_KEY_ALIAS: harimu-release
+          HARIMU_KEY_PASSWORD: ${{ secrets.HARIMU_KEY_PASSWORD }}
         run: gradle assembleRelease
+
+      # Verifikasi tanda tangan APK universal: gagalkan job bila APK
+      # ter-signing debug atau oleh kunci yang bukan CN=ANDIKA.
+      # Hanya jalan bila keystore disiapkan (HARIMU_SIGNED=true).
+      # apksigner dipakai (bukan keytool -printcert -jarfile) karena
+      # keytool hanya membaca tanda tangan v1/JAR, sementara APK rilis
+      # minSdk 26 ditandatangani v2/v3 — apksigner memverifikasi semuanya.
+      - name: Verify release signature
+        if: env.HARIMU_SIGNED == 'true'
+        run: |
+          set -euo pipefail
+          APK=app/build/outputs/apk/release/app-universal-release.apk
+          SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          APKSIGNER=$(find "$SDK_DIR/build-tools" -maxdepth 2 -name apksigner -type f | sort -V | tail -1)
+          echo "apksigner: $APKSIGNER"
+          "$APKSIGNER" verify --print-certs "$APK" | tee /tmp/verify-sig.txt
+          DN=$(grep -m1 'certificate DN:' /tmp/verify-sig.txt | sed 's/^Signer #1 certificate DN: //')
+          echo "Signer DN: $DN"
+          case "$DN" in
+            *'CN=Android Debug'*) echo "ERROR: release APK is debug-signed"; exit 1 ;;
+            *'CN=ANDIKA'*) echo "Release APK signed by CN=ANDIKA." ;;
+            *) echo "ERROR: unexpected signer DN: $DN"; exit 1 ;;
+          esac
+
       - name: Upload release APK
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
