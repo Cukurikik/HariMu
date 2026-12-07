@@ -73,15 +73,14 @@ jobs:
       # secret HARIMU_KEYSTORE_BASE64; bila secret belum ada, langkah ini
       # di-skip dan release tetap ter-build unsigned (perilaku lama).
       - name: Prepare release keystore
-        if: ${{ secrets.HARIMU_KEYSTORE_BASE64 != '' }}
         env:
           KEYSTORE_BASE64: ${{ secrets.HARIMU_KEYSTORE_BASE64 }}
         run: |
           set -euo pipefail
+          if [ -z "$KEYSTORE_BASE64" ]; then echo "No release keystore secret; building unsigned."; exit 0; fi
           echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/harimu-release.keystore"
           echo "HARIMU_KEYSTORE_FILE=$RUNNER_TEMP/harimu-release.keystore" >> "$GITHUB_ENV"
           echo "HARIMU_SIGNED=true" >> "$GITHUB_ENV"
-
       - name: Build release APK (R8, signed when secrets are set)
         env:
           HARIMU_KEYSTORE_PASSWORD: ${{ secrets.HARIMU_KEYSTORE_PASSWORD }}
