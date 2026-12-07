@@ -20,12 +20,14 @@ import com.tom_roush.pdfbox.pdmodel.PDPage
 import com.tom_roush.pdfbox.pdmodel.PDPageContentStream
 import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
 import com.tom_roush.pdfbox.pdmodel.font.PDType1Font
+import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationWidget
 import java.io.File
 import javax.crypto.spec.SecretKeySpec
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -105,16 +107,28 @@ class PdfSignToolTest {
         terminal ?: error("Tool tidak menghasilkan Done")
     }
 
-    private fun signInput(file: File, alias: String, signerName: String = "Andi Wijaya") = ToolInput(
-        uris = listOf(Uri.fromFile(file)),
-        params = mapOf(
-            "mode" to "Tandatangani",
-            "keyAlias" to alias,
-            "signerName" to signerName,
-            "reason" to "",
-            "location" to ""
+    private fun signInput(file: File, alias: String, signerName: String = "Andi Wijaya", visual: Boolean? = null) =
+        ToolInput(
+            uris = listOf(Uri.fromFile(file)),
+            params = mapOf(
+                "mode" to "Tandatangani",
+                "keyAlias" to alias,
+                "signerName" to signerName,
+                "reason" to "",
+                "location" to ""
+            ) + (if (visual == null) emptyMap() else mapOf("visual" to visual))
         )
-    )
+
+    private fun signatureWidgetCount(file: File): Int {
+        PDDocument.load(file).use { doc ->
+            var count = 0
+            for (pageIndex in 0 until doc.numberOfPages) {
+                count += doc.getPage(pageIndex).annotations
+                    .filterIsInstance<PDAnnotationWidget>().size
+            }
+            return count
+        }
+    }
 
     private fun verifyInput(file: File) = ToolInput(
         uris = listOf(Uri.fromFile(file)),
@@ -183,6 +197,65 @@ class PdfSignToolTest {
         assertTrue(result.outputs.isEmpty())
         assertTrue(result.textOutput?.contains("tidak memiliki tanda tangan digital") == true)
         assertTrue(result.summary.contains("Tidak ada tanda tangan digital"))
+    }
+
+    @Test
+    fun toolSignsPdf_visualOnByDefault() {
+        val source = File(app.cacheDir, "tool_visual_default_plain.pdf")
+        createSamplePdf(source, "Dokumen uji visual default tool")
+        val tool = ToolRegistry.findById("PDF-22")!!
+        val result = runTool(tool, signInput(source, "kunci-rsa"))
+        assertEquals(1, result.outputs.size)
+        val signed = result.outputs.first().file
+        assertEquals("Visual default menyala: satu widget harus ada", 1, signatureWidgetCount(signed))
+        assertTrue(result.summary.contains("tampilan visual di halaman terakhir"))
+        val checks = PdfSignatureEngine.verifyPdfSignatures(app, signed)
+        assertEquals(1, checks.size)
+        assertTrue(checks.first().valid)
+    }
+
+    @Test
+    fun toolSignsPdf_visualOff_hasNoWidget() {
+        val source = File(app.cacheDir, "tool_visual_off_plain.pdf")
+        createSamplePdf(source, "Dokumen uji visual mati tool")
+        val tool = ToolRegistry.findById("PDF-22")!!
+        val result = runTool(tool, signInput(source, "kunci-rsa", visual = false))
+        assertEquals(1, result.outputs.size)
+        val signed = result.outputs.first().file
+        assertEquals("Visual mati: tidak boleh ada widget", 0, signatureWidgetCount(signed))
+        assertFalse("Ringkasan tidak boleh menyebut tampilan visual", result.summary.contains("tampilan visual"))
+        val checks = PdfSignatureEngine.verifyPdfSignatures(app, signed)
+        assertEquals(1, checks.size)
+        assertTrue(checks.first().valid)
+    }
+
+    @Test
+    fun toolVerifyMode_ignoresVisualParam() {
+        val source = File(app.cacheDir, "tool_visual_verify_plain.pdf")
+        createSamplePdf(source, "Dokumen uji verifikasi visual tool")
+        val key = VaultCryptoEngine.generateKey("kunci-visual-verify", "RSA", 2048)
+        val signed = File(app.cacheDir, "tool_visual_verify_signed.pdf")
+        PdfSignatureEngine.signPdf(
+            app,
+            app.container.storage,
+            Uri.fromFile(source),
+            signed,
+            key,
+            "Andi Wijaya",
+            "",
+            ""
+        )
+        val tool = ToolRegistry.findById("PDF-22")!!
+        val result = runTool(
+            tool,
+            ToolInput(
+                uris = listOf(Uri.fromFile(signed)),
+                params = mapOf("mode" to "Verifikasi", "visual" to false)
+            )
+        )
+        assertTrue("Mode Verifikasi tidak menghasilkan berkas output", result.outputs.isEmpty())
+        assertTrue(result.textOutput?.contains("VALID") == true)
+        assertTrue(result.summary.contains("1 dari 1"))
     }
 
     @Test

@@ -1265,7 +1265,8 @@ fun pdfVaultTools(): List<Tool> = listOf(
             ToolParam.TextParam("keyAlias", "Alias Kunci Vault", "Vault Key Alias", ""),
             ToolParam.TextParam("signerName", "Nama Penandatangan", "Signer Name", ""),
             ToolParam.TextParam("reason", "Alasan (opsional)", "Reason (optional)", ""),
-            ToolParam.TextParam("location", "Lokasi (opsional)", "Location (optional)", "")
+            ToolParam.TextParam("location", "Lokasi (opsional)", "Location (optional)", ""),
+            ToolParam.ToggleParam("visual", "Tampilan Visual", "Visual Appearance", true)
         ),
         titleId = "Tanda Tangan Digital PDF",
         titleEn = "Sign PDF Digitally",
@@ -1341,6 +1342,7 @@ fun pdfVaultTools(): List<Tool> = listOf(
                 )
                 progress(30, if (ctx.isEnglish) "Preparing signature..." else "Menyiapkan tanda tangan...")
                 val dest = ctx.storage.createOutputFile("PDF_SIGN", "pdf")
+                val visual = input.getBoolean("visual", true)
                 val report = PdfSignatureEngine.signPdf(
                     ctx.appContext,
                     ctx.storage,
@@ -1349,17 +1351,22 @@ fun pdfVaultTools(): List<Tool> = listOf(
                     key,
                     input.getString("signerName", ""),
                     input.getString("reason", ""),
-                    input.getString("location", "")
+                    input.getString("location", ""),
+                    appearance = if (visual) PdfSignatureEngine.VisualSignatureAppearance() else null
                 )
                 ToolResult(
                     outputs = listOf(ToolOutputFile(dest, "application/pdf", dest.name)),
                     summary = if (ctx.isEnglish) {
                         "Signed by ${report.signerName} with ${report.keyAlias} (${report.keyAlgorithm}) • " +
-                            "${report.pages} pages • ${ctx.storage.formatBytes(dest.length())} • " +
+                            "${report.pages} pages" +
+                            (if (visual) " • visual appearance on the last page" else "") +
+                            " • ${ctx.storage.formatBytes(dest.length())} • " +
                             "self-signed certificate (not CA-trusted) • internal verification passed"
                     } else {
                         "Ditandatangani ${report.signerName} dengan ${report.keyAlias} (${report.keyAlgorithm}) • " +
-                            "${report.pages} halaman • ${ctx.storage.formatBytes(dest.length())} • " +
+                            "${report.pages} halaman" +
+                            (if (visual) " • tampilan visual di halaman terakhir" else "") +
+                            " • ${ctx.storage.formatBytes(dest.length())} • " +
                             "sertifikat self-signed (bukan CA) • verifikasi internal lolos"
                     }
                 )

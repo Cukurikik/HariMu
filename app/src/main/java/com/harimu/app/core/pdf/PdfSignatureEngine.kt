@@ -7,9 +7,16 @@ import com.harimu.app.core.data.VaultKeyEntity
 import com.harimu.app.core.files.FileStorageManager
 import com.harimu.app.core.security.VaultCryptoEngine
 import com.tom_roush.pdfbox.pdmodel.PDDocument
+import com.tom_roush.pdfbox.pdmodel.PDPageContentStream
+import com.tom_roush.pdfbox.pdmodel.PDResources
+import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
+import com.tom_roush.pdfbox.pdmodel.font.PDType1Font
+import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAppearanceDictionary
+import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAppearanceStream
 import com.tom_roush.pdfbox.pdmodel.interactive.digitalsignature.PDSignature
 import com.tom_roush.pdfbox.pdmodel.interactive.digitalsignature.SignatureInterface
 import com.tom_roush.pdfbox.pdmodel.interactive.digitalsignature.SignatureOptions
+import com.tom_roush.pdfbox.pdmodel.interactive.form.PDSignatureField
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -24,8 +31,10 @@ import java.security.Security
 import java.security.cert.X509Certificate
 import java.security.spec.PKCS8EncodedKeySpec
 import java.security.spec.X509EncodedKeySpec
+import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
+import java.util.Locale
 import org.bouncycastle.asn1.ASN1OctetString
 import org.bouncycastle.asn1.cms.CMSAttributes
 import org.bouncycastle.asn1.x500.X500Name
@@ -72,8 +81,11 @@ import org.bouncycastle.util.Selector
  * - Kunci privat vault TIDAK PERNAH ditulis ke disk: PEM dibuka segelnya di
  *   memori saja (`VaultCryptoEngine.exportPrivatePem`), dipakai membangun CMS,
  *   lalu dibuang bersama objek kuncinya.
- * - Tidak ada tampilan tanda tangan visual (visible appearance) di G2-B —
- *   tindak lanjut yang dicatat di laporan implementasi.
+ * - Tampilan tanda tangan visual (visible appearance) bersifat OPSIONAL
+ *   ([VisualSignatureAppearance]): bila diminta, widget anotasi tanda tangan
+ *   dibuat di halaman yang dipilih dengan kotak + teks nama, tanggal, alasan,
+ *   dan lokasi — digambar sebagai appearance stream manual (lihat
+ *   [attachVisualAppearance]). Tanpa gambar tanda tangan di v1.
  */
 object PdfSignatureEngine {
 
@@ -110,6 +122,21 @@ object PdfSignatureEngine {
         val signatureValid: Boolean,
         val valid: Boolean,
         val detail: String
+    )
+
+    /**
+     * Tampilan tanda tangan visual (tindak lanjut G2-B / PDF-22): kotak di
+     * halaman yang dipilih, berisi garis batas + teks nama penandatangan,
+     * tanggal tanda tangan (id-ID), alasan, dan lokasi. `pageIndex` null =
+     * halaman TERAKHIR; selain itu indeks 0-based. `rect` dalam poin PDF,
+     * RELATIF terhadap origin `cropBox` halaman target (sudut kiri-bawah
+     * halaman yang terlihat): titik (0,0) = `cropBox.lowerLeft`. Untuk
+     * cropBox (0,0) sama dengan koordinat absolut PDF. Tanpa gambar tanda
+     * tangan di v1.
+     */
+    data class VisualSignatureAppearance(
+        val pageIndex: Int? = null,
+        val rect: PDRectangle = PDRectangle(36f, 36f, 200f, 60f)
     )
 
     private fun ensureBcProvider() {
@@ -222,7 +249,9 @@ object PdfSignatureEngine {
      * Menandatangani PDF dengan kunci vault. Hasil ditulis sebagai incremental
      * update (dokumen asli utuh + blok tanda tangan), lalu diverifikasi internal
      * sebelum dikembalikan — bila verifikasi internal gagal, fungsi melempar dan
-     * TIDAK mengembalikan berkas yang cacat.
+     * TIDAK mengembalikan berkas yang cacat. Param `appearance` null (default)
+     * = tanda tangan tak terlihat seperti G2-B; bila diisi, widget anotasi
+     * dengan kotak + teks dibuat di halaman yang dipilih.
      */
     fun signPdf(
         context: Context,
@@ -232,7 +261,8 @@ object PdfSignatureEngine {
         key: VaultKeyEntity,
         signerName: String,
         reason: String,
-        location: String
+        location: String,
+        appearance: VisualSignatureAppearance? = null
     ): SignReport {
         require(!key.keystoreBacked) {
             "Kunci Keystore tidak dapat dipakai di sini; pilih kunci RSA/ECDSA Vault"
@@ -245,6 +275,8 @@ object PdfSignatureEngine {
         try {
             PDDocument.load(temp).use { doc ->
                 require(!doc.isEncrypted) { "PDF ini terenkripsi — dekripsi lebih dahulu dengan PDF-11" }
+                val visualTarget = appearance?.let { resolveVisualPage(doc, it) }
+                val targetPageIndex = visualTarget?.first
                 val cert = buildSelfSignedCertificate(key, jcaAlg, sigAlg, cleanSigner)
                 val privateKey = privateKeyFromVault(key, jcaAlg)
                 val signature = PDSignature().apply {
@@ -259,10 +291,26 @@ object PdfSignatureEngine {
                     if (location.isNotBlank()) this.location = location.trim()
                     signDate = Calendar.getInstance()
                 }
+                val fieldsBefore = doc.documentCatalog.acroForm?.fields
+                    ?.filterIsInstance<PDSignatureField>().orEmpty().toSet()
                 val options = SignatureOptions().apply {
                     setPreferredSignatureSize(PREFERRED_SIGNATURE_SIZE)
+                    if (targetPageIndex != null) setPage(targetPageIndex)
                 }
                 doc.addSignature(signature, CmsSigner(privateKey, sigAlg, cert), options)
+                if (appearance != null && visualTarget != null) {
+                    attachVisualAppearance(
+                        doc,
+                        signature,
+                        fieldsBefore,
+                        visualTarget.first,
+                        visualTarget.second,
+                        cleanSigner,
+                        key.alias,
+                        reason,
+                        location
+                    )
+                }
                 FileOutputStream(dest).use { out -> doc.saveIncremental(out) }
                 val pages = doc.numberOfPages
                 val checks = verifyPdfSignatures(context, dest)
@@ -283,6 +331,184 @@ object PdfSignatureEngine {
         } finally {
             runCatching { temp.delete() }
         }
+    }
+
+    /**
+     * Validasi tampilan visual terhadap dokumen yang dibuka; mengembalikan
+     * indeks halaman target (null di `pageIndex` = halaman terakhir) +
+     * rect EFEKTIF dalam koordinat absolut PDF. `rect` di
+     * [VisualSignatureAppearance] relatif terhadap origin `cropBox` halaman
+     * target (sudut kiri-bawah halaman yang terlihat), jadi digeser sebesar
+     * `cropBox.lowerLeft` sebelum divalidasi terhadap `cropBox`; untuk
+     * cropBox (0,0) hasilnya identik dengan rect apa adanya.
+     */
+    private fun resolveVisualPage(doc: PDDocument, appearance: VisualSignatureAppearance): Pair<Int, PDRectangle> {
+        val pageCount = doc.numberOfPages
+        val index = appearance.pageIndex ?: (pageCount - 1)
+        require(index in 0 until pageCount) {
+            "Halaman tanda tangan visual $index di luar rentang (0..${pageCount - 1})"
+        }
+        val rect = appearance.rect
+        require(rect.width >= 20f && rect.height >= 12f) {
+            "Kotak tanda tangan visual harus punya lebar dan tinggi minimal 20 pt dan 12 pt"
+        }
+        val crop = doc.getPage(index).cropBox
+        val effective = PDRectangle(
+            crop.lowerLeftX + rect.lowerLeftX,
+            crop.lowerLeftY + rect.lowerLeftY,
+            rect.width,
+            rect.height
+        )
+        require(
+            effective.lowerLeftX >= crop.lowerLeftX &&
+                effective.lowerLeftY >= crop.lowerLeftY &&
+                effective.upperRightX <= crop.upperRightX &&
+                effective.upperRightY <= crop.upperRightY
+        ) {
+            "Kotak tanda tangan visual di luar batas halaman"
+        }
+        return index to effective
+    }
+
+    /**
+     * Menempelkan tampilan visual ke widget anotasi field tanda tangan yang
+     * baru dibuat `addSignature` (dipanggil SEBELUM `saveIncremental`, jadi
+     * widget + appearance stream ikut masuk ke dalam ByteRange yang
+     * ditandatangani).
+     *
+     * Cara render: appearance stream MANUAL (`PDAnnotationWidget` +
+     * `PDAppearanceStream` + `PDPageContentStream`), BUKAN API visible PDFBox
+     * (`PDVisibleSignDesigner` + `PDVisibleSigProperties` +
+     * `SignatureOptions.setVisualSignature`) — javap pdfbox-android 2.0.27.0:
+     * semua konstruktor `PDVisibleSignDesigner` butuh gambar (Bitmap /
+     * InputStream gambar) atau template PDF, dan `PDVisibleSigProperties`
+     * membangun tampilannya dari designer bergambar itu; v1 ini tanpa gambar
+     * tanda tangan, jadi jalur visible tidak bisa dipakai. `addSignature`
+     * sendiri sudah membuat `PDSignatureField` + satu widget (bytecode
+     * `PDDocument.addSignature`: `getWidgets()[0]`, `setPage`,
+     * `setPrinted(true)`, lalu `prepareNonVisibleSignature` bila tanpa visual)
+     * — di sini widget itu dipakai ulang: diberi kotak + `/AP` + ditambahkan
+     * ke `/Annots` halaman target. `effectiveRect` sudah dalam koordinat
+     * absolut PDF (hasil `resolveVisualPage`); bila nama penandatangan kosong
+     * setelah sanitasi WinAnsi (mis. sepenuhnya non-Latin), alias kunci
+     * dipakai sebagai baris nama — bila alias juga kosong setelah sanitasi,
+     * baris dibiarkan kosong.
+     */
+    private fun attachVisualAppearance(
+        doc: PDDocument,
+        signature: PDSignature,
+        fieldsBefore: Set<PDSignatureField>,
+        pageIndex: Int,
+        effectiveRect: PDRectangle,
+        signerName: String,
+        keyAlias: String,
+        reason: String,
+        location: String
+    ) {
+        val page = doc.getPage(pageIndex)
+        val field = doc.documentCatalog.acroForm?.fields
+            ?.filterIsInstance<PDSignatureField>()
+            ?.firstOrNull { it !in fieldsBefore }
+            ?: error("Field tanda tangan tidak ditemukan setelah addSignature")
+        val widget = field.widgets.firstOrNull()
+            ?: error("Widget tanda tangan tidak ditemukan")
+        val displayName = sanitizeAppearanceText(signerName)
+            .ifBlank { sanitizeAppearanceText(keyAlias) }
+        val lines = buildList {
+            add(PDType1Font.HELVETICA_BOLD to displayName)
+            add(PDType1Font.HELVETICA to formatSignDate(signature.signDate))
+            if (reason.isNotBlank()) {
+                add(PDType1Font.HELVETICA to sanitizeAppearanceText(reason.trim()))
+            }
+            if (location.isNotBlank()) {
+                add(PDType1Font.HELVETICA to sanitizeAppearanceText(location.trim()))
+            }
+        }
+        val stream = buildVisualAppearanceStream(doc, effectiveRect, lines)
+        val appearanceDict = PDAppearanceDictionary()
+        appearanceDict.setNormalAppearance(stream)
+        widget.rectangle = effectiveRect
+        widget.appearance = appearanceDict
+        widget.setPrinted(true)
+        val annotations = page.annotations.toMutableList()
+        if (annotations.none { it.cosObject === widget.cosObject }) {
+            annotations.add(widget)
+            page.setAnnotations(annotations)
+        }
+        page.cosObject.setNeedToBeUpdated(true)
+        widget.cosObject.setNeedToBeUpdated(true)
+    }
+
+    /** Menggambar garis batas + baris teks ke dalam appearance stream baru. */
+    private fun buildVisualAppearanceStream(
+        doc: PDDocument,
+        rect: PDRectangle,
+        lines: List<Pair<PDType1Font, String>>
+    ): PDAppearanceStream {
+        val stream = PDAppearanceStream(doc)
+        stream.bBox = PDRectangle(0f, 0f, rect.width, rect.height)
+        val resources = PDResources()
+        resources.add(PDType1Font.HELVETICA)
+        resources.add(PDType1Font.HELVETICA_BOLD)
+        stream.resources = resources
+        PDPageContentStream(doc, stream).use { content ->
+            content.setLineWidth(0.75f)
+            content.addRect(0.5f, 0.5f, rect.width - 1f, rect.height - 1f)
+            content.stroke()
+            var y = rect.height - 8f
+            for ((font, text) in lines) {
+                val size = if (font == PDType1Font.HELVETICA_BOLD) 10f else 8f
+                y -= size
+                if (y < 2f) break
+                content.beginText()
+                content.setFont(font, size)
+                content.newLineAtOffset(6f, y)
+                content.showText(truncateToWidth(font, size, text, rect.width - 12f))
+                content.endText()
+                y -= 3f
+            }
+        }
+        return stream
+    }
+
+    /**
+     * Font Type1 Helvetica memakai WinAnsiEncoding — karakter di luar
+     * WinAnsi akan membuat `showText` melempar, jadi ganti dengan spasi.
+     * Slot WinAnsi tak terdefinisi (kontrol C1 0x81, 0x8D, 0x8F, 0x90, 0x9D
+     * + soft hyphen 0xAD) dikecualikan eksplisit: tak ada glifnya.
+     */
+    private val undefinedWinAnsiCodes = setOf(0x81, 0x8D, 0x8F, 0x90, 0x9D, 0xAD)
+
+    private fun isWinAnsiPrintable(code: Int): Boolean =
+        (code in 0x20..0x7E) || ((code in 0xA0..0xFF) && (code !in undefinedWinAnsiCodes))
+
+    private fun sanitizeAppearanceText(raw: String): String = raw
+        .map { if (isWinAnsiPrintable(it.code)) it else ' ' }
+        .joinToString("")
+        .trim()
+        .replace(Regex("\\s+"), " ")
+
+    /** Memotong teks dengan "..." bila lebarnya melebihi kotak. */
+    private fun truncateToWidth(font: PDType1Font, fontSize: Float, text: String, maxWidth: Float): String {
+        if (text.isEmpty()) return text
+        val width = runCatching { font.getStringWidth(text) / 1000f * fontSize }.getOrNull()
+            ?: return text
+        if (width <= maxWidth) return text
+        var end = text.length
+        while (end > 1) {
+            val candidate = text.take(end - 1) + "..."
+            val candidateWidth = runCatching {
+                font.getStringWidth(candidate) / 1000f * fontSize
+            }.getOrNull() ?: return text.take(end - 1)
+            if (candidateWidth <= maxWidth) return candidate
+            end--
+        }
+        return ""
+    }
+
+    private fun formatSignDate(signDate: Calendar?): String {
+        val date = signDate?.time ?: Date()
+        return SimpleDateFormat("d MMMM yyyy, HH:mm", Locale.forLanguageTag("id-ID")).format(date)
     }
 
     /**

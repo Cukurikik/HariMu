@@ -192,7 +192,7 @@
 | PDF-19 | Metadata Editor | LIB | P12 | 🟢 | ✅ (judul/penulis/subjek/kata kunci) |
 | PDF-20 | Document Comparison | LIB+NAT | P12 | 🟡 | ✅ (diff baris + gambar diff visual per halaman) |
 | PDF-21 | Form Filler (AcroForm) | LIB | P12 | 🟡 | ✅ (AcroForm teks; XFA tidak didukung) |
-| PDF-22 | Tanda Tangan Digital PDF | LIB | G2-B | 🟢 | ✅ (CMS/PKCS#7 detached via PDFBox + BouncyCastle; kunci RSA/ECDSA Key Vault + sertifikat X.509 self-signed 10 tahun; verifikasi digest + tanda tangan + sertifikat dari berkas; tanpa tampilan visual) |
+| PDF-22 | Tanda Tangan Digital PDF | LIB | G2-B | 🟢 | ✅ (CMS/PKCS#7 detached via PDFBox + BouncyCastle; kunci RSA/ECDSA Key Vault + sertifikat X.509 self-signed 10 tahun; verifikasi digest + tanda tangan + sertifikat dari berkas; tampilan visual opsional default menyala di halaman terakhir — kotak 200×60 pt + nama/tanggal id-ID/alasan/lokasi, tanpa gambar tanda tangan) |
 
 ## 6. Universal Converter
 
